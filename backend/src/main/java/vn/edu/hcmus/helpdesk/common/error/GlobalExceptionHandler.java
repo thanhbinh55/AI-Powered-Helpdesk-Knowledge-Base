@@ -1,5 +1,7 @@
 package vn.edu.hcmus.helpdesk.common.error;
 
+import jakarta.persistence.OptimisticLockException;
+import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
@@ -12,6 +14,7 @@ import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.context.request.WebRequest;
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
 import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler;
 
 import java.util.HashMap;
@@ -24,8 +27,32 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
     @ExceptionHandler(AppException.class)
     public ResponseEntity<ErrorEnvelope> handleAppException(AppException ex, WebRequest request) {
         String requestId = getOrCreateRequestId(request);
-        ErrorEnvelope envelope = ErrorEnvelope.of(ex.getErrorCode(), ex.getMessage(), requestId);
+        ErrorEnvelope envelope = ErrorEnvelope.of(ex.getErrorCode(), ex.getMessage(), requestId, ex.getDetails());
         return ResponseEntity.status(ex.getHttpStatus()).body(envelope);
+    }
+
+    @ExceptionHandler({OptimisticLockingFailureException.class, OptimisticLockException.class})
+    public ResponseEntity<ErrorEnvelope> handleOptimisticLock(Exception ex, WebRequest request) {
+        String requestId = getOrCreateRequestId(request);
+        ErrorEnvelope envelope = ErrorEnvelope.of(
+                ErrorCode.TICKET_VERSION_CONFLICT,
+                "Dữ liệu đã được cập nhật bởi thao tác khác. Vui lòng tải lại dữ liệu mới nhất.",
+                requestId
+        );
+        return ResponseEntity.status(HttpStatus.CONFLICT).body(envelope);
+    }
+
+    @Override
+    @Nullable
+    protected ResponseEntity<Object> handleMaxUploadSizeExceededException(
+            MaxUploadSizeExceededException ex, HttpHeaders headers, HttpStatusCode status, WebRequest request) {
+        String requestId = getOrCreateRequestId(request);
+        ErrorEnvelope envelope = ErrorEnvelope.of(
+                ErrorCode.FILE_TOO_LARGE,
+                "Kích thước tệp vượt quá giới hạn tối đa 10 MiB",
+                requestId
+        );
+        return ResponseEntity.status(HttpStatus.PAYLOAD_TOO_LARGE).headers(headers).body(envelope);
     }
 
     @Override
@@ -45,6 +72,8 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
                         ErrorCode.VALIDATION_FAILED, "Dữ liệu yêu cầu không hợp lệ", requestId);
                 case 404 -> ErrorEnvelope.of(
                         ErrorCode.RESOURCE_NOT_FOUND, "Không tìm thấy tài nguyên", requestId);
+                case 413 -> ErrorEnvelope.of(
+                        ErrorCode.FILE_TOO_LARGE, "Kích thước tệp vượt quá giới hạn tối đa 10 MiB", requestId);
                 case 415 -> ErrorEnvelope.of(
                         ErrorCode.UNSUPPORTED_MEDIA_TYPE, "Định dạng nội dung không được hỗ trợ", requestId);
                 default -> status.is4xxClientError()

@@ -1,0 +1,99 @@
+import { apiClient, setAccessToken } from '../lib/apiClient';
+import {
+  AgentStatusFilter,
+  AgentSummaryDto,
+  AuthTokenResponse,
+  ChangePasswordRequest,
+  CreateAgentRequest,
+  LoginRequest,
+  PageResponse,
+  RegisterRequest,
+  SetAgentEnabledRequest,
+  UpdateProfileRequest,
+  UserProfileDto,
+} from '../types/api';
+
+/**
+ * Module 1: Identity & Access API Service (SCRUM-35 - Ngô Viết Thanh Bình)
+ * Aligned with Template 2 Section 3.3.1 & Section 5.2.1 / 5.2.6.2.
+ */
+export const identityApi = {
+  /** UC-01 (Flow A) - Screen I02: Register new CUSTOMER account */
+  async register(payload: RegisterRequest): Promise<UserProfileDto> {
+    return apiClient.post<UserProfileDto>('/api/v1/auth/register', payload, {
+      skipAuthRefresh: true,
+    });
+  },
+
+  /** UC-01 (Flow B) - Screen I01/I05: Login and store accessToken in memory */
+  async login(payload: LoginRequest): Promise<AuthTokenResponse> {
+    const res = await apiClient.post<AuthTokenResponse>('/api/v1/auth/login', payload, {
+      skipAuthRefresh: true,
+    });
+    if (res?.accessToken) {
+      setAccessToken(res.accessToken);
+    }
+    return res;
+  },
+
+  /** UC-02 - Rotate Refresh Cookie & issue new Access Token */
+  async refresh(): Promise<AuthTokenResponse> {
+    const res = await apiClient.post<AuthTokenResponse>('/api/v1/auth/refresh', undefined, {
+      skipAuthRefresh: true,
+    });
+    if (res?.accessToken) {
+      setAccessToken(res.accessToken);
+    }
+    return res;
+  },
+
+  /** UC-02 - Screen I03/I04: Logout & revoke active Refresh Session */
+  async logout(): Promise<void> {
+    try {
+      await apiClient.post<void>('/api/v1/auth/logout', undefined, {
+        skipAuthRefresh: true,
+      });
+    } finally {
+      setAccessToken(null);
+    }
+  },
+
+  /** UC-03 - Screen I03/I04: Get current user profile */
+  async getMyProfile(): Promise<UserProfileDto> {
+    return apiClient.get<UserProfileDto>('/api/v1/users/me');
+  },
+
+  /** UC-03 - Screen I03/I04: Update current user fullName */
+  async updateMyProfile(payload: UpdateProfileRequest): Promise<UserProfileDto> {
+    return apiClient.patch<UserProfileDto>('/api/v1/users/me', payload);
+  },
+
+  /** UC-03 - Screen I03/I04: Change current user password */
+  async changeMyPassword(payload: ChangePasswordRequest): Promise<void> {
+    await apiClient.put<void>('/api/v1/users/me/password', payload);
+  },
+
+  /** UC-04 - Screen D02: Admin lists Support Agents */
+  async listAgents(
+    status: AgentStatusFilter = 'ALL',
+    page = 0,
+    size = 20
+  ): Promise<PageResponse<AgentSummaryDto>> {
+    const params = new URLSearchParams({
+      status,
+      page: String(page),
+      size: String(size),
+    });
+    return apiClient.getPage<AgentSummaryDto>(`/api/v1/admin/agents?${params.toString()}`);
+  },
+
+  /** UC-04 - Screen D02-Thêm: Admin creates new Support Agent */
+  async createAgent(payload: CreateAgentRequest): Promise<AgentSummaryDto> {
+    return apiClient.post<AgentSummaryDto>('/api/v1/admin/agents', payload);
+  },
+
+  /** UC-04 & BR-16 - Screen D02-Vô hiệu hóa: Enable/Disable Agent & immediately revoke sessions */
+  async setAgentEnabled(agentId: string, payload: SetAgentEnabledRequest): Promise<AgentSummaryDto> {
+    return apiClient.patch<AgentSummaryDto>(`/api/v1/admin/agents/${agentId}/enabled`, payload);
+  },
+};

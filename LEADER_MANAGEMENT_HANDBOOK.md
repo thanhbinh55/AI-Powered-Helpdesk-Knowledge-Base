@@ -44,9 +44,13 @@
 
 ---
 
-## 2. CHECKLIST NGHIỆM THU KỸ THUẬT & CÁC ĐIỂM CẦN THỐNG NHẤT (DÀNH CHO TRƯỞNG NHÓM KHI REVIEW PR)
+## 2. 7 QUY CHUẨN KỸ THUẬT ĐÃ CHỐT CỨNG TRÊN JIRA & BỘ KHUNG CODE `main` (CHECKLIST REVIEW PR CHO TRƯỞNG NHÓM)
 
-Khi các thành viên mở Pull Request từ ngày **03/12 đến 08/12**, bạn dùng danh sách các điểm nhạy cảm dưới đây (đã được ghi rõ vào phần Description của từng task trên Jira Cloud) để kiểm tra trước khi bấm Merge:
+> **Lưu ý:** Toàn bộ các quy chuẩn dưới đây **ĐÃ ĐƯỢC CHỐT CỨNG** trong mô tả Jira Cloud của từng thành viên và khóa sẵn bằng code tại nhánh `main`:
+> - **Backend Shared & Ports:** `V1..V5` Flyway SQL, 5 interface `Public Ports`, `ErrorCode` (đủ 28 mã lỗi), `GlobalExceptionHandler` (tự bắt `@Version` Optimistic Lock -> `409 TICKET_VERSION_CONFLICT` và file > 10 MiB -> `413 FILE_TOO_LARGE`), `@CurrentActor` / `ActorContext` (tự động inject `ActorPrincipal` vào Controller và chặn `403 ACCOUNT_DISABLED`), `DeterministicMockEmbeddingProvider` (sinh vector 768 chiều tất định).
+> - **Frontend Shared & Services:** `frontend/src/types/api.ts` (toàn bộ DTO 4 phân hệ & 19 màn hình Figma ver3), `frontend/src/lib/apiClient.ts` (tự gắn Bearer token in-memory, single-flight 401 refresh, ném `ApiClientError`), và 4 file service `frontend/src/services/{identityApi,ticketApi,knowledgeApi,aiWorkflowApi}.ts`.
+
+Khi các thành viên mở Pull Request từ ngày **03/12 đến 08/12**, Trưởng nhóm dùng danh sách dưới đây để nghiệm thu trước khi bấm Merge:
 
 ### 2.1. Những điểm dễ lệch về Phạm vi P0 vs P1 (Đã chốt trong Template 1 & Template 2)
 1. **Không làm 3 Use Case P1 trong code backend P0:**

@@ -1,6 +1,8 @@
-export type UserRole = 'CUSTOMER' | 'AGENT' | 'ADMIN';
+export * from './api';
 
-export type TicketStatus = 'OPEN' | 'IN_PROGRESS' | 'RESOLVED' | 'CLOSED';
+import { UserRole } from './api';
+
+export type TicketStatus = 'OPEN' | 'IN_PROGRESS' | 'WAITING_CUSTOMER' | 'RESOLVED' | 'CLOSED';
 export type TicketPriority = 'LOW' | 'NORMAL' | 'HIGH' | 'URGENT';
 
 export interface User {
@@ -19,6 +21,7 @@ export interface Ticket {
   description: string;
   status: TicketStatus;
   priority: TicketPriority;
+  version?: number;
   category: string;
   customer: {
     name: string;
@@ -48,11 +51,12 @@ export interface Message {
   };
   content: string;
   isInternal: boolean; // TRUE: Amber Yellow Internal Note; FALSE: Public Reply
+  sourceSuggestionId?: string | null;
   createdAt: string;
   attachments?: string[];
 }
 
-export type DocumentStatus = 'PENDING' | 'PROCESSING' | 'READY' | 'FAILED' | 'ARCHIVED';
+export type DocumentStatus = 'UPLOADED' | 'PENDING' | 'PROCESSING' | 'READY' | 'FAILED' | 'ARCHIVED';
 
 export interface KnowledgeDocument {
   id: string;
@@ -76,6 +80,7 @@ export interface Citation {
 }
 
 export interface AISuggestion {
+  id?: string;
   ticketId: string;
   draftReply: string;
   citations: Citation[];

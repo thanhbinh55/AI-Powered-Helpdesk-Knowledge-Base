@@ -28,6 +28,11 @@ spring:
     baseline-on-migrate: false
     locations: classpath:db/migration
 
+  servlet:
+    multipart:
+      max-file-size: 10MB
+      max-request-size: 12MB
+
 server:
   port: 8080
   error:
@@ -36,8 +41,18 @@ server:
 
 # Security & App configuration
 app:
+  cors:
+    allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:5173,http://127.0.0.1:5173}
   jwt:
     secret: ${JWT_SECRET}
     access-token-expiration-seconds: 900 # 15 minutes (FR-ID-05)
     refresh-token-expiration-seconds: 604800 # 7 days
-
+  storage:
+    knowledge-dir: ${KNOWLEDGE_STORAGE_DIR:./storage/knowledge}
+  ai:
+    mode: ${AI_MODE:mock} # live | mock
+    embedding-model: ${AI_EMBEDDING_MODEL:gemini-embedding-2}
+    embedding-dimension: 768
+    llm-model: ${AI_LLM_MODEL:gpt-4o-mini}
+    min-similarity: ${AI_MIN_SIMILARITY:0.72}
+    top-k: ${AI_TOP_K:5}

@@ -1,0 +1,221 @@
+import {
+  ApiResponse,
+  AuthTokenResponse,
+  BackendErrorCode,
+  ErrorBody,
+  ErrorEnvelope,
+  PageResponse,
+  UserRole,
+} from '../types/api';
+
+const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || '';
+
+/**
+ * Custom error class thrown when backend returns an {@link ErrorEnvelope} (4xx/5xx).
+ * Team members can check `err instanceof ApiClientError` and inspect `err.status` / `err.code`
+ * (e.g. `err.code === 'TICKET_VERSION_CONFLICT'`, `err.code === 'ACCOUNT_DISABLED'`).
+ */
+export class ApiClientError extends Error {
+  public readonly status: number;
+  public readonly code: BackendErrorCode;
+  public readonly requestId?: string;
+  public readonly details?: Record<string, unknown>;
+
+  constructor(status: number, body: ErrorBody) {
+    super(body.message || `HTTP Error ${status}`);
+    this.name = 'ApiClientError';
+    this.status = status;
+    this.code = body.code || 'INTERNAL_SERVER_ERROR';
+    this.requestId = body.requestId;
+    this.details = body.details;
+  }
+}
+
+// In-memory access token storage (Template 2 Section 3.1.4: never persist access JWT in localStorage)
+let inMemoryAccessToken: string | null = null;
+
+// Optional dev actor fallback headers for testing modules before login flow is mounted
+export interface DevActorHeader {
+  userId: string;
+  role: UserRole;
+  email?: string;
+  enabled?: boolean;
+}
+let devActorHeader: DevActorHeader | null = null;
+
+// Single-flight promise for `/api/v1/auth/refresh` on 401
+let activeRefreshPromise: Promise<string | null> | null = null;
+
+export function setAccessToken(token: string | null): void {
+  inMemoryAccessToken = token;
+}
+
+export function getAccessToken(): string | null {
+  return inMemoryAccessToken;
+}
+
+export function setDevActorHeader(actor: DevActorHeader | null): void {
+  devActorHeader = actor;
+}
+
+export function getDevActorHeader(): DevActorHeader | null {
+  return devActorHeader;
+}
+
+async function tryRefreshAccessToken(): Promise<string | null> {
+  if (activeRefreshPromise) {
+    return activeRefreshPromise;
+  }
+  activeRefreshPromise = (async () => {
+    try {
+      const response = await fetch(`${API_BASE_URL}/api/v1/auth/refresh`, {
+        method: 'POST',
+        credentials: 'include',
+        headers: {
+          Accept: 'application/json',
+        },
+      });
+      if (!response.ok) {
+        inMemoryAccessToken = null;
+        return null;
+      }
+      const envelope = (await response.json()) as ApiResponse<AuthTokenResponse>;
+      const newToken = envelope?.data?.accessToken || null;
+      inMemoryAccessToken = newToken;
+      return newToken;
+    } catch {
+      inMemoryAccessToken = null;
+      return null;
+    } finally {
+      activeRefreshPromise = null;
+    }
+  })();
+
+  return activeRefreshPromise;
+}
+
+export interface RequestOptions extends Omit<RequestInit, 'body'> {
+  body?: unknown;
+  skipAuthRefresh?: boolean;
+}
+
+async function rawRequest<T>(path: string, options: RequestOptions = {}): Promise<T> {
+  const { body, headers: customHeaders, skipAuthRefresh, ...rest } = options;
+
+  const headers = new Headers(customHeaders);
+  if (!headers.has('Accept')) {
+    headers.set('Accept', 'application/json');
+  }
+
+  const isFormData = typeof FormData !== 'undefined' && body instanceof FormData;
+  if (body !== undefined && !isFormData && !headers.has('Content-Type')) {
+    headers.set('Content-Type', 'application/json');
+  }
+
+  if (inMemoryAccessToken && !headers.has('Authorization')) {
+    headers.set('Authorization', `Bearer ${inMemoryAccessToken}`);
+  } else if (devActorHeader) {
+    headers.set('X-Actor-Id', devActorHeader.userId);
+    headers.set('X-Actor-Role', devActorHeader.role);
+    if (devActorHeader.email) {
+      headers.set('X-Actor-Email', devActorHeader.email);
+    }
+    if (devActorHeader.enabled !== undefined) {
+      headers.set('X-Actor-Enabled', String(devActorHeader.enabled));
+    }
+  }
+
+  const serializedBody: BodyInit | undefined =
+    body === undefined
+      ? undefined
+      : isFormData
+      ? (body as FormData)
+      : JSON.stringify(body);
+
+  const executeFetch = () =>
+    fetch(`${API_BASE_URL}${path}`, {
+      ...rest,
+      headers,
+      body: serializedBody,
+      credentials: 'include',
+    });
+
+  let response = await executeFetch();
+
+  // Single-flight 401 refresh retry (except on /auth/login or /auth/refresh)
+  if (
+    response.status === 401 &&
+    !skipAuthRefresh &&
+    !path.includes('/api/v1/auth/login') &&
+    !path.includes('/api/v1/auth/refresh')
+  ) {
+    const refreshedToken = await tryRefreshAccessToken();
+    if (refreshedToken) {
+      headers.set('Authorization', `Bearer ${refreshedToken}`);
+      response = await executeFetch();
+    }
+  }
+
+  if (response.status === 204) {
+    return undefined as T;
+  }
+
+  const text = await response.text();
+  let parsed: unknown = null;
+  if (text) {
+    try {
+      parsed = JSON.parse(text);
+    } catch {
+      parsed = null;
+    }
+  }
+
+  if (!response.ok) {
+    const envelope = parsed as Partial<ErrorEnvelope> | null;
+    if (envelope?.error && envelope.error.code) {
+      throw new ApiClientError(response.status, envelope.error);
+    }
+    throw new ApiClientError(response.status, {
+      code: response.status === 409 ? 'CONFLICT' : 'INTERNAL_SERVER_ERROR',
+      message: `Yêu cầu thất bại với mã HTTP ${response.status}`,
+      requestId: response.headers.get('X-Request-Id') || '',
+      timestamp: new Date().toISOString(),
+    });
+  }
+
+  return parsed as T;
+}
+
+/**
+ * Helper to unwrap `ApiResponse<T>` (`{ data: T }`) returned by Backend controllers.
+ */
+export const apiClient = {
+  async get<T>(path: string, options?: RequestOptions): Promise<T> {
+    const res = await rawRequest<ApiResponse<T>>(path, { ...options, method: 'GET' });
+    return res.data;
+  },
+
+  async getPage<T>(path: string, options?: RequestOptions): Promise<PageResponse<T>> {
+    return rawRequest<PageResponse<T>>(path, { ...options, method: 'GET' });
+  },
+
+  async post<T>(path: string, body?: unknown, options?: RequestOptions): Promise<T> {
+    const res = await rawRequest<ApiResponse<T>>(path, { ...options, method: 'POST', body });
+    return res?.data;
+  },
+
+  async put<T>(path: string, body?: unknown, options?: RequestOptions): Promise<T> {
+    const res = await rawRequest<ApiResponse<T>>(path, { ...options, method: 'PUT', body });
+    return res?.data;
+  },
+
+  async patch<T>(path: string, body?: unknown, options?: RequestOptions): Promise<T> {
+    const res = await rawRequest<ApiResponse<T>>(path, { ...options, method: 'PATCH', body });
+    return res?.data;
+  },
+
+  async delete<T = void>(path: string, options?: RequestOptions): Promise<T> {
+    const res = await rawRequest<ApiResponse<T>>(path, { ...options, method: 'DELETE' });
+    return res?.data;
+  },
+};

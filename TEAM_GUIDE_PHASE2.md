@@ -40,6 +40,16 @@ Mỗi thành viên chỉ làm việc và commit vào **đúng thư mục riêng 
 * **Tên nhánh:** `docs/t2-<ten>` (tài liệu T2), `docs/t3-<ten>` (tài liệu T3), `feat/<phan-he>-<tinh-nang>` (code), `test/<phan-he>-<tinh-nang>` (test).
 * **Commit Message (bắt buộc gắn mã Jira thật):** `<type>(<scope>): <mô tả ngắn> SCRUM-<số>` *(VD: `docs(template2): hoan thien muc 3.2 class diagram SCRUM-66`)*.
 * **Quy chuẩn Sơ đồ & AI Usage:** Xuất song song `.drawio` + `.svg`/`.png` nét rõ vào `docs/template2/assets/diagrams/`; ghi nhận phiên dùng AI vào file `ai-usage/.../<ten>.md` (đủ 7 trường theo quy định Khoa CNTT).
+* **Bộ khung Code dùng chung đã khóa sẵn trên `main` (các thành viên `git pull origin main` và import trực tiếp, tuyệt đối không tự định nghĩa trùng):**
+  * **Database & Public Ports (Backend):** `backend/src/main/resources/db/migration/V1..V5*.sql` và 5 Public Ports (`UserPrincipalPort`, `TicketContextProvider`, `KnowledgeRetriever`, `EmbeddingProvider`, `AISuggestionCommandPort`).
+  * **Error Handling, Security & Fallback Embedding (Backend):**
+    * `vn.edu.hcmus.helpdesk.common.error.{AppException, ErrorCode, ErrorEnvelope, GlobalExceptionHandler}` (đã tự động bắt `OptimisticLockingFailureException` $\to$ `409 TICKET_VERSION_CONFLICT` và `MaxUploadSizeExceededException` $\to$ `413 FILE_TOO_LARGE`).
+    * `vn.edu.hcmus.helpdesk.common.security.{ActorPrincipal, @CurrentActor, ActorContext, CurrentActorArgumentResolver}` (khai báo `@CurrentActor ActorPrincipal actor` trong bất kỳ Controller nào để nhận thông tin người dùng; hỗ trợ header dev `X-Actor-Id`, `X-Actor-Role` khi test độc lập).
+    * `vn.edu.hcmus.helpdesk.common.ai.DeterministicMockEmbeddingProvider` (bean `EmbeddingProvider` mặc định sinh vector 768 chiều chuẩn hóa khi chạy `AI_MODE=mock` hoặc CI test).
+  * **Types, API Client & Services (Frontend):**
+    * `frontend/src/types/api.ts` (đầy đủ DTO Request/Response cho 4 phân hệ & 19 màn hình Figma ver3).
+    * `frontend/src/lib/apiClient.ts` (Fetch client tự động lưu Access Token in-memory, single-flight refresh khi gặp `401`, ném `ApiClientError` chứa `err.code` & `err.status`).
+    * `frontend/src/services/{identityApi,ticketApi,knowledgeApi,aiWorkflowApi}.ts` (đã viết sẵn toàn bộ hàm gọi 28 REST API endpoints của 4 phân hệ).
 
 ---
 
