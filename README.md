@@ -34,17 +34,15 @@ Nhóm đang triển khai song song **Luồng 1 (Thiết kế phần mềm — Te
 | :--- | :---: | :---: | :--- |
 | **Template 0**<br/>*Project Proposal* | 31/10/2026 | **Đã hoàn thành** | [`reports/00-project-proposal.md`](reports/00-project-proposal.md) · [`reports/template0/`](reports/template0/) · [`TEAM_GUIDE_TEMPLATE0.md`](TEAM_GUIDE_TEMPLATE0.md) |
 | **Template 1**<br/>*Requirements & Prototype* | 12/11/2026 | **Đã hoàn thành** | [`Report.pdf`](reports/template1/report/Report.pdf) · [`report.md`](reports/template1/report/report.md) · [Bộ 6 sơ đồ UML](reports/template1/report/assets/diagrams/) · [AI Usage T1](reports/template1/06-ai-usage.md) · [Gói Template 1](reports/template1/README.md) |
-| **Template 2** *(Luồng 1)*<br/>*Software Design* | **28/11/2026**<br/>*(Nội bộ < 26/11)* | **Đang thực hiện** | [`TEAM_GUIDE_PHASE2.md`](TEAM_GUIDE_PHASE2.md) · [`docs/template2/TEMPLATE2_DRAFT_MASTER.md`](docs/template2/TEMPLATE2_DRAFT_MASTER.md) · [`docs/template2/members/`](docs/template2/members/) · [`task/template2/`](task/template2/) · [`ai-usage/template2/`](ai-usage/template2/) |
-| **MVP Code & Template 3** *(Luồng 2)*<br/>*Implementation & Testing* | **05/12** *(MVP)*<br/>**12/12** *(Nộp T3)* | **Đang thực hiện** | [`backend/`](backend/) · [`frontend/`](frontend/) · [`crawler/`](crawler/) *(FAQ & Policy Đồ điện tử)* · [`docs/template3/`](docs/template3/) · [`task/mvp-template3/`](task/mvp-template3/) · [`ai-usage/mvp-template3/`](ai-usage/mvp-template3/) |
+| **Template 2** *(Luồng 1)*<br/>*Software Design* | **28/11/2026** | **Đã hoàn thành** | [`Report.pdf`](reports/template2/report/Report.pdf) · [`report.md`](reports/template2/report/report.md) · [Gói Template 2 (`4.zip`)](reports/template2/README.md) · [AI Usage T2](reports/template2/ai-usage/ai-usage.md) · [Git Contributions T2](reports/template2/git-contributions/git-contributions.md) |
+| **MVP Code & Template 3** *(Luồng 2)*<br/>*Implementation & Testing* | **08/12** *(MVP Freeze)*<br/>**12/12** *(Nộp T3)* | **Đang thực hiện** | [`backend/`](backend/) · [`frontend/`](frontend/) · [`crawler/`](crawler/) *(FAQ & Policy Đồ điện tử)* · [`docs/template3/`](docs/template3/) · [`task/mvp-template3/`](task/mvp-template3/) · [`ai-usage/mvp-template3/`](ai-usage/mvp-template3/) |
 
 ### Các cột mốc bắt buộc sắp tới
-- **21/11 – 22/11:** Dựng xong khung Spring Boot 3 + Docker `pgvector` (`SCRUM-26`), chốt Flyway `V1–V5` (`SCRUM-44`) & OpenAPI Contract (`SCRUM-42`).
-- **23/11:** Hoàn tất 100% nội dung và hình vẽ **Template 2** trên Google Doc chung.
-- **24/11:** Review chéo cả ngày trên Google Doc (vòng Bình $\to$ Lãm $\to$ Gia Phúc $\to$ Quý Phúc); xong GitHub Actions CI (`SCRUM-43`) và crawl xong bộ **FAQ/Policy Đồ điện tử** (`SCRUM-51`).
-- **25/11 (Chốt trước 26/11):** Commit tài liệu/sơ đồ/AI log lên GitHub, Leader & Lãm đóng gói bản hoàn chỉnh **Template 2** (nộp trường hạn **28/11**).
-- **27/11 – 01/12:** Hoàn thành code 4 phân hệ & workflow theo Figma ver3: `identity` (`27/11`), `ticket` (`29/11`), `knowledge` (`30/11`), `ai + workflow` (`01/12`).
-- **03/12 – 05/12:** Hoàn tất Unit/Integration/Concurrency Tests, kiểm thử tích hợp E2E và **Code Freeze MVP P0 (05/12)**.
-- **06/12 – 12/12:** Lập Test Plan ($\ge 25$ ca kiểm thử), chạy Regression & Đánh giá chất lượng AI ($\ge 30$ câu Đồ điện tử), hoàn tất báo cáo **Template 3 & Demo App (nộp 12/12)**.
+- **21/11 – 30/11 (Đã hoàn thành):** Hoàn tất nộp **Template 2** (`reports/template2/4.zip`), dựng xong khung Spring Boot 3 + Docker `pgvector` (`SCRUM-26`), GitHub Actions CI (`SCRUM-43`), Flyway `V1–V5` (`SCRUM-44`) & Public Ports liên module (`SCRUM-42`).
+- **03/12:** Hoàn tất crawl bộ **FAQ/Policy Đồ điện tử** & `EmbeddingProvider` (`SCRUM-51`).
+- **04/12 – 05/12:** Hoàn thành code 4 phân hệ & workflow theo Figma ver3: `identity` (`04/12`), `ticket` (`04/12`), `knowledge` (`05/12`), `ai + workflow` (`05/12`).
+- **07/12 – 08/12:** Hoàn tất Unit/Integration/Concurrency Tests (`07/12`), Tổng hợp QA + Seed dữ liệu + Kiểm thử tích hợp E2E và **Code Freeze MVP P0 (`08/12`)**.
+- **09/12 – 12/12:** Lập Test Plan ($\ge 25$ ca kiểm thử — `09/12`), chạy Regression & Đánh giá chất lượng AI ($\ge 30$ câu Đồ điện tử — `10/12`), hoàn tất báo cáo **Template 3 & Demo App (tổng hợp `11/12`, nộp `12/12`)**.
 
 ---
 
