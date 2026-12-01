@@ -139,21 +139,20 @@
   }
 }
 
-@media (prefers-color-scheme: dark) {
-  .copilot-surface {
-    --copilot-ink: #e8ecf6;
-    --copilot-muted: #a5afc6;
-    --copilot-line: #2a3550;
-    --copilot-source-line: #3d4a6b;
-    --copilot-background: #171e2e;
-    --copilot-accent: #c4a9f7;
-    --copilot-tint: #221a3a;
-    --copilot-border: #45366e;
-    --copilot-error-bg: #331d23;
-    --copilot-error-border: #5e2b29;
-    --copilot-danger: #a4362e;
-    --copilot-danger-text: #ffaaa2;
-    --copilot-ready: #82d9a9;
-    --copilot-insufficient: #f3bc6a;
-  }
+/* Follows the app theme (Tailwind darkMode: class), not the OS setting, so the panel matches the page. */
+.dark .copilot-surface {
+  --copilot-ink: #e8ecf6;
+  --copilot-muted: #a5afc6;
+  --copilot-line: #2a3550;
+  --copilot-source-line: #3d4a6b;
+  --copilot-background: #171e2e;
+  --copilot-accent: #c4a9f7;
+  --copilot-tint: #221a3a;
+  --copilot-border: #45366e;
+  --copilot-error-bg: #331d23;
+  --copilot-error-border: #5e2b29;
+  --copilot-danger: #a4362e;
+  --copilot-danger-text: #ffaaa2;
+  --copilot-ready: #82d9a9;
+  --copilot-insufficient: #f3bc6a;
 }
