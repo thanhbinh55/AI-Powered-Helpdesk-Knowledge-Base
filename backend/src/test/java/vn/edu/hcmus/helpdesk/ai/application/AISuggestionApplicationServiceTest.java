@@ -3,6 +3,7 @@ package vn.edu.hcmus.helpdesk.ai.application;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
+import org.mockito.InOrder;
 import org.springframework.transaction.PlatformTransactionManager;
 import vn.edu.hcmus.helpdesk.ai.domain.AISuggestion;
 import vn.edu.hcmus.helpdesk.ai.domain.AISuggestionStatus;
@@ -23,6 +24,7 @@ import vn.edu.hcmus.helpdesk.ticket.port.TicketContextProvider;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -32,6 +34,7 @@ import static org.mockito.ArgumentMatchers.anyDouble;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
@@ -178,6 +181,23 @@ class AISuggestionApplicationServiceTest {
                 .isInstanceOfSatisfying(AppException.class,
                         error -> assertThat(error.getErrorCode()).isEqualTo(ErrorCode.AI_RATE_LIMITED));
         verify(llm, times(2)).generateDraft(any(), any());
+    }
+
+    /** MVP_CONTRACTS Section 7: discard locks the ticket before the suggestion, like apply. */
+    @Test
+    void discardLocksTicketBeforeSuggestion() {
+        AISuggestion suggestion = AISuggestion.generated(ticketId, agent.userId(), "Bảo hành 24 tháng [1].", "m",
+                "v1", 5, Instant.now(), List.of(warranty));
+        UUID suggestionId = UUID.randomUUID();
+        when(repository.findTicketIdById(suggestionId)).thenReturn(Optional.of(ticketId));
+        when(repository.findByIdAndTicketIdForUpdate(suggestionId, ticketId)).thenReturn(Optional.of(suggestion));
+
+        assertThat(service(new MockLLMProviderAdapter()).discard(suggestionId, agent).status())
+                .isEqualTo(AISuggestionStatus.DISCARDED);
+
+        InOrder order = inOrder(tickets, repository);
+        order.verify(tickets).lockTicket(ticketId, agent);
+        order.verify(repository).findByIdAndTicketIdForUpdate(suggestionId, ticketId);
     }
 
     private AISuggestionApplicationService service(LLMChatProviderPort llm) {

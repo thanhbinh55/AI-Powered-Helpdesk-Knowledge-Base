@@ -158,6 +158,8 @@ public class AISuggestionApplicationService implements AISuggestionCommandPort {
     public AISuggestionDto discard(UUID suggestionId, ActorPrincipal actor) {
         requireStaff(actor);
         UUID ticketId = suggestions.findTicketIdById(suggestionId).orElseThrow(AISuggestionApplicationService::notFound);
+        // Same lock order as apply (ticket, then suggestion); access is rechecked under the ticket lock.
+        tickets.lockTicket(ticketId, actor);
         requireOpen(tickets.getForSuggestion(ticketId, actor));
         AISuggestion suggestion = suggestions.findByIdAndTicketIdForUpdate(suggestionId, ticketId)
                 .orElseThrow(AISuggestionApplicationService::notFound);
