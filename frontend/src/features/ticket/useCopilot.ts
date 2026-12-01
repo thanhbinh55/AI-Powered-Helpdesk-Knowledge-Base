@@ -104,7 +104,11 @@ export function useCopilot(ticketId: string) {
     generate,
     discard,
     markApplied,
-    select: setSelectedId,
+    select: (id: string) => {
+      // Picking a saved attempt replaces the last generate error on screen.
+      setGenerateError('');
+      setSelectedId(id);
+    },
   };
 }
 
