@@ -200,6 +200,15 @@ class AISuggestionApplicationServiceTest {
         order.verify(repository).findByIdAndTicketIdForUpdate(suggestionId, ticketId);
     }
 
+    @Test
+    void exactMatchJustAboveOneFromFloatingPointIsKept() {
+        RetrievedChunk exact = chunk("Chính sách bảo hành tivi", "Tivi được bảo hành 24 tháng tại nhà.", 1.0000001);
+        when(knowledge.search(anyString(), eq(agent), anyInt(), anyDouble())).thenReturn(List.of(exact));
+
+        assertThat(service(new MockLLMProviderAdapter()).generateSuggestion(agent, ticketId).status())
+                .isEqualTo(AISuggestionStatus.GENERATED);
+    }
+
     private AISuggestionApplicationService service(LLMChatProviderPort llm) {
         return service(llm, Duration.ofSeconds(5), 100);
     }

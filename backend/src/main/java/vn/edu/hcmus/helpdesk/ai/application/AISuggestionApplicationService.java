@@ -212,7 +212,7 @@ public class AISuggestionApplicationService implements AISuggestionCommandPort {
             if (evidence.size() == topK) break;
             if (chunk.chunkId() == null || chunk.documentTitle() == null || chunk.documentTitle().isBlank()
                     || chunk.content() == null || chunk.content().isBlank()
-                    || !(chunk.similarityScore() >= minSimilarity && chunk.similarityScore() <= 1)) continue;
+                    || !(Double.isFinite(chunk.similarityScore()) && chunk.similarityScore() >= minSimilarity)) continue;
             String excerpt = redact(chunk.content(), 1800);
             if (!hasUnmaskedText(excerpt)) continue;
             evidence.putIfAbsent(chunk.chunkId().toString(), new RetrievedChunk(chunk.chunkId(), chunk.documentId(),
