@@ -203,6 +203,7 @@ class AISuggestionApplicationServiceTest {
         assertThat(savedSuggestion().getErrorCode()).isEqualTo(AISuggestionApplicationService.SOURCE_UNAVAILABLE);
     }
 
+    /** FR-AI-08: the attempt is kept in history as FAILED, and the agent is told to reload the conversation. */
     @Test
     void ticketChangedWhileDraftingIsAVersionConflict() {
         when(knowledge.search(anyString(), eq(agent), anyInt(), anyDouble())).thenReturn(List.of(warranty));
@@ -212,7 +213,10 @@ class AISuggestionApplicationServiceTest {
 
         assertError(() -> service(new MockLLMProviderAdapter()).generateSuggestion(agent, ticketId),
                 ErrorCode.TICKET_VERSION_CONFLICT);
-        verify(repository, never()).save(any());
+        AISuggestion saved = savedSuggestion();
+        assertThat(saved.getStatus()).isEqualTo(AISuggestionStatus.FAILED);
+        assertThat(saved.getErrorCode()).isEqualTo(ErrorCode.TICKET_VERSION_CONFLICT.name());
+        assertThat(saved.getSources()).isEmpty();
     }
 
     /** FR-AI-09: an agent gets AI_RATE_LIMITED after the per-minute quota; the model is not called again. */

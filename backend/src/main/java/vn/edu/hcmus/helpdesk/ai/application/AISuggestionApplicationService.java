@@ -118,13 +118,12 @@ public class AISuggestionApplicationService implements AISuggestionCommandPort {
 
         AISuggestion saved = tx.execute(status -> {
             TicketContext current = tickets.getForSuggestion(ticketId, actor);
-            if (current.version() != context.version()) {
-                throw AppException.conflict(ErrorCode.TICKET_VERSION_CONFLICT,
-                        "Phiếu vừa thay đổi. Vui lòng tải lại hội thoại rồi tạo gợi ý mới.");
-            }
             requireOpen(current);
             Outcome result = outcome;
-            if (result.status() == AISuggestionStatus.GENERATED && !knowledge.areChunksStillPublishable(
+            // FR-AI-08: a draft for an outdated conversation is still kept in history, as FAILED.
+            if (current.version() != context.version()) {
+                result = Outcome.failed(ErrorCode.TICKET_VERSION_CONFLICT.name());
+            } else if (result.status() == AISuggestionStatus.GENERATED && !knowledge.areChunksStillPublishable(
                     result.cited().stream().map(RetrievedChunk::chunkId).toList())) {
                 result = Outcome.failed(SOURCE_UNAVAILABLE);
             }
@@ -281,6 +280,8 @@ public class AISuggestionApplicationService implements AISuggestionCommandPort {
                     "Trợ lý AI phản hồi quá thời gian cho phép. Vui lòng thử lại.", HttpStatus.GATEWAY_TIMEOUT);
             case SOURCE_UNAVAILABLE -> AppException.conflict(ErrorCode.CONFLICT,
                     "Nguồn trích dẫn vừa thay đổi. Vui lòng tạo lại gợi ý.");
+            case "TICKET_VERSION_CONFLICT" -> AppException.conflict(ErrorCode.TICKET_VERSION_CONFLICT,
+                    "Phiếu vừa thay đổi. Vui lòng tải lại hội thoại rồi tạo gợi ý mới.");
             default -> new AppException(ErrorCode.AI_PROVIDER_ERROR,
                     "Trợ lý AI chưa tạo được gợi ý hợp lệ. Vui lòng thử lại hoặc tự soạn phản hồi.",
                     HttpStatus.BAD_GATEWAY);
