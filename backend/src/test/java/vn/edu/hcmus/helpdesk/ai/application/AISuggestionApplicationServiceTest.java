@@ -4,6 +4,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.mockito.InOrder;
+import org.springframework.http.HttpStatus;
 import org.springframework.transaction.PlatformTransactionManager;
 import vn.edu.hcmus.helpdesk.ai.domain.AISuggestion;
 import vn.edu.hcmus.helpdesk.ai.domain.AISuggestionStatus;
@@ -26,6 +27,10 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
+import java.util.stream.IntStream;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -270,6 +275,145 @@ class AISuggestionApplicationServiceTest {
         InOrder order = inOrder(tickets, repository);
         order.verify(tickets).lockTicket(ticketId, agent);
         order.verify(repository).findByIdAndTicketIdForUpdate(suggestionId, ticketId);
+    }
+
+    /** FR-AI-01: an enabled ADMIN may generate; a disabled account may not. */
+    @Test
+    void frAi01AdminCanGenerateAndDisabledAccountCannot() {
+        var admin = new ActorPrincipal(UUID.randomUUID(), "admin@clarune.local", UserRole.ADMIN, true);
+        when(tickets.getForSuggestion(ticketId, admin)).thenReturn(context(TicketStatus.IN_PROGRESS, 3, "Tivi hỏng"));
+        when(knowledge.search(anyString(), eq(admin), anyInt(), anyDouble())).thenReturn(List.of(warranty));
+        assertThat(service(new MockLLMProviderAdapter()).generateSuggestion(admin, ticketId).status())
+                .isEqualTo(AISuggestionStatus.GENERATED);
+
+        var disabled = new ActorPrincipal(agent.userId(), agent.email(), UserRole.AGENT, false);
+        assertError(() -> service(new MockLLMProviderAdapter()).generateSuggestion(disabled, ticketId),
+                ErrorCode.ACCOUNT_DISABLED);
+    }
+
+    /** FR-AI-03: at most app.ai.top-k chunks reach the model even if the retriever returns more. */
+    @Test
+    void frAi03OnlyTopKChunksReachTheModel() {
+        var many = IntStream.range(0, 7).mapToObj(i -> chunk("Chính sách " + i, "Nội dung chính sách số " + i + ".", 0.9))
+                .toList();
+        when(knowledge.search(anyString(), eq(agent), anyInt(), anyDouble())).thenReturn(many);
+        LLMChatProviderPort llm = mock(LLMChatProviderPort.class);
+        when(llm.generateDraft(any(), any())).thenReturn(
+                new LLMChatProviderPort.Draft("Theo chính sách [1].", List.of(many.getFirst().chunkId().toString()), "m"));
+
+        service(llm).generateSuggestion(agent, ticketId);
+
+        var input = ArgumentCaptor.forClass(LLMChatProviderPort.Input.class);
+        verify(llm).generateDraft(input.capture(), any());
+        assertThat(input.getValue().sources()).hasSize(5);
+    }
+
+    /** FR-AI-04: an over-long answer or one containing a NUL character is not saved as a draft. */
+    @Test
+    void frAi04OverlongOrBinaryAnswersAreRejected() {
+        when(knowledge.search(anyString(), eq(agent), anyInt(), anyDouble())).thenReturn(List.of(warranty));
+        String id = warranty.chunkId().toString();
+        for (String answer : List.of("a".repeat(3000) + " [1]", "Bảo hành\0 [1]")) {
+            LLMChatProviderPort llm = mock(LLMChatProviderPort.class);
+            when(llm.generateDraft(any(), any())).thenReturn(new LLMChatProviderPort.Draft(answer, List.of(id), "m"));
+            assertError(() -> service(llm).generateSuggestion(agent, ticketId), ErrorCode.AI_PROVIDER_ERROR);
+        }
+        var saved = ArgumentCaptor.forClass(AISuggestion.class);
+        verify(repository, times(2)).save(saved.capture());
+        assertThat(saved.getAllValues()).allSatisfy(suggestion -> {
+            assertThat(suggestion.getStatus()).isEqualTo(AISuggestionStatus.FAILED);
+            assertThat(suggestion.getErrorCode()).isEqualTo(AISuggestionApplicationService.INVALID_OUTPUT);
+        });
+    }
+
+    /** FR-AI-06: when the model itself abstains the attempt is INSUFFICIENT_EVIDENCE, not a draft. */
+    @Test
+    void frAi06ModelAbstainingIsInsufficientEvidence() {
+        when(knowledge.search(anyString(), eq(agent), anyInt(), anyDouble())).thenReturn(List.of(warranty));
+        LLMChatProviderPort llm = mock(LLMChatProviderPort.class);
+        when(llm.generateDraft(any(), any())).thenReturn(new LLMChatProviderPort.Draft(null, List.of(), "m"));
+
+        AISuggestionDto dto = service(llm).generateSuggestion(agent, ticketId);
+
+        assertThat(dto.status()).isEqualTo(AISuggestionStatus.INSUFFICIENT_EVIDENCE);
+        assertThat(dto.suggestedText()).isNull();
+        assertThat(dto.citations()).isEmpty();
+    }
+
+    /** MVP_CONTRACTS Section 7: access is rechecked before saving; a revoked agent gets nothing stored. */
+    @Test
+    void accessRevokedWhileDraftingSavesNothing() {
+        when(knowledge.search(anyString(), eq(agent), anyInt(), anyDouble())).thenReturn(List.of(warranty));
+        when(tickets.getForSuggestion(ticketId, agent))
+                .thenReturn(context(TicketStatus.IN_PROGRESS, 3, "Tivi hỏng"))
+                .thenThrow(AppException.notFound("Không tìm thấy phiếu."));
+
+        assertError(() -> service(new MockLLMProviderAdapter()).generateSuggestion(agent, ticketId),
+                ErrorCode.RESOURCE_NOT_FOUND);
+        verify(repository, never()).save(any());
+    }
+
+    /** MVP_CONTRACTS Section 9: history rechecks ticket access on every read (e.g. after reassign). */
+    @Test
+    void historyRechecksAccessOnEveryRead() {
+        when(tickets.getForSuggestion(ticketId, agent)).thenThrow(AppException.notFound("Không tìm thấy phiếu."));
+
+        assertError(() -> service(new MockLLMProviderAdapter()).listHistory(agent, ticketId), ErrorCode.RESOURCE_NOT_FOUND);
+        verify(repository, never()).findByTicketIdOrderByCreatedAtDescIdDesc(any());
+    }
+
+    /** FR-AI-09: provider calls beyond app.ai.concurrency are refused instead of queued. */
+    @Test
+    void frAi09ConcurrentCallsBeyondTheLimitAreRefused() throws Exception {
+        when(knowledge.search(anyString(), eq(agent), anyInt(), anyDouble())).thenReturn(List.of(warranty));
+        var inProvider = new CountDownLatch(1);
+        var release = new CountDownLatch(1);
+        LLMChatProviderPort slow = mock(LLMChatProviderPort.class);
+        when(slow.generateDraft(any(), any())).thenAnswer(call -> {
+            inProvider.countDown();
+            release.await(5, TimeUnit.SECONDS);
+            return new LLMChatProviderPort.Draft("Bảo hành [1].", List.of(warranty.chunkId().toString()), "m");
+        });
+        var service = new AISuggestionApplicationService(tickets, knowledge, slow, repository,
+                mock(PlatformTransactionManager.class), 5, MIN_SIMILARITY, Duration.ofSeconds(10), 1, 100);
+        try (var pool = Executors.newSingleThreadExecutor()) {
+            var first = pool.submit(() -> service.generateSuggestion(agent, ticketId));
+            assertThat(inProvider.await(5, TimeUnit.SECONDS)).isTrue();
+            assertError(() -> service.generateSuggestion(agent, ticketId), ErrorCode.AI_RATE_LIMITED);
+            release.countDown();
+            assertThat(first.get(5, TimeUnit.SECONDS).status()).isEqualTo(AISuggestionStatus.GENERATED);
+        }
+    }
+
+    /** Follow-up messages may hide the issue; retrieval falls back to subject + first message. */
+    @Test
+    void fallsBackToTheOriginalIssueWhenTheThreadFindsNothing() {
+        var issue = new TicketContext.PublicMessageItem(UUID.randomUUID(), UUID.randomUUID(), UserRole.CUSTOMER,
+                "Tivi không lên nguồn sau khi cúp điện", Instant.parse("2026-12-01T08:00:00Z"));
+        var followUp = new TicketContext.PublicMessageItem(UUID.randomUUID(), UUID.randomUUID(), UserRole.CUSTOMER,
+                "Cảm ơn shop, mình chờ nhé", Instant.parse("2026-12-01T08:05:00Z"));
+        when(tickets.getForSuggestion(ticketId, agent)).thenReturn(new TicketContext(ticketId, "TK-0001",
+                "Tivi Sony không lên nguồn", TicketStatus.IN_PROGRESS, UUID.randomUUID(), agent.userId(), 3,
+                List.of(issue, followUp)));
+        when(knowledge.search(anyString(), eq(agent), anyInt(), anyDouble())).thenReturn(List.of(), List.of(warranty));
+
+        assertThat(service(new MockLLMProviderAdapter()).generateSuggestion(agent, ticketId).status())
+                .isEqualTo(AISuggestionStatus.GENERATED);
+        var queries = ArgumentCaptor.forClass(String.class);
+        verify(knowledge, times(2)).search(queries.capture(), eq(agent), anyInt(), anyDouble());
+        assertThat(queries.getAllValues().get(1)).contains("cúp điện").doesNotContain("Cảm ơn");
+    }
+
+    /** MVP_CONTRACTS Section 8: 429 quota, 504 AI timeout, 502 provider/output, 409 state. */
+    @Test
+    void failuresUseTheContractHttpStatuses() {
+        assertThat(AISuggestionApplicationService.failure("AI_RATE_LIMITED").getHttpStatus()).isEqualTo(HttpStatus.TOO_MANY_REQUESTS);
+        assertThat(AISuggestionApplicationService.failure("AI_PROVIDER_TIMEOUT").getHttpStatus()).isEqualTo(HttpStatus.GATEWAY_TIMEOUT);
+        assertThat(AISuggestionApplicationService.failure(AISuggestionApplicationService.INVALID_CITATION).getHttpStatus())
+                .isEqualTo(HttpStatus.BAD_GATEWAY);
+        assertThat(AISuggestionApplicationService.failure(AISuggestionApplicationService.SOURCE_UNAVAILABLE).getHttpStatus())
+                .isEqualTo(HttpStatus.CONFLICT);
+        assertThat(AISuggestionApplicationService.failure("TICKET_VERSION_CONFLICT").getHttpStatus()).isEqualTo(HttpStatus.CONFLICT);
     }
 
     private AISuggestionApplicationService service(LLMChatProviderPort llm) {
