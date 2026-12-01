@@ -1,6 +1,7 @@
 package vn.edu.hcmus.helpdesk.ai.application;
 
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.context.annotation.Lazy;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
@@ -67,7 +68,9 @@ public class AISuggestionApplicationService implements AISuggestionCommandPort {
     private final int requestsPerMinute;
     private final Map<UUID, ArrayDeque<Long>> recentRequests = new HashMap<>();
 
-    public AISuggestionApplicationService(TicketContextProvider tickets, KnowledgeRetriever knowledge,
+    // shortcut: @Lazy lets main boot before Ticket and Knowledge register these ports; Copilot calls fail until
+    // then. Remove it after both providers are merged so a missing bean fails at startup again.
+    public AISuggestionApplicationService(@Lazy TicketContextProvider tickets, @Lazy KnowledgeRetriever knowledge,
                                           LLMChatProviderPort llm, AISuggestionRepository suggestions,
                                           PlatformTransactionManager transactions,
                                           @Value("${app.ai.top-k:5}") int topK,
