@@ -32,7 +32,8 @@ public class MockLLMProviderAdapter implements LLMChatProviderPort {
     }
 
     private static String shorten(String text) {
-        String flat = text.strip().replaceAll("\\s+", " ");
+        // Footnote marks like [3] in the source would read as citations of this draft.
+        String flat = text.strip().replaceAll("\\s+", " ").replaceAll("\\[(\\d+)]", "($1)");
         return flat.length() <= EXCERPT_CHARS ? flat : flat.substring(0, EXCERPT_CHARS).stripTrailing() + "…";
     }
 }

@@ -162,6 +162,18 @@ class AISuggestionApplicationServiceTest {
         assertThat(savedSuggestion().getErrorCode()).isEqualTo(AISuggestionApplicationService.INVALID_CITATION);
     }
 
+    /** Crawled policies often keep footnote marks; the mock draft must not turn them into dangling citations. */
+    @Test
+    void mockDraftQuotingASourceFootnoteStillGenerates() {
+        RetrievedChunk footnoted = chunk("Chính sách bảo hành tivi", "Bảo hành 24 tháng theo điều khoản [3].", 0.9);
+        when(knowledge.search(anyString(), eq(agent), anyInt(), anyDouble())).thenReturn(List.of(footnoted));
+
+        AISuggestionDto dto = service(new MockLLMProviderAdapter()).generateSuggestion(agent, ticketId);
+
+        assertThat(dto.status()).isEqualTo(AISuggestionStatus.GENERATED);
+        assertThat(dto.suggestedText()).doesNotContain("[3]").contains("[1]");
+    }
+
     /** TC-AI-05: a provider timeout is reported as AI_PROVIDER_TIMEOUT and kept in history; no ticket write. */
     @Test
     void tcAi05ProviderTimeoutIsReportedAndRecorded() {

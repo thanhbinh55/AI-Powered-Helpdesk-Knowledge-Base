@@ -7,7 +7,8 @@ import java.util.List;
 
 /** Drafts a reply from retrieved chunks. Implementations: {@link MockLLMProviderAdapter}, {@link LiveLLMProviderAdapter}. */
 public interface LLMChatProviderPort {
-    String PROMPT_VERSION = "electronics-v1";
+    // v2: chunk ids (citedChunkIds) and [n] markers checked against the cited sources.
+    String PROMPT_VERSION = "electronics-v2";
 
     /** Subject and messages are already redacted public text; INTERNAL notes never reach this point. */
     record Input(String subject, List<String> messages, List<RetrievedChunk> sources) {

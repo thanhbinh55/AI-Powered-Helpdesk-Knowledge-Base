@@ -30,6 +30,7 @@ public class LiveLLMProviderAdapter implements LLMChatProviderPort {
             If sources are insufficient, ambiguous or inconsistent, return {"answer":null,"citedChunkIds":[]}.
             Otherwise return only JSON {"answer":"…","citedChunkIds":["…"]} with the exact IDs of
             every source used, and mark each claim with [n] where n is that source's position in citedChunkIds.
+            Do not copy bracketed numbers such as [3] from the sources; use [n] only for your own citations.
             Keep the answer under 3000 characters. Never include secrets or personal data.
             """;
 
