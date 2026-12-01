@@ -98,7 +98,8 @@ export const TicketWorkspace: React.FC<TicketWorkspaceProps> = ({
   const insert = () => {
     const current = copilot.current;
     if (current?.status !== 'GENERATED' || current.suggestedText == null) return;
-    if (replyText.trim() && linkedSuggestionId !== current.id &&
+    // Also asks when re-inserting the same suggestion over the agent's edits.
+    if (replyText.trim() && replyText !== current.suggestedText &&
         !window.confirm('Thay nội dung đang soạn bằng gợi ý AI?')) return;
     setReplyText(current.suggestedText);
     setLinkedSuggestionId(current.id);
