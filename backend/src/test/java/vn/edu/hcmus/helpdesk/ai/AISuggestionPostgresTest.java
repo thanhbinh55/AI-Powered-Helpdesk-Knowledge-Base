@@ -28,6 +28,7 @@ import vn.edu.hcmus.helpdesk.ticket.domain.TicketStatus;
 import vn.edu.hcmus.helpdesk.ticket.port.TicketContext;
 import vn.edu.hcmus.helpdesk.ticket.port.TicketContextProvider;
 
+import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
@@ -38,6 +39,7 @@ import java.util.concurrent.TimeUnit;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyDouble;
 import static org.mockito.ArgumentMatchers.anyInt;
@@ -165,6 +167,35 @@ class AISuggestionPostgresTest {
                 status -> service.lockGenerated(suggestionId, ticketId)))
                 .isInstanceOfSatisfying(AppException.class,
                         error -> assertThat(error.getErrorCode()).isEqualTo(ErrorCode.SUGGESTION_NOT_APPLICABLE));
+    }
+
+    /** A row held by another transaction makes discard fail fast instead of tying up a pooled connection. */
+    @Test
+    void discardWaitingOnALockedSuggestionTimesOut() throws Exception {
+        UUID suggestionId = service.generateSuggestion(agent, ticketId).id();
+        var holding = new CountDownLatch(1);
+        var release = new CountDownLatch(1);
+        try (var pool = Executors.newSingleThreadExecutor()) {
+            Future<?> holder = pool.submit(() -> new TransactionTemplate(transactions).executeWithoutResult(status -> {
+                jdbc.queryForObject("SELECT id FROM ai_suggestions WHERE id = ? FOR UPDATE", UUID.class, suggestionId);
+                holding.countDown();
+                try {
+                    release.await(30, TimeUnit.SECONDS);
+                } catch (InterruptedException ex) {
+                    Thread.currentThread().interrupt();
+                }
+            }));
+            assertThat(holding.await(5, TimeUnit.SECONDS)).isTrue();
+            try {
+                assertTimeoutPreemptively(Duration.ofSeconds(6),
+                        () -> assertThatThrownBy(() -> service.discard(suggestionId, agent)).isNotNull());
+            } finally {
+                release.countDown();
+                holder.get(10, TimeUnit.SECONDS);
+            }
+        }
+        assertThat(repository.findById(suggestionId)).get()
+                .extracting(suggestion -> suggestion.getStatus()).isEqualTo(AISuggestionStatus.GENERATED);
     }
 
     private void insertUser(UUID id, String role) {

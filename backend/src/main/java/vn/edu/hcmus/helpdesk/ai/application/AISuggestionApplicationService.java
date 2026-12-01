@@ -134,7 +134,8 @@ public class AISuggestionApplicationService implements AISuggestionCommandPort {
         return saved.toDto();
     }
 
-    @Transactional(readOnly = true)
+    // Bounded like the generate transactions so lock waits cannot exhaust the connection pool.
+    @Transactional(readOnly = true, timeout = DB_TX_TIMEOUT_SECONDS)
     public List<AISuggestionDto> listHistory(ActorPrincipal actor, UUID ticketId) {
         requireStaff(actor);
         tickets.getForSuggestion(ticketId, actor);
@@ -159,7 +160,7 @@ public class AISuggestionApplicationService implements AISuggestionCommandPort {
     }
 
     @Override
-    @Transactional
+    @Transactional(timeout = DB_TX_TIMEOUT_SECONDS)
     public AISuggestionDto discard(UUID suggestionId, ActorPrincipal actor) {
         requireStaff(actor);
         UUID ticketId = suggestions.findTicketIdById(suggestionId).orElseThrow(AISuggestionApplicationService::notFound);
