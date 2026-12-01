@@ -77,8 +77,10 @@
   - Nguồn khớp tuyệt đối có thể bị loại khi điểm tương đồng vượt 1 do sai số dấu phẩy động.
   - Khôi phục các ca che PII và test HTTP client bị rơi khi chuyển sang bộ khung.
   - Frontend: panel Copilot không bôi đen được để sao chép; trạng thái "đang tạo" bị lẫn khi chuyển phiếu.
+  - Vòng rà thứ hai: dấu `[n]` trong câu trả lời có thể trỏ quá số nguồn đã kiểm chứng (FR-AI-05), nay ghi `FAILED` với `AI_INVALID_CITATION`; chọn lại gợi ý cũ trong lịch sử sau một lần tạo lỗi vẫn hiện thông báo lỗi.
 - **Nội dung tự quyết định, kiểm chứng & hiệu chỉnh:**
   - Yêu cầu rà soát toàn bộ phần việc trước khi gửi review cho Gia Phúc.
-  - Kết quả chạy trong phiên: `mvn verify` bằng JDK 21 với PostgreSQL pgvector, 46 test đạt; chạy test riêng ở từng commit sửa giữa chừng, đều đạt; `npm run build` thành công.
+  - Kết quả chạy trong phiên: `mvn verify` bằng JDK 21 với PostgreSQL pgvector, 47 test đạt; chạy test riêng ở từng commit sửa giữa chừng, đều đạt; `npm run build` thành công; CI của PR đạt.
+  - Kiểm tra trên trình duyệt bằng Playwright với API giả lập: bôi đen được bản nháp, chọn lại gợi ý cũ sau lỗi hiện đúng bản nháp, chuyển phiếu khi đang tạo không còn hiện "Đang tạo gợi ý".
   - TC-AI-04 phần đánh giá với LLM thật, TC-AI-06 (E2E) và TC-AI-07 (luồng gửi của Workflow) còn chờ ghép hệ thống và SCRUM-54.
-- **Minh chứng/Commit:** sửa `c5e7b38`..`2829d4a`, test `be03601`..`297a3a0`, frontend `414bab3`, `da93db4`; PR #21.
+- **Minh chứng/Commit:** sửa `c5e7b38`..`2829d4a`, test `be03601`..`297a3a0`, frontend `414bab3`, `da93db4`; vòng hai `6d37bc7`, `e865413`; PR #21.
