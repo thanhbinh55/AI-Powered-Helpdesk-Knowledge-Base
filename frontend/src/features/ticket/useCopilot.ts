@@ -18,9 +18,12 @@ export function useCopilot(ticketId: string) {
   const busy = useRef<object | null>(null);
   const activeTicket = useRef(ticketId);
   activeTicket.current = ticketId;
+  // Only the latest history request may write: an older list must not erase a newer generate or discard.
+  const historyRequest = useRef(0);
 
   useEffect(() => {
     busy.current = null;
+    historyRequest.current++;
     setHistory([]);
     setHistoryStatus('idle');
     setSelectedId(undefined);
@@ -33,14 +36,16 @@ export function useCopilot(ticketId: string) {
     setHistory(previous => previous.map(item => (item.id === record.id ? record : item)));
 
   const loadHistory = useCallback(async () => {
+    const request = ++historyRequest.current;
+    const isLatest = () => request === historyRequest.current && activeTicket.current === ticketId;
     setHistoryStatus('loading');
     try {
       const records = await aiWorkflowApi.listSuggestionHistory(ticketId);
-      if (activeTicket.current !== ticketId) return;
+      if (!isLatest()) return;
       setHistory(records);
       setHistoryStatus('ready');
     } catch {
-      if (activeTicket.current === ticketId) setHistoryStatus('error');
+      if (isLatest()) setHistoryStatus('error');
     }
   }, [ticketId]);
 
@@ -55,6 +60,7 @@ export function useCopilot(ticketId: string) {
       if (activeTicket.current !== ticketId) return;
       setHistory(previous => [record, ...previous]);
       setSelectedId(record.id);
+      void loadHistory();
     } catch (error) {
       if (activeTicket.current !== ticketId) return;
       setGenerateError(generationMessage(error));
@@ -75,6 +81,7 @@ export function useCopilot(ticketId: string) {
     setDiscarding(true);
     try {
       replace(await aiWorkflowApi.discardSuggestion(id));
+      void loadHistory();
       return true;
     } catch (error) {
       if (error instanceof ApiClientError && error.code === 'SUGGESTION_NOT_APPLICABLE') {
@@ -90,8 +97,10 @@ export function useCopilot(ticketId: string) {
     }
   };
 
-  const markApplied = (id: string) =>
+  const markApplied = (id: string) => {
     setHistory(previous => previous.map(item => (item.id === id ? { ...item, status: 'APPLIED' } : item)));
+    void loadHistory();
+  };
 
   return {
     history,
