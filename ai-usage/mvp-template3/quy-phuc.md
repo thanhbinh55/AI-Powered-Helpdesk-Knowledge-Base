@@ -88,3 +88,19 @@
   - Kiểm tra trên trình duyệt bằng Playwright với API giả lập: bôi đen được bản nháp, chọn lại gợi ý cũ sau lỗi hiện đúng bản nháp, chuyển phiếu khi đang tạo không còn hiện "Đang tạo gợi ý"; dựng lại lỗi lịch sử về chậm (bản nháp biến mất) trước khi sửa và xác nhận sau khi sửa. Lỗi chú thích nguồn và lỗi khởi động thiếu bean đều được viết test trước, test thất bại rồi mới sửa; lỗi chèn đè được kiểm tra trên trình duyệt sau khi sửa. Lỗi chờ khóa được viết test trước (treo quá 6 giây), sau khi sửa báo lỗi trong khoảng 2 giây; lỗi nền tối được chụp màn hình trước và kiểm tra lại sau khi sửa.
   - TC-AI-04 phần đánh giá với LLM thật, TC-AI-06 (E2E) và TC-AI-07 (luồng gửi của Workflow) còn chờ ghép hệ thống và SCRUM-54.
 - **Minh chứng/Commit:** vòng một: sửa `c5e7b38`..`2829d4a`, test `be03601`..`297a3a0`, frontend `414bab3`, `da93db4`; vòng hai `6d37bc7`, `e865413`; vòng ba `910d798`, `0ce04da`; vòng bốn `0b74c55`, `72a2a33`; vòng năm `e67731f`; vòng sáu `26e5ee2`, `632772b`; PR #21.
+
+## Phiên 6 — Bảng nghiệm thu module AI (`SCRUM-48`, `SCRUM-63`)
+
+- **Thời gian:** 01/12/2026
+- **Tác giả:** Lê Quý Phúc
+- **Công cụ/Model:** Claude Code (Claude Opus 5.5)
+- **Prompt (đã khử dữ liệu nhạy cảm):** hỏi vì sao mỗi lần rà vẫn còn lỗi; đồng ý lập bảng nghiệm thu cố định thay cho rà thêm từng vòng.
+- **Nội dung AI tạo:**
+  - Phân tích nguyên nhân: khi chuyển sang bộ khung đã viết code trước rồi mới viết test, không dùng bộ test cũ làm chuẩn; một số bản sửa sinh lỗi mới; rà theo từng góc thay vì theo danh sách cố định.
+  - `reports/testing/ai-copilot-acceptance.md`: gắn FR-AI-01..09, BR-10..13, TC-AI-01..07, RPT-GENERATE-01..05, các hạng mục `MVP_CONTRACTS` mục 7–9, NFR-AI và các ca của bộ test cũ với test chứng minh; dòng chưa chạy được ghi NOT RUN kèm người phụ trách.
+  - 16 test cho các chỗ chưa có bằng chứng: Admin và tài khoản bị vô hiệu, giới hạn top-k, độ dài và ký tự NUL, model tự từ chối, kiểm tra lại quyền trước khi lưu và khi đọc lịch sử, giới hạn đồng thời, quay về vấn đề ban đầu, mã HTTP; trên PostgreSQL: thứ tự và trường lịch sử, gợi ý của phiếu khác, gửi và bỏ tranh nhau, rollback, gọi ngoài transaction, đọc lịch sử khi corpus bị khóa; test controller.
+- **Nội dung tự quyết định, kiểm chứng & hiệu chỉnh:**
+  - Chọn lập bảng nghiệm thu và dừng rà theo vòng sau khi bảng hoàn tất; phần còn lại kiểm chứng khi ghép hệ thống 08/12.
+  - Kết quả chạy trong phiên: 69 test đạt với PostgreSQL pgvector, CI của PR đạt; 16 test mới đều đạt ngay, không lộ thêm lỗi. Cố ý gỡ giới hạn đồng thời và gỡ `MANDATORY` thì hai test tương ứng thất bại, xác nhận test có kiểm tra thật; sau đó khôi phục.
+- **Minh chứng/Commit:** `e43c79a`, `915d861`, `d85c75a` (test), `6849e46` (bảng nghiệm thu); PR #21.
+
