@@ -14,15 +14,19 @@ export function useCopilot(ticketId: string) {
   const [generateError, setGenerateError] = useState('');
   const [discarding, setDiscarding] = useState(false);
   // A ref, not state: a double click lands before React re-renders the disabled button.
-  const busy = useRef(false);
+  // Holds the in-flight request's token so a request from a previous ticket cannot clear it.
+  const busy = useRef<object | null>(null);
   const activeTicket = useRef(ticketId);
   activeTicket.current = ticketId;
 
   useEffect(() => {
+    busy.current = null;
     setHistory([]);
     setHistoryStatus('idle');
     setSelectedId(undefined);
     setGenerateError('');
+    setIsGenerating(false);
+    setDiscarding(false);
   }, [ticketId]);
 
   const replace = (record: AISuggestionDto) =>
@@ -42,7 +46,8 @@ export function useCopilot(ticketId: string) {
 
   const generate = async () => {
     if (busy.current) return;
-    busy.current = true;
+    const token = {};
+    busy.current = token;
     setIsGenerating(true);
     setGenerateError('');
     try {
@@ -55,15 +60,18 @@ export function useCopilot(ticketId: string) {
       setGenerateError(generationMessage(error));
       void loadHistory(); // the backend keeps FAILED attempts in history
     } finally {
-      busy.current = false;
-      setIsGenerating(false);
+      if (busy.current === token) {
+        busy.current = null;
+        setIsGenerating(false);
+      }
     }
   };
 
   /** Resolves true when the suggestion ends up DISCARDED or otherwise no longer usable. */
   const discard = async (id: string) => {
     if (busy.current) return false;
-    busy.current = true;
+    const token = {};
+    busy.current = token;
     setDiscarding(true);
     try {
       replace(await aiWorkflowApi.discardSuggestion(id));
@@ -75,8 +83,10 @@ export function useCopilot(ticketId: string) {
       }
       return false;
     } finally {
-      busy.current = false;
-      setDiscarding(false);
+      if (busy.current === token) {
+        busy.current = null;
+        setDiscarding(false);
+      }
     }
   };
 
