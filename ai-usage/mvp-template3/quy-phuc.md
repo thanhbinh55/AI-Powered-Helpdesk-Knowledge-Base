@@ -3,21 +3,63 @@
 > Ghi nhận các phiên làm việc với AI phục vụ cài đặt mã nguồn MVP & kiểm thử Template 3.
 > Mỗi phiên ghi đủ 7 trường: Thời gian, Tác giả, Công cụ/Model, Prompt đã khử dữ liệu nhạy cảm, Nội dung AI tạo, Nội dung tự kiểm chứng & hiệu chỉnh, Minh chứng/Commit.
 
-
-## Phiên 1 — Chuyển AI Copilot sang bộ khung chung (`SCRUM-38`, `SCRUM-48`)
+## Phiên 1 — Rà soát task và xung đột với bộ khung chung
 
 - **Thời gian:** 01/12/2026
 - **Tác giả:** Lê Quý Phúc
 - **Công cụ/Model:** Claude Code (Claude Opus 5.5)
-- **Prompt (đã khử dữ liệu nhạy cảm):** "Đọc `task/mvp-template3/quy-phuc.md` và bộ khung trên `main` (ports, Flyway V1–V5, `aiWorkflowApi`). Chuyển phần RAG Copilot đã làm trước đó sang cấu trúc `ai/domain|infrastructure|application|api`, dùng `TicketContextProvider`, `KnowledgeRetriever`, `AISuggestionCommandPort` có sẵn, không tạo trùng lớp ở `common/` hay module khác; viết test TC-AI; nối panel Copilot ở frontend vào `aiWorkflowApi`."
+- **Prompt (đã khử dữ liệu nhạy cảm):** dán thông báo giao việc Code MVP P0 của nhóm và hỏi "tôi cần làm gì".
 - **Nội dung AI tạo:**
-  - Backend: entity `AISuggestion`, `AISuggestionSource` (bản chụp nguồn); `AISuggestionRepository` (khóa `PESSIMISTIC_WRITE`); `LLMChatProviderPort` với `MockLLMProviderAdapter`/`LiveLLMProviderAdapter`; `AISuggestionApplicationService` (gọi LLM ngoài transaction, kiểm chứng `chunkId` trích dẫn, kiểm tra lại version phiếu và trạng thái công bố của nguồn, `INSUFFICIENT_EVIDENCE` không gọi LLM); `AISuggestionController`.
-  - Test: `AISuggestionApplicationServiceTest`, `AISuggestionTest`, `LiveLLMProviderAdapterTest`, `AISuggestionPostgresTest` (TC-AI-05 bản chụp còn sau khi tài liệu bị lưu trữ, TC-AI-07 hai lần áp dụng đồng thời).
-  - Frontend: `useCopilot`, `AISuggestionCard` (A03, A05, A-AIError, A-DiscardConfirm, A11), `CitationModal`, nối vào `TicketWorkspace`.
-- **Nội dung tự kiểm chứng & hiệu chỉnh:**
-  - Chạy `mvn verify` bằng JDK 21 với PostgreSQL pgvector giống CI: 21 test đạt; Hibernate `validate` khớp schema V4.
-  - Thử gỡ `@Lock` khỏi repository: test TC-AI-07 thất bại như mong đợi, xác nhận test thật sự kiểm tra khóa; sau đó khôi phục.
-  - Sửa test Postgres để dùng bean Spring thật (lần đầu tạo service bằng `new` nên `@Transactional` không có hiệu lực).
-  - Chạy giao diện bằng Playwright với API giả lập: kiểm tra A05, A03, xem nguồn, chèn vào phản hồi có xác nhận ghi đè, bỏ gợi ý, lịch sử, trạng thái lỗi; sửa bố cục khi panel mở làm cột chi tiết phiếu bị ép hẹp.
-  - Không thêm migration V6–V8 của bản cũ; mã lỗi riêng chỉ lưu ở cột `error_code`, phản hồi API dùng `ErrorCode` chung.
-- **Minh chứng/Commit:** backend `257431e`..`65f764b`, test `ba92f75`..`bfa3a51`, frontend `79d5768`..`33f4d5a` (16 commit); PR #21, nhánh `feat/ai-copilot`.
+  - Đọc `task/mvp-template3/quy-phuc.md` trên `origin/main`, tóm tắt các thẻ SCRUM-38, 48, 63, 54 kèm hạn.
+  - Phát hiện `main` trên máy tôi có 9 commit chưa push (phần RAG Copilot tôi đã làm trước đó) và 13 file đang sửa. Cấu trúc package, migration (`db/ai/V1–V8`) và một số port tự viết khác với bộ khung leader vừa đưa lên, nên nếu chạy `git pull` như thông báo sẽ bị conflict.
+  - Đề xuất quy trình: sao lưu → đưa `main` về `origin/main` → tạo nhánh mới → chuyển code sang khung.
+- **Nội dung tự quyết định, kiểm chứng & hiệu chỉnh:**
+  - Không chạy `git pull` ngay theo thông báo mà dừng lại để xử lý phần code chưa push trước.
+  - Không đồng ý push nhánh backup lên repo chung vì sẽ làm rối lịch sử repo. Chọn sao lưu bằng nhánh local `backup/ai-copilot-local` cộng một file `git bundle` nằm ngoài repo.
+  - Đồng ý đưa `main` về `origin/main` và tạo nhánh `feat/ai-copilot` theo quy tắc đặt tên của nhóm.
+- **Minh chứng/Commit:** nhánh local `backup/ai-copilot-local` (commit gốc `9fe9a68` backend, `b2af697` frontend, `11cee75` đánh giá RAG); không đưa lên GitHub theo quyết định ở trên.
+
+## Phiên 2 — Chuyển backend AI Copilot sang bộ khung (`SCRUM-38`, `SCRUM-48`)
+
+- **Thời gian:** 01/12/2026
+- **Tác giả:** Lê Quý Phúc
+- **Công cụ/Model:** Claude Code (Claude Opus 5.5)
+- **Prompt (đã khử dữ liệu nhạy cảm):** "làm tiếp các việc tiếp theo", sau đó "làm" (giữ cấu hình model hiện tại). Ngữ cảnh AI dùng: file task cá nhân, các port và Flyway V1–V5 trên `main`, code cũ của tôi trên nhánh backup.
+- **Nội dung AI tạo:**
+  - Entity `AISuggestion`, `AISuggestionSource` (bản chụp nguồn); `AISuggestionRepository` (khóa `PESSIMISTIC_WRITE`).
+  - `LLMChatProviderPort`, `MockLLMProviderAdapter`, `LiveLLMProviderAdapter`, `ProviderJsonClient`, `PromptRedactor`.
+  - `AISuggestionApplicationService`: gọi LLM ngoài transaction, kiểm chứng `chunkId` được trích dẫn, kiểm tra lại version phiếu và trạng thái công bố của nguồn, trả `INSUFFICIENT_EVIDENCE` mà không gọi LLM; cài đặt `AISuggestionCommandPort`. `AISuggestionController`.
+  - Test: `AISuggestionTest`, `LiveLLMProviderAdapterTest`, `AISuggestionApplicationServiceTest` (TC-AI-01..04), `AISuggestionPostgresTest` (TC-AI-05, TC-AI-07).
+- **Nội dung tự quyết định, kiểm chứng & hiệu chỉnh:**
+  - Logic gốc lấy từ phần tôi đã làm trước đó: prompt hệ thống, kiểm tra JSON đầu ra của LLM, che PII, gọi LLM ngoài transaction, kiểm tra trích dẫn. AI chuyển sang đúng port và package của bộ khung.
+  - Giữ đúng phạm vi module AI: bỏ các bản tự viết `KnowledgeRetriever`, `TicketContextProvider`, đăng nhập, workflow (thuộc Lãm, Gia Phúc, Bình); không thêm migration V6–V8 vì schema do leader quản lý.
+  - Kết quả chạy trong phiên: `mvn verify` bằng JDK 21 với PostgreSQL pgvector giống CI, 21 test đạt, Hibernate `validate` khớp schema V4. Thử gỡ `@Lock` thì TC-AI-07 thất bại như mong đợi, sau đó khôi phục.
+  - Lỗi phát hiện và sửa trong phiên: test Postgres ban đầu tạo service bằng `new` nên `@Transactional` không có hiệu lực, đã đổi sang dùng bean Spring thật.
+  - Vai trò của tôi trong phiên: duyệt kế hoạch và kết quả AI báo cáo ở từng bước, quyết định phạm vi và thứ tự việc; các lần chạy test, build và giao diện ghi ở trên do AI thực hiện trong phiên.
+- **Minh chứng/Commit:** backend `257431e`..`65f764b`, test `ba92f75`..`bfa3a51`.
+
+## Phiên 3 — Nối panel Copilot ở frontend (`SCRUM-38`)
+
+- **Thời gian:** 01/12/2026
+- **Tác giả:** Lê Quý Phúc
+- **Công cụ/Model:** Claude Code (Claude Opus 5.5)
+- **Prompt (đã khử dữ liệu nhạy cảm):** tiếp tục từ Phiên 2; dùng `services/aiWorkflowApi.ts` và `types/api.ts` có sẵn thay cho `copilotApi.ts`/`staffApi.ts` tự viết trước đó.
+- **Nội dung AI tạo:** hook `useCopilot`; `AISuggestionCard` (A03, A05, A-AIError, `INSUFFICIENT_EVIDENCE`, A-DiscardConfirm, A11); `CitationModal`; nối vào `TicketWorkspace`, bỏ thẻ gợi ý và khối trích dẫn dữ liệu mẫu.
+- **Nội dung tự quyết định, kiểm chứng & hiệu chỉnh:**
+  - Giao diện panel, nhãn trạng thái và câu chữ giữ theo bản thiết kế Clarune v3 tôi đã làm ở Template 2 (`SCRUM-61`), AI chuyển sang dữ liệu `AISuggestionDto`.
+  - Chỉ sửa tối thiểu các file ticket dùng chung với Gia Phúc; hợp đồng gửi tin dùng `suggestionId` được ghi rõ trong PR để Gia Phúc nối phía gửi.
+  - Kết quả chạy trong phiên: `npm run build` thành công; chạy giao diện bằng Playwright với API giả lập, kiểm tra A05, A03, xem nguồn, chèn có xác nhận ghi đè, bỏ gợi ý, lịch sử, lỗi AI. Phát hiện và sửa lỗi bố cục: mở panel làm cột chi tiết phiếu còn khoảng 160px.
+  - Vai trò của tôi trong phiên: duyệt kết quả và ảnh chụp các trạng thái giao diện AI báo cáo; các lần build và chạy giao diện ghi ở trên do AI thực hiện trong phiên.
+- **Minh chứng/Commit:** frontend `79d5768`..`33f4d5a`.
+
+## Phiên 4 — Mở PR và chia commit để review
+
+- **Thời gian:** 01/12/2026
+- **Tác giả:** Lê Quý Phúc
+- **Công cụ/Model:** Claude Code (Claude Opus 5.5)
+- **Prompt (đã khử dữ liệu nhạy cảm):** "làm 1 và trong desc của pr thì tag gia phúc vào để nói về 2"; "chia ra thành nhiều commit nha"; "tách ra nhiều hơn nữa được không".
+- **Nội dung AI tạo:** mô tả PR theo `PULL_REQUEST_TEMPLATE.md`, gồm bảng bằng chứng kiểm tra và mục hợp đồng cho Gia Phúc; chia lại lịch sử nhánh thành 16 commit theo từng lớp/test.
+- **Nội dung tự quyết định, kiểm chứng & hiệu chỉnh:**
+  - Yêu cầu tag Gia Phúc (reviewer theo quy trình, owner `frontend/src/features/ticket/`) để thống nhất việc gửi tin có `suggestionId` qua `applySuggestionAndSendReply`.
+  - Yêu cầu chia commit nhỏ hai lần để reviewer đọc theo từng phần. Mỗi commit sau khi chia đã được build lại riêng (backend test-compile JDK 21, frontend `npm run build`), code ở commit cuối giống hệt trước khi chia.
+- **Minh chứng/Commit:** PR #21, nhánh `feat/ai-copilot`.
