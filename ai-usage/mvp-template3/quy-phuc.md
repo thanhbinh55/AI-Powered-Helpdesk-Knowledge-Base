@@ -29,14 +29,14 @@
   - Entity `AISuggestion`, `AISuggestionSource` (bản chụp nguồn); `AISuggestionRepository` (khóa `PESSIMISTIC_WRITE`).
   - `LLMChatProviderPort`, `MockLLMProviderAdapter`, `LiveLLMProviderAdapter`, `ProviderJsonClient`, `PromptRedactor`.
   - `AISuggestionApplicationService`: gọi LLM ngoài transaction, kiểm chứng `chunkId` được trích dẫn, kiểm tra lại version phiếu và trạng thái công bố của nguồn, trả `INSUFFICIENT_EVIDENCE` mà không gọi LLM; cài đặt `AISuggestionCommandPort`. `AISuggestionController`.
-  - Test: `AISuggestionTest`, `LiveLLMProviderAdapterTest`, `AISuggestionApplicationServiceTest` (TC-AI-01..04), `AISuggestionPostgresTest` (TC-AI-05, TC-AI-07).
+  - Test: `AISuggestionTest`, `LiveLLMProviderAdapterTest`, `AISuggestionApplicationServiceTest` (TC-AI-01..03 và các nhánh bảo vệ), `AISuggestionPostgresTest` (bản chụp nguồn sau khi tài liệu bị lưu trữ theo BR-12, gửi trùng một gợi ý).
 - **Nội dung tự quyết định, kiểm chứng & hiệu chỉnh:**
   - Logic gốc lấy từ phần đã tự làm trước đó: prompt hệ thống, kiểm tra JSON đầu ra của LLM, che PII, gọi LLM ngoài transaction, kiểm tra trích dẫn. AI chuyển sang đúng port và package của bộ khung.
   - Giữ đúng phạm vi module AI: bỏ các bản tự viết `KnowledgeRetriever`, `TicketContextProvider`, đăng nhập, workflow (thuộc Lãm, Gia Phúc, Bình); không thêm migration V6–V8 vì schema do leader quản lý.
-  - Kết quả chạy trong phiên: `mvn verify` bằng JDK 21 với PostgreSQL pgvector giống CI, 21 test đạt, Hibernate `validate` khớp schema V4. Thử gỡ `@Lock` thì TC-AI-07 thất bại như mong đợi, sau đó khôi phục.
+  - Kết quả chạy trong phiên: `mvn verify` bằng JDK 21 với PostgreSQL pgvector giống CI, 21 test đạt, Hibernate `validate` khớp schema V4. Thử gỡ `@Lock` thì test gửi trùng thất bại như mong đợi, sau đó khôi phục.
   - Lỗi phát hiện và sửa trong phiên: test Postgres ban đầu tạo service bằng `new` nên `@Transactional` không có hiệu lực, đã đổi sang dùng bean Spring thật.
   - Tự đọc lại code backend và test, chạy thử để kiểm tra kết quả; quyết định phạm vi và thứ tự việc trong phiên. Các lần chạy test ghi ở trên do AI thực hiện trong phiên.
-- **Minh chứng/Commit:** backend `257431e`..`65f764b`, test `ba92f75`..`bfa3a51`.
+- **Minh chứng/Commit:** backend `257431e`..`65f764b`, test `ba92f75`..`d26689a`.
 
 ## Phiên 3 — Nối panel Copilot ở frontend (`SCRUM-38`)
 
@@ -50,7 +50,7 @@
   - Chỉ sửa tối thiểu các file ticket dùng chung với Gia Phúc; hợp đồng gửi tin dùng `suggestionId` được ghi rõ trong PR để Gia Phúc nối phía gửi.
   - Kết quả chạy trong phiên: `npm run build` thành công; chạy giao diện bằng Playwright với API giả lập, kiểm tra A05, A03, xem nguồn, chèn có xác nhận ghi đè, bỏ gợi ý, lịch sử, lỗi AI. Phát hiện và sửa lỗi bố cục: mở panel làm cột chi tiết phiếu còn khoảng 160px.
   - Tự đọc lại code frontend và chạy thử giao diện các trạng thái Copilot. Các lần build và chạy giao diện bằng Playwright ghi ở trên do AI thực hiện trong phiên.
-- **Minh chứng/Commit:** frontend `79d5768`..`33f4d5a`.
+- **Minh chứng/Commit:** frontend `9b4274e`..`8fd54ae`.
 
 ## Phiên 4 — Mở PR và chia commit để review
 
@@ -63,3 +63,22 @@
   - Yêu cầu tag Gia Phúc (reviewer theo quy trình, owner `frontend/src/features/ticket/`) để thống nhất việc gửi tin có `suggestionId` qua `applySuggestionAndSendReply`.
   - Yêu cầu chia commit nhỏ hai lần để reviewer đọc theo từng phần. Mỗi commit sau khi chia đã được build lại riêng (backend test-compile JDK 21, frontend `npm run build`), code ở commit cuối giống hệt trước khi chia.
 - **Minh chứng/Commit:** PR #21, nhánh `feat/ai-copilot`.
+
+## Phiên 5 — Rà soát lại phần việc trước khi review (`SCRUM-38`, `SCRUM-48`)
+
+- **Thời gian:** 01/12/2026
+- **Tác giả:** Lê Quý Phúc
+- **Công cụ/Model:** Claude Code (Claude Opus 5.5)
+- **Prompt (đã khử dữ liệu nhạy cảm):** yêu cầu rà lại thật kỹ phần việc xem còn gì cần sửa.
+- **Nội dung AI tạo:** đối chiếu code với SRS (FR-AI-01..09, mục 14.2), `MVP_CONTRACTS.md` và `TEST_CASE_CATALOG.md`; sửa các điểm lệch:
+  - Mã TC-AI gắn sai so với SRS 14.2 (TC-AI-04 là prompt injection, TC-AI-05 là LLM timeout, TC-AI-07 là sửa nháp rồi gửi): đổi tên test, sửa tiêu đề hai commit test, thêm test timeout cho TC-AI-05.
+  - Thiếu giới hạn số lần tạo gợi ý theo FR-AI-09: thêm giới hạn theo nhân viên mỗi phút và số lệnh gọi đồng thời, trả 429 `AI_RATE_LIMITED`.
+  - Bỏ gợi ý chưa khóa phiếu trước theo `MVP_CONTRACTS` mục 7: khóa phiếu rồi mới khóa gợi ý, kiểm tra lại quyền dưới khóa.
+  - Nguồn khớp tuyệt đối có thể bị loại khi điểm tương đồng vượt 1 do sai số dấu phẩy động.
+  - Khôi phục các ca che PII và test HTTP client bị rơi khi chuyển sang bộ khung.
+  - Frontend: panel Copilot không bôi đen được để sao chép; trạng thái "đang tạo" bị lẫn khi chuyển phiếu.
+- **Nội dung tự quyết định, kiểm chứng & hiệu chỉnh:**
+  - Yêu cầu rà soát toàn bộ phần việc trước khi gửi review cho Gia Phúc.
+  - Kết quả chạy trong phiên: `mvn verify` bằng JDK 21 với PostgreSQL pgvector, 46 test đạt; chạy test riêng ở từng commit sửa giữa chừng, đều đạt; `npm run build` thành công.
+  - TC-AI-04 phần đánh giá với LLM thật, TC-AI-06 (E2E) và TC-AI-07 (luồng gửi của Workflow) còn chờ ghép hệ thống và SCRUM-54.
+- **Minh chứng/Commit:** sửa `c5e7b38`..`2829d4a`, test `be03601`..`297a3a0`, frontend `414bab3`, `da93db4`; PR #21.
