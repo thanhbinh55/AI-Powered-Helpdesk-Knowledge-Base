@@ -16,6 +16,8 @@
   color: var(--copilot-ink);
   background: var(--copilot-background);
   font: 400 14px/22px "Encode Sans", Inter, system-ui, sans-serif;
+  /* The workspace is select-none; agents still copy drafts and excerpts. */
+  user-select: text;
 }
 
 .copilot-panel {
