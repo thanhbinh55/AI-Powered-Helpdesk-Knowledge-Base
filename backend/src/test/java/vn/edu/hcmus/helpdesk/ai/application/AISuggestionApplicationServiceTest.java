@@ -1,0 +1,186 @@
+package vn.edu.hcmus.helpdesk.ai.application;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
+import org.springframework.transaction.PlatformTransactionManager;
+import vn.edu.hcmus.helpdesk.ai.domain.AISuggestion;
+import vn.edu.hcmus.helpdesk.ai.domain.AISuggestionStatus;
+import vn.edu.hcmus.helpdesk.ai.infrastructure.AISuggestionRepository;
+import vn.edu.hcmus.helpdesk.ai.infrastructure.LLMChatProviderPort;
+import vn.edu.hcmus.helpdesk.ai.infrastructure.MockLLMProviderAdapter;
+import vn.edu.hcmus.helpdesk.ai.port.AISuggestionDto;
+import vn.edu.hcmus.helpdesk.common.error.AppException;
+import vn.edu.hcmus.helpdesk.common.error.ErrorCode;
+import vn.edu.hcmus.helpdesk.common.security.ActorPrincipal;
+import vn.edu.hcmus.helpdesk.common.security.UserRole;
+import vn.edu.hcmus.helpdesk.knowledge.port.KnowledgeRetriever;
+import vn.edu.hcmus.helpdesk.knowledge.port.RetrievedChunk;
+import vn.edu.hcmus.helpdesk.ticket.domain.TicketStatus;
+import vn.edu.hcmus.helpdesk.ticket.port.TicketContext;
+import vn.edu.hcmus.helpdesk.ticket.port.TicketContextProvider;
+
+import java.time.Duration;
+import java.time.Instant;
+import java.util.List;
+import java.util.UUID;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyDouble;
+import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.when;
+
+/** TC-AI-01..04: abstention, citation verification, publishability re-check and redaction before the LLM. */
+class AISuggestionApplicationServiceTest {
+    private static final double MIN_SIMILARITY = 0.72;
+    private final UUID ticketId = UUID.randomUUID();
+    private final ActorPrincipal agent = new ActorPrincipal(UUID.randomUUID(), "agent@clarune.local", UserRole.AGENT, true);
+    private final TicketContextProvider tickets = mock(TicketContextProvider.class);
+    private final KnowledgeRetriever knowledge = mock(KnowledgeRetriever.class);
+    private final AISuggestionRepository repository = mock(AISuggestionRepository.class);
+    private final RetrievedChunk warranty = chunk("Chính sách bảo hành tivi", "Tivi được bảo hành 24 tháng tại nhà.", 0.91);
+    private final RetrievedChunk returns = chunk("Chính sách đổi trả", "Đổi mới trong 30 ngày nếu lỗi do nhà sản xuất.", 0.84);
+
+    @BeforeEach
+    void setUp() {
+        when(tickets.getForSuggestion(ticketId, agent)).thenReturn(context(TicketStatus.IN_PROGRESS, 3,
+                "Tivi không lên nguồn, số điện thoại của tôi là 0901234567"));
+        when(knowledge.areChunksStillPublishable(any())).thenReturn(true);
+        when(repository.save(any())).thenAnswer(call -> call.getArgument(0));
+    }
+
+    @Test
+    void generatesDraftWithSnapshotCitationsInOrder() {
+        when(knowledge.search(anyString(), eq(agent), eq(5), eq(MIN_SIMILARITY))).thenReturn(List.of(warranty, returns));
+
+        AISuggestionDto dto = service(new MockLLMProviderAdapter()).generateSuggestion(agent, ticketId);
+
+        assertThat(dto.status()).isEqualTo(AISuggestionStatus.GENERATED);
+        assertThat(dto.suggestedText()).contains("[1]", "[2]", "24 tháng");
+        assertThat(dto.modelName()).isEqualTo(MockLLMProviderAdapter.MODEL_NAME);
+        assertThat(dto.citations()).extracting(AISuggestionDto.CitationDto::chunkId, AISuggestionDto.CitationDto::citationOrder,
+                        AISuggestionDto.CitationDto::documentTitle)
+                .containsExactly(
+                        org.assertj.core.groups.Tuple.tuple(warranty.chunkId(), 1, warranty.documentTitle()),
+                        org.assertj.core.groups.Tuple.tuple(returns.chunkId(), 2, returns.documentTitle()));
+    }
+
+    @Test
+    void tcAi01OnlyRedactedPublicMessagesReachTheModel() {
+        when(knowledge.search(anyString(), eq(agent), anyInt(), anyDouble())).thenReturn(List.of(warranty));
+        LLMChatProviderPort llm = mock(LLMChatProviderPort.class);
+        when(llm.generateDraft(any(), any())).thenReturn(
+                new LLMChatProviderPort.Draft("Tivi được bảo hành 24 tháng [1].", List.of(warranty.chunkId().toString()), "m"));
+
+        service(llm).generateSuggestion(agent, ticketId);
+
+        var input = ArgumentCaptor.forClass(LLMChatProviderPort.Input.class);
+        verify(llm).generateDraft(input.capture(), any());
+        assertThat(input.getValue().messages()).singleElement().asString()
+                .contains("Tivi không lên nguồn").doesNotContain("0901234567");
+        var query = ArgumentCaptor.forClass(String.class);
+        verify(knowledge).search(query.capture(), eq(agent), anyInt(), anyDouble());
+        assertThat(query.getValue()).doesNotContain("0901234567");
+    }
+
+    @Test
+    void tcAi02NoChunkAboveThresholdAbstainsWithoutCallingTheModel() {
+        RetrievedChunk weak = chunk("Hướng dẫn chung", "Nội dung ít liên quan.", 0.40);
+        when(knowledge.search(anyString(), eq(agent), anyInt(), anyDouble())).thenReturn(List.of(weak));
+        LLMChatProviderPort llm = mock(LLMChatProviderPort.class);
+
+        AISuggestionDto dto = service(llm).generateSuggestion(agent, ticketId);
+
+        assertThat(dto.status()).isEqualTo(AISuggestionStatus.INSUFFICIENT_EVIDENCE);
+        assertThat(dto.suggestedText()).isNull();
+        assertThat(dto.modelName()).isNull();
+        assertThat(dto.citations()).isEmpty();
+        verifyNoInteractions(llm);
+    }
+
+    @Test
+    void tcAi03CitationOutsideRetrievedSetIsRejectedAndRecordedAsFailed() {
+        when(knowledge.search(anyString(), eq(agent), anyInt(), anyDouble())).thenReturn(List.of(warranty));
+        LLMChatProviderPort llm = mock(LLMChatProviderPort.class);
+        when(llm.generateDraft(any(), any())).thenReturn(new LLMChatProviderPort.Draft(
+                "Được hoàn tiền 100% trong 90 ngày [1].", List.of(UUID.randomUUID().toString()), "m"));
+
+        assertThatThrownBy(() -> service(llm).generateSuggestion(agent, ticketId))
+                .isInstanceOfSatisfying(AppException.class,
+                        error -> assertThat(error.getErrorCode()).isEqualTo(ErrorCode.AI_PROVIDER_ERROR));
+
+        AISuggestion saved = savedSuggestion();
+        assertThat(saved.getStatus()).isEqualTo(AISuggestionStatus.FAILED);
+        assertThat(saved.getErrorCode()).isEqualTo(AISuggestionApplicationService.INVALID_CITATION);
+        assertThat(saved.getSuggestedText()).isNull();
+        assertThat(saved.getSources()).isEmpty();
+    }
+
+    @Test
+    void tcAi04SourceUnpublishedWhileDraftingIsNotSaved() {
+        when(knowledge.search(anyString(), eq(agent), anyInt(), anyDouble())).thenReturn(List.of(warranty));
+        when(knowledge.areChunksStillPublishable(List.of(warranty.chunkId()))).thenReturn(false);
+
+        assertThatThrownBy(() -> service(new MockLLMProviderAdapter()).generateSuggestion(agent, ticketId))
+                .isInstanceOfSatisfying(AppException.class,
+                        error -> assertThat(error.getErrorCode()).isEqualTo(ErrorCode.CONFLICT));
+        assertThat(savedSuggestion().getErrorCode()).isEqualTo(AISuggestionApplicationService.SOURCE_UNAVAILABLE);
+    }
+
+    @Test
+    void ticketChangedWhileDraftingIsAVersionConflict() {
+        when(knowledge.search(anyString(), eq(agent), anyInt(), anyDouble())).thenReturn(List.of(warranty));
+        when(tickets.getForSuggestion(ticketId, agent)).thenReturn(
+                context(TicketStatus.IN_PROGRESS, 3, "Tivi không lên nguồn"),
+                context(TicketStatus.IN_PROGRESS, 4, "Tivi không lên nguồn"));
+
+        assertThatThrownBy(() -> service(new MockLLMProviderAdapter()).generateSuggestion(agent, ticketId))
+                .isInstanceOfSatisfying(AppException.class,
+                        error -> assertThat(error.getErrorCode()).isEqualTo(ErrorCode.TICKET_VERSION_CONFLICT));
+        verify(repository, never()).save(any());
+    }
+
+    @Test
+    void customersAndClosedTicketsCannotUseCopilot() {
+        var customer = new ActorPrincipal(UUID.randomUUID(), "c@clarune.local", UserRole.CUSTOMER, true);
+        assertThatThrownBy(() -> service(new MockLLMProviderAdapter()).generateSuggestion(customer, ticketId))
+                .isInstanceOfSatisfying(AppException.class,
+                        error -> assertThat(error.getErrorCode()).isEqualTo(ErrorCode.FORBIDDEN));
+
+        when(tickets.getForSuggestion(ticketId, agent)).thenReturn(context(TicketStatus.CLOSED, 3, "Tivi hỏng"));
+        assertThatThrownBy(() -> service(new MockLLMProviderAdapter()).generateSuggestion(agent, ticketId))
+                .isInstanceOfSatisfying(AppException.class,
+                        error -> assertThat(error.getErrorCode()).isEqualTo(ErrorCode.INVALID_TICKET_TRANSITION));
+        verifyNoInteractions(knowledge);
+    }
+
+    private AISuggestionApplicationService service(LLMChatProviderPort llm) {
+        return new AISuggestionApplicationService(tickets, knowledge, llm, repository,
+                mock(PlatformTransactionManager.class), 5, MIN_SIMILARITY, Duration.ofSeconds(5));
+    }
+
+    private AISuggestion savedSuggestion() {
+        var saved = ArgumentCaptor.forClass(AISuggestion.class);
+        verify(repository).save(saved.capture());
+        return saved.getValue();
+    }
+
+    private TicketContext context(TicketStatus status, long version, String body) {
+        var message = new TicketContext.PublicMessageItem(UUID.randomUUID(), UUID.randomUUID(), UserRole.CUSTOMER,
+                body, Instant.parse("2026-12-01T08:00:00Z"));
+        return new TicketContext(ticketId, "TK-0001", "Tivi Sony không lên nguồn", status, UUID.randomUUID(),
+                agent.userId(), version, List.of(message));
+    }
+
+    private static RetrievedChunk chunk(String title, String content, double score) {
+        return new RetrievedChunk(UUID.randomUUID(), UUID.randomUUID(), title, 0, 2, content, score);
+    }
+}
