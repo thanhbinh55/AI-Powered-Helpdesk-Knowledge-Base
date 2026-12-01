@@ -150,6 +150,18 @@ class AISuggestionApplicationServiceTest {
         assertThat(saved.getSources()).isEmpty();
     }
 
+    /** TC-AI-03 / FR-AI-05: a [n] marker with no matching cited source is a fabricated citation. */
+    @Test
+    void tcAi03CitationMarkerBeyondTheCitedSourcesIsRejected() {
+        when(knowledge.search(anyString(), eq(agent), anyInt(), anyDouble())).thenReturn(List.of(warranty));
+        LLMChatProviderPort llm = mock(LLMChatProviderPort.class);
+        when(llm.generateDraft(any(), any())).thenReturn(new LLMChatProviderPort.Draft(
+                "Bảo hành 24 tháng [1] và hoàn tiền 100% [2].", List.of(warranty.chunkId().toString()), "m"));
+
+        assertError(() -> service(llm).generateSuggestion(agent, ticketId), ErrorCode.AI_PROVIDER_ERROR);
+        assertThat(savedSuggestion().getErrorCode()).isEqualTo(AISuggestionApplicationService.INVALID_CITATION);
+    }
+
     /** TC-AI-05: a provider timeout is reported as AI_PROVIDER_TIMEOUT and kept in history; no ticket write. */
     @Test
     void tcAi05ProviderTimeoutIsReportedAndRecorded() {

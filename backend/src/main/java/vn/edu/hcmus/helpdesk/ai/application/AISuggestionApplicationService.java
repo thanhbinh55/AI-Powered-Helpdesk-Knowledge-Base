@@ -34,6 +34,8 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.Semaphore;
 import java.util.concurrent.TimeUnit;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 import static vn.edu.hcmus.helpdesk.ai.application.PromptRedactor.hasUnmaskedText;
 import static vn.edu.hcmus.helpdesk.ai.application.PromptRedactor.redact;
@@ -51,6 +53,7 @@ public class AISuggestionApplicationService implements AISuggestionCommandPort {
     private static final int REPLY_LIMIT = 3000;
     private static final int RECENT_MESSAGES = 6;
     private static final int DB_TX_TIMEOUT_SECONDS = 2;
+    private static final Pattern CITATION_MARK = Pattern.compile("\\[(\\d{1,3})]");
 
     private final TicketContextProvider tickets;
     private final KnowledgeRetriever knowledge;
@@ -194,6 +197,12 @@ public class AISuggestionApplicationService implements AISuggestionCommandPort {
             for (String id : draft.citedChunkIds()) {
                 RetrievedChunk source = evidence.get(id);
                 if (source == null || !cited.add(source)) return Outcome.failed(INVALID_CITATION);
+            }
+            // FR-AI-05: every [n] in the text must point at one of the cited sources.
+            Matcher marks = CITATION_MARK.matcher(raw);
+            while (marks.find()) {
+                int n = Integer.parseInt(marks.group(1));
+                if (n < 1 || n > cited.size()) return Outcome.failed(INVALID_CITATION);
             }
             String answer = redact(raw, REPLY_LIMIT);
             if (!hasUnmaskedText(answer)) return Outcome.insufficient();
