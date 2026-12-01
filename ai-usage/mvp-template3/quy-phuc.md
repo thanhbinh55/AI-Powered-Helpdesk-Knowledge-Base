@@ -78,9 +78,10 @@
   - Khôi phục các ca che PII và test HTTP client bị rơi khi chuyển sang bộ khung.
   - Frontend: panel Copilot không bôi đen được để sao chép; trạng thái "đang tạo" bị lẫn khi chuyển phiếu.
   - Vòng rà thứ hai: dấu `[n]` trong câu trả lời có thể trỏ quá số nguồn đã kiểm chứng (FR-AI-05), nay ghi `FAILED` với `AI_INVALID_CITATION`; chọn lại gợi ý cũ trong lịch sử sau một lần tạo lỗi vẫn hiện thông báo lỗi.
+  - Vòng rà thứ ba: kiểm tra `[n]` ở vòng hai làm chế độ mock báo lỗi khi đoạn nguồn có sẵn chú thích như `[3]` (dữ liệu crawl); đổi chú thích trong đoạn trích thành `(3)`, dặn LLM không chép, nâng phiên bản prompt lên `electronics-v2`. Danh sách lịch sử về chậm ghi đè làm mất bản nháp vừa tạo hoặc trạng thái vừa bỏ; chỉ cho lần tải mới nhất cập nhật và tải lại sau mỗi thao tác.
 - **Nội dung tự quyết định, kiểm chứng & hiệu chỉnh:**
   - Yêu cầu rà soát toàn bộ phần việc trước khi gửi review cho Gia Phúc.
-  - Kết quả chạy trong phiên: `mvn verify` bằng JDK 21 với PostgreSQL pgvector, 47 test đạt; chạy test riêng ở từng commit sửa giữa chừng, đều đạt; `npm run build` thành công; CI của PR đạt.
-  - Kiểm tra trên trình duyệt bằng Playwright với API giả lập: bôi đen được bản nháp, chọn lại gợi ý cũ sau lỗi hiện đúng bản nháp, chuyển phiếu khi đang tạo không còn hiện "Đang tạo gợi ý".
+  - Kết quả chạy trong phiên: `mvn verify` bằng JDK 21 với PostgreSQL pgvector, 48 test đạt; chạy test riêng ở từng commit sửa giữa chừng, đều đạt; `npm run build` thành công; CI của PR đạt.
+  - Kiểm tra trên trình duyệt bằng Playwright với API giả lập: bôi đen được bản nháp, chọn lại gợi ý cũ sau lỗi hiện đúng bản nháp, chuyển phiếu khi đang tạo không còn hiện "Đang tạo gợi ý"; dựng lại lỗi lịch sử về chậm (bản nháp biến mất) trước khi sửa và xác nhận sau khi sửa. Lỗi chú thích nguồn cũng được viết test trước, test thất bại rồi mới sửa.
   - TC-AI-04 phần đánh giá với LLM thật, TC-AI-06 (E2E) và TC-AI-07 (luồng gửi của Workflow) còn chờ ghép hệ thống và SCRUM-54.
-- **Minh chứng/Commit:** sửa `c5e7b38`..`2829d4a`, test `be03601`..`297a3a0`, frontend `414bab3`, `da93db4`; vòng hai `6d37bc7`, `e865413`; PR #21.
+- **Minh chứng/Commit:** sửa `c5e7b38`..`2829d4a`, test `be03601`..`297a3a0`, frontend `414bab3`, `da93db4`; vòng ba `910d798`, `0ce04da`; vòng hai `6d37bc7`, `e865413`; PR #21.
