@@ -81,6 +81,8 @@ export const TicketWorkspace: React.FC<TicketWorkspaceProps> = ({
     }
     setView('suggestion');
     void copilot.loadHistory();
+    // Queue + chat + Copilot leave the issue pane ~160px wide at 1440px.
+    if (isDesktop && !isQueueCollapsed) onToggleQueue?.();
   };
 
   const toggleHistory = () => {
