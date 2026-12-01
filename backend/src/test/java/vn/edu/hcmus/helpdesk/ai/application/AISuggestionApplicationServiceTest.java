@@ -34,6 +34,7 @@ import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -162,9 +163,30 @@ class AISuggestionApplicationServiceTest {
         verifyNoInteractions(knowledge);
     }
 
+    /** FR-AI-09: an agent gets AI_RATE_LIMITED after the per-minute quota; the model is not called again. */
+    @Test
+    void frAi09RateLimitsRequestsPerAgent() {
+        when(knowledge.search(anyString(), eq(agent), anyInt(), anyDouble())).thenReturn(List.of(warranty));
+        LLMChatProviderPort llm = mock(LLMChatProviderPort.class);
+        when(llm.generateDraft(any(), any())).thenReturn(
+                new LLMChatProviderPort.Draft("Bảo hành 24 tháng [1].", List.of(warranty.chunkId().toString()), "m"));
+        var service = service(llm, Duration.ofSeconds(5), 2);
+
+        service.generateSuggestion(agent, ticketId);
+        service.generateSuggestion(agent, ticketId);
+        assertThatThrownBy(() -> service.generateSuggestion(agent, ticketId))
+                .isInstanceOfSatisfying(AppException.class,
+                        error -> assertThat(error.getErrorCode()).isEqualTo(ErrorCode.AI_RATE_LIMITED));
+        verify(llm, times(2)).generateDraft(any(), any());
+    }
+
     private AISuggestionApplicationService service(LLMChatProviderPort llm) {
+        return service(llm, Duration.ofSeconds(5), 100);
+    }
+
+    private AISuggestionApplicationService service(LLMChatProviderPort llm, Duration timeout, int requestsPerMinute) {
         return new AISuggestionApplicationService(tickets, knowledge, llm, repository,
-                mock(PlatformTransactionManager.class), 5, MIN_SIMILARITY, Duration.ofSeconds(5));
+                mock(PlatformTransactionManager.class), 5, MIN_SIMILARITY, timeout, 4, requestsPerMinute);
     }
 
     private AISuggestion savedSuggestion() {

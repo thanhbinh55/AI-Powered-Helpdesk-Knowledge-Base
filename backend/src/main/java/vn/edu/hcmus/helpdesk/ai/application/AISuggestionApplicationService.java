@@ -25,11 +25,14 @@ import vn.edu.hcmus.helpdesk.ticket.port.TicketContextProvider;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.ArrayDeque;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.Semaphore;
 import java.util.concurrent.TimeUnit;
 
 import static vn.edu.hcmus.helpdesk.ai.application.PromptRedactor.hasUnmaskedText;
@@ -57,15 +60,22 @@ public class AISuggestionApplicationService implements AISuggestionCommandPort {
     private final int topK;
     private final double minSimilarity;
     private final Duration providerTimeout;
+    private final Semaphore slots;
+    private final int requestsPerMinute;
+    private final Map<UUID, ArrayDeque<Long>> recentRequests = new HashMap<>();
 
     public AISuggestionApplicationService(TicketContextProvider tickets, KnowledgeRetriever knowledge,
                                           LLMChatProviderPort llm, AISuggestionRepository suggestions,
                                           PlatformTransactionManager transactions,
                                           @Value("${app.ai.top-k:5}") int topK,
                                           @Value("${app.ai.min-similarity:0.72}") double minSimilarity,
-                                          @Value("${app.ai.provider-timeout:12s}") Duration providerTimeout) {
-        if (topK < 1 || topK > 20 || !(minSimilarity >= 0 && minSimilarity <= 1)) {
-            throw new IllegalArgumentException("app.ai.top-k must be 1..20 and app.ai.min-similarity 0..1");
+                                          @Value("${app.ai.provider-timeout:12s}") Duration providerTimeout,
+                                          @Value("${app.ai.concurrency:4}") int concurrency,
+                                          @Value("${app.ai.requests-per-minute:5}") int requestsPerMinute) {
+        if (topK < 1 || topK > 20 || !(minSimilarity >= 0 && minSimilarity <= 1)
+                || concurrency < 1 || requestsPerMinute < 1) {
+            throw new IllegalArgumentException(
+                    "app.ai.top-k must be 1..20, app.ai.min-similarity 0..1, concurrency and requests-per-minute >= 1");
         }
         this.tickets = tickets;
         this.knowledge = knowledge;
@@ -76,14 +86,27 @@ public class AISuggestionApplicationService implements AISuggestionCommandPort {
         this.topK = topK;
         this.minSimilarity = minSimilarity;
         this.providerTimeout = providerTimeout;
+        this.slots = new Semaphore(concurrency);
+        this.requestsPerMinute = requestsPerMinute;
     }
 
     @Transactional(propagation = Propagation.NEVER)
     public AISuggestionDto generateSuggestion(ActorPrincipal actor, UUID ticketId) {
         requireStaff(actor);
+        // FR-AI-09: cap concurrent provider calls and per-agent requests.
+        if (!slots.tryAcquire()) throw failure(ErrorCode.AI_RATE_LIMITED.name());
+        try {
+            return generate(actor, ticketId);
+        } finally {
+            slots.release();
+        }
+    }
+
+    private AISuggestionDto generate(ActorPrincipal actor, UUID ticketId) {
         long start = System.nanoTime();
         TicketContext context = tx.execute(status -> tickets.getForSuggestion(ticketId, actor));
         requireOpen(context);
+        requireQuota(actor.userId());
 
         Outcome outcome = draft(actor, context, start + providerTimeout.toNanos());
 
@@ -195,6 +218,19 @@ public class AISuggestionApplicationService implements AISuggestionCommandPort {
                     chunk.similarityScore()));
         }
         return evidence;
+    }
+
+    private synchronized void requireQuota(UUID userId) {
+        long now = System.nanoTime();
+        long minute = TimeUnit.MINUTES.toNanos(1);
+        // shortcut: process-local quota, use a shared counter if the MVP runs on several replicas.
+        recentRequests.values().removeIf(requests -> {
+            while (!requests.isEmpty() && now - requests.getFirst() >= minute) requests.removeFirst();
+            return requests.isEmpty();
+        });
+        var requests = recentRequests.computeIfAbsent(userId, ignored -> new ArrayDeque<>());
+        if (requests.size() >= requestsPerMinute) throw failure(ErrorCode.AI_RATE_LIMITED.name());
+        requests.addLast(now);
     }
 
     private static Duration timeLeft(long deadline) {
