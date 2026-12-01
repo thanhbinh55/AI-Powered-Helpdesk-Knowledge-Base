@@ -102,5 +102,6 @@
 - **Nội dung tự quyết định, kiểm chứng & hiệu chỉnh:**
   - Chọn lập bảng nghiệm thu và dừng rà theo vòng sau khi bảng hoàn tất; phần còn lại kiểm chứng khi ghép hệ thống 08/12.
   - Kết quả chạy trong phiên: 69 test đạt với PostgreSQL pgvector, CI của PR đạt; 16 test mới đều đạt ngay, không lộ thêm lỗi. Cố ý gỡ giới hạn đồng thời và gỡ `MANDATORY` thì hai test tương ứng thất bại, xác nhận test có kiểm tra thật; sau đó khôi phục.
+  - Lượt kiểm tra thêm sau khi có bảng: chạy toàn bộ backend bằng `spring-boot:run` trên PostgreSQL và gọi API Copilot (401, 403, 400, 500 đúng như dự kiến; giới hạn đồng thời được trả lại sau lỗi). Không có lỗi mới trong module AI; phát hiện handler lỗi chung ở `common/` không ghi log lỗi 500, báo cho owner thay vì sửa ngoài phạm vi.
 - **Minh chứng/Commit:** `e43c79a`, `915d861`, `d85c75a` (test), `6849e46` (bảng nghiệm thu); PR #21.
 

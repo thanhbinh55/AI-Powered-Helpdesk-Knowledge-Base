@@ -69,7 +69,8 @@ Viết tắt lớp test: `Svc` = `AISuggestionApplicationServiceTest`, `Pg` = `A
 | Quyền lịch sử/trích dẫn kiểm tra lại mỗi lần đọc (sau reassign) | `Svc#historyRechecksAccessOnEveryRead` | PASS với port giả; reassign thật thuộc Ticket: NOT RUN |
 | Chờ khóa có giới hạn, không giữ kết nối | `Pg#discardWaitingOnALockedSuggestionTimesOut`, `Pg#historyIsReadableWhileTheCorpusIsLocked` | PASS |
 | HTTP: `{data}`, `{error:{code}}`, 401/409/429/502/504 | `Api` (4 test), `Svc#failuresUseTheContractHttpStatuses` | PASS |
-| Ứng dụng khởi động khi Ticket/Knowledge chưa merge | `Boot#startsWithoutTicketAndKnowledgeProviders` | PASS (tiêm `@Lazy`, gỡ sau khi ghép) |
+| Ứng dụng khởi động khi Ticket/Knowledge chưa merge | `Boot#startsWithoutTicketAndKnowledgeProviders`; chạy toàn bộ ứng dụng bằng `spring-boot:run` trên PostgreSQL | PASS (tiêm `@Lazy`, gỡ sau khi ghép) |
+| Smoke trên ứng dụng đang chạy (header `X-Actor-*`) | `curl` tới `/api/v1/tickets/{id}/ai-suggestions`: không có actor 401 `UNAUTHORIZED`; CUSTOMER 403 `FORBIDDEN`; id `tck-001` 400 `VALIDATION_FAILED`; AGENT 500 vì chưa có bean Ticket (đúng như dự kiến); 6 lần POST liên tiếp đều 500, không có 429, tức giới hạn đồng thời được trả lại sau lỗi | PASS. Handler `Exception` chung ở `common/` không ghi log lỗi 500, đã báo owner |
 
 ## Yêu cầu phi chức năng
 
