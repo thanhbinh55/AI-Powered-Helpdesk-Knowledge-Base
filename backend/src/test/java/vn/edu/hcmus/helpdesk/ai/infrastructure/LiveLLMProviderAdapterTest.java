@@ -31,8 +31,9 @@ class LiveLLMProviderAdapterTest {
     private final LLMChatProviderPort.Input input =
             new LLMChatProviderPort.Input("Tivi lỗi", List.of("Đèn chờ nháy đỏ"), List.of(source));
 
+    /** TC-AI-04 (contract part): injected document text travels only as data, never in the system prompt. */
     @Test
-    void keepsTicketAndSourcesOutOfTheSystemPrompt() {
+    void tcAi04InjectedSourceTextStaysOutOfTheSystemPrompt() {
         providerReturns("stop", """
                 {"answer":"Vui lòng gửi mã phiếu [1].","citedChunkIds":["%s"]}
                 """.formatted(source.chunkId()));

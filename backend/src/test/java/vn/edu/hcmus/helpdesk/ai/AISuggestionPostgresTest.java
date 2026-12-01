@@ -46,7 +46,7 @@ import static org.mockito.Mockito.when;
 
 /**
  * Runs against the Flyway V1-V5 schema (Hibernate validates the entity mapping on startup).
- * TC-AI-05 snapshot survives archive, TC-AI-07 concurrent double apply -> 409 SUGGESTION_NOT_APPLICABLE.
+ * BR-12 citation snapshot survives archive; MVP_CONTRACTS double-send and send/discard: only one action wins.
  */
 @DataJpaTest
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
@@ -105,7 +105,7 @@ class AISuggestionPostgresTest {
     }
 
     @Test
-    void tcAi05HistoryKeepsCitationSnapshotAfterDocumentIsArchived() {
+    void br12HistoryKeepsCitationSnapshotAfterDocumentIsArchived() {
         AISuggestionDto generated = service.generateSuggestion(agent, ticketId);
         assertThat(generated.id()).isNotNull();
 
@@ -127,7 +127,7 @@ class AISuggestionPostgresTest {
     }
 
     @Test
-    void tcAi07ConcurrentApplyOfTheSameSuggestionLetsOnlyOneWin() throws Exception {
+    void doubleSendOfTheSameSuggestionLetsOnlyOneWin() throws Exception {
         UUID suggestionId = service.generateSuggestion(agent, ticketId).id();
         var tx = new TransactionTemplate(transactions);
         var firstHoldsLock = new CountDownLatch(1);
