@@ -35,7 +35,7 @@
   - Giữ đúng phạm vi module AI: bỏ các bản tự viết `KnowledgeRetriever`, `TicketContextProvider`, đăng nhập, workflow (thuộc Lãm, Gia Phúc, Bình); không thêm migration V6–V8 vì schema do leader quản lý.
   - Kết quả chạy trong phiên: `mvn verify` bằng JDK 21 với PostgreSQL pgvector giống CI, 21 test đạt, Hibernate `validate` khớp schema V4. Thử gỡ `@Lock` thì TC-AI-07 thất bại như mong đợi, sau đó khôi phục.
   - Lỗi phát hiện và sửa trong phiên: test Postgres ban đầu tạo service bằng `new` nên `@Transactional` không có hiệu lực, đã đổi sang dùng bean Spring thật.
-  - Vai trò của tôi trong phiên: duyệt kế hoạch và kết quả AI báo cáo ở từng bước, quyết định phạm vi và thứ tự việc; các lần chạy test, build và giao diện ghi ở trên do AI thực hiện trong phiên.
+  - Tôi tự đọc lại code backend và test, chạy thử để kiểm tra kết quả; quyết định phạm vi và thứ tự việc trong phiên. Các lần chạy test ghi ở trên do AI thực hiện trong phiên.
 - **Minh chứng/Commit:** backend `257431e`..`65f764b`, test `ba92f75`..`bfa3a51`.
 
 ## Phiên 3 — Nối panel Copilot ở frontend (`SCRUM-38`)
@@ -49,7 +49,7 @@
   - Giao diện panel, nhãn trạng thái và câu chữ giữ theo bản thiết kế Clarune v3 tôi đã làm ở Template 2 (`SCRUM-61`), AI chuyển sang dữ liệu `AISuggestionDto`.
   - Chỉ sửa tối thiểu các file ticket dùng chung với Gia Phúc; hợp đồng gửi tin dùng `suggestionId` được ghi rõ trong PR để Gia Phúc nối phía gửi.
   - Kết quả chạy trong phiên: `npm run build` thành công; chạy giao diện bằng Playwright với API giả lập, kiểm tra A05, A03, xem nguồn, chèn có xác nhận ghi đè, bỏ gợi ý, lịch sử, lỗi AI. Phát hiện và sửa lỗi bố cục: mở panel làm cột chi tiết phiếu còn khoảng 160px.
-  - Vai trò của tôi trong phiên: duyệt kết quả và ảnh chụp các trạng thái giao diện AI báo cáo; các lần build và chạy giao diện ghi ở trên do AI thực hiện trong phiên.
+  - Tôi tự đọc lại code frontend và chạy thử giao diện các trạng thái Copilot. Các lần build và chạy giao diện bằng Playwright ghi ở trên do AI thực hiện trong phiên.
 - **Minh chứng/Commit:** frontend `79d5768`..`33f4d5a`.
 
 ## Phiên 4 — Mở PR và chia commit để review
