@@ -9,6 +9,7 @@ import org.springframework.boot.test.autoconfigure.orm.jpa.DataJpaTest;
 import org.springframework.boot.test.mock.mockito.MockBean;
 import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.transaction.IllegalTransactionStateException;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -16,6 +17,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 import vn.edu.hcmus.helpdesk.ai.application.AISuggestionApplicationService;
 import vn.edu.hcmus.helpdesk.ai.domain.AISuggestionStatus;
 import vn.edu.hcmus.helpdesk.ai.infrastructure.AISuggestionRepository;
+import vn.edu.hcmus.helpdesk.ai.infrastructure.LLMChatProviderPort;
 import vn.edu.hcmus.helpdesk.ai.infrastructure.MockLLMProviderAdapter;
 import vn.edu.hcmus.helpdesk.ai.port.AISuggestionDto;
 import vn.edu.hcmus.helpdesk.common.error.AppException;
@@ -196,6 +198,115 @@ class AISuggestionPostgresTest {
         }
         assertThat(repository.findById(suggestionId)).get()
                 .extracting(suggestion -> suggestion.getStatus()).isEqualTo(AISuggestionStatus.GENERATED);
+    }
+
+    /** FR-AI-08: history is newest first and records requester, ticket, model, prompt version and time. */
+    @Test
+    void frAi08HistoryIsNewestFirstWithAuditFields() {
+        UUID first = service.generateSuggestion(agent, ticketId).id();
+        UUID second = service.generateSuggestion(agent, ticketId).id();
+
+        List<AISuggestionDto> history = service.listHistory(agent, ticketId);
+
+        assertThat(history).extracting(AISuggestionDto::id).containsExactly(second, first);
+        assertThat(history).allSatisfy(item -> {
+            assertThat(item.ticketId()).isEqualTo(ticketId);
+            assertThat(item.requestedBy()).isEqualTo(agent.userId());
+            assertThat(item.modelName()).isEqualTo(MockLLMProviderAdapter.MODEL_NAME);
+            assertThat(item.promptVersion()).isEqualTo(LLMChatProviderPort.PROMPT_VERSION);
+            assertThat(item.createdAt()).isNotNull();
+            assertThat(item.citations()).allSatisfy(citation -> assertThat(citation.sourceId()).isNotNull());
+        });
+    }
+
+    /** MVP_CONTRACTS Section 9: a suggestion cannot be applied through another ticket. */
+    @Test
+    void crossTicketSuggestionIsNotFound() {
+        UUID suggestionId = service.generateSuggestion(agent, ticketId).id();
+
+        assertThatThrownBy(() -> new TransactionTemplate(transactions).executeWithoutResult(
+                status -> service.lockGenerated(suggestionId, UUID.randomUUID())))
+                .isInstanceOfSatisfying(AppException.class,
+                        error -> assertThat(error.getErrorCode()).isEqualTo(ErrorCode.RESOURCE_NOT_FOUND));
+    }
+
+    /** MVP_CONTRACTS Section 9: send and discard of one suggestion race; exactly one wins. */
+    @Test
+    void sendAndDiscardRaceLetsOnlyOneWin() throws Exception {
+        UUID suggestionId = service.generateSuggestion(agent, ticketId).id();
+        var tx = new TransactionTemplate(transactions);
+        var sendHoldsLock = new CountDownLatch(1);
+        try (var pool = Executors.newFixedThreadPool(2)) {
+            Future<?> send = pool.submit(() -> tx.executeWithoutResult(status -> {
+                service.lockGenerated(suggestionId, ticketId);
+                sendHoldsLock.countDown();
+                pause();
+                service.markApplied(suggestionId, Instant.now());
+            }));
+            assertThat(sendHoldsLock.await(5, TimeUnit.SECONDS)).isTrue();
+            Future<?> discard = pool.submit(() -> service.discard(suggestionId, agent));
+            send.get(10, TimeUnit.SECONDS);
+            assertThatThrownBy(() -> discard.get(10, TimeUnit.SECONDS)).cause()
+                    .isInstanceOfSatisfying(AppException.class, error ->
+                            assertThat(error.getErrorCode()).isEqualTo(ErrorCode.SUGGESTION_NOT_APPLICABLE));
+        }
+        assertThat(repository.findById(suggestionId)).get()
+                .extracting(suggestion -> suggestion.getStatus()).isEqualTo(AISuggestionStatus.APPLIED);
+    }
+
+    /** MVP_CONTRACTS Section 7: when the send transaction rolls back, the suggestion stays GENERATED. */
+    @Test
+    void rolledBackSendLeavesTheSuggestionGenerated() {
+        UUID suggestionId = service.generateSuggestion(agent, ticketId).id();
+
+        new TransactionTemplate(transactions).executeWithoutResult(status -> {
+            service.lockGenerated(suggestionId, ticketId);
+            service.markApplied(suggestionId, Instant.now());
+            status.setRollbackOnly();
+        });
+
+        assertThat(repository.findById(suggestionId)).get().satisfies(suggestion -> {
+            assertThat(suggestion.getStatus()).isEqualTo(AISuggestionStatus.GENERATED);
+            assertThat(suggestion.getAppliedAt()).isNull();
+        });
+    }
+
+    /** The apply steps must join the workflow transaction; called alone they are refused. */
+    @Test
+    void applyStepsOutsideATransactionAreRefused() {
+        UUID suggestionId = service.generateSuggestion(agent, ticketId).id();
+
+        assertThatThrownBy(() -> service.lockGenerated(suggestionId, ticketId))
+                .isInstanceOf(IllegalTransactionStateException.class);
+        assertThatThrownBy(() -> service.markApplied(suggestionId, Instant.now()))
+                .isInstanceOf(IllegalTransactionStateException.class);
+    }
+
+    /** History reads only AI tables and snapshots, so re-indexing the corpus does not block it. */
+    @Test
+    void historyIsReadableWhileTheCorpusIsLocked() throws Exception {
+        service.generateSuggestion(agent, ticketId);
+        var locked = new CountDownLatch(1);
+        var release = new CountDownLatch(1);
+        try (var pool = Executors.newSingleThreadExecutor()) {
+            Future<?> holder = pool.submit(() -> new TransactionTemplate(transactions).executeWithoutResult(status -> {
+                jdbc.execute("LOCK TABLE knowledge_chunks, knowledge_documents IN ACCESS EXCLUSIVE MODE");
+                locked.countDown();
+                try {
+                    release.await(30, TimeUnit.SECONDS);
+                } catch (InterruptedException ex) {
+                    Thread.currentThread().interrupt();
+                }
+            }));
+            assertThat(locked.await(5, TimeUnit.SECONDS)).isTrue();
+            try {
+                assertTimeoutPreemptively(Duration.ofSeconds(5),
+                        () -> assertThat(service.listHistory(agent, ticketId)).hasSize(1));
+            } finally {
+                release.countDown();
+                holder.get(10, TimeUnit.SECONDS);
+            }
+        }
     }
 
     private void insertUser(UUID id, String role) {
