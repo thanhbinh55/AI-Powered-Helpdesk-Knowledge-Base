@@ -2,24 +2,30 @@ package vn.edu.hcmus.helpdesk.ticket;
 
 import java.util.*;
 import java.util.concurrent.*;
-import java.util.function.Supplier;
 import org.junit.jupiter.api.*;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import vn.edu.hcmus.helpdesk.common.error.*;
 import vn.edu.hcmus.helpdesk.common.security.*;
 import vn.edu.hcmus.helpdesk.ticket.application.*;
 import vn.edu.hcmus.helpdesk.ticket.domain.*;
 
 import static org.assertj.core.api.Assertions.*;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 
 @SpringBootTest
+@AutoConfigureMockMvc
 @EnabledIfEnvironmentVariable(named = "DB_URL", matches = "jdbc:postgresql:.*")
 class TicketPostgresTest {
     @Autowired TicketApplicationService service;
     @Autowired JdbcTemplate db;
+    @Autowired MockMvc mvc;
     private final List<UUID> users = new ArrayList<>();
     private ActorPrincipal customer, agent, otherAgent, admin;
     private UUID id;
@@ -58,7 +64,8 @@ class TicketPostgresTest {
 
     @Test
     void onlyOneAgentClaimsAndOnlyOneEventCommits() throws Exception {
-        race(() -> service.claimTicket(agent, id, 0), () -> service.claimTicket(otherAgent, id, 0));
+        race(command(agent, post(path("/claim")), "{\"version\":0}"),
+                command(otherAgent, post(path("/claim")), "{\"version\":0}"));
         assertThat(service.listEvents(admin, id)).extracting(TicketEvent::getEventType)
                 .containsExactly(TicketEventType.TICKET_CREATED, TicketEventType.CLAIMED);
         assertThat(service.getTicket(admin, id).version()).isEqualTo(1);
@@ -66,34 +73,41 @@ class TicketPostgresTest {
 
     @Test
     void assignmentAndTransitionsRejectConcurrentVersions() throws Exception {
-        race(() -> service.assignTicket(admin, id, agent.userId(), 0),
-                () -> service.assignTicket(admin, id, otherAgent.userId(), 0));
-        race(() -> service.transitionTicket(admin, id, TicketAction.WAIT_CUSTOMER, 1),
-                () -> service.transitionTicket(admin, id, TicketAction.RESOLVE, 1));
+        String assignment = "{\"assignedAgentId\":\"%s\",\"version\":0}";
+        race(command(admin, patch(path("/assignment")), assignment.formatted(agent.userId())),
+                command(admin, patch(path("/assignment")), assignment.formatted(otherAgent.userId())));
+        race(command(admin, post(path("/transitions")), "{\"action\":\"REQUEST_INFO\",\"version\":1}"),
+                command(admin, post(path("/transitions")), "{\"action\":\"RESOLVE\",\"version\":1}"));
         assertThat(service.getTicket(admin, id).version()).isEqualTo(2);
     }
 
-    private void race(Supplier<TicketDto> first, Supplier<TicketDto> second) throws Exception {
+    private String path(String suffix) {
+        return "/api/v1/tickets/" + id + suffix;
+    }
+
+    private MockHttpServletRequestBuilder command(ActorPrincipal actor, MockHttpServletRequestBuilder request, String body) {
+        return request.header("X-Actor-Id", actor.userId()).header("X-Actor-Role", actor.role().name())
+                .contentType("application/json").content(body);
+    }
+
+    private void race(MockHttpServletRequestBuilder first, MockHttpServletRequestBuilder second) throws Exception {
         var start = new CyclicBarrier(2);
         try (var workers = Executors.newFixedThreadPool(2)) {
             var a = workers.submit(() -> compete(start, first));
             var b = workers.submit(() -> compete(start, second));
             assertThat(List.of(a.get(15, TimeUnit.SECONDS), b.get(15, TimeUnit.SECONDS)))
-                    .containsExactlyInAnyOrder("OK", "TICKET_VERSION_CONFLICT");
+                    .containsExactlyInAnyOrder(200, 409);
         }
     }
 
-    private String compete(CyclicBarrier start, Supplier<TicketDto> change) throws Exception {
+    private int compete(CyclicBarrier start, MockHttpServletRequestBuilder change) throws Exception {
         start.await(5, TimeUnit.SECONDS);
-        try {
-            change.get();
-            return "OK";
-        } catch (AppException ex) {
-            return ex.getErrorCode().name();
-        } catch (org.springframework.dao.OptimisticLockingFailureException ex) {
-            // GlobalExceptionHandler maps the failed Hibernate version predicate to this API code.
-            return "TICKET_VERSION_CONFLICT";
-        }
+        var response = mvc.perform(change);
+        var result = response.andReturn();
+        int status = result.getResponse().getStatus();
+        assertThat(status).as("resolved exception: %s", result.getResolvedException()).isIn(200, 409);
+        if (status == 409) response.andExpect(jsonPath("$.error.code").value("TICKET_VERSION_CONFLICT"));
+        return status;
     }
 
     @Test
@@ -134,7 +148,7 @@ class TicketPostgresTest {
         assertThatThrownBy(() -> service.getForSuggestion(id, agent)).isInstanceOf(AppException.class);
         assertThatThrownBy(() -> service.listMessages(agent, id)).isInstanceOf(AppException.class);
         assertThatThrownBy(() -> service.listEvents(customer, id)).isInstanceOf(AppException.class);
-        assertThat(service.listTickets(agent, null, null, id.toString(), 0, 20).data()).isEmpty();
+        assertThat(service.listTickets(agent, null, null, service.getTicket(admin, id).ticketNumber(), 0, 20).data()).isEmpty();
         var stranger = user(UserRole.CUSTOMER);
         assertThatThrownBy(() -> service.getTicket(stranger, id)).isInstanceOf(AppException.class);
         assertThat(service.listTickets(stranger, null, null, null, 0, 20).data()).isEmpty();
