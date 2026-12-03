@@ -1,0 +1,80 @@
+package vn.edu.hcmus.helpdesk.ticket.api;
+
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.*;
+import java.util.List;
+import java.util.UUID;
+import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.bind.annotation.*;
+import vn.edu.hcmus.helpdesk.common.api.*;
+import vn.edu.hcmus.helpdesk.common.security.*;
+import vn.edu.hcmus.helpdesk.ticket.application.*;
+import vn.edu.hcmus.helpdesk.ticket.domain.*;
+import vn.edu.hcmus.helpdesk.ticket.infrastructure.TicketMessageRepository.MessageView;
+
+@RestController
+@RequestMapping("/api/v1/tickets")
+@RequiredArgsConstructor
+public class TicketController {
+    private final TicketApplicationService service;
+
+    record Create(@NotBlank @Size(min = 5, max = 150) String subject,
+                  @NotBlank @Size(min = 10, max = 5000) String description) {}
+    record Claim(@NotNull @PositiveOrZero Long version) {}
+    record Assignment(@NotNull UUID assignedAgentId, @NotNull @PositiveOrZero Long version) {}
+    enum Action {
+        REQUEST_INFO(TicketAction.WAIT_CUSTOMER), RESOLVE(TicketAction.RESOLVE),
+        REOPEN(TicketAction.REOPEN), CLOSE(TicketAction.CLOSE);
+
+        final TicketAction domainAction;
+        Action(TicketAction domainAction) { this.domainAction = domainAction; }
+    }
+    record Transition(@NotNull Action action, @NotNull @PositiveOrZero Long version) {}
+
+    @PostMapping
+    @ResponseStatus(HttpStatus.CREATED)
+    ApiResponse<TicketDto> createTicket(@CurrentActor ActorPrincipal actor, @Valid @RequestBody Create request) {
+        return ApiResponse.of(service.createTicket(actor, request.subject(), request.description()));
+    }
+
+    @GetMapping
+    PageResponse<TicketDto> listTickets(@CurrentActor ActorPrincipal actor, @RequestParam(required = false) TicketStatus status,
+            @RequestParam(required = false) String assignedTo, @RequestParam(required = false) String q,
+            @RequestParam(defaultValue = "0") int page, @RequestParam(defaultValue = "20") int size) {
+        return service.listTickets(actor, status, assignedTo, q, page, size);
+    }
+
+    @GetMapping("/{id}")
+    ApiResponse<TicketDto> getTicket(@CurrentActor ActorPrincipal actor, @PathVariable UUID id) {
+        return ApiResponse.of(service.getTicket(actor, id));
+    }
+
+    @PostMapping("/{id}/claim")
+    ApiResponse<TicketDto> claimTicket(@CurrentActor ActorPrincipal actor, @PathVariable UUID id,
+                                       @Valid @RequestBody Claim request) {
+        return ApiResponse.of(service.claimTicket(actor, id, request.version()));
+    }
+
+    @PatchMapping("/{id}/assignment")
+    ApiResponse<TicketDto> assignTicket(@CurrentActor ActorPrincipal actor, @PathVariable UUID id,
+                                        @Valid @RequestBody Assignment request) {
+        return ApiResponse.of(service.assignTicket(actor, id, request.assignedAgentId(), request.version()));
+    }
+
+    @PostMapping("/{id}/transitions")
+    ApiResponse<TicketDto> transitionTicket(@CurrentActor ActorPrincipal actor, @PathVariable UUID id,
+                                            @Valid @RequestBody Transition request) {
+        return ApiResponse.of(service.transitionTicket(actor, id, request.action().domainAction, request.version()));
+    }
+
+    @GetMapping("/{id}/messages")
+    ApiResponse<List<MessageView>> listMessages(@CurrentActor ActorPrincipal actor, @PathVariable UUID id) {
+        return ApiResponse.of(service.listMessages(actor, id));
+    }
+
+    @GetMapping("/{id}/events")
+    ApiResponse<List<TicketEvent>> listEvents(@CurrentActor ActorPrincipal actor, @PathVariable UUID id) {
+        return ApiResponse.of(service.listEvents(actor, id));
+    }
+}
