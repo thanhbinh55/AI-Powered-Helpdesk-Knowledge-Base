@@ -113,6 +113,7 @@ export function TicketDetail({ id, role, actorId, openAssignment, onBack, onChan
         <button className="tk-primary" disabled={busy} onClick={() => transition('CLOSE')}>Đồng ý đóng</button></footer>
     </TicketDialog>}
     {dialog === 'assign' && ticket && <AssignDialog ticket={ticket} busy={busy} error={error} onClose={() => setDialog(null)}
+      requesterName={data?.messages.find(m => m.authorId === ticket.requesterId)?.authorName}
       onAssign={assignedAgentId => change(() => ticketApi.assignTicket(id, { assignedAgentId, version: ticket.version }))} />}
     {dialog === 'conflict' && <TicketDialog title={claimConflict ? 'Yêu cầu đã có nhân viên khác tiếp nhận' : 'Phiếu vừa được cập nhật'}
       onClose={() => { setDialog(null); if (claimConflict) onBack(); }}>

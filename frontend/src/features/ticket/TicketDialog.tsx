@@ -1,7 +1,6 @@
-import { ReactNode, useEffect, useRef } from 'react';
-import { activeAgents, useLoad } from './ticketView';
+import { ReactNode, useEffect, useRef, useState } from 'react';
+import { activeAgents, statusName, useLoad } from './ticketView';
 import { TicketDto } from '../../types/api';
-import { useState } from 'react';
 
 export function TicketDialog({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
   const ref = useRef<HTMLDialogElement>(null);
@@ -15,14 +14,15 @@ export function TicketDialog({ title, onClose, children }: { title: string; onCl
   </dialog>;
 }
 
-export function AssignDialog({ ticket, busy, error, onClose, onAssign }: {
-  ticket: TicketDto; busy: boolean; error: string; onClose: () => void; onAssign: (id: string) => void;
+export function AssignDialog({ ticket, requesterName, busy, error, onClose, onAssign }: {
+  ticket: TicketDto; requesterName?: string; busy: boolean; error: string; onClose: () => void; onAssign: (id: string) => void;
 }) {
   const { data, error: loadError, retry } = useLoad(activeAgents);
   const [id, setId] = useState('');
   return <TicketDialog title="Phiếu phân công" onClose={onClose}>
     <p className="tk-number">{ticket.ticketNumber}</p><h3>{ticket.subject}</h3>
-    <p>Khách hàng · {ticket.requester?.fullName || ticket.requesterId}</p>
+    <p>Khách hàng · {ticket.requester?.fullName || requesterName || ticket.requesterId}</p>
+    <p>Sau khi lưu · {statusName[ticket.status === 'OPEN' ? 'IN_PROGRESS' : ticket.status]}</p>
     {loadError ? <p role="alert">{loadError} <button onClick={retry}>Thử lại</button></p>
       : !data ? <p>Đang tải nhân viên…</p> : <fieldset>
         <legend>Nhân viên đang hoạt động</legend>

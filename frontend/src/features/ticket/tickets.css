@@ -76,6 +76,7 @@
 .tk .tk-search input { padding-left: 32px; }
 .tk-register { overflow: hidden; }
 .tk-register header, .tk-register > p { padding: 13px 16px; }
+.tk .tk-register header { display: flex; flex-wrap: wrap; }
 .tk .tk-row { display: grid; grid-template-columns: minmax(90px,1fr) minmax(145px,2.2fr) auto; gap: 16px;
   width: 100%; text-align: left; align-items: center; border: 0; border-top: 1px solid var(--rule); border-radius: 0; padding: 15px; }
 .tk .tk-ledger .tk-row { background: transparent; }
