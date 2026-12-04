@@ -7,6 +7,7 @@ import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
+import vn.edu.hcmus.helpdesk.ai.port.AISuggestionDto;
 import vn.edu.hcmus.helpdesk.common.api.ApiResponse;
 import vn.edu.hcmus.helpdesk.common.error.*;
 import vn.edu.hcmus.helpdesk.common.security.*;
@@ -39,5 +40,10 @@ public class WorkflowController {
             message = workflow.sendPublicReplyFromSuggestion(actor, id, request.suggestionId(), request.body());
         }
         return ApiResponse.of(new PostedMessage(message, actor.role()));
+    }
+
+    @PostMapping("/api/v1/ai-suggestions/{id}/discard")
+    ApiResponse<AISuggestionDto> discard(@CurrentActor ActorPrincipal actor, @PathVariable UUID id) {
+        return ApiResponse.of(workflow.discardSuggestion(actor, id));
     }
 }
