@@ -1,57 +1,51 @@
-import React from 'react';
-import { Sparkles } from 'lucide-react';
-import { Citation } from '../../../types';
+import { useEffect, useId, useRef } from 'react';
+import { X } from 'lucide-react';
+import type { AISuggestionCitationDto } from '../../../types/api';
+import './copilot.css';
 
 interface CitationModalProps {
-  citation: Citation | null;
+  citation: AISuggestionCitationDto | null;
   onClose: () => void;
 }
 
-export const CitationModal: React.FC<CitationModalProps> = ({ citation, onClose }) => {
-  if (!citation) return null;
+/** Shows the excerpt snapshot saved with the suggestion, not the current document (it may be archived). */
+export function CitationModal({ citation, onClose }: CitationModalProps) {
+  const ref = useRef<HTMLDialogElement>(null);
+  const titleId = useId();
+  const isOpen = citation !== null;
+
+  useEffect(() => {
+    const dialog = ref.current;
+    if (!dialog || !isOpen) return;
+    dialog.showModal();
+    return () => dialog.close();
+  }, [isOpen]);
 
   return (
-    <div className="fixed inset-0 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center z-50 p-4">
-      <div className="bg-white rounded-2xl max-w-lg w-full p-5 space-y-4 shadow-xl border border-slate-200 text-left animate-in fade-in zoom-in-95">
-        <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-          <div className="flex items-center space-x-2">
-            <Sparkles className="w-4 h-4 text-purple-600" />
-            <h3 className="font-bold text-sm text-slate-900">Chi tiết nguồn trích dẫn RAG</h3>
-          </div>
-          <button
-            onClick={onClose}
-            className="text-slate-400 hover:text-slate-600 text-xs px-2 py-1 rounded transition"
-          >
-            ✕ Đóng
-          </button>
+    <dialog
+      ref={ref}
+      className="copilot-surface m-auto max-h-[85dvh] w-[calc(100%-32px)] max-w-lg overflow-y-auto rounded-lg border border-[var(--copilot-line)] p-5"
+      aria-labelledby={titleId}
+      onCancel={event => {
+        event.preventDefault();
+        onClose();
+      }}
+    >
+      {citation && (
+        <div className="space-y-3">
+          <header className="flex items-center justify-between gap-3">
+            <h2 id={titleId} className="text-base font-semibold leading-6">Nguồn [{citation.citationOrder}]</h2>
+            <button className="copilot-icon" type="button" aria-label="Đóng nguồn trích dẫn" onClick={onClose}>
+              <X size={18} />
+            </button>
+          </header>
+          <h3 className="break-words font-semibold">{citation.documentTitle}</h3>
+          {citation.pageNumber != null && <p className="copilot-muted text-sm">Trang {citation.pageNumber}</p>}
+          <blockquote className="copilot-frame copilot-result whitespace-pre-wrap [overflow-wrap:anywhere]">
+            {citation.excerpt}
+          </blockquote>
         </div>
-
-        <div className="space-y-3 text-xs">
-          <div>
-            <span className="text-slate-400 block text-[10px] uppercase font-bold">Tài liệu</span>
-            <p className="font-semibold text-purple-950 text-sm">{citation.documentTitle}</p>
-          </div>
-
-          <div>
-            <span className="text-slate-400 block text-[10px] uppercase font-bold">Vị trí</span>
-            <p className="font-medium text-slate-700">{citation.pageOrSection}</p>
-          </div>
-
-          <div>
-            <span className="text-slate-400 block text-[10px] uppercase font-bold">Đoạn trích Vector Chunk</span>
-            <div className="p-3 bg-purple-50/70 border border-purple-200 rounded-xl text-slate-800 font-serif leading-relaxed italic">
-              "{citation.chunkSnippet}"
-            </div>
-          </div>
-        </div>
-
-        <button
-          onClick={onClose}
-          className="w-full py-2 bg-slate-900 hover:bg-slate-800 text-white rounded-xl text-xs font-semibold transition"
-        >
-          Đóng cửa sổ
-        </button>
-      </div>
-    </div>
+      )}
+    </dialog>
   );
-};
+}
