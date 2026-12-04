@@ -1,0 +1,182 @@
+package vn.edu.hcmus.helpdesk.workflow;
+
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.PersistenceContext;
+import java.util.List;
+import java.util.UUID;
+import java.util.concurrent.CyclicBarrier;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
+
+import org.junit.jupiter.api.*;
+import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+import org.springframework.transaction.support.TransactionTemplate;
+import vn.edu.hcmus.helpdesk.common.security.ActorPrincipal;
+import vn.edu.hcmus.helpdesk.common.security.UserRole;
+import vn.edu.hcmus.helpdesk.workflow.application.ApplySuggestionWorkflowService;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
+
+@SpringBootTest
+@AutoConfigureMockMvc
+@EnabledIfEnvironmentVariable(named = "DB_URL", matches = "jdbc:postgresql:.*")
+class SuggestionWorkflowPostgresTest {
+    @PersistenceContext EntityManager em;
+    @Autowired MockMvc mvc;
+    @Autowired JdbcTemplate db;
+    @Autowired TransactionTemplate transactions;
+    @Autowired ApplySuggestionWorkflowService workflow;
+    final UUID ticket = UUID.randomUUID(), otherTicket = UUID.randomUUID(), suggestion = UUID.randomUUID();
+    final UUID agent = UUID.randomUUID(), customer = UUID.randomUUID(), replacement = UUID.randomUUID();
+
+    @BeforeEach
+    void seed() {
+        user(agent, "AGENT");
+        user(replacement, "AGENT");
+        user(customer, "CUSTOMER");
+        for (UUID id : List.of(ticket, otherTicket)) {
+            db.update("""
+                    insert into tickets (id,ticket_number,requester_id,assigned_agent_id,subject,status)
+                    values (?,?,?,?, 'Test workflow', 'IN_PROGRESS')
+                    """, id, "WF-" + id.toString().substring(0, 16), customer, agent);
+        }
+        db.update("""
+                insert into ai_suggestions (id,ticket_id,requested_by,status,suggested_text,prompt_version)
+                values (?,?,?,'GENERATED','Original draft','test')
+                """, suggestion, ticket, agent);
+    }
+
+    private void user(UUID id, String role) {
+        db.update("insert into users(id,email,full_name,role,password_hash) values(?,?,?,?,?)",
+                id, id + "@example.test", role, role, "fixture");
+    }
+
+    @AfterEach
+    void cleanup() {
+        db.update("delete from ticket_messages where ticket_id in (?,?)", ticket, otherTicket);
+        db.update("delete from ai_suggestions where id = ?", suggestion);
+        db.update("delete from tickets where id in (?,?)", ticket, otherTicket);
+        db.update("delete from users where id in (?,?,?)", agent, customer, replacement);
+    }
+
+    private MockHttpServletRequestBuilder apply(UUID id) {
+        return post("/api/v1/tickets/{id}/messages", id).contentType("application/json").content("""
+                {"visibility":"PUBLIC","body":"Edited reply","suggestionId":"%s"}
+                """.formatted(suggestion));
+    }
+
+    private MockHttpServletRequestBuilder discard() {
+        return post("/api/v1/ai-suggestions/{id}/discard", suggestion);
+    }
+
+    private MockHttpServletRequestBuilder asAgent(MockHttpServletRequestBuilder request) {
+        return request.header("X-Actor-Id", agent).header("X-Actor-Role", "AGENT");
+    }
+
+    private String storedStatus() {
+        return db.queryForObject("select status from ai_suggestions where id = ?", String.class, suggestion);
+    }
+
+    private void assertMessages(int count) {
+        var messages = db.queryForList("""
+                select body from ticket_messages where ticket_id = ? and source_suggestion_id = ? and visibility = 'PUBLIC'
+                """, String.class, ticket, suggestion);
+        assertThat(messages).hasSize(count).allMatch("Edited reply"::equals);
+        assertThat(db.queryForObject("select count(*) from ticket_messages where ticket_id = ?", Integer.class, ticket))
+                .isEqualTo(count);
+    }
+
+    @Test
+    void discardReturnsUpdatedSuggestionWithoutSendingAMessage() throws Exception {
+        mvc.perform(asAgent(discard())).andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.id").value(suggestion.toString()))
+                .andExpect(jsonPath("$.data.status").value("DISCARDED"));
+        assertThat(storedStatus()).isEqualTo("DISCARDED");
+        mvc.perform(asAgent(apply(ticket))).andExpect(status().isConflict())
+                .andExpect(jsonPath("$.error.code").value("SUGGESTION_NOT_APPLICABLE"));
+        assertMessages(0);
+    }
+
+    @Test
+    void twoAppliesCreateOneLinkedPublicReply() throws Exception {
+        assertThat(race(apply(ticket), apply(ticket))).containsExactlyInAnyOrder(201, 409);
+        assertThat(storedStatus()).isEqualTo("APPLIED");
+        assertThat(db.queryForObject("select applied_at is not null from ai_suggestions where id = ?", Boolean.class, suggestion)).isTrue();
+        assertMessages(1);
+    }
+
+    @Test
+    void applyAndDiscardCommitOneConsistentOutcome() throws Exception {
+        var results = race(apply(ticket), discard());
+        if (results.getFirst() == 201) {
+            assertThat(results).containsExactly(201, 409);
+            assertThat(storedStatus()).isEqualTo("APPLIED");
+            assertMessages(1);
+        } else {
+            assertThat(results).containsExactly(409, 200);
+            assertThat(storedStatus()).isEqualTo("DISCARDED");
+            assertMessages(0);
+        }
+    }
+
+    private List<Integer> race(MockHttpServletRequestBuilder first, MockHttpServletRequestBuilder second) throws Exception {
+        var gate = new CyclicBarrier(2);
+        try (var pool = Executors.newFixedThreadPool(2)) {
+            var a = pool.submit(() -> compete(gate, first));
+            var b = pool.submit(() -> compete(gate, second));
+            return List.of(a.get(15, TimeUnit.SECONDS), b.get(15, TimeUnit.SECONDS));
+        }
+    }
+
+    private int compete(CyclicBarrier gate, MockHttpServletRequestBuilder request) throws Exception {
+        gate.await(5, TimeUnit.SECONDS);
+        var result = mvc.perform(asAgent(request));
+        int code = result.andReturn().getResponse().getStatus();
+        if (code == 409) result.andExpect(jsonPath("$.error.code").value("SUGGESTION_NOT_APPLICABLE"));
+        return code;
+    }
+
+    @Test
+    void rollbackUndoesBothMessageAndAppliedStatus() {
+        var actor = new ActorPrincipal(agent, "", UserRole.AGENT, true);
+        transactions.executeWithoutResult(tx -> {
+            workflow.sendPublicReplyFromSuggestion(actor, ticket, suggestion, "Edited reply");
+            // Flush both writes so the assertions exercise PostgreSQL rollback.
+            em.flush();
+            assertThat(storedStatus()).isEqualTo("APPLIED");
+            assertMessages(1);
+            tx.setRollbackOnly();
+        });
+        assertThat(storedStatus()).isEqualTo("GENERATED");
+        assertMessages(0);
+    }
+
+    @Test
+    void rejectsCrossTicketAndRechecksOwnershipOnBothCommands() throws Exception {
+        mvc.perform(asAgent(apply(otherTicket))).andExpect(status().isNotFound());
+        db.update("update tickets set assigned_agent_id = ?, version = version + 1 where id = ?", replacement, ticket);
+        mvc.perform(asAgent(apply(ticket))).andExpect(status().isNotFound());
+        mvc.perform(asAgent(discard())).andExpect(status().isNotFound());
+        assertThat(storedStatus()).isEqualTo("GENERATED");
+        assertMessages(0);
+    }
+
+    @Test
+    void resolvedAndClosedTicketsRejectBothCommands() throws Exception {
+        for (String state : List.of("RESOLVED", "CLOSED")) {
+            db.update("update tickets set status = ? where id = ?", state, ticket);
+            mvc.perform(asAgent(apply(ticket))).andExpect(status().isConflict());
+            mvc.perform(asAgent(discard())).andExpect(status().isConflict());
+        }
+        assertThat(storedStatus()).isEqualTo("GENERATED");
+        assertMessages(0);
+    }
+}
