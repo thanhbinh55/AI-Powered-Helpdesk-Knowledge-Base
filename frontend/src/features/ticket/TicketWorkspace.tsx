@@ -5,7 +5,7 @@ import { refreshQueue, selectStaffTicket, useStaffView } from './ticketView';
 interface TicketWorkspaceProps {
   ticket: Ticket;
   messages: Message[];
-  onSendMessage: (ticketId: string, content: string, isInternal: boolean) => void;
+  onSendMessage: (ticketId: string, content: string, isInternal: boolean, suggestionId?: string) => void | Promise<void>;
   onClaimTicket: (ticketId: string) => void;
   onResolveTicket: (ticketId: string) => void;
   aiSuggestion?: AISuggestion | null;

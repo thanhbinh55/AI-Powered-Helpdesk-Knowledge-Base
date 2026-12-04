@@ -1,10 +1,11 @@
 import { useCallback, useState } from 'react';
 import { ApiClientError } from '../../lib/apiClient';
 import { ticketApi } from '../../services/ticketApi';
+import { aiWorkflowApi } from '../../services/aiWorkflowApi';
 import { TicketAction, TicketEventType, UserRole } from '../../types/api';
 import { AssignDialog, TicketDialog } from './TicketDialog';
 import { StatusStamp } from './TicketList';
-import { Composer, Thread } from './TicketConversation';
+import { Composer, ReplyDraft, Thread } from './TicketConversation';
 import { errorText, formatTime, statusName, useLoad } from './ticketView';
 
 const eventNames: Record<TicketEventType, string> = {
@@ -36,6 +37,7 @@ export function TicketDetail({ id, role, actorId, openAssignment, onBack, onChan
   const [claimConflict, setClaimConflict] = useState(false);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const [draft, setDraft] = useState<ReplyDraft>({ PUBLIC: '', INTERNAL: '' });
   const { data, error: loadError, retry } = useLoad(useCallback(async () => {
     const [ticket, messages] = await Promise.all([ticketApi.getTicket(id), ticketApi.listMessages(id)]);
     return { ticket, messages };
@@ -96,8 +98,11 @@ export function TicketDetail({ id, role, actorId, openAssignment, onBack, onChan
           <Thread messages={data.messages} role={role} actorId={actorId || ticket.requesterId} />
           {ticket.status === 'WAITING_CUSTOMER' && <p className="tk-notice">{customer
             ? 'Nhân viên đang chờ bạn bổ sung thông tin.' : 'Đang chờ khách hàng phản hồi.'}</p>}
-          {writable && (customer || assigned) && <Composer id={id} staff={!customer} busy={busy}
-            onSend={(body, visibility, suggestionId) => change(() => ticketApi.postMessage(id, { body, visibility, suggestionId }))} />}
+          {(assigned || (customer && writable)) && <Composer id={id} ticketNumber={ticket.ticketNumber} staff={!customer} busy={busy} readOnly={!writable}
+            draft={draft} setDraft={setDraft}
+            onSend={(body, visibility, suggestionId) => change(() => visibility === 'PUBLIC' && suggestionId
+              ? aiWorkflowApi.applySuggestionAndSendReply(id, suggestionId, body)
+              : ticketApi.postMessage(id, { body, visibility }))} />}
           {role === 'AGENT' && ticket.status === 'OPEN' && <p>Nhận xử lý phiếu để trả lời hoặc ghi chú nội bộ.</p>}
           {ticket.status === 'RESOLVED' && <section className="tk-notice"><h3>Phiếu đã giải quyết · Chờ xác nhận</h3>
             {customer && <div className="tk-actions"><button disabled={busy} onClick={() => transition('REOPEN')}>Mở lại yêu cầu</button>

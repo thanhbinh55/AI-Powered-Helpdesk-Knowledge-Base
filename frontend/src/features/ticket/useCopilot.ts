@@ -44,6 +44,7 @@ export function useCopilot(ticketId: string) {
       if (!isLatest()) return;
       setHistory(records);
       setHistoryStatus('ready');
+      return records;
     } catch {
       if (isLatest()) setHistoryStatus('error');
     }
@@ -73,7 +74,7 @@ export function useCopilot(ticketId: string) {
     }
   };
 
-  /** Resolves true when the suggestion ends up DISCARDED or otherwise no longer usable. */
+  /** Detach an edited draft only after the server confirms this suggestion was discarded. */
   const discard = async (id: string) => {
     if (busy.current) return false;
     const token = {};
@@ -85,8 +86,8 @@ export function useCopilot(ticketId: string) {
       return true;
     } catch (error) {
       if (error instanceof ApiClientError && error.code === 'SUGGESTION_NOT_APPLICABLE') {
-        void loadHistory();
-        return true;
+        const records = await loadHistory();
+        return records?.find(record => record.id === id)?.status === 'DISCARDED';
       }
       return false;
     } finally {

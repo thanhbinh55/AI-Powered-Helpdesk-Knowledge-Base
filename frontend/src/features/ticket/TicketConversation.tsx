@@ -1,7 +1,9 @@
-import { useState } from 'react';
-import { aiWorkflowApi } from '../../services/aiWorkflowApi';
-import { AISuggestionDto, MessageVisibility, TicketMessageDto, UserRole } from '../../types/api';
-import { errorText, formatTime } from './ticketView';
+import { Dispatch, SetStateAction, useEffect, useId, useRef, useState } from 'react';
+import { AISuggestionCitationDto, MessageVisibility, TicketMessageDto, UserRole } from '../../types/api';
+import { AISuggestionCard, CopilotView } from './components/AISuggestionCard';
+import { CitationModal } from './components/CitationModal';
+import { useCopilot } from './useCopilot';
+import { formatTime } from './ticketView';
 
 export function Thread({ messages, role, actorId }: { messages: TicketMessageDto[]; role: UserRole; actorId: string }) {
   return <ol className="tk-thread" aria-label="Hội thoại">{messages.map(m => {
@@ -16,59 +18,110 @@ export function Thread({ messages, role, actorId }: { messages: TicketMessageDto
   })}</ol>;
 }
 
+export type ReplyDraft = { PUBLIC: string; INTERNAL: string; suggestionId?: string };
+
 type ComposerProps = {
-  id: string; staff: boolean; busy: boolean;
+  id: string; ticketNumber: string; staff: boolean; busy: boolean; readOnly: boolean;
+  draft: ReplyDraft; setDraft: Dispatch<SetStateAction<ReplyDraft>>;
   onSend: (body: string, visibility: MessageVisibility, suggestionId?: string) => Promise<boolean>;
 };
-export function Composer({ id, staff, busy, onSend }: ComposerProps) {
+
+export function Composer({ id, ticketNumber, staff, busy, readOnly, draft, setDraft, onSend }: ComposerProps) {
   const [visibility, setVisibility] = useState<MessageVisibility>('PUBLIC');
-  const [draft, setDraft] = useState({ PUBLIC: '', INTERNAL: '' });
-  const [copilot, setCopilot] = useState(false);
-  const [generating, setGenerating] = useState(false);
-  const [suggestion, setSuggestion] = useState<AISuggestionDto>();
-  const [source, setSource] = useState<string>();
-  const [error, setError] = useState('');
-  async function generate() {
-    setGenerating(true);
-    setError('');
-    try { setSuggestion(await aiWorkflowApi.generateSuggestion(id)); }
-    catch (e) { setError(errorText(e)); }
-    finally { setGenerating(false); }
-  }
+  const [view, setView] = useState<CopilotView>(null);
+  const [pendingDiscard, setPendingDiscard] = useState<{ id: string; step: 'confirm' | 'error' } | null>(null);
+  const [citation, setCitation] = useState<AISuggestionCitationDto | null>(null);
+  const [desktop, setDesktop] = useState(() => window.matchMedia('(min-width: 1280px)').matches);
+  const textarea = useRef<HTMLTextAreaElement>(null);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const panelId = useId();
+  const copilot = useCopilot(id);
+  const current = copilot.current;
   const internal = visibility === 'INTERNAL';
+  const locked = busy || copilot.discarding;
+  useEffect(() => {
+    const media = window.matchMedia('(min-width: 1280px)');
+    const resize = () => setDesktop(media.matches);
+    media.addEventListener('change', resize);
+    return () => media.removeEventListener('change', resize);
+  }, []);
+
+  function closePanel(focusComposer = false) {
+    setPendingDiscard(null);
+    setView(null);
+    requestAnimationFrame(() => (focusComposer ? textarea : trigger).current?.focus());
+  }
+
+  function insert() {
+    if (current?.status !== 'GENERATED' || !current.suggestedText) return;
+    if (draft.PUBLIC.trim() && draft.PUBLIC !== current.suggestedText &&
+        !window.confirm('Thay nội dung đang soạn bằng gợi ý AI?')) return;
+    const { id: suggestionId, suggestedText } = current;
+    setDraft(previous => ({ ...previous, PUBLIC: suggestedText, suggestionId }));
+    closePanel(true);
+  }
+
+  function detach(suggestionId: string) {
+    setDraft(previous => previous.suggestionId === suggestionId
+      ? { ...previous, suggestionId: undefined } : previous);
+  }
+
+  async function discard() {
+    if (!pendingDiscard || locked || readOnly) return;
+    const target = pendingDiscard.id;
+    if (await copilot.discard(target)) {
+      detach(target);
+      setPendingDiscard(null);
+    } else {
+      setPendingDiscard({ id: target, step: 'error' });
+    }
+  }
+
   return <section className={'tk-composer ' + (internal ? 'internal' : '')}>
     {staff ? <div className="tk-actions">
-      <button disabled={busy} aria-pressed={!internal} onClick={() => setVisibility('PUBLIC')}>Trả lời khách hàng</button>
-      <button disabled={busy} aria-pressed={internal} onClick={() => setVisibility('INTERNAL')}>Ghi chú nội bộ</button>
-      {!internal && <button onClick={() => setCopilot(!copilot)} aria-expanded={copilot}>Trợ lý AI</button>}
+      {!readOnly && <>
+        <button disabled={locked} aria-pressed={!internal} onClick={() => setVisibility('PUBLIC')}>Trả lời khách hàng</button>
+        <button disabled={locked} aria-pressed={internal} onClick={() => { setVisibility('INTERNAL'); setView(null); setPendingDiscard(null); }}>Ghi chú nội bộ</button>
+      </>}
+      {!internal && <button ref={trigger} disabled={locked} aria-controls={panelId} aria-expanded={!!view}
+        onClick={() => { if (view) closePanel(); else { setView(readOnly ? 'history' : 'suggestion'); void copilot.loadHistory(); } }}>
+        {readOnly ? 'Lịch sử gợi ý AI' : 'Trợ lý AI'}</button>}
     </div> : <h3>Trả lời nhân viên hỗ trợ</h3>}
-    {staff && copilot && !internal && <aside className="tk-copilot">
-      <h3>Gợi ý trả lời</h3>
-      {error && <p role="alert">{error}</p>}
-      {suggestion?.suggestedText && <><p>{suggestion.suggestedText}</p>
-        {suggestion.citations.map(c => <details key={c.citationOrder}>
-          <summary>{c.documentTitle}{c.pageNumber != null && ' · Trang ' + c.pageNumber}</summary>
-          <p>{c.excerpt}</p></details>)}
-        <button disabled={busy || generating} onClick={() => {
-          setDraft(previous => ({ ...previous, PUBLIC: suggestion.suggestedText || '' }));
-          setSource(suggestion.id);
-        }}>Dùng bản nháp</button></>}
-      {suggestion?.status === 'INSUFFICIENT_EVIDENCE' && <p>Chưa đủ căn cứ để gợi ý trả lời.</p>}
-      <button disabled={generating || busy} onClick={generate}>{generating ? 'Đang tạo gợi ý…' : 'Tạo gợi ý trả lời'}</button>
-    </aside>}
-    <form onSubmit={async e => {
+    {staff && !internal && <>
+      <AISuggestionCard id={panelId} ticketNumber={ticketNumber} isDesktop={desktop} view={view}
+        current={current} history={copilot.history} historyStatus={copilot.historyStatus}
+        isGenerating={copilot.isGenerating} generateError={copilot.generateError} discarding={copilot.discarding}
+        canGenerate={!readOnly && !busy} discardStep={pendingDiscard?.step ?? null} onClose={() => closePanel()}
+        onToggleHistory={() => {
+          setPendingDiscard(null);
+          if (view === 'history') setView('suggestion');
+          else { setView('history'); void copilot.loadHistory(); }
+        }}
+        onReloadHistory={copilot.loadHistory} onSelect={key => { copilot.select(key); setPendingDiscard(null); setView('suggestion'); }}
+        onGenerate={copilot.generate} onInsert={insert}
+        onDiscard={() => { if (current) setPendingDiscard({ id: current.id, step: 'confirm' }); }}
+        onConfirmDiscard={discard} onCancelDiscard={() => setPendingDiscard(null)}
+        onContinueManually={() => { setDraft(previous => ({ ...previous, suggestionId: undefined })); closePanel(true); }}
+        onViewCitation={setCitation} />
+      <CitationModal citation={citation} onClose={() => setCitation(null)} />
+    </>}
+    {!readOnly && <form onSubmit={async e => {
       e.preventDefault();
-      if (await onSend(draft[visibility], visibility, internal ? undefined : source)) {
-        setDraft(previous => ({ ...previous, [visibility]: '' }));
-        if (!internal) { setSource(undefined); setSuggestion(undefined); }
+      if (locked || !draft[visibility].trim()) return;
+      const source = internal ? undefined : draft.suggestionId;
+      if (await onSend(draft[visibility], visibility, source)) {
+        setDraft(previous => internal ? { ...previous, INTERNAL: '' } : { ...previous, PUBLIC: '', suggestionId: undefined });
       }
     }}>
-      <textarea aria-label={internal ? 'Nội dung ghi chú nội bộ' : 'Nội dung phản hồi'} required maxLength={5000}
-        disabled={busy} value={draft[visibility]} placeholder={internal ? 'Nhập ghi chú cho nhóm xử lý…' : 'Nhập phản hồi…'}
-        onChange={e => setDraft({ ...draft, [visibility]: e.target.value })} />
+      <textarea ref={textarea} aria-label={internal ? 'Nội dung ghi chú nội bộ' : 'Nội dung phản hồi'} required maxLength={5000}
+        disabled={locked} value={draft[visibility]} placeholder={internal ? 'Nhập ghi chú cho nhóm xử lý…' : 'Nhập phản hồi…'}
+        onChange={e => {
+          const value = e.target.value;
+          setDraft(previous => ({ ...previous, [visibility]: value, suggestionId: internal || value.trim() ? previous.suggestionId : undefined }));
+        }} />
       <footer><small>{internal ? 'Chỉ nhân viên phụ trách và quản trị viên xem được.' : 'Tin nhắn công khai trong phiếu.'}</small>
-        <button className="tk-primary" disabled={busy || !draft[visibility].trim()}>{internal ? 'Lưu ghi chú' : 'Gửi phản hồi'}</button>
+        <button className="tk-primary" disabled={locked || !draft[visibility].trim()}>{internal ? 'Lưu ghi chú' : 'Gửi phản hồi'}</button>
       </footer>
-    </form>
+    </form>}
   </section>;
 }
