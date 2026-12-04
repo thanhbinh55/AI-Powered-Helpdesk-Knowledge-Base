@@ -1,5 +1,4 @@
 import { useCallback, useState } from 'react';
-import { Message, Ticket } from '../../types';
 import { ticketApi } from '../../services/ticketApi';
 import { TicketDetail } from '../ticket/TicketDetail';
 import { TicketList } from '../ticket/TicketList';
@@ -7,11 +6,7 @@ import { currentActor, errorText, useLoad } from '../ticket/ticketView';
 import '../ticket/tickets.css';
 
 interface CustomerPortalProps {
-  tickets: Ticket[];
-  messages: Message[];
-  onCreateTicket: (title: string, description: string, category: string) => void;
-  onSendMessage: (ticketId: string, content: string) => void;
-  onCloseTicket: (ticketId: string) => void;
+  onSendMessage: (ticketId: string, content: string) => Promise<void>;
 }
 
 function CreateTicket({ onCreated, onBack }: { onCreated: (id: string) => void; onBack: () => void }) {
@@ -57,7 +52,7 @@ function CustomerList({ revision, open, create }: { revision: number; open: (id:
   </header><TicketList role="CUSTOMER" revision={revision} onSelect={t => open(t.id)} /></>;
 }
 
-export function CustomerPortal(_props: CustomerPortalProps) {
+export function CustomerPortal({ onSendMessage }: CustomerPortalProps) {
   const actor = useLoad(currentActor);
   const [view, setView] = useState<'list' | 'create' | 'detail'>('list');
   const [id, setId] = useState('');
@@ -70,6 +65,7 @@ export function CustomerPortal(_props: CustomerPortalProps) {
     {view === 'list' && <CustomerList revision={revision} open={open} create={() => setView('create')} />}
     {view === 'create' && <CreateTicket onCreated={open} onBack={() => setView('list')} />}
     {view === 'detail' && <TicketDetail key={id} id={id} role="CUSTOMER" actorId={actor.data.id} onBack={() => setView('list')}
+      onSend={body => onSendMessage(id, body)}
       onChange={() => setRevision(n => n + 1)} onCreate={() => setView('create')} />}
   </div></main>;
 }

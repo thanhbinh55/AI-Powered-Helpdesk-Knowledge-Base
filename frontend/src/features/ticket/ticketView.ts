@@ -1,4 +1,4 @@
-import { useEffect, useState, useSyncExternalStore } from 'react';
+import { useEffect, useState } from 'react';
 import { getAccessToken, getDevActorHeader } from '../../lib/apiClient';
 import { identityApi } from '../../services/identityApi';
 import { TicketBackendStatus, UserRole } from '../../types/api';
@@ -27,25 +27,7 @@ export async function currentStaff() {
   return actor;
 }
 
-// The app shell mounts the queue and the detail pane as siblings.
-type Selection = { id: string; role: UserRole; actorId: string; openAssignment?: boolean };
-let state: { selection: Selection | null; opened: number; revision: number } = { selection: null, opened: 0, revision: 0 };
-const listeners = new Set<() => void>();
-function subscribe(listener: () => void) {
-  listeners.add(listener);
-  return () => { listeners.delete(listener); };
-}
-export function selectStaffTicket(selection: Selection | null) {
-  state = { ...state, selection, opened: state.opened + 1 };
-  listeners.forEach(listener => listener());
-}
-export function refreshQueue() {
-  state = { ...state, revision: state.revision + 1 };
-  listeners.forEach(listener => listener());
-}
-export function useStaffView() {
-  return useSyncExternalStore(subscribe, () => state);
-}
+export type StaffTicketSelection = { id: string; role: UserRole; actorId: string; openAssignment?: boolean };
 
 export function useLoad<T>(load: () => Promise<T>) {
   const [attempt, setAttempt] = useState(0);

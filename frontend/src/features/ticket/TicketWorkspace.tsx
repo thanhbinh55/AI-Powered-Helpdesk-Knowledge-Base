@@ -1,26 +1,16 @@
-import { AISuggestion, Message, Ticket } from '../../types';
 import { TicketDetail } from './TicketDetail';
-import { refreshQueue, selectStaffTicket, useStaffView } from './ticketView';
+import type { StaffTicketSelection } from './ticketView';
 
 interface TicketWorkspaceProps {
-  ticket: Ticket;
-  messages: Message[];
-  onSendMessage: (ticketId: string, content: string, isInternal: boolean, suggestionId?: string) => void | Promise<void>;
-  onClaimTicket: (ticketId: string) => void;
-  onResolveTicket: (ticketId: string) => void;
-  aiSuggestion?: AISuggestion | null;
-  isQueueCollapsed?: boolean;
-  onToggleQueue?: () => void;
-  queueTicketCount?: number;
+  selection: StaffTicketSelection;
+  onSendMessage: (ticketId: string, content: string, isInternal: boolean, suggestionId?: string) => Promise<void>;
+  onChange: () => void;
+  onBack: () => void;
 }
 
-export function TicketWorkspace({ isQueueCollapsed, onToggleQueue }: TicketWorkspaceProps) {
-  const { selection, opened } = useStaffView();
-  if (!selection) return null;
+export function TicketWorkspace({ selection, onSendMessage, onChange, onBack }: TicketWorkspaceProps) {
   return <section className="tk tk-workspace" aria-label="Chi tiết yêu cầu">
-    <TicketDetail key={opened} {...selection} onChange={refreshQueue} onBack={() => {
-      selectStaffTicket(null);
-      if (isQueueCollapsed) onToggleQueue?.();
-    }} />
+    <TicketDetail {...selection} onChange={onChange} onBack={onBack}
+      onSend={(body, visibility, suggestionId) => onSendMessage(selection.id, body, visibility === 'INTERNAL', suggestionId)} />
   </section>;
 }
