@@ -107,11 +107,6 @@ export function App() {
           setRegisteredNotice(null);
           setAuthScreen('REGISTER');
         }}
-        onEnterDemoMode={() => {
-          setIsDemoMode(true);
-          setShowProfile(false);
-          setAuthScreen('WORKSPACE');
-        }}
         registeredNotice={registeredNotice}
       />
     );

@@ -6,7 +6,6 @@ import { UserProfileDto } from '../../types/api';
 interface LoginViewProps {
   onLoginSuccess: (user: UserProfileDto) => void;
   onNavigateRegister: () => void;
-  onEnterDemoMode?: () => void;
   registeredNotice?: string | null;
 }
 
@@ -18,7 +17,6 @@ const BARCODE_WIDTHS = [3, 1, 2, 1, 4, 1, 2, 1, 1, 3, 1, 2, 4, 1, 2, 1, 3, 1, 2,
 export const LoginView: React.FC<LoginViewProps> = ({
   onLoginSuccess,
   onNavigateRegister,
-  onEnterDemoMode,
   registeredNotice,
 }) => {
   const [email, setEmail] = useState('');
@@ -238,38 +236,16 @@ export const LoginView: React.FC<LoginViewProps> = ({
               </button>
             </form>
 
-            <div className="mt-5 flex flex-wrap items-center justify-between gap-2 text-[14px]">
-              <div className="flex items-center gap-1.5">
-                <span className="text-[#4f5a73]">Chưa có tài khoản?</span>
-                <button
-                  type="button"
-                  onClick={onNavigateRegister}
-                  className="font-semibold text-[#1d3fa8] underline hover:text-[#16338a]"
-                >
-                  Đăng ký
-                </button>
-              </div>
-
-              <span
-                title="Tính năng Quên mật khẩu thuộc giai đoạn mở rộng P1 (UC-16)"
-                className="text-[12px] text-[#7a5c45] bg-[#fff4db] px-2 py-0.5 rounded border border-[#f2dca6]"
+            <div className="mt-5 flex items-center gap-1.5 text-[14px]">
+              <span className="text-[#4f5a73]">Chưa có tài khoản?</span>
+              <button
+                type="button"
+                onClick={onNavigateRegister}
+                className="font-semibold text-[#1d3fa8] underline hover:text-[#16338a]"
               >
-                Quên mật khẩu (P1)
-              </span>
+                Đăng ký
+              </button>
             </div>
-
-            {onEnterDemoMode && (
-              <div className="mt-6 pt-4 border-t border-[#d5ddf0] flex items-center justify-between text-[12px] text-[#4f5a73]">
-                <span>Chưa bật Backend/DB?</span>
-                <button
-                  type="button"
-                  onClick={onEnterDemoMode}
-                  className="font-semibold text-[#1d3fa8] hover:underline"
-                >
-                  Mở chế độ Demo UI →
-                </button>
-              </div>
-            )}
           </div>
         </div>
       </div>
