@@ -15,6 +15,8 @@ public interface UserRepository extends JpaRepository<User, UUID> {
 
     boolean existsByEmailIgnoreCase(String email);
 
+    boolean existsByRole(UserRole role);
+
     Page<User> findByRole(UserRole role, Pageable pageable);
 
     Page<User> findByRoleAndEnabled(UserRole role, boolean enabled, Pageable pageable);

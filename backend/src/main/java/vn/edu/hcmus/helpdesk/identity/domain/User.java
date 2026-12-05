@@ -76,6 +76,10 @@ public class User {
         return new User(UUID.randomUUID(), email, passwordHash, fullName, UserRole.AGENT, true, now);
     }
 
+    public static User createAdmin(String email, String passwordHash, String fullName, Instant now) {
+        return new User(UUID.randomUUID(), email, passwordHash, fullName, UserRole.ADMIN, true, now);
+    }
+
     public void updateProfile(String fullName, Instant now) {
         this.fullName = fullName.trim();
         this.updatedAt = now;
