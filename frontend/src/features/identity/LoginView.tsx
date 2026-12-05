@@ -1,0 +1,282 @@
+import React, { useState } from 'react';
+import { Eye, EyeOff, AlertCircle, Loader2 } from 'lucide-react';
+import { ApiClientError, identityApi } from '../../services';
+import { UserProfileDto } from '../../types/api';
+
+interface LoginViewProps {
+  onLoginSuccess: (user: UserProfileDto) => void;
+  onNavigateRegister: () => void;
+  onEnterDemoMode?: () => void;
+  registeredNotice?: string | null;
+}
+
+const BARCODE_WIDTHS = [3, 1, 2, 1, 4, 1, 2, 1, 1, 3, 1, 2, 4, 1, 2, 1, 3, 1, 2, 1, 1, 3, 2, 1];
+
+/**
+ * Figma ver3 Screen I01 (Desktop) / I05 (Mobile) — Đăng nhập hệ thống.
+ */
+export const LoginView: React.FC<LoginViewProps> = ({
+  onLoginSuccess,
+  onNavigateRegister,
+  onEnterDemoMode,
+  registeredNotice,
+}) => {
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setErrorMsg(null);
+
+    if (!email.trim() || !password) {
+      setErrorMsg('Vui lòng nhập đầy đủ email và mật khẩu.');
+      return;
+    }
+
+    setLoading(true);
+    try {
+      const res = await identityApi.login({
+        email: email.trim(),
+        password,
+      });
+      onLoginSuccess(res.user);
+    } catch (err) {
+      if (err instanceof ApiClientError) {
+        if (err.code === 'ACCOUNT_DISABLED') {
+          setErrorMsg('Tài khoản đã bị vô hiệu hóa. Vui lòng liên hệ Quản trị viên.');
+        } else if (err.status === 401) {
+          setErrorMsg('Email hoặc mật khẩu không chính xác.');
+        } else {
+          setErrorMsg(err.message);
+        }
+      } else {
+        setErrorMsg('Không thể kết nối đến máy chủ. Hãy kiểm tra Backend hoặc dùng Chế độ Demo.');
+      }
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <div className="min-h-screen bg-[#1d3fa8] flex flex-col items-center justify-center p-4 sm:p-10 relative overflow-hidden">
+      {/* Watermark Hero Text (Figma I01) */}
+      <p
+        aria-hidden
+        className="hidden lg:block pointer-events-none select-none absolute right-[-20px] top-[-60px] font-clarune-condensed font-bold text-[200px] leading-[0.9] tracking-[-4px] text-transparent"
+        style={{ WebkitTextStroke: '1.5px rgba(201, 212, 245, 0.25)' }}
+      >
+        HD-0001
+      </p>
+
+      {/* Ticket Stack Container */}
+      <div className="relative w-full max-w-[960px] my-4">
+        {/* Liên 3 · vàng */}
+        <div
+          aria-hidden
+          className="hidden md:block absolute inset-0 bg-[#fff4db] rounded-[8px] shadow-[0_2px_4px_rgba(22,26,36,0.08),0_24px_56px_rgba(22,26,36,0.48)] rotate-[0.8deg] translate-y-1.5"
+        >
+          <span className="absolute right-6 bottom-1 font-clarune-condensed font-semibold text-[11px] tracking-[0.72px] text-[#8a5a00]">
+            LIÊN 3 · KHÁCH GIỮ
+          </span>
+        </div>
+
+        {/* Liên 2 · hồng */}
+        <div
+          aria-hidden
+          className="hidden md:block absolute inset-0 bg-[#fce9ec] rounded-[8px] shadow-[0_2px_4px_rgba(22,26,36,0.08),0_24px_56px_rgba(22,26,36,0.48)] -rotate-[0.8deg] translate-y-1"
+        >
+          <span className="absolute left-7 bottom-1 font-clarune-condensed font-semibold text-[11px] tracking-[0.72px] text-[#9e1028]">
+            LIÊN 2 · LƯU NỘI BỘ
+          </span>
+        </div>
+
+        {/* Red Stamp "ĐANG XỬ LÝ" */}
+        <div
+          aria-hidden
+          className="hidden sm:flex absolute -top-4 right-5 z-20 rotate-6 border-2 border-[#c8102e] bg-[#fff9ec]/90 px-4 py-1.5 rounded-[4px] pointer-events-none"
+        >
+          <span className="font-clarune-condensed font-bold text-[28px] leading-[34px] uppercase text-[#c8102e] tracking-wide">
+            Đang xử lý
+          </span>
+        </div>
+
+        {/* Main Card: Phiếu đăng nhập */}
+        <div className="relative z-10 bg-[#fff9ec] rounded-[8px] shadow-[0_2px_4px_rgba(22,26,36,0.08),0_24px_56px_rgba(22,26,36,0.48)] flex flex-col md:flex-row overflow-hidden min-h-[560px]">
+          {/* Left Stub (Cuống phiếu) */}
+          <div className="bg-[#3557c4] md:w-[390px] shrink-0 p-8 sm:p-10 flex flex-col justify-between gap-8 border-b-2 md:border-b-0 md:border-r-2 border-dashed border-[#afbde3] text-white relative">
+            {/* Stub Notches */}
+            <span className="hidden md:block absolute -right-[10px] -top-[10px] w-5 h-5 rounded-full bg-[#1d3fa8]" />
+            <span className="hidden md:block absolute -right-[10px] -bottom-[10px] w-5 h-5 rounded-full bg-[#1d3fa8]" />
+
+            <div className="space-y-3">
+              <div className="flex items-center gap-2">
+                <img
+                  src={`${import.meta.env.BASE_URL}brand/clarune-mark.svg`}
+                  alt="Clarune"
+                  className="w-6 h-6 brightness-0 invert"
+                />
+                <span className="font-semibold text-[20px] leading-[28px]">Clarune</span>
+              </div>
+              <h2 className="font-clarune-condensed font-bold text-[32px] sm:text-[36px] leading-[42px]">
+                Mỗi yêu cầu là một phiếu tiếp nhận.
+              </h2>
+              <p className="text-[14px] leading-[22px] text-[#e8eeff]">
+                Có số phiếu, trạng thái và lịch sử xử lý, theo dõi từ lúc gửi đến khi xong.
+              </p>
+            </div>
+
+            <div className="space-y-3">
+              <div className="flex items-center gap-3">
+                <span className="w-4 h-4 rounded-full bg-white border-2 border-white inline-block" />
+                <span className="font-semibold text-[14px]">Đã tiếp nhận</span>
+              </div>
+              <div className="flex items-center gap-3">
+                <span className="w-4 h-4 rounded-full bg-[#c8102e] border-2 border-white inline-block" />
+                <span className="font-semibold text-[14px]">Đang xử lý</span>
+              </div>
+              <div className="flex items-center gap-3">
+                <span className="w-4 h-4 rounded-full bg-[#1e7a4c] border-2 border-white inline-block" />
+                <span className="font-semibold text-[14px]">Đã giải quyết</span>
+              </div>
+            </div>
+
+            <div className="space-y-1.5 pt-2">
+              <p className="font-clarune-condensed font-semibold text-[12px] tracking-[0.72px] text-[#c9d4f5]">
+                PHIẾU MẪU
+              </p>
+              <p className="font-clarune-condensed font-bold text-[34px] leading-[40px]">HD-0001</p>
+              <p className="text-[13px] text-[#e8eeff]">Tivi không lên nguồn · Khách hàng mẫu</p>
+              <div className="flex items-start gap-[3px] pt-1" aria-hidden>
+                {BARCODE_WIDTHS.map((w, idx) => (
+                  <div key={idx} className="bg-white h-7" style={{ width: `${w}px` }} />
+                ))}
+              </div>
+            </div>
+          </div>
+
+          {/* Right Form Area */}
+          <div className="flex-1 px-6 sm:px-14 py-10 flex flex-col justify-center">
+            <div className="border-b border-[#d5ddf0] pb-3 mb-6">
+              <p className="font-clarune-condensed font-semibold text-[12px] tracking-[0.72px] text-[#7a5c45]">
+                PHIẾU ĐĂNG NHẬP · LIÊN 1
+              </p>
+            </div>
+
+            <h1 className="font-clarune-condensed font-bold text-[36px] leading-[44px] text-[#161a24]">
+              Đăng nhập
+            </h1>
+            <p className="text-[14px] text-[#4f5a73] mt-1 mb-5">
+              Dùng email và mật khẩu đã đăng ký.
+            </p>
+
+            {registeredNotice && (
+              <div className="mb-4 p-3 rounded-[6px] bg-emerald-50 border border-emerald-200 text-emerald-800 text-[13px]">
+                {registeredNotice}
+              </div>
+            )}
+
+            {errorMsg && (
+              <div className="mb-4 p-3 rounded-[6px] bg-[#fce9ec] border border-[#f5c2ca] text-[#9e1028] text-[13px] flex items-start gap-2">
+                <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+                <span>{errorMsg}</span>
+              </div>
+            )}
+
+            <form onSubmit={handleSubmit} className="space-y-4">
+              <div className="space-y-1.5">
+                <label className="block font-semibold text-[14px] text-[#161a24]" htmlFor="login-email">
+                  Email
+                </label>
+                <input
+                  id="login-email"
+                  type="email"
+                  autoComplete="email"
+                  required
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  placeholder="khachhang.mau@vidu.vn"
+                  className="w-full h-[44px] px-3 bg-white border border-[#7585b2] rounded-[6px] text-[14px] text-[#161a24] focus:outline-none focus:ring-2 focus:ring-[#1d3fa8]/20 focus:border-[#1d3fa8]"
+                />
+              </div>
+
+              <div className="space-y-1.5">
+                <label className="block font-semibold text-[14px] text-[#161a24]" htmlFor="login-password">
+                  Mật khẩu
+                </label>
+                <div className="relative">
+                  <input
+                    id="login-password"
+                    type={showPassword ? 'text' : 'password'}
+                    autoComplete="current-password"
+                    required
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    placeholder="••••••••••"
+                    className="w-full h-[44px] pl-3 pr-10 bg-white border border-[#7585b2] rounded-[6px] text-[14px] text-[#161a24] focus:outline-none focus:ring-2 focus:ring-[#1d3fa8]/20 focus:border-[#1d3fa8]"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword((prev) => !prev)}
+                    aria-label={showPassword ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-[#4f5a73] hover:text-[#161a24]"
+                  >
+                    {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                  </button>
+                </div>
+              </div>
+
+              <button
+                type="submit"
+                disabled={loading}
+                className="w-full h-[42px] bg-[#1d3fa8] hover:bg-[#16338a] disabled:opacity-60 text-white font-semibold text-[14px] rounded-[6px] transition flex items-center justify-center gap-2"
+              >
+                {loading && <Loader2 className="w-4 h-4 animate-spin" />}
+                <span>{loading ? 'Đang xử lý...' : 'Đăng nhập'}</span>
+              </button>
+            </form>
+
+            <div className="mt-5 flex flex-wrap items-center justify-between gap-2 text-[14px]">
+              <div className="flex items-center gap-1.5">
+                <span className="text-[#4f5a73]">Chưa có tài khoản?</span>
+                <button
+                  type="button"
+                  onClick={onNavigateRegister}
+                  className="font-semibold text-[#1d3fa8] underline hover:text-[#16338a]"
+                >
+                  Đăng ký
+                </button>
+              </div>
+
+              <span
+                title="Tính năng Quên mật khẩu thuộc giai đoạn mở rộng P1 (UC-16)"
+                className="text-[12px] text-[#7a5c45] bg-[#fff4db] px-2 py-0.5 rounded border border-[#f2dca6]"
+              >
+                Quên mật khẩu (P1)
+              </span>
+            </div>
+
+            {onEnterDemoMode && (
+              <div className="mt-6 pt-4 border-t border-[#d5ddf0] flex items-center justify-between text-[12px] text-[#4f5a73]">
+                <span>Chưa bật Backend/DB?</span>
+                <button
+                  type="button"
+                  onClick={onEnterDemoMode}
+                  className="font-semibold text-[#1d3fa8] hover:underline"
+                >
+                  Mở chế độ Demo UI →
+                </button>
+              </div>
+            )}
+          </div>
+        </div>
+      </div>
+
+      <p className="text-[13px] text-[#c9d4f5] text-center mt-4">
+        Dành cho khách hàng và nhân viên chăm sóc khách hàng của chuỗi điện máy Clarune
+      </p>
+    </div>
+  );
+};

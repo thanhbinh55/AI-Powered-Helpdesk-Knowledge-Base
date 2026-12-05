@@ -1,12 +1,14 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { UserRole, Ticket, Message, KnowledgeDocument, User } from './types';
-import { 
-  currentUserMock, 
-  mockTickets, 
-  mockMessagesByTicketId, 
-  mockKnowledgeDocuments, 
-  mockAISuggestionsByTicketId, 
-  mockUsers 
+import { UserProfileDto } from './types/api';
+import { identityApi } from './services';
+import {
+  currentUserMock,
+  mockTickets,
+  mockMessagesByTicketId,
+  mockKnowledgeDocuments,
+  mockAISuggestionsByTicketId,
+  mockUsers,
 } from './mock/data';
 import { Navbar, Sidebar, NavTab } from './components/layout';
 import { TicketQueue, TicketWorkspace } from './features/ticket';
@@ -14,25 +16,121 @@ import { KnowledgeBaseView } from './features/knowledge';
 import { CustomerPortal } from './features/customer';
 import { AdminUserView } from './features/admin';
 import { AIInsightsView } from './features/analytics';
+import { LoginView, RegisterView, ProfileView } from './features/identity';
+
+type AuthScreen = 'LOGIN' | 'REGISTER' | 'WORKSPACE';
 
 export function App() {
-  const [role, setRole] = useState<UserRole>('AGENT');
+  const [authScreen, setAuthScreen] = useState<AuthScreen>('LOGIN');
+  const [authUser, setAuthUser] = useState<UserProfileDto | null>(null);
+  const [isDemoMode, setIsDemoMode] = useState(false);
+  const [registeredNotice, setRegisteredNotice] = useState<string | null>(null);
+  const [showProfile, setShowProfile] = useState(false);
+
+  const [demoRole, setDemoRole] = useState<UserRole>('AGENT');
   const [activeTab, setActiveTab] = useState<NavTab>('QUEUE');
   const [isSidebarOpen, setIsSidebarOpen] = useState(true);
   const [isQueueCollapsed, setIsQueueCollapsed] = useState(false);
-  
-  // State management
+
+  // State management for Ticket/KB prototypes
   const [tickets, setTickets] = useState<Ticket[]>(mockTickets);
-  // Default to first OPEN ticket when starting on QUEUE
   const [selectedTicketId, setSelectedTicketId] = useState<string>(
-    mockTickets.find(t => t.status === 'OPEN')?.id || mockTickets[0]?.id || ''
+    mockTickets.find((t) => t.status === 'OPEN')?.id || mockTickets[0]?.id || ''
   );
   const [messagesMap, setMessagesMap] = useState<Record<string, Message[]>>(mockMessagesByTicketId);
   const [documents, setDocuments] = useState<KnowledgeDocument[]>(mockKnowledgeDocuments);
   const [users, setUsers] = useState<User[]>(mockUsers);
 
+  // Silent session restore on F5/reload using HttpOnly Refresh Cookie
+  useEffect(() => {
+    let mounted = true;
+    identityApi
+      .refresh()
+      .then((res) => {
+        if (mounted && res?.user) {
+          setAuthUser(res.user);
+          setIsDemoMode(false);
+          setAuthScreen('WORKSPACE');
+          setActiveTab(res.user.role === 'ADMIN' ? 'ADMIN_USERS' : 'QUEUE');
+        }
+      })
+      .catch(() => {
+        // No active refresh cookie; stay on Login screen
+      });
+    return () => {
+      mounted = false;
+    };
+  }, []);
+
+  const role: UserRole = isDemoMode ? demoRole : authUser?.role || 'CUSTOMER';
+
+  const activeDisplayUser: User = isDemoMode
+    ? currentUserMock
+    : authUser
+    ? {
+        id: authUser.id,
+        name: authUser.fullName,
+        email: authUser.email,
+        role: authUser.role,
+        active: authUser.enabled,
+      }
+    : currentUserMock;
+
+  const handleLoginSuccess = (user: UserProfileDto) => {
+    setAuthUser(user);
+    setIsDemoMode(false);
+    setShowProfile(false);
+    setRegisteredNotice(null);
+    setAuthScreen('WORKSPACE');
+    if (user.role === 'ADMIN') {
+      setActiveTab('ADMIN_USERS');
+    } else if (user.role === 'AGENT') {
+      setActiveTab('QUEUE');
+    }
+  };
+
+  const handleLogout = async () => {
+    if (!isDemoMode) {
+      await identityApi.logout().catch(() => undefined);
+    }
+    setAuthUser(null);
+    setIsDemoMode(false);
+    setShowProfile(false);
+    setAuthScreen('LOGIN');
+  };
+
+  if (authScreen === 'LOGIN') {
+    return (
+      <LoginView
+        onLoginSuccess={handleLoginSuccess}
+        onNavigateRegister={() => {
+          setRegisteredNotice(null);
+          setAuthScreen('REGISTER');
+        }}
+        onEnterDemoMode={() => {
+          setIsDemoMode(true);
+          setShowProfile(false);
+          setAuthScreen('WORKSPACE');
+        }}
+        registeredNotice={registeredNotice}
+      />
+    );
+  }
+
+  if (authScreen === 'REGISTER') {
+    return (
+      <RegisterView
+        onRegisterSuccess={(email) => {
+          setRegisteredNotice(`Tạo tài khoản thành công cho ${email}. Vui lòng đăng nhập.`);
+          setAuthScreen('LOGIN');
+        }}
+        onNavigateLogin={() => setAuthScreen('LOGIN')}
+      />
+    );
+  }
+
   const handleSelectTab = (newTab: NavTab) => {
-    // Nếu đang ở tab hiện tại mà hàng đợi bị thu gọn, click lại vào tab sẽ mở lại hàng đợi (chuẩn Slack/Notion)
+    setShowProfile(false);
     if (newTab === activeTab && isQueueCollapsed) {
       setIsQueueCollapsed(false);
       return;
@@ -40,52 +138,57 @@ export function App() {
     setActiveTab(newTab);
     setIsQueueCollapsed(false);
     if (newTab === 'QUEUE') {
-      const firstOpen = tickets.find(t => t.status === 'OPEN');
+      const firstOpen = tickets.find((t) => t.status === 'OPEN');
       if (firstOpen) setSelectedTicketId(firstOpen.id);
     } else if (newTab === 'MY_TICKETS') {
-      const firstMy = tickets.find(t => t.assignee?.id === currentUserMock.id) || tickets.find(t => t.status === 'IN_PROGRESS');
+      const firstMy =
+        tickets.find((t) => t.assignee?.id === currentUserMock.id) ||
+        tickets.find((t) => t.status === 'IN_PROGRESS');
       if (firstMy) setSelectedTicketId(firstMy.id);
     }
   };
 
-  const openTickets = tickets.filter(t => t.status === 'OPEN');
-  const myTickets = tickets.filter(t => t.assignee?.id === currentUserMock.id || t.status === 'IN_PROGRESS');
+  const openTickets = tickets.filter((t) => t.status === 'OPEN');
+  const myTickets = tickets.filter(
+    (t) => t.assignee?.id === currentUserMock.id || t.status === 'IN_PROGRESS'
+  );
 
   const currentTabTickets = activeTab === 'QUEUE' ? openTickets : myTickets;
-  const selectedTicket = currentTabTickets.find(t => t.id === selectedTicketId) 
-    || currentTabTickets[0] 
-    || tickets.find(t => t.id === selectedTicketId) 
-    || tickets[0];
+  const selectedTicket =
+    currentTabTickets.find((t) => t.id === selectedTicketId) ||
+    currentTabTickets[0] ||
+    tickets.find((t) => t.id === selectedTicketId) ||
+    tickets[0];
   const currentMessages = messagesMap[selectedTicket?.id] || [];
   const currentAISuggestion = mockAISuggestionsByTicketId[selectedTicket?.id] || null;
 
-  // Handlers for Ticket Actions
-  const handleSendMessage = (ticketId: string, content: string, isInternal: boolean = false) => {
+  const handleSendMessage = (ticketId: string, content: string, isInternal = false) => {
     const newMsg: Message = {
       id: `msg-${Date.now()}`,
       ticketId,
       sender: {
-        name: role === 'CUSTOMER' ? 'Nguyễn Văn An' : currentUserMock.name,
-        email: role === 'CUSTOMER' ? 'an.nguyen@company.com' : currentUserMock.email,
-        role: role,
-        avatar: role === 'CUSTOMER' 
-          ? 'https://images.unsplash.com/photo-1492562080023-ab3db95bfbce?w=80'
-          : currentUserMock.avatar,
+        name: role === 'CUSTOMER' ? activeDisplayUser.name : currentUserMock.name,
+        email: role === 'CUSTOMER' ? activeDisplayUser.email : currentUserMock.email,
+        role,
+        avatar:
+          role === 'CUSTOMER'
+            ? 'https://images.unsplash.com/photo-1492562080023-ab3db95bfbce?w=80'
+            : currentUserMock.avatar,
       },
       content,
       isInternal,
       createdAt: new Date().toISOString(),
     };
 
-    setMessagesMap(prev => ({
+    setMessagesMap((prev) => ({
       ...prev,
       [ticketId]: [...(prev[ticketId] || []), newMsg],
     }));
   };
 
   const handleClaimTicket = (ticketId: string) => {
-    setTickets(prev =>
-      prev.map(t =>
+    setTickets((prev) =>
+      prev.map((t) =>
         t.id === ticketId
           ? {
               ...t,
@@ -104,23 +207,11 @@ export function App() {
   };
 
   const handleResolveTicket = (ticketId: string) => {
-    setTickets(prev =>
-      prev.map(t =>
-        t.id === ticketId
-          ? { ...t, status: 'RESOLVED' }
-          : t
-      )
-    );
+    setTickets((prev) => prev.map((t) => (t.id === ticketId ? { ...t, status: 'RESOLVED' } : t)));
   };
 
   const handleCloseTicket = (ticketId: string) => {
-    setTickets(prev =>
-      prev.map(t =>
-        t.id === ticketId
-          ? { ...t, status: 'CLOSED' }
-          : t
-      )
-    );
+    setTickets((prev) => prev.map((t) => (t.id === ticketId ? { ...t, status: 'CLOSED' } : t)));
   };
 
   const handleCreateTicket = (title: string, description: string, category: string) => {
@@ -133,10 +224,10 @@ export function App() {
       priority: 'NORMAL',
       category,
       customer: {
-        name: 'Nguyễn Văn An',
-        email: 'an.nguyen@company.com',
+        name: activeDisplayUser.name,
+        email: activeDisplayUser.email,
         avatar: 'https://images.unsplash.com/photo-1492562080023-ab3db95bfbce?w=80',
-        organization: 'K24 - Khoa CNTT',
+        organization: 'Clarune Customer',
       },
       assignee: null,
       createdAt: new Date().toISOString(),
@@ -144,11 +235,10 @@ export function App() {
       slaDeadline: new Date(Date.now() + 8 * 3600 * 1000).toISOString(),
     };
 
-    setTickets(prev => [newTicket, ...prev]);
+    setTickets((prev) => [newTicket, ...prev]);
     setSelectedTicketId(newTicket.id);
 
-    // Initial message
-    setMessagesMap(prev => ({
+    setMessagesMap((prev) => ({
       ...prev,
       [newTicket.id]: [
         {
@@ -163,12 +253,11 @@ export function App() {
           content: description,
           isInternal: false,
           createdAt: newTicket.createdAt,
-        }
-      ]
+        },
+      ],
     }));
   };
 
-  // Handlers for Knowledge Base
   const handleUploadDocument = (title: string, category: string, filename: string) => {
     const newDoc: KnowledgeDocument = {
       id: `doc-${Date.now()}`,
@@ -183,37 +272,27 @@ export function App() {
       summary: 'Đang trích xuất chunks và tính toán vector embeddings...',
     };
 
-    setDocuments(prev => [newDoc, ...prev]);
+    setDocuments((prev) => [newDoc, ...prev]);
 
-    // Simulate completion
     setTimeout(() => {
-      setDocuments(prev =>
-        prev.map(d => (d.id === newDoc.id ? { ...d, status: 'READY', isPublished: true } : d))
+      setDocuments((prev) =>
+        prev.map((d) => (d.id === newDoc.id ? { ...d, status: 'READY', isPublished: true } : d))
       );
     }, 2500);
   };
 
   const handleTogglePublish = (id: string) => {
-    setDocuments(prev =>
-      prev.map(d =>
-        d.id === id ? { ...d, isPublished: !d.isPublished } : d
-      )
-    );
+    setDocuments((prev) => prev.map((d) => (d.id === id ? { ...d, isPublished: !d.isPublished } : d)));
   };
 
   const handleArchiveDocument = (id: string) => {
-    setDocuments(prev =>
-      prev.map(d =>
-        d.id === id ? { ...d, status: 'ARCHIVED', isPublished: false } : d
-      )
+    setDocuments((prev) =>
+      prev.map((d) => (d.id === id ? { ...d, status: 'ARCHIVED', isPublished: false } : d))
     );
   };
 
-  // Handlers for Users
   const handleToggleUserActive = (userId: string) => {
-    setUsers(prev =>
-      prev.map(u => (u.id === userId ? { ...u, active: !u.active } : u))
-    );
+    setUsers((prev) => prev.map((u) => (u.id === userId ? { ...u, active: !u.active } : u)));
   };
 
   const handleCreateAgent = (name: string, email: string, newRole: UserRole) => {
@@ -225,34 +304,55 @@ export function App() {
       avatar: 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=100',
       active: true,
     };
-    setUsers(prev => [...prev, newUser]);
+    setUsers((prev) => [...prev, newUser]);
   };
 
-  const openTicketCount = tickets.filter(t => t.status === 'OPEN').length;
-  const assignedTicketCount = tickets.filter(t => t.assignee?.id === currentUserMock.id).length;
+  const openTicketCount = tickets.filter((t) => t.status === 'OPEN').length;
+  const assignedTicketCount = tickets.filter((t) => t.assignee?.id === currentUserMock.id).length;
+
+  const profileDto: UserProfileDto = authUser || {
+    id: activeDisplayUser.id,
+    email: activeDisplayUser.email,
+    fullName: activeDisplayUser.name,
+    role,
+    enabled: true,
+    createdAt: new Date().toISOString(),
+  };
 
   return (
-    <div className="min-h-screen flex flex-col bg-slate-100 font-sans">
-      {/* Top Navbar with Instant Role Switcher */}
+    <div className="min-h-screen flex flex-col bg-[#f5f7fc] font-sans">
       <Navbar
         currentRole={role}
         onRoleChange={(newRole) => {
-          setRole(newRole);
+          setShowProfile(false);
+          setDemoRole(newRole);
           if (newRole === 'CUSTOMER') {
             handleSelectTab('MY_TICKETS');
+          } else if (newRole === 'ADMIN') {
+            handleSelectTab('ADMIN_USERS');
           } else {
             handleSelectTab('QUEUE');
           }
         }}
-        currentUser={currentUserMock}
+        currentUser={activeDisplayUser}
         isSidebarOpen={isSidebarOpen}
         onToggleSidebar={() => setIsSidebarOpen(!isSidebarOpen)}
+        onOpenProfile={() => setShowProfile((prev) => !prev)}
+        onLogout={handleLogout}
+        isLiveAuth={!isDemoMode && !!authUser}
       />
 
-      {/* Main Content Area */}
       <div className="flex-1 flex overflow-hidden">
-        {role === 'CUSTOMER' ? (
-          // Phân hệ Customer Portal (Màn 3, 4, 5)
+        {showProfile ? (
+          <ProfileView
+            user={profileDto}
+            onUserUpdated={(updated) => {
+              if (!isDemoMode) setAuthUser(updated);
+            }}
+            onLogout={handleLogout}
+            isDemoMode={isDemoMode}
+          />
+        ) : role === 'CUSTOMER' ? (
           <CustomerPortal
             tickets={tickets}
             messages={Object.values(messagesMap).flat()}
@@ -261,9 +361,7 @@ export function App() {
             onCloseTicket={handleCloseTicket}
           />
         ) : (
-          // Phân hệ Agent & Admin (HelpDesk Workspace)
           <>
-            {/* Column 1: Sidebar Navigation (Collapsible) */}
             <Sidebar
               currentTab={activeTab}
               onSelectTab={handleSelectTab}
@@ -273,12 +371,10 @@ export function App() {
               isOpen={isSidebarOpen}
             />
 
-            {/* View Switching based on active tab */}
             {activeTab === 'QUEUE' && (
               <>
-                {/* Column 2: Ticket Queue (Collapsible) */}
                 <TicketQueue
-                  tickets={tickets.filter(t => t.status === 'OPEN')}
+                  tickets={tickets.filter((t) => t.status === 'OPEN')}
                   selectedTicketId={selectedTicket?.id}
                   onSelectTicket={(t) => setSelectedTicketId(t.id)}
                   title="Hàng đợi Ticket OPEN"
@@ -286,7 +382,6 @@ export function App() {
                   onToggleCollapse={() => setIsQueueCollapsed(!isQueueCollapsed)}
                 />
 
-                {/* Column 3: Redesigned Spacious Ticket Workspace */}
                 {selectedTicket ? (
                   <TicketWorkspace
                     ticket={selectedTicket}
@@ -317,9 +412,8 @@ export function App() {
 
             {activeTab === 'MY_TICKETS' && (
               <>
-                {/* Column 2: Assigned Tickets (Collapsible) */}
                 <TicketQueue
-                  tickets={tickets.filter(t => t.assignee?.id === currentUserMock.id)}
+                  tickets={tickets.filter((t) => t.assignee?.id === currentUserMock.id)}
                   selectedTicketId={selectedTicket?.id}
                   onSelectTicket={(t) => setSelectedTicketId(t.id)}
                   title="Ticket tôi đang xử lý"
@@ -327,7 +421,6 @@ export function App() {
                   onToggleCollapse={() => setIsQueueCollapsed(!isQueueCollapsed)}
                 />
 
-                {/* Column 3: Workspace */}
                 {selectedTicket ? (
                   <TicketWorkspace
                     ticket={selectedTicket}
@@ -357,7 +450,6 @@ export function App() {
             )}
 
             {activeTab === 'KNOWLEDGE_BASE' && (
-              // Module B: Knowledge Base Explorer (Màn 9, 10)
               <KnowledgeBaseView
                 documents={documents}
                 onUploadDocument={handleUploadDocument}
@@ -366,17 +458,14 @@ export function App() {
               />
             )}
 
-            {activeTab === 'AI_INSIGHTS' && (
-              // Module A: AI Assistance & Analytics (FR-AI-03 & SLA)
-              <AIInsightsView />
-            )}
+            {activeTab === 'AI_INSIGHTS' && <AIInsightsView />}
 
             {activeTab === 'ADMIN_USERS' && (
-              // Module D: Admin User & Agent Management (Màn 11)
               <AdminUserView
                 users={users}
                 onToggleUserActive={handleToggleUserActive}
                 onCreateAgent={handleCreateAgent}
+                isLiveAuth={!isDemoMode && !!authUser}
               />
             )}
 
@@ -384,11 +473,11 @@ export function App() {
               <div className="flex-1 bg-white p-8 text-left space-y-4">
                 <h1 className="text-lg font-bold text-slate-900">Cấu hình hệ thống Helpdesk & KB</h1>
                 <p className="text-xs text-slate-500">
-                  Cấu hình các tham số Spring AI, Flyway DB connection, pgvector similarity threshold (0.75), JWT expiration (86400s).
+                  Cấu hình các tham số Spring AI, Flyway DB connection, pgvector similarity threshold (0.72), JWT expiration (900s).
                 </p>
                 <div className="p-4 bg-slate-50 border border-slate-200 rounded-xl space-y-2 text-xs font-mono">
-                  <p>SPRING_AI_GEMINI_MODEL=gemini-1.5-pro</p>
-                  <p>PGVECTOR_INDEX_DIMENSIONS=1536</p>
+                  <p>AI_MODE=live|mock</p>
+                  <p>PGVECTOR_INDEX_DIMENSIONS=768</p>
                   <p>SECURITY_JWT_ACCESS_TOKEN_VALIDITY_SECONDS=900</p>
                   <p>SECURITY_JWT_REFRESH_TOKEN_VALIDITY_SECONDS=604800</p>
                 </div>
