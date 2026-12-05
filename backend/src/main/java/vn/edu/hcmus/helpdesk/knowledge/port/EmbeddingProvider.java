@@ -5,5 +5,8 @@ package vn.edu.hcmus.helpdesk.knowledge.port;
  */
 public interface EmbeddingProvider {
 
+    int DIMENSION = 768;
+
+    /** Generates one embedding for the supplied text. */
     EmbeddingResult embed(String text);
 }
