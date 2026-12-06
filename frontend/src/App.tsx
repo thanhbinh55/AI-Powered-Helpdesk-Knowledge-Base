@@ -1,7 +1,9 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { UserRole, KnowledgeDocument, User } from './types';
+import { UserProfileDto } from './types/api';
 import { currentUserMock, mockKnowledgeDocuments, mockUsers } from './mock/data';
 import { aiWorkflowApi } from './services/aiWorkflowApi';
+import { identityApi } from './services/identityApi';
 import { ticketApi } from './services/ticketApi';
 import { StaffTicketSelection, useLoad } from './features/ticket/ticketView';
 import { Navbar, Sidebar, NavTab } from './components/layout';
@@ -10,9 +12,17 @@ import { KnowledgeBaseView } from './features/knowledge';
 import { CustomerPortal } from './features/customer';
 import { AdminUserView } from './features/admin';
 import { AIInsightsView } from './features/analytics';
+import { LoginView, RegisterView, ProfileView } from './features/identity';
+
+type AuthScreen = 'LOGIN' | 'REGISTER' | 'WORKSPACE';
 
 export function App() {
-  const [role, setRole] = useState<UserRole>('AGENT');
+  const [authScreen, setAuthScreen] = useState<AuthScreen>('LOGIN');
+  const [authUser, setAuthUser] = useState<UserProfileDto | null>(null);
+  const [registeredNotice, setRegisteredNotice] = useState<string | null>(null);
+  const [showProfile, setShowProfile] = useState(false);
+
+  const [demoRole, setDemoRole] = useState<UserRole>('AGENT');
   const [activeTab, setActiveTab] = useState<NavTab>('QUEUE');
   const [isSidebarOpen, setIsSidebarOpen] = useState(true);
   const [isQueueCollapsed, setIsQueueCollapsed] = useState(false);
@@ -21,8 +31,58 @@ export function App() {
   const [documents, setDocuments] = useState<KnowledgeDocument[]>(mockKnowledgeDocuments);
   const [users, setUsers] = useState<User[]>(mockUsers);
 
+  // Silent session restore on F5/reload using HttpOnly Refresh Cookie
+  useEffect(() => {
+    let mounted = true;
+    identityApi
+      .refresh()
+      .then((res) => {
+        if (mounted && res?.user) {
+          setAuthUser(res.user);
+          setAuthScreen('WORKSPACE');
+          setActiveTab(res.user.role === 'ADMIN' ? 'ADMIN_USERS' : 'QUEUE');
+        }
+      })
+      .catch(() => {
+        // No active refresh cookie; stay on Login screen
+      });
+    return () => {
+      mounted = false;
+    };
+  }, []);
+
+  const role: UserRole = authUser?.role || demoRole;
+  const isLiveAuth = !!authUser;
+
+  const activeDisplayUser: User = authUser
+    ? {
+        id: authUser.id,
+        name: authUser.fullName,
+        email: authUser.email,
+        role: authUser.role,
+        active: authUser.enabled,
+      }
+    : currentUserMock;
+
+  const handleLoginSuccess = (user: UserProfileDto) => {
+    setAuthUser(user);
+    setShowProfile(false);
+    setRegisteredNotice(null);
+    setSelection(null);
+    setAuthScreen('WORKSPACE');
+    setActiveTab(user.role === 'ADMIN' ? 'ADMIN_USERS' : 'QUEUE');
+  };
+
+  const handleLogout = async () => {
+    await identityApi.logout().catch(() => undefined);
+    setAuthUser(null);
+    setShowProfile(false);
+    setSelection(null);
+    setAuthScreen('LOGIN');
+  };
+
   const handleSelectTab = (newTab: NavTab) => {
-    // Nếu đang ở tab hiện tại mà hàng đợi bị thu gọn, click lại vào tab sẽ mở lại hàng đợi (chuẩn Slack/Notion)
+    setShowProfile(false);
     if (newTab === activeTab && isQueueCollapsed) {
       setIsQueueCollapsed(false);
       return;
@@ -32,24 +92,59 @@ export function App() {
     if (newTab !== activeTab) setSelection(null);
   };
 
-  const handleSendMessage = async (ticketId: string, content: string, isInternal = false, suggestionId?: string) => {
+  const handleSendMessage = async (
+    ticketId: string,
+    content: string,
+    isInternal = false,
+    suggestionId?: string
+  ) => {
     if (!isInternal && suggestionId) {
       await aiWorkflowApi.applySuggestionAndSendReply(ticketId, suggestionId, content);
     } else {
-      await ticketApi.postMessage(ticketId, { body: content, visibility: isInternal ? 'INTERNAL' : 'PUBLIC' });
+      await ticketApi.postMessage(ticketId, {
+        body: content,
+        visibility: isInternal ? 'INTERNAL' : 'PUBLIC',
+      });
     }
   };
 
-  const counts = useLoad(useCallback(async () => {
-    if (role === 'CUSTOMER') return;
-    const [open, assigned] = await Promise.all([
-      ticketApi.listTickets({ status: 'OPEN', size: 1 }),
-      ticketApi.listTickets({ assignedTo: 'me', size: 1 }),
-    ]);
-    return { open: open.page.totalElements, assigned: assigned.page.totalElements };
-  }, [role, activeTab, ticketRevision]));
+  const counts = useLoad(
+    useCallback(async () => {
+      if (authScreen !== 'WORKSPACE' || !isLiveAuth || role === 'CUSTOMER') return;
+      const [open, assigned] = await Promise.all([
+        ticketApi.listTickets({ status: 'OPEN', size: 1 }),
+        ticketApi.listTickets({ assignedTo: 'me', size: 1 }),
+      ]);
+      return { open: open.page.totalElements, assigned: assigned.page.totalElements };
+    }, [authScreen, isLiveAuth, role, activeTab, ticketRevision])
+  );
 
-  // Handlers for Knowledge Base
+  if (authScreen === 'LOGIN') {
+    return (
+      <LoginView
+        onLoginSuccess={handleLoginSuccess}
+        onNavigateRegister={() => {
+          setRegisteredNotice(null);
+          setAuthScreen('REGISTER');
+        }}
+        registeredNotice={registeredNotice}
+      />
+    );
+  }
+
+  if (authScreen === 'REGISTER') {
+    return (
+      <RegisterView
+        onRegisterSuccess={(email) => {
+          setRegisteredNotice(`Tạo tài khoản thành công cho ${email}. Vui lòng đăng nhập.`);
+          setAuthScreen('LOGIN');
+        }}
+        onNavigateLogin={() => setAuthScreen('LOGIN')}
+      />
+    );
+  }
+
+  // Handlers for Knowledge Base (until SCRUM-37 is merged)
   const handleUploadDocument = (title: string, category: string, filename: string) => {
     const newDoc: KnowledgeDocument = {
       id: `doc-${Date.now()}`,
@@ -64,37 +159,27 @@ export function App() {
       summary: 'Đang trích xuất chunks và tính toán vector embeddings...',
     };
 
-    setDocuments(prev => [newDoc, ...prev]);
+    setDocuments((prev) => [newDoc, ...prev]);
 
-    // Simulate completion
     setTimeout(() => {
-      setDocuments(prev =>
-        prev.map(d => (d.id === newDoc.id ? { ...d, status: 'READY', isPublished: true } : d))
+      setDocuments((prev) =>
+        prev.map((d) => (d.id === newDoc.id ? { ...d, status: 'READY', isPublished: true } : d))
       );
     }, 2500);
   };
 
   const handleTogglePublish = (id: string) => {
-    setDocuments(prev =>
-      prev.map(d =>
-        d.id === id ? { ...d, isPublished: !d.isPublished } : d
-      )
-    );
+    setDocuments((prev) => prev.map((d) => (d.id === id ? { ...d, isPublished: !d.isPublished } : d)));
   };
 
   const handleArchiveDocument = (id: string) => {
-    setDocuments(prev =>
-      prev.map(d =>
-        d.id === id ? { ...d, status: 'ARCHIVED', isPublished: false } : d
-      )
+    setDocuments((prev) =>
+      prev.map((d) => (d.id === id ? { ...d, status: 'ARCHIVED', isPublished: false } : d))
     );
   };
 
-  // Handlers for Users
   const handleToggleUserActive = (userId: string) => {
-    setUsers(prev =>
-      prev.map(u => (u.id === userId ? { ...u, active: !u.active } : u))
-    );
+    setUsers((prev) => prev.map((u) => (u.id === userId ? { ...u, active: !u.active } : u)));
   };
 
   const handleCreateAgent = (name: string, email: string, newRole: UserRole) => {
@@ -106,16 +191,25 @@ export function App() {
       avatar: 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=100',
       active: true,
     };
-    setUsers(prev => [...prev, newUser]);
+    setUsers((prev) => [...prev, newUser]);
+  };
+
+  const profileDto: UserProfileDto = authUser || {
+    id: activeDisplayUser.id,
+    email: activeDisplayUser.email,
+    fullName: activeDisplayUser.name,
+    role,
+    enabled: true,
+    createdAt: new Date().toISOString(),
   };
 
   return (
-    <div className="min-h-screen flex flex-col bg-slate-100 font-sans">
-      {/* Top Navbar with Instant Role Switcher */}
+    <div className="min-h-screen flex flex-col bg-[#f5f7fc] font-sans">
       <Navbar
         currentRole={role}
         onRoleChange={(newRole) => {
-          setRole(newRole);
+          setShowProfile(false);
+          setDemoRole(newRole);
           setSelection(null);
           if (newRole === 'CUSTOMER') {
             handleSelectTab('MY_TICKETS');
@@ -123,20 +217,26 @@ export function App() {
             handleSelectTab('QUEUE');
           }
         }}
-        currentUser={currentUserMock}
+        currentUser={activeDisplayUser}
         isSidebarOpen={isSidebarOpen}
         onToggleSidebar={() => setIsSidebarOpen(!isSidebarOpen)}
+        onOpenProfile={() => setShowProfile((prev) => !prev)}
+        onLogout={handleLogout}
+        isLiveAuth={isLiveAuth}
       />
 
-      {/* Main Content Area */}
       <div className="flex-1 flex overflow-hidden">
-        {role === 'CUSTOMER' ? (
-          // Phân hệ Customer Portal (Màn 3, 4, 5)
+        {showProfile ? (
+          <ProfileView
+            user={profileDto}
+            onUserUpdated={(updated) => setAuthUser(updated)}
+            onLogout={handleLogout}
+            isDemoMode={!isLiveAuth}
+          />
+        ) : role === 'CUSTOMER' ? (
           <CustomerPortal onSendMessage={handleSendMessage} />
         ) : (
-          // Phân hệ Agent & Admin (HelpDesk Workspace)
           <>
-            {/* Column 1: Sidebar Navigation (Collapsible) */}
             <Sidebar
               currentTab={activeTab}
               onSelectTab={handleSelectTab}
@@ -146,7 +246,6 @@ export function App() {
               isOpen={isSidebarOpen}
             />
 
-            {/* View Switching based on active tab */}
             {(activeTab === 'QUEUE' || activeTab === 'MY_TICKETS') && (
               <>
                 <TicketQueue
@@ -154,22 +253,28 @@ export function App() {
                   mine={activeTab === 'MY_TICKETS'}
                   selectedId={selection?.id}
                   revision={ticketRevision}
-                  onSelect={ticket => setSelection(previous => ({ ...ticket, opened: (previous?.opened ?? 0) + 1 }))}
+                  onSelect={(ticket) =>
+                    setSelection((previous) => ({ ...ticket, opened: (previous?.opened ?? 0) + 1 }))
+                  }
                   isCollapsed={isQueueCollapsed}
-                  onToggleCollapse={() => setIsQueueCollapsed(value => !value)}
+                  onToggleCollapse={() => setIsQueueCollapsed((value) => !value)}
                 />
-                {selection && <TicketWorkspace
-                  key={selection.opened}
-                  selection={selection}
-                  onSendMessage={handleSendMessage}
-                  onChange={() => setTicketRevision(value => value + 1)}
-                  onBack={() => { setSelection(null); setIsQueueCollapsed(false); }}
-                />}
+                {selection && (
+                  <TicketWorkspace
+                    key={selection.opened}
+                    selection={selection}
+                    onSendMessage={handleSendMessage}
+                    onChange={() => setTicketRevision((value) => value + 1)}
+                    onBack={() => {
+                      setSelection(null);
+                      setIsQueueCollapsed(false);
+                    }}
+                  />
+                )}
               </>
             )}
 
             {activeTab === 'KNOWLEDGE_BASE' && (
-              // Module B: Knowledge Base Explorer (Màn 9, 10)
               <KnowledgeBaseView
                 documents={documents}
                 onUploadDocument={handleUploadDocument}
@@ -178,17 +283,14 @@ export function App() {
               />
             )}
 
-            {activeTab === 'AI_INSIGHTS' && (
-              // Module A: AI Assistance & Analytics (FR-AI-03 & SLA)
-              <AIInsightsView />
-            )}
+            {activeTab === 'AI_INSIGHTS' && <AIInsightsView />}
 
             {activeTab === 'ADMIN_USERS' && (
-              // Module D: Admin User & Agent Management (Màn 11)
               <AdminUserView
                 users={users}
                 onToggleUserActive={handleToggleUserActive}
                 onCreateAgent={handleCreateAgent}
+                isLiveAuth={isLiveAuth}
               />
             )}
 
@@ -196,11 +298,11 @@ export function App() {
               <div className="flex-1 bg-white p-8 text-left space-y-4">
                 <h1 className="text-lg font-bold text-slate-900">Cấu hình hệ thống Helpdesk & KB</h1>
                 <p className="text-xs text-slate-500">
-                  Cấu hình các tham số Spring AI, Flyway DB connection, pgvector similarity threshold (0.75), JWT expiration (86400s).
+                  Cấu hình các tham số Spring AI, Flyway DB connection, pgvector similarity threshold (0.72), JWT expiration (900s).
                 </p>
                 <div className="p-4 bg-slate-50 border border-slate-200 rounded-xl space-y-2 text-xs font-mono">
-                  <p>SPRING_AI_GEMINI_MODEL=gemini-1.5-pro</p>
-                  <p>PGVECTOR_INDEX_DIMENSIONS=1536</p>
+                  <p>AI_MODE=live|mock</p>
+                  <p>PGVECTOR_INDEX_DIMENSIONS=768</p>
                   <p>SECURITY_JWT_ACCESS_TOKEN_VALIDITY_SECONDS=900</p>
                   <p>SECURITY_JWT_REFRESH_TOKEN_VALIDITY_SECONDS=604800</p>
                 </div>

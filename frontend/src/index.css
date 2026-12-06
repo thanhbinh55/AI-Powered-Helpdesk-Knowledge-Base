@@ -2,10 +2,44 @@
 @tailwind components;
 @tailwind utilities;
 
+:root {
+  --nav-bg: #1d3fa8;
+  --nav-item-active: #3557c4;
+  --nav-fg: #ffffff;
+  --nav-fg-muted: #c9d4f5;
+  --bg-canvas: #f5f7fc;
+  --bg-paper: #fff9ec;
+  --bg-surface: #ffffff;
+  --bg-subtle: #eef2fb;
+  --carbon-default: #1d3fa8;
+  --border-default: #d5ddf0;
+  --border-strong: #afbde3;
+  --border-input: #7585b2;
+  --text-primary: #161a24;
+  --text-secondary: #4f5a73;
+  --ink-form: #7a5c45;
+  --stamp-default: #c8102e;
+  --status-warning-bg: #fff4db;
+  --status-warning-fg: #8a5a00;
+  --status-success-fg: #1e7a4c;
+  --status-neutral-fg: #4f5a73;
+  --internal-bg: #fce9ec;
+  --internal-fg: #9e1028;
+  --teal-bg: #e1f2f8;
+  --teal-border: #96cfe0;
+  --teal-fg: #0b6680;
+}
+
 @layer base {
   body {
-    @apply bg-[#F5F7F9] text-slate-800 antialiased font-sans;
+    font-family: 'Encode Sans', 'Inter', system-ui, -apple-system, sans-serif;
+    background-color: var(--bg-canvas);
+    color: var(--text-primary);
   }
+}
+
+.font-clarune-condensed {
+  font-family: 'Encode Sans Condensed', 'Encode Sans', sans-serif;
 }
 
 /* Custom sleek scrollbar for HelpDesk panes */
