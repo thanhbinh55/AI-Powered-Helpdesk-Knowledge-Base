@@ -58,6 +58,7 @@ app:
     mode: ${AI_MODE:mock} # live | mock
     embedding-model: ${AI_EMBEDDING_MODEL:gemini-embedding-2}
     embedding-dimension: 768
+    gemini-api-key: ${GEMINI_API_KEY:}
     llm-model: ${AI_LLM_MODEL:gpt-4o-mini}
     min-similarity: ${AI_MIN_SIMILARITY:0.72}
     top-k: ${AI_TOP_K:5}

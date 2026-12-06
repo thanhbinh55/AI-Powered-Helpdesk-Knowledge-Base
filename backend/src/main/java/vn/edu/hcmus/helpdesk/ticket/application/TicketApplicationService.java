@@ -1,0 +1,254 @@
+package vn.edu.hcmus.helpdesk.ticket.application;
+
+import jakarta.persistence.criteria.Predicate;
+import java.time.Instant;
+import java.util.*;
+import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.*;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.*;
+import vn.edu.hcmus.helpdesk.common.api.PageResponse;
+import vn.edu.hcmus.helpdesk.common.error.*;
+import vn.edu.hcmus.helpdesk.common.security.ActorPrincipal;
+import vn.edu.hcmus.helpdesk.ticket.domain.*;
+import vn.edu.hcmus.helpdesk.ticket.infrastructure.*;
+import vn.edu.hcmus.helpdesk.ticket.infrastructure.TicketMessageRepository.MessageView;
+import vn.edu.hcmus.helpdesk.ticket.port.*;
+
+@Service
+@RequiredArgsConstructor
+@Transactional
+public class TicketApplicationService implements TicketContextProvider {
+    private final TicketRepository tickets;
+    private final TicketMessageRepository messages;
+    private final TicketEventRepository events;
+
+    public TicketDto createTicket(ActorPrincipal actor, String subject, String description) {
+        require(actor.isCustomer());
+        Instant now = Instant.now();
+        String number = "HD-" + UUID.randomUUID().toString().replace("-", "").substring(0, 16).toUpperCase(Locale.ROOT);
+        Ticket ticket = tickets.save(Ticket.createNew(number, actor.userId(), subject, now));
+        messages.save(TicketMessage.createPublic(ticket.getId(), actor.userId(), description, null, now));
+        record(ticket, actor, TicketEventType.TICKET_CREATED, null, state(ticket.getStatus()), now);
+        return TicketDto.from(ticket);
+    }
+
+    @Transactional(readOnly = true)
+    public PageResponse<TicketDto> listTickets(ActorPrincipal actor, TicketStatus status, String assignedTo,
+                                              String keyword, int page, int size) {
+        if (page < 0 || size < 1 || size > 100) {
+            throw AppException.badRequest(ErrorCode.VALIDATION_FAILED, "Trang hoặc kích thước trang không hợp lệ.");
+        }
+        UUID assignee = parseAssignee(actor, assignedTo);
+        var paging = PageRequest.of(page, size, Sort.by(Sort.Direction.DESC, "updatedAt", "id"));
+        Page<Ticket> result = tickets.findAll((root, query, cb) -> {
+            List<Predicate> filters = new ArrayList<>();
+            if (actor.isCustomer()) filters.add(cb.equal(root.get("requesterId"), actor.userId()));
+            if (actor.isAgent()) {
+                filters.add(cb.or(cb.equal(root.get("assignedAgentId"), actor.userId()),
+                        cb.and(cb.equal(root.get("status"), TicketStatus.OPEN), cb.isNull(root.get("assignedAgentId")))));
+            }
+            if (status != null) filters.add(cb.equal(root.get("status"), status));
+            if (assignee != null) filters.add(cb.equal(root.get("assignedAgentId"), assignee));
+            if (keyword != null && !keyword.isBlank()) {
+                String term = keyword.strip().toLowerCase(Locale.ROOT);
+                filters.add(cb.or(cb.gt(cb.locate(cb.lower(root.get("subject")), term), 0),
+                        cb.gt(cb.locate(cb.lower(root.get("ticketNumber")), term), 0)));
+            }
+            return cb.and(filters.toArray(Predicate[]::new));
+        }, paging);
+        return PageResponse.from(result.map(TicketDto::from));
+    }
+
+    private UUID parseAssignee(ActorPrincipal actor, String value) {
+        if (value == null) return null;
+        if ("me".equals(value)) return actor.userId();
+        try {
+            return UUID.fromString(value);
+        } catch (IllegalArgumentException ex) {
+            throw AppException.badRequest(ErrorCode.VALIDATION_FAILED, "Mã nhân viên không hợp lệ.");
+        }
+    }
+
+    @Transactional(readOnly = true)
+    public TicketDto getTicket(ActorPrincipal actor, UUID id) {
+        return TicketDto.from(visibleTicket(actor, id));
+    }
+
+    public TicketDto claimTicket(ActorPrincipal actor, UUID id, long version) {
+        require(actor.isAgent());
+        Instant now = Instant.now();
+        if (tickets.claim(id, actor.userId(), version, now) != 1) {
+            if (!tickets.existsById(id)) throw missing();
+            throw conflict();
+        }
+        Ticket ticket = find(id);
+        record(ticket, actor, TicketEventType.CLAIMED, state(TicketStatus.OPEN), assignment(ticket), now);
+        return TicketDto.from(ticket);
+    }
+
+    public TicketDto assignTicket(ActorPrincipal actor, UUID id, UUID agentId, long version) {
+        require(actor.isAdmin());
+        Ticket ticket = find(id);
+        checkVersion(ticket, version);
+        if (tickets.findActiveAgentForAssignment(agentId).isEmpty()) {
+            throw AppException.badRequest(ErrorCode.VALIDATION_FAILED, "Hãy chọn nhân viên hỗ trợ đang hoạt động.");
+        }
+        Instant now = Instant.now();
+        var before = assignment(ticket);
+        var type = ticket.getAssignedAgentId() == null ? TicketEventType.ASSIGNED : TicketEventType.REASSIGNED;
+        ticket.assignToAgent(agentId, now);
+        tickets.flush();
+        record(ticket, actor, type, before, assignment(ticket), now);
+        return TicketDto.from(ticket);
+    }
+
+    public TicketDto transitionTicket(ActorPrincipal actor, UUID id, TicketAction action, long version) {
+        Ticket ticket = visibleTicket(actor, id);
+        checkVersion(ticket, version);
+        if (actor.isAgent() && !actor.userId().equals(ticket.getAssignedAgentId())) {
+            throw AppException.forbidden(ErrorCode.FORBIDDEN, "Hãy nhận xử lý phiếu trước.");
+        }
+        Instant now = Instant.now();
+        TicketStatus before = ticket.getStatus();
+        ticket.applyTransition(action, actor.role(), now);
+        tickets.flush();
+        statusChanged(ticket, actor, before, now);
+        return TicketDto.from(ticket);
+    }
+
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
+    public List<MessageView> listMessages(ActorPrincipal actor, UUID id) {
+        Ticket ticket = visibleTicket(actor, id);
+        if (actor.isCustomer() || (actor.isAgent() && ticket.getAssignedAgentId() == null)) {
+            return messages.publicThread(id);
+        }
+        return messages.staffThread(id);
+    }
+
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
+    public List<TicketEvent> listEvents(ActorPrincipal actor, UUID id) {
+        require(!actor.isCustomer());
+        staffAccess(find(id), actor);
+        return events.findByTicketIdOrderByCreatedAtAscIdAsc(id);
+    }
+
+    public TicketMessageDto addMessage(ActorPrincipal actor, UUID id, String body, MessageVisibility visibility) {
+        Ticket ticket = locked(id);
+        if (actor.isCustomer()) {
+            if (!actor.userId().equals(ticket.getRequesterId())) throw missing();
+            require(visibility == MessageVisibility.PUBLIC);
+        } else {
+            staffAccess(ticket, actor);
+        }
+        return append(ticket, actor, body, visibility, null, Instant.now());
+    }
+
+    @Override
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
+    public TicketContext getForSuggestion(UUID id, ActorPrincipal actor) {
+        Ticket t = find(id);
+        staffAccess(t, actor);
+        var thread = messages.publicThread(id).stream()
+                .map(m -> new TicketContext.PublicMessageItem(m.getId(), m.getAuthorId(), m.getAuthorRole(),
+                        m.getBody(), m.getCreatedAt())).toList();
+        return new TicketContext(id, t.getTicketNumber(), t.getSubject(), t.getStatus(), t.getRequesterId(),
+                t.getAssignedAgentId(), t.getVersion(), thread);
+    }
+
+    @Override
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void lockTicket(UUID id, ActorPrincipal actor) {
+        Ticket ticket = locked(id);
+        staffAccess(ticket, actor);
+        ensureWritable(ticket, actor, MessageVisibility.PUBLIC);
+    }
+
+    @Override
+    @Transactional(propagation = Propagation.MANDATORY)
+    public TicketMessageDto appendSuggestionReply(UUID id, ActorPrincipal actor, UUID suggestionId,
+                                                 String editedBody, Instant now) {
+        Ticket ticket = find(id); // Workflow already holds the ticket row lock.
+        staffAccess(ticket, actor);
+        return append(ticket, actor, editedBody, MessageVisibility.PUBLIC, suggestionId, now);
+    }
+
+    private TicketMessageDto append(Ticket ticket, ActorPrincipal actor, String body, MessageVisibility visibility,
+                                    UUID suggestionId, Instant now) {
+        ensureWritable(ticket, actor, visibility);
+        if (body == null || body.isBlank() || body.length() > 5000) {
+            throw AppException.badRequest(ErrorCode.VALIDATION_FAILED, "Nội dung cần từ 1 đến 5000 ký tự.");
+        }
+        UUID id = ticket.getId();
+        var message = messages.save(visibility == MessageVisibility.INTERNAL
+                ? TicketMessage.createInternalNote(id, actor.userId(), body, now)
+                : TicketMessage.createPublic(id, actor.userId(), body, suggestionId, now));
+        if (actor.isCustomer() && ticket.resumeOnCustomerReply(now)) {
+            statusChanged(ticket, actor, TicketStatus.WAITING_CUSTOMER, now);
+        }
+        ticket.messageAdded(now);
+        return new TicketMessageDto(message.getId(), id, actor.userId(), body, visibility, suggestionId, now);
+    }
+
+    private void ensureWritable(Ticket t, ActorPrincipal actor, MessageVisibility visibility) {
+        if (!t.canAcceptMessage(actor.role(), visibility)) {
+            throw AppException.conflict(ErrorCode.INVALID_TICKET_TRANSITION, "Phiếu đã ngừng nhận tin nhắn.");
+        }
+    }
+
+    private Ticket visibleTicket(ActorPrincipal actor, UUID id) {
+        Ticket t = find(id);
+        if (actor.isCustomer() && !actor.userId().equals(t.getRequesterId())) throw missing();
+        if (actor.isAgent() && !(t.getStatus() == TicketStatus.OPEN && t.getAssignedAgentId() == null)) {
+            staffAccess(t, actor);
+        }
+        return t;
+    }
+
+    private void staffAccess(Ticket t, ActorPrincipal actor) {
+        require(!actor.isCustomer());
+        if (actor.isAgent() && !actor.userId().equals(t.getAssignedAgentId())) throw missing();
+    }
+
+    private Ticket find(UUID id) {
+        return tickets.findById(id).orElseThrow(TicketApplicationService::missing);
+    }
+
+    private Ticket locked(UUID id) {
+        return tickets.lockById(id).orElseThrow(TicketApplicationService::missing);
+    }
+
+    private static void require(boolean allowed) {
+        if (!allowed) throw AppException.forbidden(ErrorCode.FORBIDDEN, "Bạn không có quyền thực hiện thao tác này.");
+    }
+
+    private static AppException missing() {
+        return AppException.notFound("Không tìm thấy phiếu.");
+    }
+
+    private static AppException conflict() {
+        return AppException.conflict(ErrorCode.TICKET_VERSION_CONFLICT, "Phiếu đã thay đổi. Vui lòng tải lại.");
+    }
+
+    private static void checkVersion(Ticket t, long version) {
+        if (t.getVersion() != version) throw conflict();
+    }
+
+    private static Map<String, String> state(TicketStatus status) {
+        return Map.of("status", status.name());
+    }
+
+    private static Map<String, String> assignment(Ticket t) {
+        if (t.getAssignedAgentId() == null) return state(t.getStatus());
+        return Map.of("status", t.getStatus().name(), "assignedAgentId", t.getAssignedAgentId().toString());
+    }
+
+    private void statusChanged(Ticket t, ActorPrincipal actor, TicketStatus before, Instant now) {
+        record(t, actor, TicketEventType.STATUS_CHANGED, state(before), state(t.getStatus()), now);
+    }
+
+    private void record(Ticket t, ActorPrincipal actor, TicketEventType type, Map<String, String> before,
+                        Map<String, String> after, Instant now) {
+        events.save(TicketEvent.record(t.getId(), actor.userId(), type, before, after, now));
+    }
+}

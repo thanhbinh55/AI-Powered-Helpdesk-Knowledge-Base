@@ -1,115 +1,260 @@
-import React from 'react';
-import { Sparkles, Check, X, ExternalLink, RotateCcw } from 'lucide-react';
-import { AISuggestion, Citation } from '../../../types';
+import { useEffect, useId, useRef } from 'react';
+import { ArrowLeft, CircleAlert, Paperclip, X } from 'lucide-react';
+import type { AISuggestionCitationDto, AISuggestionDto, AISuggestionStatus } from '../../../types/api';
+import type { HistoryStatus } from '../useCopilot';
+import './copilot.css';
+
+const statusLabels: Record<AISuggestionStatus, string> = {
+  GENERATED: 'Sẵn sàng',
+  APPLIED: 'Đã sử dụng',
+  DISCARDED: 'Đã bỏ',
+  INSUFFICIENT_EVIDENCE: 'Thiếu căn cứ',
+  FAILED: 'Tạo thất bại',
+};
+
+export type CopilotView = 'suggestion' | 'history' | null;
 
 interface AISuggestionCardProps {
-  suggestion?: AISuggestion | null;
-  isDeclined: boolean;
-  onAccept: () => void;
-  onEdit: () => void;
-  onDecline: () => void;
-  onRestore: () => void;
-  onViewCitation: (citation: Citation) => void;
+  id: string;
+  isDesktop: boolean;
+  view: CopilotView;
+  current?: AISuggestionDto;
+  history: AISuggestionDto[];
+  historyStatus: HistoryStatus;
+  isGenerating: boolean;
+  generateError: string;
+  discarding: boolean;
+  canGenerate: boolean;
+  ticketNumber: string;
+  discardStep: 'confirm' | 'error' | null;
+  onClose: () => void;
+  onToggleHistory: () => void;
+  onReloadHistory: () => void;
+  onSelect: (id: string) => void;
+  onGenerate: () => void;
+  onInsert: () => void;
+  onDiscard: () => void;
+  onConfirmDiscard: () => void;
+  onCancelDiscard: () => void;
+  onContinueManually: () => void;
+  onViewCitation: (citation: AISuggestionCitationDto) => void;
 }
 
-export const AISuggestionCard: React.FC<AISuggestionCardProps> = ({
-  suggestion,
-  isDeclined,
-  onAccept,
-  onEdit,
-  onDecline,
-  onRestore,
-  onViewCitation,
-}) => {
-  if (!suggestion) return null;
+/** Copilot panel: A03 draft + citations, A05 generating, A-AIError, A-DiscardConfirm and A11 history. */
+export function AISuggestionCard({
+  id, isDesktop, view, current, history, historyStatus, isGenerating, generateError, discarding, canGenerate,
+  ticketNumber, discardStep, onClose, onToggleHistory, onReloadHistory, onSelect, onGenerate, onInsert, onDiscard,
+  onConfirmDiscard, onCancelDiscard, onContinueManually, onViewCitation,
+}: AISuggestionCardProps) {
+  const dialogRef = useRef<HTMLDialogElement>(null);
+  const titleId = useId();
+  const titleRef = useRef<HTMLHeadingElement>(null);
+  const discardTitleRef = useRef<HTMLHeadingElement>(null);
+  const isOpen = view !== null;
 
-  if (isDeclined) {
-    return (
-      <div className="px-3 py-1 flex justify-end">
-        <button
-          type="button"
-          onClick={onRestore}
-          className="inline-flex items-center space-x-1 text-[11px] text-purple-600 hover:text-purple-800 font-medium py-1 px-2 hover:bg-purple-50 rounded-lg transition"
-        >
-          <RotateCcw className="w-3 h-3" />
-          <span>Hiện lại gợi ý AI</span>
-        </button>
-      </div>
-    );
-  }
+  useEffect(() => {
+    const dialog = dialogRef.current;
+    if (!dialog || !isOpen) return;
+    if (isDesktop) dialog.show();
+    else dialog.showModal();
+    return () => dialog.close();
+  }, [isDesktop, isOpen]);
+
+  useEffect(() => {
+    if (view) titleRef.current?.focus();
+  }, [view]);
+
+  useEffect(() => {
+    if (discardStep) discardTitleRef.current?.focus();
+  }, [discardStep]);
+
+  const isHistory = view === 'history';
+  const failed = !!generateError || current?.status === 'FAILED';
+  const ready = !failed && current?.status === 'GENERATED';
+  const showDraft = !failed && current?.suggestedText != null;
+  const title = isHistory ? 'Lịch sử gợi ý AI' : 'Trợ lý AI';
+  const resultLabel = isGenerating ? 'Đang tạo gợi ý'
+    : ready ? 'Gợi ý · cần kiểm tra'
+    : failed ? 'Gợi ý · lỗi'
+    : current ? statusLabels[current.status] : 'Chưa tạo gợi ý';
 
   return (
-    <div className="mx-2.5 mb-2 p-3 bg-gradient-to-br from-purple-50 via-indigo-50/70 to-purple-50/50 border border-purple-200 rounded-2xl shadow-xs text-left space-y-2 animate-in fade-in slide-in-from-bottom-2 duration-150">
-      {/* Header gợi ý */}
-      <div className="flex items-center justify-between text-xs">
-        <div className="flex items-center space-x-1.5">
-          <div className="p-1 bg-purple-600 text-white rounded-md shadow-2xs">
-            <Sparkles className="w-3.5 h-3.5" />
-          </div>
-          <h4 className="font-bold text-purple-950 text-xs">✨ AI Đề xuất câu trả lời</h4>
-          <span className="text-[10px] bg-purple-200 text-purple-900 font-bold px-1.5 py-0.2 rounded-full">
-            {Math.round((suggestion.confidence || 0.95) * 100)}% khớp
-          </span>
-        </div>
-        <button
-          onClick={onDecline}
-          title="Bỏ qua gợi ý này"
-          className="text-slate-400 hover:text-slate-600 p-0.5 rounded transition"
-        >
-          <X className="w-3.5 h-3.5" />
-        </button>
-      </div>
+    <dialog
+      id={id}
+      ref={dialogRef}
+      className={`copilot-surface copilot-panel ${isHistory ? 'copilot-history' : ''}`}
+      aria-labelledby={titleId}
+      onCancel={event => {
+        event.preventDefault();
+        onClose();
+      }}
+      onKeyDown={event => {
+        if (isDesktop && event.key === 'Escape') onClose();
+      }}
+      onClick={event => {
+        if (event.target !== event.currentTarget) return;
+        const bounds = event.currentTarget.getBoundingClientRect();
+        if (event.clientX < bounds.left || event.clientX > bounds.right ||
+            event.clientY < bounds.top || event.clientY > bounds.bottom) onClose();
+      }}
+    >
+      {isOpen && (
+        <div className="flex flex-col gap-3">
+          <header className={`relative flex min-h-6 gap-2 pr-11 ${isHistory ? 'flex-col items-start' : 'items-center'}`}>
+            {isHistory && (
+              <button type="button" className="copilot-link copilot-back" onClick={onToggleHistory}>
+                <ArrowLeft size={14} aria-hidden="true" /> Quay lại trợ lý
+              </button>
+            )}
+            <h2 id={titleId} ref={titleRef} tabIndex={-1} className="flex-1 text-base font-semibold leading-6">{title}</h2>
+            <button type="button" className={`copilot-icon copilot-close absolute right-0 ${isHistory ? 'top-0' : 'top-1/2 -translate-y-1/2'}`} aria-label="Đóng trợ lý AI" onClick={onClose}>
+              <X size={18} />
+            </button>
+          </header>
 
-      {/* Nội dung câu trả lời nháp */}
-      <div className="p-2.5 bg-white/95 border border-purple-100 rounded-xl text-xs text-slate-700 leading-relaxed max-h-32 overflow-y-auto whitespace-pre-wrap shadow-2xs font-normal">
-        {suggestion.draftReply}
-      </div>
+          {isHistory ? (
+            <>
+              <p className="copilot-muted text-[13px]">{ticketNumber} · Các lần tạo đã lưu</p>
+              {historyStatus === 'loading' ? (
+                <div className="copilot-frame" role="status">
+                  Đang tải lịch sử gợi ý…
+                  <div className="copilot-skeleton" aria-hidden="true"><i /><i /><i /></div>
+                </div>
+              ) : historyStatus === 'error' ? (
+                <div className="copilot-frame copilot-error">
+                  <p role="alert" className="flex items-center gap-1"><CircleAlert size={16} /> Chưa tải được lịch sử gợi ý.</p>
+                  <button type="button" className="copilot-link" onClick={onReloadHistory}>Thử lại</button>
+                </div>
+              ) : history.length === 0 ? (
+                <p className="copilot-frame copilot-muted">Chưa có lịch sử gợi ý.</p>
+              ) : (
+                <ul className="space-y-2">
+                  {history.map(record => (
+                    <li key={record.id}>
+                      <button
+                        type="button"
+                        className="copilot-frame copilot-history-row w-full text-left"
+                        onClick={() => onSelect(record.id)}
+                      >
+                        <span className="copilot-history-status block font-semibold" data-status={record.status}>
+                          {statusLabels[record.status]}
+                        </span>
+                        <span className="copilot-muted block text-[13px]">
+                          {new Date(record.createdAt).toLocaleString('vi-VN', { dateStyle: 'short', timeStyle: 'short' })}
+                        </span>
+                        <span className="block text-[13px]">
+                          {record.suggestedText != null ? `${record.citations.length} nguồn`
+                            : record.status === 'INSUFFICIENT_EVIDENCE' ? 'Không có câu trả lời phù hợp'
+                            : 'Chưa tạo được gợi ý'}
+                        </span>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </>
+          ) : (
+            <>
+              <section className={`copilot-frame copilot-result ${failed && !isGenerating ? 'copilot-error' : ''}`}>
+                <div className="flex items-start justify-between gap-2">
+                  <h3 className="copilot-result-label flex items-center gap-1 font-semibold" aria-live="polite">
+                    {failed && !isGenerating && <CircleAlert size={16} />}
+                    {resultLabel}
+                  </h3>
+                  <button type="button" className="copilot-link shrink-0" onClick={onToggleHistory}>
+                    Lịch sử{historyStatus === 'ready' ? ` (${history.length})` : ''}
+                  </button>
+                </div>
+                {isGenerating ? (
+                  <>
+                    <p>Đang tìm trong kho chính sách…</p>
+                    <div className="copilot-skeleton" aria-hidden="true"><i /><i /><i /></div>
+                  </>
+                ) : generateError ? (
+                  <p role="alert">{generateError}</p>
+                ) : showDraft && current ? (
+                  <>
+                    <p className="copilot-draft whitespace-pre-wrap break-words">{current.suggestedText}</p>
+                    {current.citations.map(citation => (
+                      <button
+                        type="button"
+                        className="copilot-source text-left"
+                        key={citation.sourceId ?? `${citation.chunkId}-${citation.citationOrder}`}
+                        onClick={() => onViewCitation(citation)}
+                      >
+                        <span className="copilot-link font-semibold">[{citation.citationOrder}]</span>
+                        <span className="min-w-0 flex-1">
+                          <span className="block break-words text-[13px] leading-5">{citation.documentTitle}</span>
+                          {citation.pageNumber != null && (
+                            <span className="copilot-muted block text-xs leading-[18px]">Trang {citation.pageNumber}</span>
+                          )}
+                        </span>
+                        <Paperclip className="copilot-muted shrink-0" size={16} aria-hidden="true" />
+                      </button>
+                    ))}
+                    {ready && <p className="copilot-muted text-[13px]">Vui lòng kiểm tra trước khi gửi.</p>}
+                  </>
+                ) : (
+                  <p>{failed ? 'Trợ lý AI tạm thời không phản hồi. Phiếu vẫn xử lý và trả lời bình thường.'
+                    : current?.status === 'INSUFFICIENT_EVIDENCE'
+                      ? 'Kho chính sách chưa đủ căn cứ để đề xuất câu trả lời.'
+                      : 'Trợ lý AI tìm trong kho chính sách đã công bố và soạn câu trả lời kèm nguồn. Bạn kiểm tra trước khi gửi cho khách.'}</p>
+                )}
+              </section>
 
-      {/* Trích dẫn nguồn click xem */}
-      {suggestion.citations && suggestion.citations[0] && (
-        <div
-          onClick={() => onViewCitation(suggestion.citations[0])}
-          className="flex items-center justify-between p-1.5 bg-white/80 hover:bg-white border border-purple-100 hover:border-purple-300 rounded-lg text-[11px] text-purple-900 cursor-pointer transition shadow-2xs"
-        >
-          <span className="truncate max-w-[240px] font-medium text-[10px]">
-            📚 {suggestion.citations[0].documentTitle}
-          </span>
-          <span className="text-purple-600 font-bold text-[10px] shrink-0 flex items-center gap-0.5">
-            Xem nguồn <ExternalLink className="w-2.5 h-2.5" />
-          </span>
+              {canGenerate && (
+                <div className="flex flex-col gap-2">
+                  {current?.status === 'DISCARDED' && (
+                    <button type="button" className="copilot-button" onClick={onContinueManually}>
+                      Tiếp tục soạn thủ công
+                    </button>
+                  )}
+                  {ready && !isGenerating && !discardStep && (
+                    <button type="button" className="copilot-button copilot-tonal" disabled={discarding} onClick={onInsert}>
+                      Chèn vào phản hồi
+                    </button>
+                  )}
+                  <div className="flex flex-wrap gap-2">
+                    <button
+                      type="button" className="copilot-button" onClick={onGenerate}
+                      disabled={isGenerating || discarding || discardStep !== null}
+                    >
+                      {isGenerating ? 'Đang tạo gợi ý…' : failed ? 'Thử lại' : current ? 'Tạo lại' : 'Tạo gợi ý trả lời'}
+                    </button>
+                    {ready && !isGenerating && !discardStep && (
+                      <button type="button" className="copilot-button copilot-ghost" disabled={discarding} onClick={onDiscard}>Bỏ gợi ý</button>
+                    )}
+                  </div>
+                </div>
+              )}
+
+              {discardStep && (
+                <section className="copilot-frame flex flex-col gap-2.5" aria-labelledby={`${titleId}-discard`}>
+                  <h3
+                    ref={discardTitleRef}
+                    tabIndex={-1}
+                    id={`${titleId}-discard`}
+                    className="font-semibold"
+                    role={discardStep === 'error' ? 'alert' : undefined}
+                  >
+                    {discardStep === 'error' ? 'Chưa bỏ được gợi ý' : 'Bỏ gợi ý này?'}
+                  </h3>
+                  <p className="copilot-muted">
+                    {discardStep === 'error' ? 'Gợi ý và bản nháp vẫn được giữ. Bạn có thể thử lại.'
+                      : `Gợi ý của ${ticketNumber} sẽ được đánh dấu Đã bỏ. Nội dung đang soạn vẫn được giữ nguyên.`}
+                  </p>
+                  <button type="button" className="copilot-button" disabled={discarding} onClick={onCancelDiscard}>
+                    {discardStep === 'error' ? 'Quay lại gợi ý' : 'Giữ gợi ý'}
+                  </button>
+                  <button type="button" className="copilot-button copilot-danger" disabled={discarding} onClick={onConfirmDiscard}>
+                    {discardStep === 'error' ? 'Thử lại' : 'Bỏ gợi ý'}
+                  </button>
+                </section>
+              )}
+            </>
+          )}
         </div>
       )}
-
-      {/* 3 Nút hành động nổi bật: Accept (ac), Edit, Decline */}
-      <div className="flex items-center space-x-1.5 pt-0.5">
-        <button
-          type="button"
-          onClick={onAccept}
-          title="Chấp nhận bản nháp và đưa vào ô trả lời"
-          className="flex-1 py-1.5 px-2 bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-700 hover:to-indigo-700 text-white rounded-xl text-xs font-semibold shadow-xs transition active:scale-95 flex items-center justify-center space-x-1"
-        >
-          <Check className="w-3 h-3" />
-          <span>Áp dụng (Accept)</span>
-        </button>
-
-        <button
-          type="button"
-          onClick={onEdit}
-          title="Chỉnh sửa nội dung bản nháp trước khi gửi"
-          className="py-1.5 px-3 bg-white hover:bg-purple-50 text-purple-800 border border-purple-200 rounded-xl text-xs font-semibold shadow-xs transition active:scale-95 flex items-center justify-center space-x-1"
-        >
-          <span>Sửa (Edit)</span>
-        </button>
-
-        <button
-          type="button"
-          onClick={onDecline}
-          title="Từ chối gợi ý này"
-          className="py-1.5 px-2.5 text-slate-500 hover:text-rose-600 hover:bg-rose-50 rounded-xl text-xs transition font-medium"
-        >
-          <span>Từ chối</span>
-        </button>
-      </div>
-    </div>
+    </dialog>
   );
-};
+}
