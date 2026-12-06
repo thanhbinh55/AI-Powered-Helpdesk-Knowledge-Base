@@ -10,39 +10,26 @@ import {
   Copy, 
   Check 
 } from 'lucide-react';
-import { Ticket, Message, AISuggestion, Citation } from '../../../types';
-import { AISuggestionCard } from './AISuggestionCard';
+import { Ticket, Message } from '../../../types';
 
 interface TicketChatPaneProps {
   ticket: Ticket;
   messages: Message[];
-  aiSuggestion?: AISuggestion | null;
-  isAIDeclined: boolean;
-  onAcceptAI: (draft: string) => void;
-  onEditAI: (draft: string) => void;
-  onDeclineAI: () => void;
-  onRestoreAI: () => void;
-  onViewCitation: (citation: Citation) => void;
   onSendMessage: (ticketId: string, content: string, isInternal: boolean) => void;
   replyText: string;
   setReplyText: React.Dispatch<React.SetStateAction<string>>;
   textareaRef: React.RefObject<HTMLTextAreaElement>;
+  headerActions?: React.ReactNode;
 }
 
 export const TicketChatPane: React.FC<TicketChatPaneProps> = ({
   ticket,
   messages,
-  aiSuggestion,
-  isAIDeclined,
-  onAcceptAI,
-  onEditAI,
-  onDeclineAI,
-  onRestoreAI,
-  onViewCitation,
   onSendMessage,
   replyText,
   setReplyText,
   textareaRef,
+  headerActions,
 }) => {
   const [replyType, setReplyType] = useState<'PUBLIC' | 'INTERNAL'>('PUBLIC');
   const [showEmojiPicker, setShowEmojiPicker] = useState(false);
@@ -105,6 +92,7 @@ export const TicketChatPane: React.FC<TicketChatPaneProps> = ({
 
         <div className="flex items-center space-x-1.5 text-xs">
           <span className="text-[11px] text-slate-400 font-mono">#{ticket.ticketNumber}</span>
+          {headerActions}
         </div>
       </div>
 
@@ -187,17 +175,6 @@ export const TicketChatPane: React.FC<TicketChatPaneProps> = ({
         })}
         <div ref={messagesEndRef} />
       </div>
-
-      {/* 3. Card Gợi ý của AI (Tự động hiện ra, 3 actions: Accept, Edit, Decline) */}
-      <AISuggestionCard
-        suggestion={aiSuggestion}
-        isDeclined={isAIDeclined}
-        onAccept={() => aiSuggestion && onAcceptAI(aiSuggestion.draftReply)}
-        onEdit={() => aiSuggestion && onEditAI(aiSuggestion.draftReply)}
-        onDecline={onDeclineAI}
-        onRestore={onRestoreAI}
-        onViewCitation={onViewCitation}
-      />
 
       {/* 4. Composer (Khung soạn tin nhắn sát đáy) */}
       <div className="p-2.5 bg-white border-t border-slate-200 shrink-0">

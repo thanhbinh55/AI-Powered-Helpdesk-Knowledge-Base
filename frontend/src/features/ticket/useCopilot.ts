@@ -1,0 +1,147 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { ApiClientError } from '../../lib/apiClient';
+import { aiWorkflowApi } from '../../services/aiWorkflowApi';
+import type { AISuggestionDto } from '../../types/api';
+
+export type HistoryStatus = 'idle' | 'loading' | 'error' | 'ready';
+
+/** Copilot state for one ticket: history, the attempt on screen, generate (A05) and discard. */
+export function useCopilot(ticketId: string) {
+  const [history, setHistory] = useState<AISuggestionDto[]>([]);
+  const [historyStatus, setHistoryStatus] = useState<HistoryStatus>('idle');
+  const [selectedId, setSelectedId] = useState<string>();
+  const [isGenerating, setIsGenerating] = useState(false);
+  const [generateError, setGenerateError] = useState('');
+  const [discarding, setDiscarding] = useState(false);
+  // A ref, not state: a double click lands before React re-renders the disabled button.
+  // Holds the in-flight request's token so a request from a previous ticket cannot clear it.
+  const busy = useRef<object | null>(null);
+  const activeTicket = useRef(ticketId);
+  activeTicket.current = ticketId;
+  // Only the latest history request may write: an older list must not erase a newer generate or discard.
+  const historyRequest = useRef(0);
+
+  useEffect(() => {
+    busy.current = null;
+    historyRequest.current++;
+    setHistory([]);
+    setHistoryStatus('idle');
+    setSelectedId(undefined);
+    setGenerateError('');
+    setIsGenerating(false);
+    setDiscarding(false);
+  }, [ticketId]);
+
+  const replace = (record: AISuggestionDto) =>
+    setHistory(previous => previous.map(item => (item.id === record.id ? record : item)));
+
+  const loadHistory = useCallback(async () => {
+    const request = ++historyRequest.current;
+    const isLatest = () => request === historyRequest.current && activeTicket.current === ticketId;
+    setHistoryStatus('loading');
+    try {
+      const records = await aiWorkflowApi.listSuggestionHistory(ticketId);
+      if (!isLatest()) return;
+      setHistory(records);
+      setHistoryStatus('ready');
+    } catch {
+      if (isLatest()) setHistoryStatus('error');
+    }
+  }, [ticketId]);
+
+  const generate = async () => {
+    if (busy.current) return;
+    const token = {};
+    busy.current = token;
+    setIsGenerating(true);
+    setGenerateError('');
+    try {
+      const record = await aiWorkflowApi.generateSuggestion(ticketId);
+      if (activeTicket.current !== ticketId) return;
+      setHistory(previous => [record, ...previous]);
+      setSelectedId(record.id);
+      void loadHistory();
+    } catch (error) {
+      if (activeTicket.current !== ticketId) return;
+      setGenerateError(generationMessage(error));
+      void loadHistory(); // the backend keeps FAILED attempts in history
+    } finally {
+      if (busy.current === token) {
+        busy.current = null;
+        setIsGenerating(false);
+      }
+    }
+  };
+
+  /** Resolves true when the suggestion ends up DISCARDED or otherwise no longer usable. */
+  const discard = async (id: string) => {
+    if (busy.current) return false;
+    const token = {};
+    busy.current = token;
+    setDiscarding(true);
+    try {
+      replace(await aiWorkflowApi.discardSuggestion(id));
+      void loadHistory();
+      return true;
+    } catch (error) {
+      if (error instanceof ApiClientError && error.code === 'SUGGESTION_NOT_APPLICABLE') {
+        void loadHistory();
+        return true;
+      }
+      return false;
+    } finally {
+      if (busy.current === token) {
+        busy.current = null;
+        setDiscarding(false);
+      }
+    }
+  };
+
+  const markApplied = (id: string) => {
+    setHistory(previous => previous.map(item => (item.id === id ? { ...item, status: 'APPLIED' } : item)));
+    void loadHistory();
+  };
+
+  return {
+    history,
+    historyStatus,
+    current: history.find(item => item.id === selectedId) ?? history[0],
+    isGenerating,
+    generateError,
+    discarding,
+    loadHistory,
+    generate,
+    discard,
+    markApplied,
+    select: (id: string) => {
+      // Picking a saved attempt replaces the last generate error on screen.
+      setGenerateError('');
+      setSelectedId(id);
+    },
+  };
+}
+
+function generationMessage(error: unknown) {
+  if (!(error instanceof ApiClientError)) {
+    return 'Trợ lý AI tạm thời không phản hồi. Bạn vẫn có thể tự soạn và gửi phản hồi.';
+  }
+  switch (error.code) {
+    case 'AI_PROVIDER_TIMEOUT':
+      return 'Trợ lý AI phản hồi quá thời gian chờ. Bạn vẫn có thể tự soạn và gửi phản hồi.';
+    case 'AI_RATE_LIMITED':
+      return 'Trợ lý AI đang bận. Hãy thử lại sau ít phút.';
+    case 'TICKET_VERSION_CONFLICT':
+      return 'Phiếu vừa có tin nhắn mới. Xem hội thoại rồi tạo lại gợi ý.';
+    case 'CONFLICT':
+      return 'Nguồn trích dẫn vừa thay đổi. Hãy tạo lại gợi ý.';
+    case 'INVALID_TICKET_TRANSITION':
+      return 'Phiếu đã đóng.';
+    case 'UNAUTHORIZED':
+    case 'FORBIDDEN':
+    case 'ACCOUNT_DISABLED':
+    case 'RESOURCE_NOT_FOUND':
+      return 'Bạn không còn quyền dùng Trợ lý AI cho phiếu này.';
+    default:
+      return 'Trợ lý AI tạm thời không phản hồi. Bạn vẫn có thể tự soạn và gửi phản hồi.';
+  }
+}

@@ -3,3 +3,105 @@
 > Ghi nhận các phiên làm việc với AI phục vụ cài đặt mã nguồn MVP & kiểm thử Template 3.
 > Mỗi phiên ghi đủ 7 trường: Thời gian, Tác giả, Công cụ/Model, Prompt đã khử dữ liệu nhạy cảm, Nội dung AI tạo, Nội dung tự kiểm chứng & hiệu chỉnh, Minh chứng/Commit.
 
+## Phiên 1 — Rà soát task và xung đột với bộ khung chung
+
+- **Thời gian:** 01/12/2026
+- **Tác giả:** Lê Quý Phúc
+- **Công cụ/Model:** Claude Code (Claude Opus 5.5)
+- **Prompt (đã khử dữ liệu nhạy cảm):** dán thông báo giao việc Code MVP P0 của nhóm và hỏi cần làm những việc gì.
+- **Nội dung AI tạo:**
+  - Đọc `task/mvp-template3/quy-phuc.md` trên `origin/main`, tóm tắt các thẻ SCRUM-38, 48, 63, 54 kèm hạn.
+  - Phát hiện `main` trên máy có 9 commit chưa push (phần RAG Copilot đã làm trước đó) và 13 file đang sửa. Cấu trúc package, migration (`db/ai/V1–V8`) và một số port tự viết khác với bộ khung leader vừa đưa lên, nên nếu chạy `git pull` như thông báo sẽ bị conflict.
+  - Đề xuất quy trình: sao lưu → đưa `main` về `origin/main` → tạo nhánh mới → chuyển code sang khung.
+- **Nội dung tự quyết định, kiểm chứng & hiệu chỉnh:**
+  - Không chạy `git pull` ngay theo thông báo mà dừng lại để xử lý phần code chưa push trước.
+  - Không đồng ý push nhánh backup lên repo chung vì sẽ làm rối lịch sử repo. Chọn sao lưu bằng nhánh local `backup/ai-copilot-local` cộng một file `git bundle` nằm ngoài repo.
+  - Đồng ý đưa `main` về `origin/main` và tạo nhánh `feat/ai-copilot` theo quy tắc đặt tên của nhóm.
+- **Minh chứng/Commit:** nhánh local `backup/ai-copilot-local` (commit gốc `9fe9a68` backend, `b2af697` frontend, `11cee75` đánh giá RAG); không đưa lên GitHub theo quyết định ở trên.
+
+## Phiên 2 — Chuyển backend AI Copilot sang bộ khung (`SCRUM-38`, `SCRUM-48`)
+
+- **Thời gian:** 01/12/2026
+- **Tác giả:** Lê Quý Phúc
+- **Công cụ/Model:** Claude Code (Claude Opus 5.5)
+- **Prompt (đã khử dữ liệu nhạy cảm):** "làm tiếp các việc tiếp theo", sau đó "làm" (giữ cấu hình model hiện tại). Ngữ cảnh AI dùng: file task cá nhân, các port và Flyway V1–V5 trên `main`, code cũ trên nhánh backup.
+- **Nội dung AI tạo:**
+  - Entity `AISuggestion`, `AISuggestionSource` (bản chụp nguồn); `AISuggestionRepository` (khóa `PESSIMISTIC_WRITE`).
+  - `LLMChatProviderPort`, `MockLLMProviderAdapter`, `LiveLLMProviderAdapter`, `ProviderJsonClient`, `PromptRedactor`.
+  - `AISuggestionApplicationService`: gọi LLM ngoài transaction, kiểm chứng `chunkId` được trích dẫn, kiểm tra lại version phiếu và trạng thái công bố của nguồn, trả `INSUFFICIENT_EVIDENCE` mà không gọi LLM; cài đặt `AISuggestionCommandPort`. `AISuggestionController`.
+  - Test: `AISuggestionTest`, `LiveLLMProviderAdapterTest`, `AISuggestionApplicationServiceTest` (TC-AI-01..03 và các nhánh bảo vệ), `AISuggestionPostgresTest` (bản chụp nguồn sau khi tài liệu bị lưu trữ theo BR-12, gửi trùng một gợi ý).
+- **Nội dung tự quyết định, kiểm chứng & hiệu chỉnh:**
+  - Logic gốc lấy từ phần đã tự làm trước đó: prompt hệ thống, kiểm tra JSON đầu ra của LLM, che PII, gọi LLM ngoài transaction, kiểm tra trích dẫn. AI chuyển sang đúng port và package của bộ khung.
+  - Giữ đúng phạm vi module AI: bỏ các bản tự viết `KnowledgeRetriever`, `TicketContextProvider`, đăng nhập, workflow (thuộc Lãm, Gia Phúc, Bình); không thêm migration V6–V8 vì schema do leader quản lý.
+  - Kết quả chạy trong phiên: `mvn verify` bằng JDK 21 với PostgreSQL pgvector giống CI, 21 test đạt, Hibernate `validate` khớp schema V4. Thử gỡ `@Lock` thì test gửi trùng thất bại như mong đợi, sau đó khôi phục.
+  - Lỗi phát hiện và sửa trong phiên: test Postgres ban đầu tạo service bằng `new` nên `@Transactional` không có hiệu lực, đã đổi sang dùng bean Spring thật.
+  - Tự đọc lại code backend và test, chạy thử để kiểm tra kết quả; quyết định phạm vi và thứ tự việc trong phiên. Các lần chạy test ghi ở trên do AI thực hiện trong phiên.
+- **Minh chứng/Commit:** backend `257431e`..`65f764b`, test `ba92f75`..`d26689a`.
+
+## Phiên 3 — Nối panel Copilot ở frontend (`SCRUM-38`)
+
+- **Thời gian:** 01/12/2026
+- **Tác giả:** Lê Quý Phúc
+- **Công cụ/Model:** Claude Code (Claude Opus 5.5)
+- **Prompt (đã khử dữ liệu nhạy cảm):** tiếp tục từ Phiên 2; dùng `services/aiWorkflowApi.ts` và `types/api.ts` có sẵn thay cho `copilotApi.ts`/`staffApi.ts` tự viết trước đó.
+- **Nội dung AI tạo:** hook `useCopilot`; `AISuggestionCard` (A03, A05, A-AIError, `INSUFFICIENT_EVIDENCE`, A-DiscardConfirm, A11); `CitationModal`; nối vào `TicketWorkspace`, bỏ thẻ gợi ý và khối trích dẫn dữ liệu mẫu.
+- **Nội dung tự quyết định, kiểm chứng & hiệu chỉnh:**
+  - Giao diện panel, nhãn trạng thái và câu chữ giữ theo bản thiết kế Clarune v3 đã tự làm ở Template 2 (`SCRUM-61`), AI chuyển sang dữ liệu `AISuggestionDto`.
+  - Chỉ sửa tối thiểu các file ticket dùng chung với Gia Phúc; hợp đồng gửi tin dùng `suggestionId` được ghi rõ trong PR để Gia Phúc nối phía gửi.
+  - Kết quả chạy trong phiên: `npm run build` thành công; chạy giao diện bằng Playwright với API giả lập, kiểm tra A05, A03, xem nguồn, chèn có xác nhận ghi đè, bỏ gợi ý, lịch sử, lỗi AI. Phát hiện và sửa lỗi bố cục: mở panel làm cột chi tiết phiếu còn khoảng 160px.
+  - Tự đọc lại code frontend và chạy thử giao diện các trạng thái Copilot. Các lần build và chạy giao diện bằng Playwright ghi ở trên do AI thực hiện trong phiên.
+- **Minh chứng/Commit:** frontend `9b4274e`..`8fd54ae`.
+
+## Phiên 4 — Mở PR và chia commit để review
+
+- **Thời gian:** 01/12/2026
+- **Tác giả:** Lê Quý Phúc
+- **Công cụ/Model:** Claude Code (Claude Opus 5.5)
+- **Prompt (đã khử dữ liệu nhạy cảm):** "làm 1 và trong desc của pr thì tag gia phúc vào để nói về 2"; "chia ra thành nhiều commit nha"; "tách ra nhiều hơn nữa được không".
+- **Nội dung AI tạo:** mô tả PR theo `PULL_REQUEST_TEMPLATE.md`, gồm bảng bằng chứng kiểm tra và mục hợp đồng cho Gia Phúc; chia lại lịch sử nhánh thành 16 commit theo từng lớp/test.
+- **Nội dung tự quyết định, kiểm chứng & hiệu chỉnh:**
+  - Yêu cầu tag Gia Phúc (reviewer theo quy trình, owner `frontend/src/features/ticket/`) để thống nhất việc gửi tin có `suggestionId` qua `applySuggestionAndSendReply`.
+  - Yêu cầu chia commit nhỏ hai lần để reviewer đọc theo từng phần. Mỗi commit sau khi chia đã được build lại riêng (backend test-compile JDK 21, frontend `npm run build`), code ở commit cuối giống hệt trước khi chia.
+- **Minh chứng/Commit:** PR #21, nhánh `feat/ai-copilot`.
+
+## Phiên 5 — Rà soát lại phần việc trước khi review (`SCRUM-38`, `SCRUM-48`)
+
+- **Thời gian:** 01/12/2026
+- **Tác giả:** Lê Quý Phúc
+- **Công cụ/Model:** Claude Code (Claude Opus 5.5)
+- **Prompt (đã khử dữ liệu nhạy cảm):** yêu cầu rà lại thật kỹ phần việc xem còn gì cần sửa.
+- **Nội dung AI tạo:** đối chiếu code với SRS (FR-AI-01..09, mục 14.2), `MVP_CONTRACTS.md` và `TEST_CASE_CATALOG.md`; sửa các điểm lệch:
+  - Mã TC-AI gắn sai so với SRS 14.2 (TC-AI-04 là prompt injection, TC-AI-05 là LLM timeout, TC-AI-07 là sửa nháp rồi gửi): đổi tên test, sửa tiêu đề hai commit test, thêm test timeout cho TC-AI-05.
+  - Thiếu giới hạn số lần tạo gợi ý theo FR-AI-09: thêm giới hạn theo nhân viên mỗi phút và số lệnh gọi đồng thời, trả 429 `AI_RATE_LIMITED`.
+  - Bỏ gợi ý chưa khóa phiếu trước theo `MVP_CONTRACTS` mục 7: khóa phiếu rồi mới khóa gợi ý, kiểm tra lại quyền dưới khóa.
+  - Nguồn khớp tuyệt đối có thể bị loại khi điểm tương đồng vượt 1 do sai số dấu phẩy động.
+  - Khôi phục các ca che PII và test HTTP client bị rơi khi chuyển sang bộ khung.
+  - Frontend: panel Copilot không bôi đen được để sao chép; trạng thái "đang tạo" bị lẫn khi chuyển phiếu.
+  - Vòng rà thứ hai: dấu `[n]` trong câu trả lời có thể trỏ quá số nguồn đã kiểm chứng (FR-AI-05), nay ghi `FAILED` với `AI_INVALID_CITATION`; chọn lại gợi ý cũ trong lịch sử sau một lần tạo lỗi vẫn hiện thông báo lỗi.
+  - Vòng rà thứ ba: kiểm tra `[n]` ở vòng hai làm chế độ mock báo lỗi khi đoạn nguồn có sẵn chú thích như `[3]` (dữ liệu crawl); đổi chú thích trong đoạn trích thành `(3)`, dặn LLM không chép, nâng phiên bản prompt lên `electronics-v2`. Danh sách lịch sử về chậm ghi đè làm mất bản nháp vừa tạo hoặc trạng thái vừa bỏ; chỉ cho lần tải mới nhất cập nhật và tải lại sau mỗi thao tác.
+  - Vòng rà thứ tư: nếu PR này merge trước Ticket và Knowledge thì ứng dụng trên `main` không khởi động được vì thiếu bean `TicketContextProvider`, `KnowledgeRetriever`; đổi sang tiêm `@Lazy` kèm ghi chú gỡ sau khi ghép. Bấm "Chèn vào phản hồi" lần nữa ghi đè phần đã sửa mà không hỏi; nay hỏi khi nội dung ô soạn khác bản nháp.
+  - Vòng rà thứ năm (dùng quy trình code review trên toàn bộ diff của PR, rồi kiểm chứng từng phát hiện): lần thử bị đổi version phiếu không được lưu vào lịch sử (FR-AI-08), nay lưu `FAILED` với `TICKET_VERSION_CONFLICT`. Các phát hiện còn lại là phần phụ thuộc Workflow của Gia Phúc (route bỏ gợi ý, route gửi kèm `suggestionId`, mã phiếu thật) hoặc lựa chọn thiết kế có chủ đích (che số điện thoại cả trong đoạn trích nguồn, không bắt buộc câu trả lời phải có `[n]`), được ghi vào PR.
+  - Vòng rà thứ sáu: panel Copilot đổi sang nền tối theo cài đặt hệ điều hành trong khi ứng dụng chỉ có giao diện sáng; nay theo class `.dark` của ứng dụng. Bỏ gợi ý và tải lịch sử chờ khóa vô thời hạn (cấu hình timeout 2 giây của bản cũ không được chuyển sang bộ khung); nay giới hạn 2 giây.
+- **Nội dung tự quyết định, kiểm chứng & hiệu chỉnh:**
+  - Yêu cầu rà soát toàn bộ phần việc trước khi gửi review cho Gia Phúc.
+  - Kết quả chạy trong phiên: `mvn verify` bằng JDK 21 với PostgreSQL pgvector, 50 test đạt; chạy test riêng ở từng commit sửa giữa chừng, đều đạt; `npm run build` thành công; CI của PR đạt.
+  - Kiểm tra trên trình duyệt bằng Playwright với API giả lập: bôi đen được bản nháp, chọn lại gợi ý cũ sau lỗi hiện đúng bản nháp, chuyển phiếu khi đang tạo không còn hiện "Đang tạo gợi ý"; dựng lại lỗi lịch sử về chậm (bản nháp biến mất) trước khi sửa và xác nhận sau khi sửa. Lỗi chú thích nguồn và lỗi khởi động thiếu bean đều được viết test trước, test thất bại rồi mới sửa; lỗi chèn đè được kiểm tra trên trình duyệt sau khi sửa. Lỗi chờ khóa được viết test trước (treo quá 6 giây), sau khi sửa báo lỗi trong khoảng 2 giây; lỗi nền tối được chụp màn hình trước và kiểm tra lại sau khi sửa.
+  - TC-AI-04 phần đánh giá với LLM thật, TC-AI-06 (E2E) và TC-AI-07 (luồng gửi của Workflow) còn chờ ghép hệ thống và SCRUM-54.
+- **Minh chứng/Commit:** vòng một: sửa `c5e7b38`..`2829d4a`, test `be03601`..`297a3a0`, frontend `414bab3`, `da93db4`; vòng hai `6d37bc7`, `e865413`; vòng ba `910d798`, `0ce04da`; vòng bốn `0b74c55`, `72a2a33`; vòng năm `e67731f`; vòng sáu `26e5ee2`, `632772b`; PR #21.
+
+## Phiên 6 — Bảng nghiệm thu module AI (`SCRUM-48`, `SCRUM-63`)
+
+- **Thời gian:** 01/12/2026
+- **Tác giả:** Lê Quý Phúc
+- **Công cụ/Model:** Claude Code (Claude Opus 5.5)
+- **Prompt (đã khử dữ liệu nhạy cảm):** hỏi vì sao mỗi lần rà vẫn còn lỗi; đồng ý lập bảng nghiệm thu cố định thay cho rà thêm từng vòng.
+- **Nội dung AI tạo:**
+  - Phân tích nguyên nhân: khi chuyển sang bộ khung đã viết code trước rồi mới viết test, không dùng bộ test cũ làm chuẩn; một số bản sửa sinh lỗi mới; rà theo từng góc thay vì theo danh sách cố định.
+  - `reports/testing/ai-copilot-acceptance.md`: gắn FR-AI-01..09, BR-10..13, TC-AI-01..07, RPT-GENERATE-01..05, các hạng mục `MVP_CONTRACTS` mục 7–9, NFR-AI và các ca của bộ test cũ với test chứng minh; dòng chưa chạy được ghi NOT RUN kèm người phụ trách.
+  - 16 test cho các chỗ chưa có bằng chứng: Admin và tài khoản bị vô hiệu, giới hạn top-k, độ dài và ký tự NUL, model tự từ chối, kiểm tra lại quyền trước khi lưu và khi đọc lịch sử, giới hạn đồng thời, quay về vấn đề ban đầu, mã HTTP; trên PostgreSQL: thứ tự và trường lịch sử, gợi ý của phiếu khác, gửi và bỏ tranh nhau, rollback, gọi ngoài transaction, đọc lịch sử khi corpus bị khóa; test controller.
+- **Nội dung tự quyết định, kiểm chứng & hiệu chỉnh:**
+  - Chọn lập bảng nghiệm thu và dừng rà theo vòng sau khi bảng hoàn tất; phần còn lại kiểm chứng khi ghép hệ thống 08/12.
+  - Kết quả chạy trong phiên: 69 test đạt với PostgreSQL pgvector, CI của PR đạt; 16 test mới đều đạt ngay, không lộ thêm lỗi. Cố ý gỡ giới hạn đồng thời và gỡ `MANDATORY` thì hai test tương ứng thất bại, xác nhận test có kiểm tra thật; sau đó khôi phục.
+  - Lượt kiểm tra thêm sau khi có bảng: chạy toàn bộ backend bằng `spring-boot:run` trên PostgreSQL và gọi API Copilot (401, 403, 400, 500 đúng như dự kiến; giới hạn đồng thời được trả lại sau lỗi). Không có lỗi mới trong module AI; phát hiện handler lỗi chung ở `common/` không ghi log lỗi 500, báo cho owner thay vì sửa ngoài phạm vi.
+- **Minh chứng/Commit:** `e43c79a`, `915d861`, `d85c75a` (test), `6849e46` (bảng nghiệm thu); PR #21.
+

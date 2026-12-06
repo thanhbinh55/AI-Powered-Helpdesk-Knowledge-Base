@@ -3,8 +3,6 @@ import {
   FileText, 
   Paperclip, 
   Clock, 
-  Sparkles, 
-  ExternalLink, 
   UserCheck, 
   CheckCircle, 
   Mail, 
@@ -12,29 +10,25 @@ import {
   Inbox,
   PanelLeftOpen
 } from 'lucide-react';
-import { Ticket, AISuggestion, Citation } from '../../../types';
+import { Ticket } from '../../../types';
 import { Badge } from '../../../components/common/Badge';
 
 interface TicketIssuePaneProps {
   ticket: Ticket;
-  aiSuggestion?: AISuggestion | null;
   isQueueCollapsed?: boolean;
   onToggleQueue?: () => void;
   queueTicketCount?: number;
   onClaimTicket: (ticketId: string) => void;
   onResolveTicket: (ticketId: string) => void;
-  onViewCitation: (citation: Citation) => void;
 }
 
 export const TicketIssuePane: React.FC<TicketIssuePaneProps> = ({
   ticket,
-  aiSuggestion,
   isQueueCollapsed,
   onToggleQueue,
   queueTicketCount,
   onClaimTicket,
   onResolveTicket,
-  onViewCitation,
 }) => {
   return (
     <div className="flex-1 flex flex-col h-full overflow-y-auto bg-slate-50/70 border-r border-slate-200 text-left">
@@ -197,58 +191,6 @@ export const TicketIssuePane: React.FC<TicketIssuePaneProps> = ({
             </div>
           </div>
         </div>
-
-        {/* Card Tài liệu RAG đối chiếu */}
-        {aiSuggestion && aiSuggestion.citations && aiSuggestion.citations.length > 0 && (
-          <div className="bg-white border border-purple-200/90 rounded-2xl p-5 shadow-xs space-y-3">
-            <div className="flex items-center justify-between border-b border-purple-100 pb-2.5">
-              <div className="flex items-center space-x-2">
-                <div className="p-1.5 bg-purple-100 text-purple-700 rounded-lg">
-                  <Sparkles className="w-4 h-4" />
-                </div>
-                <div>
-                  <h3 className="text-xs font-bold text-purple-950">
-                    Tài liệu kiểm chứng từ Kho tri thức (Knowledge Base Grounding)
-                  </h3>
-                  <p className="text-[11px] text-purple-700/80">
-                    RAG pgvector tự động truy xuất các văn bản liên quan có căn cứ pháp lý
-                  </p>
-                </div>
-              </div>
-              <span className="text-[11px] bg-emerald-50 text-emerald-700 font-bold px-2 py-0.5 rounded-full border border-emerald-200">
-                Đã xác minh nguồn
-              </span>
-            </div>
-
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-              {aiSuggestion.citations.map((cite, idx) => (
-                <div
-                  key={idx}
-                  onClick={() => onViewCitation(cite)}
-                  className="p-3 bg-purple-50/40 hover:bg-purple-50 border border-purple-100 hover:border-purple-300 rounded-xl cursor-pointer transition space-y-1.5 group"
-                >
-                  <div className="flex items-center justify-between text-xs">
-                    <span className="font-bold text-purple-900 truncate max-w-[200px]">
-                      {cite.documentTitle}
-                    </span>
-                    <span className="text-[10px] font-bold text-emerald-700 bg-emerald-100/70 px-1.5 py-0.2 rounded">
-                      {Math.round(cite.score * 100)}% khớp
-                    </span>
-                  </div>
-                  <p className="text-[11px] text-slate-600 line-clamp-2 italic font-serif">
-                    "{cite.chunkSnippet}"
-                  </p>
-                  <div className="flex items-center justify-between text-[10px] text-purple-700 pt-1 border-t border-purple-100/60 font-medium">
-                    <span>{cite.pageOrSection}</span>
-                    <span className="group-hover:underline flex items-center gap-0.5">
-                      Xem chi tiết <ExternalLink className="w-2.5 h-2.5" />
-                    </span>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
-        )}
 
         {/* Card Lịch sử xử lý ticket (Audit Log) */}
         <div className="bg-white border border-slate-200 rounded-2xl p-5 shadow-xs space-y-3">

@@ -5,7 +5,6 @@ import {
   mockTickets, 
   mockMessagesByTicketId, 
   mockKnowledgeDocuments, 
-  mockAISuggestionsByTicketId, 
   mockUsers 
 } from './mock/data';
 import { Navbar, Sidebar, NavTab } from './components/layout';
@@ -57,7 +56,6 @@ export function App() {
     || tickets.find(t => t.id === selectedTicketId) 
     || tickets[0];
   const currentMessages = messagesMap[selectedTicket?.id] || [];
-  const currentAISuggestion = mockAISuggestionsByTicketId[selectedTicket?.id] || null;
 
   // Handlers for Ticket Actions
   const handleSendMessage = (ticketId: string, content: string, isInternal: boolean = false) => {
@@ -294,7 +292,6 @@ export function App() {
                     onSendMessage={handleSendMessage}
                     onClaimTicket={handleClaimTicket}
                     onResolveTicket={handleResolveTicket}
-                    aiSuggestion={currentAISuggestion}
                     isQueueCollapsed={isQueueCollapsed}
                     onToggleQueue={() => setIsQueueCollapsed(!isQueueCollapsed)}
                     queueTicketCount={openTickets.length}
@@ -335,7 +332,6 @@ export function App() {
                     onSendMessage={handleSendMessage}
                     onClaimTicket={handleClaimTicket}
                     onResolveTicket={handleResolveTicket}
-                    aiSuggestion={currentAISuggestion}
                     isQueueCollapsed={isQueueCollapsed}
                     onToggleQueue={() => setIsQueueCollapsed(!isQueueCollapsed)}
                     queueTicketCount={myTickets.length}
