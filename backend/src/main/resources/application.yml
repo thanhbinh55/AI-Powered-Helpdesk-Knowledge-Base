@@ -35,12 +35,20 @@ spring:
 
 server:
   port: 8080
+  tomcat:
+    # Drain bounded rejected bodies so clients can receive the JSON 413 response.
+    max-swallow-size: 12MB
   error:
     include-message: always
     include-binding-errors: always
 
 # Security & App configuration
 app:
+  knowledge:
+    ingestion:
+      poll-delay-ms: ${KNOWLEDGE_POLL_DELAY_MS:5000}
+      lease-ttl: ${KNOWLEDGE_LEASE_TTL:PT120S}
+      job-timeout: ${KNOWLEDGE_JOB_TIMEOUT:PT60S}
   cors:
     allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:5173,http://127.0.0.1:5173}
   jwt:
