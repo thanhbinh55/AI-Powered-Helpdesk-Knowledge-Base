@@ -1,0 +1,199 @@
+{
+  "source_reviewed_on": "2026-12-03",
+  "documents": [
+    {
+      "path": "bao-hanh-tv-samsung.md",
+      "title": "Bảo hành TV Samsung tại Việt Nam",
+      "category": "warranty",
+      "product": "tv",
+      "source_url": "https://www.samsung.com/vn/support/warranty/",
+      "publisher": "Samsung Việt Nam",
+      "size_bytes": 1295
+    },
+    {
+      "path": "bao-hanh-tu-lanh-lg.md",
+      "title": "Bảo hành tủ lạnh LG tại Việt Nam",
+      "category": "warranty",
+      "product": "refrigerator",
+      "source_url": "https://www.lg.com/vn/tro-giup/bao-hanh/",
+      "publisher": "LG Việt Nam",
+      "size_bytes": 1274
+    },
+    {
+      "path": "bao-hanh-may-giat-samsung.md",
+      "title": "Bảo hành máy giặt Samsung tại Việt Nam",
+      "category": "warranty",
+      "product": "washing-machine",
+      "source_url": "https://www.samsung.com/vn/support/warranty/",
+      "publisher": "Samsung Việt Nam",
+      "size_bytes": 1239
+    },
+    {
+      "path": "bao-hanh-iphone-apple.md",
+      "title": "Bảo hành giới hạn một năm cho iPhone",
+      "category": "warranty",
+      "product": "phone",
+      "source_url": "https://www.apple.com/legal/warranty/products/ios-warranty-rest-of-apac-vietnamese.html",
+      "publisher": "Apple",
+      "size_bytes": 1267
+    },
+    {
+      "path": "doi-tra-tv-7-ngay-samsung-plaza.md",
+      "title": "Đổi trả TV trong 7 ngày tại Samsung Plaza",
+      "category": "return",
+      "product": "tv",
+      "source_url": "https://samsungplaza.vn/vi/chinh-sach/chinh-sach-doi-tra-and-bao-hanh",
+      "publisher": "Samsung Plaza",
+      "size_bytes": 1128
+    },
+    {
+      "path": "doi-tra-loi-ky-thuat-15-ngay-samsung-online.md",
+      "title": "Đổi hoặc hoàn tiền do lỗi kỹ thuật trong 15 ngày tại Samsung Online",
+      "category": "return",
+      "product": "electronics",
+      "source_url": "https://www.samsung.com/vn/offer/terms-and-conditions/return-and-refund-policy/",
+      "publisher": "Samsung Việt Nam",
+      "size_bytes": 1359
+    },
+    {
+      "path": "doi-san-pham-loi-30-ngay-van-khich.md",
+      "title": "Đổi sản phẩm lỗi trong 30 ngày tại Điện Máy Văn Khích",
+      "category": "return",
+      "product": "electronics",
+      "source_url": "https://dienmayvankhich.com/pages/chinh-sach-bao-hanh-bao-tri-doi-tra",
+      "publisher": "Điện Máy Văn Khích",
+      "size_bytes": 1210
+    },
+    {
+      "path": "faq-tv-khong-len-nguon.md",
+      "title": "TV Samsung không lên nguồn hoặc màn hình đen",
+      "category": "faq",
+      "product": "tv",
+      "source_url": "https://www.samsung.com/vn/support/tv-audio-video/how-to-troubleshoot-the-samsung-tv-that-will-not-turn-on/",
+      "publisher": "Samsung Việt Nam",
+      "size_bytes": 1324
+    },
+    {
+      "path": "faq-tv-mat-tieng-hdmi.md",
+      "title": "TV Samsung mất tiếng khi kết nối HDMI",
+      "category": "faq",
+      "product": "tv",
+      "source_url": "https://www.samsung.com/vn/support/tv-audio-video/how-to-use-hdmi-arc-on-samsung-smart-tv/",
+      "publisher": "Samsung Việt Nam",
+      "size_bytes": 1256
+    },
+    {
+      "path": "faq-tv-khong-co-hinh-hdmi.md",
+      "title": "TV LG báo không có tín hiệu khi kết nối HDMI",
+      "category": "faq",
+      "product": "tv",
+      "source_url": "https://www.lg.com/vn/tro-giup/ho-tro-san-pham/khac-phuc-su-co/help-library/cs-CT52001453-20155512852053/",
+      "publisher": "LG Việt Nam",
+      "size_bytes": 1077
+    },
+    {
+      "path": "faq-tv-tu-tat.md",
+      "title": "TV Samsung tự tắt trong lúc xem",
+      "category": "faq",
+      "product": "tv",
+      "source_url": "https://www.samsung.com/vn/support/tv-audio-video/how-to-troubleshoot-the-samsung-tv-that-keeps-turning-off-by-itself/",
+      "publisher": "Samsung Việt Nam",
+      "size_bytes": 1107
+    },
+    {
+      "path": "faq-tu-lanh-ngan-da-khong-dong.md",
+      "title": "Ngăn đá tủ lạnh Samsung không đông hoặc đông yếu",
+      "category": "faq",
+      "product": "refrigerator",
+      "source_url": "https://www.samsung.com/us/support/troubleshoot/TSG10003479/",
+      "publisher": "Samsung Support",
+      "size_bytes": 1319
+    },
+    {
+      "path": "faq-family-hub-khong-lam-da.md",
+      "title": "Tủ lạnh Samsung Family Hub không làm đá tự động",
+      "category": "faq",
+      "product": "refrigerator",
+      "source_url": "https://www.samsung.com/vn/support/home-appliances/why-is-ice-make-on-samsung-family-hub-not-working/",
+      "publisher": "Samsung Việt Nam",
+      "size_bytes": 1120
+    },
+    {
+      "path": "faq-tu-lanh-lg-nuoc-chay-gan-bo-lam-da.md",
+      "title": "Tủ lạnh LG có nước chảy gần bộ làm đá",
+      "category": "faq",
+      "product": "refrigerator",
+      "source_url": "https://www.lg.com/vn/tro-giup/ho-tro-san-pham/khac-phuc-su-co/help-library/cs-CT52001451-20155048213973/",
+      "publisher": "LG Việt Nam",
+      "size_bytes": 1121
+    },
+    {
+      "path": "faq-may-giat-khong-thoat-nuoc.md",
+      "title": "Máy giặt Samsung cửa trước còn nước hoặc báo 5C",
+      "category": "faq",
+      "product": "washing-machine",
+      "source_url": "https://www.samsung.com/vn/support/home-appliances/how-to-drain-the-washing-machine-in-emergency-cases/",
+      "publisher": "Samsung Việt Nam",
+      "size_bytes": 1147
+    },
+    {
+      "path": "faq-may-giat-khong-len-nguon.md",
+      "title": "Máy giặt Samsung không lên nguồn",
+      "category": "faq",
+      "product": "washing-machine",
+      "source_url": "https://www.samsung.com/vn/support/home-appliances/the-washing-machine-does-not-have-power/",
+      "publisher": "Samsung Việt Nam",
+      "size_bytes": 1092
+    },
+    {
+      "path": "faq-may-giat-rung-khi-moi-lap.md",
+      "title": "Máy giặt Samsung cửa ngang rung mạnh sau khi lắp",
+      "category": "faq",
+      "product": "washing-machine",
+      "source_url": "https://www.samsung.com/vn/support/home-appliances/front-loader-washing-machine-installation/",
+      "publisher": "Samsung Việt Nam",
+      "size_bytes": 1101
+    },
+    {
+      "path": "faq-galaxy-khong-sac.md",
+      "title": "Điện thoại Samsung Galaxy không sạc hoặc sạc chậm",
+      "category": "faq",
+      "product": "phone",
+      "source_url": "https://www.samsung.com/vn/support/mobile-devices/what-to-do-when-mobile-device-has-problem-with-charging-turning-on-or-boot-loop/",
+      "publisher": "Samsung Việt Nam",
+      "size_bytes": 1245
+    },
+    {
+      "path": "faq-galaxy-khong-len-nguon.md",
+      "title": "Điện thoại Samsung Galaxy không lên nguồn",
+      "category": "faq",
+      "product": "phone",
+      "source_url": "https://www.samsung.com/vn/support/mobile-devices/what-to-do-if-your-galaxy-phone-wont-power-on-properly/",
+      "publisher": "Samsung Việt Nam",
+      "size_bytes": 1204
+    },
+    {
+      "path": "faq-galaxy-qua-nong.md",
+      "title": "Điện thoại Samsung Galaxy quá nóng khi dùng hoặc sạc",
+      "category": "faq",
+      "product": "phone",
+      "source_url": "https://www.samsung.com/vn/support/mobile-devices/causes-and-solutions-for-when-your-samsung-galaxy-device-gets-warm/",
+      "publisher": "Samsung Việt Nam",
+      "size_bytes": 1162
+    }
+  ],
+  "figma_cases": {
+    "doi-tra-tv-7-ngay": {
+      "path": "doi-tra-tv-7-ngay-samsung-plaza.md",
+      "section": "Điều kiện đổi trả trong 7 ngày"
+    },
+    "HD-1048": {
+      "path": "faq-tv-khong-len-nguon.md",
+      "section": "Kiểm tra TV không bật"
+    },
+    "HD-1054": {
+      "path": "faq-tv-mat-tieng-hdmi.md",
+      "section": "Kiểm tra đường tiếng HDMI"
+    }
+  }
+}

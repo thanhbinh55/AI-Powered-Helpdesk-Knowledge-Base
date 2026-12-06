@@ -1,0 +1,395 @@
+{
+  "reviewed_on": "2026-12-03",
+  "documents": [
+    {
+      "id": "bao-hanh-tv-samsung",
+      "title": "Bảo hành TV Samsung tại Việt Nam",
+      "category": "warranty",
+      "product": "tv",
+      "publisher": "Samsung Việt Nam",
+      "source_url": "https://www.samsung.com/vn/support/warranty/",
+      "scope": "TV Samsung đủ điều kiện bảo hành tại Việt Nam. Đối chiếu mã model và phiên bản chính sách áp dụng cho sản phẩm.",
+      "anchors": ["Ti vi FHD", "Ti vi Micro LED", "24 tháng"],
+      "sections": {
+        "Thời hạn theo dòng TV": [
+          "Bảng thời hạn của Samsung liệt kê TV thuộc nhóm tiêu chuẩn là 24 tháng, TV FHD là 12 tháng và TV Micro LED là 60 tháng. Dùng nhóm model thực tế để tra thời hạn.",
+          "Đối với các nhóm nêu trên, bảng lấy lần khởi động hợp lệ đầu tiên làm mốc tính. Nếu Samsung không xác định được mốc đó, ngày phát hành hóa đơn VAT được dùng để đối chiếu."
+        ],
+        "Cách yêu cầu kiểm tra": [
+          "Chuẩn bị mã model, số sê-ri, chứng từ mua hàng và mô tả hiện tượng. Tra tình trạng bảo hành theo thiết bị và liên hệ Samsung để xác nhận hình thức hỗ trợ phù hợp.",
+          "Khi TV có sự cố sau vài tuần sử dụng, hãy tra điều kiện bảo hành theo model và báo lỗi cho Samsung. Quyền đổi hoặc hoàn tiền cần được kiểm tra theo kênh mua hàng và điều kiện riêng của đơn."
+        ]
+      }
+    },
+    {
+      "id": "bao-hanh-tu-lanh-lg",
+      "title": "Bảo hành tủ lạnh LG tại Việt Nam",
+      "category": "warranty",
+      "product": "refrigerator",
+      "publisher": "LG Việt Nam",
+      "source_url": "https://www.lg.com/vn/tro-giup/bao-hanh/",
+      "scope": "Tủ lạnh hoặc tủ đông LG được phân phối chính thức tại Việt Nam và đáp ứng điều kiện của hãng.",
+      "anchors": ["Tủ lạnh, Tủ đông", "máy nén của tủ lạnh"],
+      "sections": {
+        "Thời hạn của cả tủ": [
+          "LG liệt kê 24 tháng bảo hành tiêu chuẩn tính theo ngày mua cho tủ lạnh và tủ đông. Khi có hóa đơn hợp lệ hoặc kích hoạt hợp lệ, hãng đối chiếu cả giới hạn tính từ ngày sản xuất. Bảng áp dụng mốc theo ngày sản xuất riêng khi thiếu cả hai căn cứ mua hàng."
+        ],
+        "Máy nén và thông tin cần cung cấp": [
+          "LG có bảo hành đặc biệt 10 năm cho máy nén của nhiều mẫu tủ lạnh. Hãng liệt kê các ngoại lệ như GR-B256BL và LFB47BLG, nên cần tra đúng model và điều kiện tính ngày trước khi xác nhận quyền lợi. Thời hạn của máy nén được xét riêng với bảo hành của cả tủ.",
+          "Ghi lại model và số sê-ri, kiểm tra hóa đơn hoặc trạng thái kích hoạt. Nếu tủ mất lạnh, mô tả ngăn nào bị ảnh hưởng và hiện tượng trên màn hình khi liên hệ LG."
+        ]
+      }
+    },
+    {
+      "id": "bao-hanh-may-giat-samsung",
+      "title": "Bảo hành máy giặt Samsung tại Việt Nam",
+      "category": "warranty",
+      "product": "washing-machine",
+      "publisher": "Samsung Việt Nam",
+      "source_url": "https://www.samsung.com/vn/support/warranty/",
+      "scope": "Máy giặt Samsung đủ điều kiện bảo hành tại Việt Nam. Dùng model và thời điểm mua để xác định phạm vi bảo hành động cơ.",
+      "anchors": ["Máy giặt", "31/03/2026", "01/04/2026"],
+      "sections": {
+        "Thời hạn của máy giặt": [
+          "Bảng Samsung ghi 24 tháng cho máy giặt thuộc nhóm tiêu chuẩn. Thời hạn bắt đầu từ lần khởi động hợp lệ đầu tiên hoặc từ ngày hóa đơn VAT nếu không xác định được lần khởi động."
+        ],
+        "Bảo hành động cơ giặt": [
+          "Với các dòng máy được Samsung chỉ định, thời hạn riêng của động cơ Inverter là 20 năm cho máy mua từ 01/11/2022 đến 31/03/2026, và 10 năm cho máy mua từ 01/04/2026. Đối chiếu đúng loại động cơ, dòng máy và ngày mua trước khi báo quyền lợi. Các thời hạn này chỉ áp dụng cho linh kiện được nêu.",
+          "Chuẩn bị model, sê-ri và hóa đơn khi liên hệ Samsung. Nếu máy cần kiểm tra tại nhà, hỏi hãng về hình thức dịch vụ áp dụng cho model và linh kiện bị lỗi."
+        ]
+      }
+    },
+    {
+      "id": "bao-hanh-iphone-apple",
+      "title": "Bảo hành giới hạn một năm cho iPhone",
+      "category": "warranty",
+      "product": "phone",
+      "publisher": "Apple",
+      "source_url": "https://www.apple.com/legal/warranty/products/ios-warranty-rest-of-apac-vietnamese.html",
+      "scope": "Bảo hành giới hạn của Apple đối với iPhone, theo điều khoản áp dụng cho thị trường mua thiết bị.",
+      "anchors": ["bảo hành giới hạn", "một (1) năm"],
+      "sections": {
+        "Thời hạn và lỗi thuộc phạm vi": [
+          "Apple áp dụng thời hạn một năm tính từ lần mua lẻ đầu tiên. Phạm vi bao gồm lỗi vật liệu hoặc sản xuất của thiết bị và phụ kiện mang thương hiệu Apple trong hộp khi được sử dụng đúng hướng dẫn.",
+          "Pin hao mòn theo thời gian được xét theo quy định về linh kiện tiêu hao. Nếu lỗi pin liên quan đến vật liệu hoặc sản xuất, Apple có thể đánh giá theo điều khoản bảo hành. Hư hại do tai nạn hoặc sử dụng sai thuộc nhóm loại trừ."
+        ],
+        "Thông tin khi cần bảo dưỡng": [
+          "Kiểm tra số sê-ri, giữ chứng từ mua hàng và ghi lại lỗi. Liên hệ Apple hoặc đơn vị cung cấp dịch vụ được ủy quyền để kiểm tra tình trạng bảo hành. Sao lưu dữ liệu trước khi giao thiết bị để bảo dưỡng."
+        ]
+      }
+    },
+    {
+      "id": "doi-tra-tv-7-ngay-samsung-plaza",
+      "title": "Đổi trả TV trong 7 ngày tại Samsung Plaza",
+      "category": "return",
+      "product": "tv",
+      "publisher": "Samsung Plaza",
+      "source_url": "https://samsungplaza.vn/vi/chinh-sach/chinh-sach-doi-tra-and-bao-hanh",
+      "scope": "Đơn mua tại Samsung Plaza theo chính sách của nhà bán này.",
+      "anchors": ["7 ngày kể từ ngày giao hàng", "lỗi sản xuất"],
+      "sections": {
+        "Điều kiện đổi trả trong 7 ngày": [
+          "Samsung Plaza xét hoàn trả trong 7 ngày tính từ ngày giao hàng khi TV có lỗi sản xuất hoặc hàng giao khác đơn đặt. Đối chiếu mã sản phẩm và màu với đơn nếu nghi ngờ giao sai.",
+          "Phạm vi lỗi sản xuất trong điều khoản này dành cho người mua TV hoặc loa. Hãy giữ đủ phụ kiện ban đầu, gồm điều khiển, cáp và tài liệu có trong hộp. Thiếu phụ kiện có thể ảnh hưởng đến việc tiếp nhận hoàn trả."
+        ],
+        "Thông tin khi liên hệ nhà bán": [
+          "Cung cấp mã đơn, ngày giao, mã model và lý do yêu cầu hoàn trả. Nếu TV mất nguồn sau ba tuần, hãy kiểm tra điều kiện bảo hành của model và liên hệ nhà bán hoặc hãng để được hướng dẫn tiếp."
+        ]
+      },
+      "figma_cases": {
+        "doi-tra-tv-7-ngay": "Điều kiện đổi trả trong 7 ngày"
+      }
+    },
+    {
+      "id": "doi-tra-loi-ky-thuat-15-ngay-samsung-online",
+      "title": "Đổi hoặc hoàn tiền do lỗi kỹ thuật trong 15 ngày tại Samsung Online",
+      "category": "return",
+      "product": "electronics",
+      "publisher": "Samsung Việt Nam",
+      "source_url": "https://www.samsung.com/vn/offer/terms-and-conditions/return-and-refund-policy/",
+      "scope": "Đơn hàng từ nền tảng thương mại điện tử Samsung tại Việt Nam. Áp dụng theo nhóm sản phẩm và điều kiện của đơn.",
+      "anchors": ["lỗi kỹ thuật trong 15 ngày", "giao hàng thành công"],
+      "sections": {
+        "Thời hạn và cách xác nhận lỗi": [
+          "Samsung xem xét đổi sản phẩm hoặc hoàn tiền cho thiết bị đủ điều kiện nếu lỗi kỹ thuật phát sinh trong vòng 15 ngày sau khi giao hàng thành công. Đơn vị được Samsung chỉ định phải xác nhận lỗi và kiểm tra các trường hợp loại trừ.",
+          "Báo lỗi sớm, ghi lại ngày phát hiện và giữ hồ sơ giao nhận. Nếu gửi yêu cầu sau ngày thứ 15 nhưng có căn cứ lỗi đã xảy ra trong hạn, Samsung xem xét hồ sơ và tình trạng sản phẩm."
+        ],
+        "Phương án và kênh mua": [
+          "Nếu yêu cầu được chấp nhận, Samsung có thể đổi sản phẩm cùng loại hoặc hoàn tiền theo điều kiện áp dụng. Với hàng mua qua cửa hàng khác, kiểm tra quy định của cửa hàng đó. Khi hết hạn đổi, vẫn có thể đề nghị hãng kiểm tra điều kiện bảo hành."
+        ]
+      }
+    },
+    {
+      "id": "doi-san-pham-loi-30-ngay-van-khich",
+      "title": "Đổi sản phẩm lỗi trong 30 ngày tại Điện Máy Văn Khích",
+      "category": "return",
+      "product": "electronics",
+      "publisher": "Điện Máy Văn Khích",
+      "source_url": "https://dienmayvankhich.com/pages/chinh-sach-bao-hanh-bao-tri-doi-tra",
+      "scope": "Hàng mua tại Điện Máy Văn Khích và có thể xác minh được giao dịch.",
+      "anchors": ["đổi mới sản phẩm lỗi trong 30 ngày", "xác nhận"],
+      "sections": {
+        "Điều kiện kiểm tra lỗi trong 30 ngày": [
+          "Nhà bán hỗ trợ kiểm tra để đổi mới nếu lỗi từ nhà sản xuất phát sinh trong vòng 30 ngày kể từ ngày mua hoặc nhận hàng. Trung tâm bảo hành hoặc đại diện kỹ thuật của hãng cần xác nhận lỗi thuộc diện đổi.",
+          "Chuẩn bị chứng từ mua hàng để đối chiếu model, sê-ri hoặc IMEI. Lỗi do tác động bên ngoài, dùng sai hướng dẫn hoặc thuộc diện loại trừ bảo hành ảnh hưởng đến điều kiện đổi."
+        ],
+        "Xử lý khi mẫu cũ hết hàng": [
+          "Phương án thông thường là đổi máy cùng model. Nếu mẫu đó hết hoặc ngừng bán, nhà bán trao đổi phương án khác với khách. Việc đổi sang model khác hoặc đổi do thay đổi nhu cầu được xét theo điều kiện riêng."
+        ]
+      }
+    },
+    {
+      "id": "faq-tv-khong-len-nguon",
+      "title": "TV Samsung không lên nguồn hoặc màn hình đen",
+      "category": "faq",
+      "product": "tv",
+      "publisher": "Samsung Việt Nam",
+      "source_url": "https://www.samsung.com/vn/support/tv-audio-video/how-to-troubleshoot-the-samsung-tv-that-will-not-turn-on/",
+      "scope": "TV Samsung có đèn báo chờ. Với model dùng One Connect Box, kiểm tra cả nguồn của hộp theo sách hướng dẫn.",
+      "anchors": ["đèn chờ màu đỏ", "One Connect Box"],
+      "sections": {
+        "Kiểm tra TV không bật": [
+          "Quan sát đèn chờ và thử nút nguồn vật lý trên TV. Nếu TV bật bằng nút này, kiểm tra điều khiển. Nếu TV đang bật nhưng màn hình vẫn đen, kiểm tra thiết bị nguồn và đầu vào đang chọn.",
+          "Khi đèn chờ tắt, kiểm tra đầu cắm ở TV hoặc One Connect Box. Rút phích khoảng 30 giây rồi cắm lại; nếu cần, thử ổ điện khác đã biết hoạt động."
+        ],
+        "Khi cần hỗ trợ kỹ thuật": [
+          "Liên hệ Samsung nếu đèn vẫn tắt hoặc nhấp nháy sau khi thử nguồn điện tốt, hoặc đèn chờ sáng nhưng cả nút nguồn và điều khiển đều không bật được TV.",
+          "Với TV mua khoảng ba tuần, ghi lại ngày mua, mã model và trạng thái đèn trước khi liên hệ. Dùng chính sách bảo hành hoặc đổi trả của đúng hãng và nhà bán để xét quyền lợi."
+        ]
+      },
+      "figma_cases": {
+        "HD-1048": "Kiểm tra TV không bật"
+      }
+    },
+    {
+      "id": "faq-tv-mat-tieng-hdmi",
+      "title": "TV Samsung mất tiếng khi kết nối HDMI",
+      "category": "faq",
+      "product": "tv",
+      "publisher": "Samsung Việt Nam",
+      "source_url": "https://www.samsung.com/vn/support/tv-audio-video/how-to-use-hdmi-arc-on-samsung-smart-tv/",
+      "scope": "TV Samsung phát nội dung từ thiết bị HDMI hoặc nối loa ngoài bằng cổng ARC. Menu chẩn đoán phụ thuộc đời TV.",
+      "anchors": ["Khi TV không có âm thanh", "Chẩn đoán kết nối HDMI"],
+      "sections": {
+        "Kiểm tra đường tiếng HDMI": [
+          "Nếu hình ảnh qua HDMI vẫn hiển thị nhưng âm thanh mất hoặc ngắt quãng, thử một cáp HDMI tương thích khác. Trên TV có mục Tự chẩn đoán, xem thông tin tín hiệu HDMI và dùng các tùy chọn kiểm tra cáp theo model.",
+          "Khi sử dụng loa thanh, kiểm tra loa và TV được nối ở cổng có nhãn ARC hoặc eARC phù hợp, Anynet+ đang bật và đầu ra âm thanh của TV đã chọn loa ngoài. Nếu có nhiều thiết bị HDMI, thử tạm ngắt chúng để xác định thiết bị nào ảnh hưởng đến kết nối."
+        ],
+        "Thông tin khi yêu cầu hỗ trợ": [
+          "Ghi lại model TV, thiết bị phát, cổng đã dùng và kết quả khi thử cáp khác. Nêu rõ bạn đang dùng loa TV hay loa thanh để bộ phận hỗ trợ kiểm tra đúng đường âm thanh."
+        ]
+      },
+      "figma_cases": {
+        "HD-1054": "Kiểm tra đường tiếng HDMI"
+      }
+    },
+    {
+      "id": "faq-tv-khong-co-hinh-hdmi",
+      "title": "TV LG báo không có tín hiệu khi kết nối HDMI",
+      "category": "faq",
+      "product": "tv",
+      "publisher": "LG Việt Nam",
+      "source_url": "https://www.lg.com/vn/tro-giup/ho-tro-san-pham/khac-phuc-su-co/help-library/cs-CT52001453-20155512852053/",
+      "scope": "TV LG đang kết nối HDMI với hộp giải mã hoặc thiết bị phát ngoài và hiện thông báo không có tín hiệu.",
+      "anchors": ["Hướng dẫn khôi phục tín hiệu TV", "cổng HDMI"],
+      "sections": {
+        "Kiểm tra đầu vào và kết nối": [
+          "Xác nhận hộp giải mã đã bật. Dùng nút Input hoặc mục nguồn vào trên điều khiển TV để chọn đúng số cổng HDMI mà cáp đang cắm. Cắm lại hai đầu cáp và thử đổi cổng HDMI nếu có."
+        ],
+        "Nếu màn hình vẫn báo mất tín hiệu": [
+          "Khởi động lại hộp giải mã bằng cách ngắt nguồn khoảng năm giây rồi kết nối lại. Nếu chỉ một kênh báo tín hiệu yếu, trao đổi với nhà cung cấp truyền hình. Nếu nhiều nguồn đều không có hình, liên hệ LG và ghi lại cổng HDMI, thiết bị đang dùng và kết quả khi đổi cổng."
+        ]
+      }
+    },
+    {
+      "id": "faq-tv-tu-tat",
+      "title": "TV Samsung tự tắt trong lúc xem",
+      "category": "faq",
+      "product": "tv",
+      "publisher": "Samsung Việt Nam",
+      "source_url": "https://www.samsung.com/vn/support/tv-audio-video/how-to-troubleshoot-the-samsung-tv-that-keeps-turning-off-by-itself/",
+      "scope": "TV Samsung đang hoạt động rồi tự tắt. Các mục cài đặt có thể khác giữa các đời TV.",
+      "anchors": ["Hẹn giờ ngủ", "Cập nhật phần mềm"],
+      "sections": {
+        "Kiểm tra chế độ tự tắt": [
+          "Nếu TV thường tắt sau một khoảng thời gian giống nhau, kiểm tra hẹn giờ ngủ và tùy chọn tự tắt trong phần tiết kiệm điện. Tắt tính năng gây ra hành vi đó nếu bạn muốn TV tiếp tục hoạt động.",
+          "Kiểm tra cập nhật phần mềm. Nếu có thiết bị gắn ngoài, ngắt từng thiết bị để xem sự cố có tương ứng với một nguồn HDMI cụ thể hay không."
+        ],
+        "Khi hiện tượng vẫn tiếp diễn": [
+          "Kiểm tra dây nguồn gắn chắc và thử ổ cắm phù hợp. Ghi lại giờ TV tắt, nguồn đang phát và trạng thái đèn báo. Gửi các thông tin này cùng mã model khi liên hệ Samsung."
+        ]
+      }
+    },
+    {
+      "id": "faq-tu-lanh-ngan-da-khong-dong",
+      "title": "Ngăn đá tủ lạnh Samsung không đông hoặc đông yếu",
+      "category": "faq",
+      "product": "refrigerator",
+      "publisher": "Samsung Support",
+      "source_url": "https://www.samsung.com/us/support/troubleshoot/TSG10003479/",
+      "scope": "Tủ lạnh Samsung có ngăn đông đang mất lạnh. Tên chế độ và cách thao tác phụ thuộc model.",
+      "anchors": ["Cooling Off Mode", "doors are closed"],
+      "sections": {
+        "Phân biệt mất lạnh toàn tủ và ngăn đá đông yếu": [
+          "Kiểm tra ngăn mát còn làm lạnh hay cả hai ngăn đều ấm. Nếu cả tủ mất lạnh, kiểm tra nguồn và màn hình. Một số model hiển thị OF OF hoặc OFF OFF khi đang ở chế độ trưng bày, khiến hệ thống ngừng làm lạnh. Xem cách tắt chế độ trong hướng dẫn đúng model."
+        ],
+        "Kiểm tra nhiệt độ, gioăng và luồng khí": [
+          "Kiểm tra nhiệt độ cài đặt và dọn thực phẩm đang che lỗ gió. Đóng kín cửa ngăn đông, lau sạch gioăng và kiểm tra độ bám bằng tờ giấy. Nếu giấy tuột dễ ở nhiều vị trí dù gioăng sạch, đề nghị kỹ thuật viên kiểm tra độ kín.",
+          "Nếu ngăn đông vẫn ấm, báo hãng về nhiệt độ cài, ngăn nào bị ảnh hưởng và mã đang hiển thị. Các dữ liệu đó giúp phân biệt cài đặt sai, cửa hở hoặc lỗi cần sửa."
+        ]
+      }
+    },
+    {
+      "id": "faq-family-hub-khong-lam-da",
+      "title": "Tủ lạnh Samsung Family Hub không làm đá tự động",
+      "category": "faq",
+      "product": "refrigerator",
+      "publisher": "Samsung Việt Nam",
+      "source_url": "https://www.samsung.com/vn/support/home-appliances/why-is-ice-make-on-samsung-family-hub-not-working/",
+      "scope": "Tủ lạnh Samsung Family Hub có bộ làm đá tự động.",
+      "anchors": ["Fridge Settings", "hộp chứa đá"],
+      "sections": {
+        "Kiểm tra cài đặt và điều kiện làm đá": [
+          "Nếu ngăn đông vẫn lạnh nhưng không có đá, mở phần cài đặt tủ và xem tính năng làm đá tự động có đang bật. Kiểm tra hộc chứa đá có lắp khớp, có đá vón cục hoặc bị kẹt không.",
+          "Giữ mức nhiệt ngăn đông phù hợp và để luồng khí lưu thông. Khi có đá kẹt, lấy và làm sạch hộp theo hướng dẫn rồi lắp lại."
+        ],
+        "Khi cần yêu cầu dịch vụ": [
+          "Sau khi lắp lại hộp, chờ khoảng 8 đến 10 giờ theo hướng dẫn trước khi đánh giá kết quả làm đá. Nếu sự cố còn tồn tại, cung cấp model và mô tả bộ làm đá thiếu nước, không xoay hay chỉ không nhả đá khi liên hệ hỗ trợ."
+        ]
+      }
+    },
+    {
+      "id": "faq-tu-lanh-lg-nuoc-chay-gan-bo-lam-da",
+      "title": "Tủ lạnh LG có nước chảy gần bộ làm đá",
+      "category": "faq",
+      "product": "refrigerator",
+      "publisher": "LG Việt Nam",
+      "source_url": "https://www.lg.com/vn/tro-giup/ho-tro-san-pham/khac-phuc-su-co/help-library/cs-CT52001451-20155048213973/",
+      "scope": "Tủ lạnh LG có chức năng làm đá và thấy nước đọng hoặc chảy gần cửa hay hộp làm đá.",
+      "anchors": ["cửa máy làm đá", "tủ lạnh đã tắt nguồn"],
+      "sections": {
+        "Kiểm tra nguồn và cửa hộp đá": [
+          "Xem tủ có bị ngắt điện hoặc tắt trước khi xuất hiện nước. Đá trong hộp có thể tan khi tủ mất lạnh. Nếu tủ vẫn có điện, xem cửa ngăn làm đá có đóng kín và có vật cản hoặc khe hở không.",
+          "Không khí ấm lọt vào ngăn làm đá có thể làm đá chảy hoặc tạo nước ngưng tụ. Sau khi đóng kín, theo dõi xem nước có tái xuất hiện."
+        ],
+        "Thông tin cần ghi khi liên hệ LG": [
+          "Nếu tủ không bật hoặc nước tiếp tục chảy, ghi model, vị trí nước xuất hiện và lần mất điện hoặc di chuyển gần nhất. Báo cho kỹ thuật viên nếu cửa tủ từng được tháo lắp."
+        ]
+      }
+    },
+    {
+      "id": "faq-may-giat-khong-thoat-nuoc",
+      "title": "Máy giặt Samsung cửa trước còn nước hoặc báo 5C",
+      "category": "faq",
+      "product": "washing-machine",
+      "publisher": "Samsung Việt Nam",
+      "source_url": "https://www.samsung.com/vn/support/home-appliances/how-to-drain-the-washing-machine-in-emergency-cases/",
+      "scope": "Máy giặt Samsung có ống xả khẩn cấp và bộ lọc bơm có thể tiếp cận theo sách hướng dẫn.",
+      "anchors": ["ống thoát khẩn cấp", "5C"],
+      "sections": {
+        "Xả nước còn trong lồng": [
+          "Nếu máy dừng và còn nước, tắt máy rồi rút điện. Đợi nước nóng nguội trước khi thao tác. Đặt khăn và khay thấp gần nắp bộ lọc. Với model có ống xả khẩn cấp, đưa đầu ống vào khay trước khi mở nút để hứng nước."
+        ],
+        "Kiểm tra bộ lọc khi có mã 5C": [
+          "Sau khi nước đã thoát, lấy và làm sạch bộ lọc bơm theo hướng dẫn của model. Lắp chặt bộ lọc, đậy đầu ống xả và đóng nắp trước khi thử máy lại. Tắc lọc là một nguyên nhân có thể làm hiện mã 5C.",
+          "Nếu máy tiếp tục báo lỗi, ghi mã hiển thị và kết quả kiểm tra bộ lọc khi liên hệ kỹ thuật viên."
+        ]
+      }
+    },
+    {
+      "id": "faq-may-giat-khong-len-nguon",
+      "title": "Máy giặt Samsung không lên nguồn",
+      "category": "faq",
+      "product": "washing-machine",
+      "publisher": "Samsung Việt Nam",
+      "source_url": "https://www.samsung.com/vn/support/home-appliances/the-washing-machine-does-not-have-power/",
+      "scope": "Máy giặt Samsung không hiện đèn hay tiếng báo khi bấm nút nguồn.",
+      "anchors": ["Máy giặt không nguồn", "ổ cắm"],
+      "sections": {
+        "Phân biệt máy mất nguồn và bảng điều khiển khóa": [
+          "Bấm nút nguồn rồi quan sát đèn hoặc âm báo. Nếu vẫn có đèn nhưng một số nút không phản hồi, kiểm tra chức năng khóa và hướng dẫn phím của model."
+        ],
+        "Kiểm tra ổ cắm": [
+          "Nếu máy hoàn toàn không phản ứng, rút dây nguồn và dùng một thiết bị đang hoạt động để kiểm tra ổ cắm. Khi thiết bị kia cũng không có điện, trao đổi với thợ điện về ổ cắm. Ưu tiên ổ phù hợp và tránh cắm máy giặt chung với nhiều thiết bị.",
+          "Nếu ổ cắm hoạt động mà máy vẫn không có nguồn, báo tình trạng đèn, model và kết quả thử ổ cắm cho bộ phận hỗ trợ Samsung."
+        ]
+      }
+    },
+    {
+      "id": "faq-may-giat-rung-khi-moi-lap",
+      "title": "Máy giặt Samsung cửa ngang rung mạnh sau khi lắp",
+      "category": "faq",
+      "product": "washing-machine",
+      "publisher": "Samsung Việt Nam",
+      "source_url": "https://www.samsung.com/vn/support/home-appliances/front-loader-washing-machine-installation/",
+      "scope": "Máy giặt Samsung cửa ngang mới lắp hoặc vừa chuyển vị trí, bị rung và kêu khi chạy.",
+      "anchors": ["rung lắc", "chân đế"],
+      "sections": {
+        "Kiểm tra vị trí và chân máy": [
+          "Dừng máy nếu máy dịch chuyển mạnh. Kiểm tra nền đặt máy cứng và phẳng, bốn chân chạm sàn và không có chân nào bị kê lỏng. Cân bằng máy bằng các chân điều chỉnh và siết lại theo hướng dẫn lắp đặt."
+        ],
+        "Kiểm tra phụ kiện cố định khi vận chuyển": [
+          "Với máy cửa ngang mới lắp, kiểm tra các chốt giữ lồng giặt khi vận chuyển đã được tháo theo hướng dẫn của model. Giữ lại các chốt để dùng khi cần di chuyển máy.",
+          "Nếu máy đã cân bằng và lắp đúng nhưng vẫn rung mạnh, ghi thời điểm rung, chương trình giặt và mã model để nhờ kiểm tra."
+        ]
+      }
+    },
+    {
+      "id": "faq-galaxy-khong-sac",
+      "title": "Điện thoại Samsung Galaxy không sạc hoặc sạc chậm",
+      "category": "faq",
+      "product": "phone",
+      "publisher": "Samsung Việt Nam",
+      "source_url": "https://www.samsung.com/vn/support/mobile-devices/what-to-do-when-mobile-device-has-problem-with-charging-turning-on-or-boot-loop/",
+      "scope": "Điện thoại Samsung Galaxy gặp khó khăn khi sạc có dây hoặc không dây.",
+      "anchors": ["độ ẩm", "kiểm tra thời gian sạc"],
+      "sections": {
+        "Kiểm tra cáp, củ sạc và nhiệt độ": [
+          "Ngừng dùng ứng dụng nặng khi thử sạc. Kiểm tra dây và củ sạc có phù hợp, đầu cắm có chắc và cổng sạc có vật cản nhìn thấy không. Thử bộ sạc tương thích khác nếu nghi cáp hoặc củ sạc hỏng."
+        ],
+        "Khi có cảnh báo ẩm hoặc máy quá nóng": [
+          "Nếu máy báo có độ ẩm ở cổng, rút cáp và đợi cổng khô trước khi thử lại. Nếu nhiệt độ máy bất thường, đưa máy về điều kiện nhiệt độ bình thường rồi kiểm tra lại. Với sạc không dây, đặt máy đúng tâm đế sạc.",
+          "Ghi lại cảnh báo trên màn hình và thử công cụ chẩn đoán sạc trong Samsung Members nếu model hỗ trợ. Liên hệ trung tâm dịch vụ nếu sạc vẫn lỗi với phụ kiện tốt."
+        ]
+      }
+    },
+    {
+      "id": "faq-galaxy-khong-len-nguon",
+      "title": "Điện thoại Samsung Galaxy không lên nguồn",
+      "category": "faq",
+      "product": "phone",
+      "publisher": "Samsung Việt Nam",
+      "source_url": "https://www.samsung.com/vn/support/mobile-devices/what-to-do-if-your-galaxy-phone-wont-power-on-properly/",
+      "scope": "Điện thoại Galaxy không phản hồi nút nguồn hoặc màn hình vẫn đen.",
+      "anchors": ["7 giây", "Giảm âm lượng"],
+      "sections": {
+        "Loại trừ pin cạn và hư hỏng nhìn thấy": [
+          "Kiểm tra dây, củ sạc và cổng sạc rồi thử sạc bằng phụ kiện tương thích. Nếu phát hiện thiết bị phồng, quá nóng hoặc bị ngập nước, ngừng thử sạc và chuyển máy đến trung tâm bảo hành."
+        ],
+        "Thử khởi động lại đúng tổ hợp phím": [
+          "Trên các mẫu Galaxy dùng tổ hợp phím này, giữ đồng thời nút Cạnh và Giảm âm lượng hơn 7 giây để thử khởi động lại. Nếu máy vào chế độ bảo trì, dùng phím âm lượng chọn khởi động bình thường và xác nhận bằng nút Cạnh.",
+          "Nếu màn hình vẫn tối sau khi sạc và thử khởi động, báo trạng thái thiết bị, phụ kiện sạc đã thử và bất kỳ dấu hiệu hư hỏng nào khi liên hệ hỗ trợ."
+        ]
+      }
+    },
+    {
+      "id": "faq-galaxy-qua-nong",
+      "title": "Điện thoại Samsung Galaxy quá nóng khi dùng hoặc sạc",
+      "category": "faq",
+      "product": "phone",
+      "publisher": "Samsung Việt Nam",
+      "source_url": "https://www.samsung.com/vn/support/mobile-devices/causes-and-solutions-for-when-your-samsung-galaxy-device-gets-warm/",
+      "scope": "Thiết bị Samsung Galaxy tăng nhiệt đáng kể trong khi sử dụng hoặc sạc.",
+      "anchors": ["Nóng lên trong khi sạc", "Tiết kiệm pin"],
+      "sections": {
+        "Giảm nhiệt khi đang sử dụng": [
+          "Tạm dừng trò chơi, video hoặc ứng dụng đang dùng nhiều tài nguyên. Chuyển máy ra khỏi nơi có nắng hoặc nguồn nhiệt và để nguội trước khi dùng tiếp. Sau đó có thể rà soát ứng dụng chạy nền và chế độ tiết kiệm pin."
+        ],
+        "Xử lý khi đang sạc": [
+          "Rút sạc nếu máy hoặc củ sạc quá nóng, đóng ứng dụng và chờ thiết bị nguội rồi mới thử lại. Kiểm tra phụ kiện sạc và dọn vật kim loại giữa máy với đế nếu đang sạc không dây.",
+          "Nếu máy vẫn nóng lên lặp lại khi dùng bộ sạc tương thích hoặc khi gần như không dùng ứng dụng, ghi tình huống xuất hiện và yêu cầu Samsung kiểm tra."
+        ]
+      }
+    }
+  ]
+}
