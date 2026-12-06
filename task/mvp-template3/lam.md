@@ -18,6 +18,9 @@
 ---
 
 ## 2. Bộ khung đã có sẵn trên `main` (Import trực tiếp, KHÔNG tạo lại)
+
+Tiến độ triển khai SCRUM-37 và bằng chứng kiểm thử cục bộ ở [hồ sơ bàn giao Knowledge](../../docs/testing/2026-12-06-scrum-37-handoff.md). Các checkbox task phía trên giữ nguyên cho tới khi owner/reviewer xác nhận; kết quả này chưa tự đóng SCRUM-47/49/63/64 hoặc thay thế nghiệm thu nhóm.
+
 1. **Flyway Schema (Extension `vector` + Bảng `knowledge_documents`, `knowledge_ingestion_jobs`, `knowledge_chunks`):**
    - [`backend/src/main/resources/db/migration/V3__init_knowledge.sql`](../../backend/src/main/resources/db/migration/V3__init_knowledge.sql) (Cột `embedding` đã khai báo `vector(768) NOT NULL`)
 2. **Public Ports, Enums & Mock Embedding 768 chiều (Backend):**

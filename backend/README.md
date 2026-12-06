@@ -1,8 +1,8 @@
-# Backend — kiến trúc dự kiến
+# Backend — Java 21 và Spring Boot
 
-Hiện thư mục chưa có ứng dụng Spring Boot. Kế hoạch cài đặt **09–22/11/2026**, sau khi chốt Template 1 ngày 08/11; không coi các thư mục dự kiến dưới đây là mã đã chạy.
+Backend đã có ứng dụng Spring Boot và các module Identity, Ticket, Knowledge, AI, Workflow. Knowledge có upload bất đồng bộ, parser PDF/TXT/MD, worker lease, vector search và kiểm tra nguồn trích dẫn. Hợp đồng, lệnh chạy kiểm thử và bằng chứng cục bộ SCRUM-37 ở [hồ sơ bàn giao Knowledge](../docs/testing/2026-12-06-scrum-37-handoff.md).
 
-Stack baseline: Java 21, Spring Boot 3, Maven, PostgreSQL 16/pgvector, Flyway, JUnit và kiểm thử tích hợp PostgreSQL. Chốt minor version/phụ thuộc khi khởi tạo ngày 09/11. Model/dimension chưa chốt là blocker trước V3; không hardcode từ ví dụ.
+Stack: Java 21, Spring Boot 3, Maven, PostgreSQL 16/pgvector, Flyway, JUnit và kiểm thử tích hợp PostgreSQL. DEC-06 dùng vector 768 chiều; chọn adapter qua AI_MODE=mock/live. Không trộn vector hai mode trong cùng kho dữ liệu.
 
 Nguồn chuẩn: [SRS](../reports/SRS-master.md), [MVP_CONTRACTS](../reports/MVP_CONTRACTS.md), [kế hoạch](../PLAN_TEMPLATE1_AND_DEVELOPMENT.md).
 
@@ -28,4 +28,4 @@ Schema nền là PR phối hợp 09–10/11: Lãm điều phối, mỗi owner vi
 
 Không repository/entity chéo module; workflow cùng DB/transaction qua ports, message và APPLIED nguyên tử. Worker nhận/hoàn tất job transaction ngắn với lease token; provider ngoài transaction. Test giữ nguyên TC IDs trong SRS, không suy chất lượng AI từ fake. Analytics/reset password là backlog P1, chưa cài đặt trong cam kết trước 22/11.
 
-Khi khởi tạo phải bổ sung lệnh chạy thực tế, biến môi trường mẫu, seed an toàn, cách chạy test và expected output vào README. Chưa có mã nguồn thì không ghi lệnh đã kiểm chứng hoặc trạng thái PASS.
+Biến môi trường mẫu ở [`.env.example`](../.env.example). Chạy test từ backend bằng `AI_MODE=mock KNOWLEDGE_POLL_DELAY_MS=3600000 ./mvnw --batch-mode --no-transfer-progress verify` với Java 21 và DB_URL/DB_USERNAME/DB_PASSWORD/JWT_SECRET của DB test PostgreSQL có pgvector. Xem hồ sơ bàn giao cho cách tạo DB tạm, giới hạn upload/parser và expected output. Chưa có bằng chứng CI/review thì không coi kết quả cục bộ là đã được merge hoặc nghiệm thu nhóm.
