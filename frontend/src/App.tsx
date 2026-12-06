@@ -1,12 +1,9 @@
-import { useState } from 'react';
-import { UserRole, Ticket, Message, KnowledgeDocument, User } from './types';
-import { 
-  currentUserMock, 
-  mockTickets, 
-  mockMessagesByTicketId, 
-  mockKnowledgeDocuments, 
-  mockUsers 
-} from './mock/data';
+import { useCallback, useState } from 'react';
+import { UserRole, KnowledgeDocument, User } from './types';
+import { currentUserMock, mockKnowledgeDocuments, mockUsers } from './mock/data';
+import { aiWorkflowApi } from './services/aiWorkflowApi';
+import { ticketApi } from './services/ticketApi';
+import { StaffTicketSelection, useLoad } from './features/ticket/ticketView';
 import { Navbar, Sidebar, NavTab } from './components/layout';
 import { TicketQueue, TicketWorkspace } from './features/ticket';
 import { KnowledgeBaseView } from './features/knowledge';
@@ -19,14 +16,8 @@ export function App() {
   const [activeTab, setActiveTab] = useState<NavTab>('QUEUE');
   const [isSidebarOpen, setIsSidebarOpen] = useState(true);
   const [isQueueCollapsed, setIsQueueCollapsed] = useState(false);
-  
-  // State management
-  const [tickets, setTickets] = useState<Ticket[]>(mockTickets);
-  // Default to first OPEN ticket when starting on QUEUE
-  const [selectedTicketId, setSelectedTicketId] = useState<string>(
-    mockTickets.find(t => t.status === 'OPEN')?.id || mockTickets[0]?.id || ''
-  );
-  const [messagesMap, setMessagesMap] = useState<Record<string, Message[]>>(mockMessagesByTicketId);
+  const [selection, setSelection] = useState<(StaffTicketSelection & { opened: number }) | null>(null);
+  const [ticketRevision, setTicketRevision] = useState(0);
   const [documents, setDocuments] = useState<KnowledgeDocument[]>(mockKnowledgeDocuments);
   const [users, setUsers] = useState<User[]>(mockUsers);
 
@@ -38,133 +29,25 @@ export function App() {
     }
     setActiveTab(newTab);
     setIsQueueCollapsed(false);
-    if (newTab === 'QUEUE') {
-      const firstOpen = tickets.find(t => t.status === 'OPEN');
-      if (firstOpen) setSelectedTicketId(firstOpen.id);
-    } else if (newTab === 'MY_TICKETS') {
-      const firstMy = tickets.find(t => t.assignee?.id === currentUserMock.id) || tickets.find(t => t.status === 'IN_PROGRESS');
-      if (firstMy) setSelectedTicketId(firstMy.id);
+    if (newTab !== activeTab) setSelection(null);
+  };
+
+  const handleSendMessage = async (ticketId: string, content: string, isInternal = false, suggestionId?: string) => {
+    if (!isInternal && suggestionId) {
+      await aiWorkflowApi.applySuggestionAndSendReply(ticketId, suggestionId, content);
+    } else {
+      await ticketApi.postMessage(ticketId, { body: content, visibility: isInternal ? 'INTERNAL' : 'PUBLIC' });
     }
   };
 
-  const openTickets = tickets.filter(t => t.status === 'OPEN');
-  const myTickets = tickets.filter(t => t.assignee?.id === currentUserMock.id || t.status === 'IN_PROGRESS');
-
-  const currentTabTickets = activeTab === 'QUEUE' ? openTickets : myTickets;
-  const selectedTicket = currentTabTickets.find(t => t.id === selectedTicketId) 
-    || currentTabTickets[0] 
-    || tickets.find(t => t.id === selectedTicketId) 
-    || tickets[0];
-  const currentMessages = messagesMap[selectedTicket?.id] || [];
-
-  // Handlers for Ticket Actions
-  const handleSendMessage = (ticketId: string, content: string, isInternal: boolean = false) => {
-    const newMsg: Message = {
-      id: `msg-${Date.now()}`,
-      ticketId,
-      sender: {
-        name: role === 'CUSTOMER' ? 'Nguyễn Văn An' : currentUserMock.name,
-        email: role === 'CUSTOMER' ? 'an.nguyen@company.com' : currentUserMock.email,
-        role: role,
-        avatar: role === 'CUSTOMER' 
-          ? 'https://images.unsplash.com/photo-1492562080023-ab3db95bfbce?w=80'
-          : currentUserMock.avatar,
-      },
-      content,
-      isInternal,
-      createdAt: new Date().toISOString(),
-    };
-
-    setMessagesMap(prev => ({
-      ...prev,
-      [ticketId]: [...(prev[ticketId] || []), newMsg],
-    }));
-  };
-
-  const handleClaimTicket = (ticketId: string) => {
-    setTickets(prev =>
-      prev.map(t =>
-        t.id === ticketId
-          ? {
-              ...t,
-              status: 'IN_PROGRESS',
-              assignee: {
-                id: currentUserMock.id,
-                name: currentUserMock.name,
-                avatar: currentUserMock.avatar,
-              },
-            }
-          : t
-      )
-    );
-    setActiveTab('MY_TICKETS');
-    setSelectedTicketId(ticketId);
-  };
-
-  const handleResolveTicket = (ticketId: string) => {
-    setTickets(prev =>
-      prev.map(t =>
-        t.id === ticketId
-          ? { ...t, status: 'RESOLVED' }
-          : t
-      )
-    );
-  };
-
-  const handleCloseTicket = (ticketId: string) => {
-    setTickets(prev =>
-      prev.map(t =>
-        t.id === ticketId
-          ? { ...t, status: 'CLOSED' }
-          : t
-      )
-    );
-  };
-
-  const handleCreateTicket = (title: string, description: string, category: string) => {
-    const newTicket: Ticket = {
-      id: `tck-${Date.now()}`,
-      ticketNumber: `TCK-${1032 + tickets.length}`,
-      title,
-      description,
-      status: 'OPEN',
-      priority: 'NORMAL',
-      category,
-      customer: {
-        name: 'Nguyễn Văn An',
-        email: 'an.nguyen@company.com',
-        avatar: 'https://images.unsplash.com/photo-1492562080023-ab3db95bfbce?w=80',
-        organization: 'K24 - Khoa CNTT',
-      },
-      assignee: null,
-      createdAt: new Date().toISOString(),
-      updatedAt: new Date().toISOString(),
-      slaDeadline: new Date(Date.now() + 8 * 3600 * 1000).toISOString(),
-    };
-
-    setTickets(prev => [newTicket, ...prev]);
-    setSelectedTicketId(newTicket.id);
-
-    // Initial message
-    setMessagesMap(prev => ({
-      ...prev,
-      [newTicket.id]: [
-        {
-          id: `msg-${Date.now()}`,
-          ticketId: newTicket.id,
-          sender: {
-            name: newTicket.customer.name,
-            email: newTicket.customer.email,
-            role: 'CUSTOMER',
-            avatar: newTicket.customer.avatar,
-          },
-          content: description,
-          isInternal: false,
-          createdAt: newTicket.createdAt,
-        }
-      ]
-    }));
-  };
+  const counts = useLoad(useCallback(async () => {
+    if (role === 'CUSTOMER') return;
+    const [open, assigned] = await Promise.all([
+      ticketApi.listTickets({ status: 'OPEN', size: 1 }),
+      ticketApi.listTickets({ assignedTo: 'me', size: 1 }),
+    ]);
+    return { open: open.page.totalElements, assigned: assigned.page.totalElements };
+  }, [role, activeTab, ticketRevision]));
 
   // Handlers for Knowledge Base
   const handleUploadDocument = (title: string, category: string, filename: string) => {
@@ -226,9 +109,6 @@ export function App() {
     setUsers(prev => [...prev, newUser]);
   };
 
-  const openTicketCount = tickets.filter(t => t.status === 'OPEN').length;
-  const assignedTicketCount = tickets.filter(t => t.assignee?.id === currentUserMock.id).length;
-
   return (
     <div className="min-h-screen flex flex-col bg-slate-100 font-sans">
       {/* Top Navbar with Instant Role Switcher */}
@@ -236,6 +116,7 @@ export function App() {
         currentRole={role}
         onRoleChange={(newRole) => {
           setRole(newRole);
+          setSelection(null);
           if (newRole === 'CUSTOMER') {
             handleSelectTab('MY_TICKETS');
           } else {
@@ -251,13 +132,7 @@ export function App() {
       <div className="flex-1 flex overflow-hidden">
         {role === 'CUSTOMER' ? (
           // Phân hệ Customer Portal (Màn 3, 4, 5)
-          <CustomerPortal
-            tickets={tickets}
-            messages={Object.values(messagesMap).flat()}
-            onCreateTicket={handleCreateTicket}
-            onSendMessage={(ticketId, content) => handleSendMessage(ticketId, content, false)}
-            onCloseTicket={handleCloseTicket}
-          />
+          <CustomerPortal onSendMessage={handleSendMessage} />
         ) : (
           // Phân hệ Agent & Admin (HelpDesk Workspace)
           <>
@@ -266,89 +141,30 @@ export function App() {
               currentTab={activeTab}
               onSelectTab={handleSelectTab}
               role={role}
-              openTicketCount={openTicketCount}
-              assignedTicketCount={assignedTicketCount}
+              openTicketCount={counts.data?.open ?? 0}
+              assignedTicketCount={counts.data?.assigned ?? 0}
               isOpen={isSidebarOpen}
             />
 
             {/* View Switching based on active tab */}
-            {activeTab === 'QUEUE' && (
+            {(activeTab === 'QUEUE' || activeTab === 'MY_TICKETS') && (
               <>
-                {/* Column 2: Ticket Queue (Collapsible) */}
                 <TicketQueue
-                  tickets={tickets.filter(t => t.status === 'OPEN')}
-                  selectedTicketId={selectedTicket?.id}
-                  onSelectTicket={(t) => setSelectedTicketId(t.id)}
-                  title="Hàng đợi Ticket OPEN"
+                  key={role + activeTab}
+                  mine={activeTab === 'MY_TICKETS'}
+                  selectedId={selection?.id}
+                  revision={ticketRevision}
+                  onSelect={ticket => setSelection(previous => ({ ...ticket, opened: (previous?.opened ?? 0) + 1 }))}
                   isCollapsed={isQueueCollapsed}
-                  onToggleCollapse={() => setIsQueueCollapsed(!isQueueCollapsed)}
+                  onToggleCollapse={() => setIsQueueCollapsed(value => !value)}
                 />
-
-                {/* Column 3: Redesigned Spacious Ticket Workspace */}
-                {selectedTicket ? (
-                  <TicketWorkspace
-                    ticket={selectedTicket}
-                    messages={currentMessages}
-                    onSendMessage={handleSendMessage}
-                    onClaimTicket={handleClaimTicket}
-                    onResolveTicket={handleResolveTicket}
-                    isQueueCollapsed={isQueueCollapsed}
-                    onToggleQueue={() => setIsQueueCollapsed(!isQueueCollapsed)}
-                    queueTicketCount={openTickets.length}
-                  />
-                ) : (
-                  <div className="flex-1 flex flex-col items-center justify-center text-slate-400 text-xs space-y-3 bg-slate-50">
-                    <p>Không có ticket nào trong hàng đợi</p>
-                    {isQueueCollapsed && (
-                      <button
-                        onClick={() => setIsQueueCollapsed(false)}
-                        className="px-3 py-1.5 bg-white border border-slate-200 text-helpdesk-600 font-semibold rounded-lg shadow-2xs hover:bg-helpdesk-50 transition"
-                      >
-                        Mở lại hàng đợi ({openTickets.length})
-                      </button>
-                    )}
-                  </div>
-                )}
-              </>
-            )}
-
-            {activeTab === 'MY_TICKETS' && (
-              <>
-                {/* Column 2: Assigned Tickets (Collapsible) */}
-                <TicketQueue
-                  tickets={tickets.filter(t => t.assignee?.id === currentUserMock.id)}
-                  selectedTicketId={selectedTicket?.id}
-                  onSelectTicket={(t) => setSelectedTicketId(t.id)}
-                  title="Ticket tôi đang xử lý"
-                  isCollapsed={isQueueCollapsed}
-                  onToggleCollapse={() => setIsQueueCollapsed(!isQueueCollapsed)}
-                />
-
-                {/* Column 3: Workspace */}
-                {selectedTicket ? (
-                  <TicketWorkspace
-                    ticket={selectedTicket}
-                    messages={currentMessages}
-                    onSendMessage={handleSendMessage}
-                    onClaimTicket={handleClaimTicket}
-                    onResolveTicket={handleResolveTicket}
-                    isQueueCollapsed={isQueueCollapsed}
-                    onToggleQueue={() => setIsQueueCollapsed(!isQueueCollapsed)}
-                    queueTicketCount={myTickets.length}
-                  />
-                ) : (
-                  <div className="flex-1 flex flex-col items-center justify-center text-slate-400 text-xs space-y-3 bg-slate-50">
-                    <p>Bạn chưa nhận ticket nào</p>
-                    {isQueueCollapsed && (
-                      <button
-                        onClick={() => setIsQueueCollapsed(false)}
-                        className="px-3 py-1.5 bg-white border border-slate-200 text-helpdesk-600 font-semibold rounded-lg shadow-2xs hover:bg-helpdesk-50 transition"
-                      >
-                        Mở lại hàng đợi ({myTickets.length})
-                      </button>
-                    )}
-                  </div>
-                )}
+                {selection && <TicketWorkspace
+                  key={selection.opened}
+                  selection={selection}
+                  onSendMessage={handleSendMessage}
+                  onChange={() => setTicketRevision(value => value + 1)}
+                  onBack={() => { setSelection(null); setIsQueueCollapsed(false); }}
+                />}
               </>
             )}
 

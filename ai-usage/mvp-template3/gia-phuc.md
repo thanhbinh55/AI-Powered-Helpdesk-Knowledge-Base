@@ -3,3 +3,33 @@
 > Ghi nhận các phiên làm việc với AI phục vụ cài đặt mã nguồn MVP & kiểm thử Template 3.
 > Mỗi phiên ghi đủ 7 trường: Thời gian, Tác giả, Công cụ/Model, Prompt đã khử dữ liệu nhạy cảm, Nội dung AI tạo, Nội dung tự kiểm chứng & hiệu chỉnh, Minh chứng/Commit.
 
+## Phiên 1 — Cài đặt và kiểm thử vòng đời ticket (SCRUM-36)
+
+- **Thời gian** — 03/12/2026
+- **Tác giả** — Phan Gia Phúc
+- **Công cụ/Model** — OpenAI Codex (GPT-6)
+- **Prompt đã khử dữ liệu nhạy cảm** — Đọc task cá nhân và Template 2, triển khai UC-05 đến UC-10 cho Customer, Agent và Admin. Kiểm tra xung đột phiên bản và giới hạn quyền đọc ghi chú nội bộ.
+- **Nội dung AI tạo** — Cài đặt thực thể, truy vấn, dịch vụ Ticket và các màn tạo, nhận, phân công, trao đổi, chuyển trạng thái phiếu. Khi tạo phiếu, dịch vụ lưu ticket ở trạng thái `OPEN`, tin PUBLIC đầu tiên và sự kiện `TICKET_CREATED` trong cùng giao dịch.
+- **Nội dung tự kiểm chứng & hiệu chỉnh** — Đối chiếu phạm vi P0 và giữ mức ưu tiên mặc định `NORMAL`. Dùng kiểm thử PostgreSQL để kiểm tra các cập nhật cạnh tranh và việc lọc tin PUBLIC khi lấy ngữ cảnh cho AI. Bổ sung kiểm thử mã HTTP 409 và sửa phiếu phân công để hiển thị người yêu cầu cùng trạng thái sau khi phân công.
+- **Minh chứng/Commit** — `dd417f9` (nghiệp vụ), `14514dc` (kiểm thử PostgreSQL), `1fa8af1` (giao diện), `82859e2` (kiểm thử HTTP), `021d56e` (phiếu phân công).
+
+## Phiên 2 — Điều phối giao dịch áp dụng và bỏ gợi ý (SCRUM-56)
+
+- **Thời gian** — 04/12/2026
+- **Tác giả** — Phan Gia Phúc
+- **Công cụ/Model** — OpenAI Codex (GPT-6)
+- **Prompt đã khử dữ liệu nhạy cảm** — Cài đặt hai route gửi tin và bỏ gợi ý trong `WorkflowController`. Khi gửi phản hồi từ gợi ý, khóa ticket trước, khóa gợi ý sau, lưu tin PUBLIC và chuyển gợi ý sang `APPLIED` trong cùng giao dịch.
+- **Nội dung AI tạo** — Cài đặt `ApplySuggestionWorkflowService` với thứ tự `lockTicket → lockGenerated → appendSuggestionReply → markApplied`. Nối thao tác bỏ gợi ý qua cổng AI và bổ sung kiểm thử giao dịch giữa hai module.
+- **Nội dung tự kiểm chứng & hiệu chỉnh** — Chạy bộ kiểm thử backend, 82/82 test đạt. Các ca PostgreSQL kiểm tra quyền phụ trách, rollback khi giao dịch lỗi và kết quả khi hai thao tác cùng tranh một gợi ý.
+- **Minh chứng/Commit** — `0641927` (workflow), `2b719f5` (kiểm thử giao dịch và cạnh tranh). Các ca kiểm thử nằm trong `SuggestionWorkflowPostgresTest`.
+
+## Phiên 3 — Nối Copilot vào App.tsx theo phản hồi của reviewer (SCRUM-56)
+
+- **Thời gian** — 04/12/2026
+- **Tác giả** — Phan Gia Phúc
+- **Công cụ/Model** — OpenAI Codex (GPT-6)
+- **Prompt đã khử dữ liệu nhạy cảm** — Kiểm tra việc dùng dữ liệu mock trong `App.tsx` và sửa theo yêu cầu của reviewer. Workspace phải dùng UUID của phiếu từ API và truyền `suggestionId` đến handler khi nhân viên gửi phản hồi từ gợi ý.
+- **Nội dung AI tạo** — Nối danh sách, phiếu đang chọn và số đếm với `ticketApi`. Handler trong `App.tsx` gọi `aiWorkflowApi.applySuggestionAndSendReply` cho phản hồi PUBLIC có gợi ý. Sau **Bỏ gợi ý → Tiếp tục soạn thủ công**, giao diện giữ phần văn bản đã sửa và gỡ liên kết đến gợi ý.
+- **Nội dung tự kiểm chứng & hiệu chỉnh** — Build frontend và chạy trình duyệt với backend, PostgreSQL cùng gợi ý `GENERATED` được tạo sẵn. Giả lập lỗi gửi rồi thử lại, đối chiếu DB thấy đúng một tin PUBLIC có `sourceSuggestionId` và gợi ý ở trạng thái `APPLIED`. Kiểm tra thao tác bỏ gợi ý chuyển sang `DISCARDED`, giữ nội dung để gửi thủ công. Ghi chú INTERNAL gửi riêng và không xuất hiện trong hội thoại của Customer.
+- **Minh chứng/Commit** — `8df4dfb` (bản nháp và thao tác Copilot), `617c3cb` (handler trong App và UUID từ API).
+

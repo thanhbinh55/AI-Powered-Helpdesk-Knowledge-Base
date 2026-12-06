@@ -36,6 +36,7 @@ interface AISuggestionCardProps {
   onDiscard: () => void;
   onConfirmDiscard: () => void;
   onCancelDiscard: () => void;
+  onContinueManually: () => void;
   onViewCitation: (citation: AISuggestionCitationDto) => void;
 }
 
@@ -43,7 +44,7 @@ interface AISuggestionCardProps {
 export function AISuggestionCard({
   id, isDesktop, view, current, history, historyStatus, isGenerating, generateError, discarding, canGenerate,
   ticketNumber, discardStep, onClose, onToggleHistory, onReloadHistory, onSelect, onGenerate, onInsert, onDiscard,
-  onConfirmDiscard, onCancelDiscard, onViewCitation,
+  onConfirmDiscard, onCancelDiscard, onContinueManually, onViewCitation,
 }: AISuggestionCardProps) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const titleId = useId();
@@ -203,6 +204,11 @@ export function AISuggestionCard({
 
               {canGenerate && (
                 <div className="flex flex-col gap-2">
+                  {current?.status === 'DISCARDED' && (
+                    <button type="button" className="copilot-button" onClick={onContinueManually}>
+                      Tiếp tục soạn thủ công
+                    </button>
+                  )}
                   {ready && !isGenerating && !discardStep && (
                     <button type="button" className="copilot-button copilot-tonal" disabled={discarding} onClick={onInsert}>
                       Chèn vào phản hồi
