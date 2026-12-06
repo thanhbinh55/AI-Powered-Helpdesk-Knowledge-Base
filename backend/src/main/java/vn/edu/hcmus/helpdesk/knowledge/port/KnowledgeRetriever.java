@@ -11,7 +11,9 @@ import vn.edu.hcmus.helpdesk.common.security.ActorPrincipal;
  */
 public interface KnowledgeRetriever {
 
+    /** Embeds the query outside a database transaction and returns eligible sources ranked by similarity. */
     List<RetrievedChunk> search(String queryText, ActorPrincipal actor, int limit, double minSimilarity);
 
+    /** Requires the caller's save transaction so source locks remain held until the suggestion commits. */
     boolean areChunksStillPublishable(Collection<UUID> chunkIds);
 }
