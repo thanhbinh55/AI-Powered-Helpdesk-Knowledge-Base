@@ -20,17 +20,16 @@
 ---
 
 ## 1. TỔNG HỢP KẾT QUẢ KIỂM THỬ (SUMMARY)
-| Phân hệ / Module | Tổng số Test Cases | Passed | Failed | Skipped | Độ bao phủ (Coverage) |
-| :--- | :---: | :---: | :---: | :---: | :---: |
-| **Module A (AI Assistance)** | NOT RUN | 0 | 0 | 0 | Chưa đo |
-| **Module B (Knowledge Base)** | NOT RUN | 0 | 0 | 0 | Chưa đo |
-| **Module C (Ticket & Helpdesk)** | NOT RUN | 0 | 0 | 0 | Chưa đo |
-| **Module D (Auth & Users)** | NOT RUN | 0 | 0 | 0 | Chưa đo |
-| **TỔNG CỘNG** | **0** | **0** | **0** | **0** | **Chưa đo** |
+| Phân hệ / Module | Tổng số Test Cases | Passed | Failed | Skipped | Ghi chú chạy thực tế |
+| :--- | :---: | :---: | :---: | :---: | :--- |
+| **Module A (AI Assistance — `SCRUM-48`)** | 62 | 62 | 0 | 0 | 52 unit/controller + 10 Postgres (`AISuggestionPostgresTest`) |
+| **Module B (Knowledge Base — `SCRUM-47`)** | 46 (+14 UI) | 46 (+14 UI) | 0 | 0 | 46 backend tests (`Knowledge*Test`) + 14 Playwright UI/real-API trên CI |
+| **Module C (Ticket & Workflow — `SCRUM-46`)** | 13 | 13 | 0 | 0 | `TicketPostgresTest` (4), `SuggestionWorkflowPostgresTest` (6), `WorkflowMessageTest` (3) |
+| **Module D (Identity & Auth — `SCRUM-45`)** | 12 | 12 | 0 | 0 | `IdentitySecurityUnitTest` (6) + `IdentityPostgresTest` (6) |
+| **Common, E2E & Startup** | 8 | 8 | 0 | 0 | `GlobalExceptionHandlerTest` (6), `HelpdeskApplicationTests` (1), `FullSystemE2EPostgresTest` (1) |
+| **TỔNG CỘNG BACKEND** | **141** | **141** | **0** | **0** | **Pass trên GitHub Actions CI & PostgreSQL** |
 
-**Bảng trên là baseline tổng hợp chưa được chốt lại từ các owner.** Kết quả cục bộ SCRUM-37/Knowledge của phiên bắt đầu 06/12/2026 được ghi riêng tại [hồ sơ nghiệm thu và bàn giao](../docs/testing/2026-12-06-scrum-37-handoff.md), gồm ma trận TC-KB-01..07, lệnh chạy và phân biệt mock/live. Không dùng kết quả này để tự xác nhận review của các owner khác. NOT RUN/coverage chưa đo không có nghĩa đã chạy và fail, cũng không có nghĩa pass. Gia Phúc tổng hợp từ task test riêng của từng owner; Lãm clean-environment smoke. Kế hoạch/ID test ở [05-test-plan.md](05-test-plan.md) và [SRS 14.2](SRS-master.md).
-
-Mỗi lần chạy cần ghi thời điểm, command, commit/PR, mode mock/live, dataset/model/dimension khi có, expected/actual và link artifact. Kiểm tra CSV/dry-run Jira chỉ là kiểm tra kế hoạch, không phải kết quả test ứng dụng.
+*Cập nhật tổng hợp ngày `2026-12-07` (`SCRUM-39`): GitHub Actions `Application CI` (`47751431538`, commit `023deac`) chạy pass cả `Backend build and tests` trên PostgreSQL 16/pgvector và `Frontend build and Knowledge UI tests` (`npm run build` + Playwright `test:knowledge`). Chi tiết nghiệm thu Module B xem thêm tại [hồ sơ nghiệm thu và bàn giao](../docs/testing/2026-12-06-scrum-37-handoff.md).*
 
 ---
 
