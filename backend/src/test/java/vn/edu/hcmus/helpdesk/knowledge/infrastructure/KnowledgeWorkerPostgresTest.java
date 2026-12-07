@@ -86,6 +86,24 @@ class KnowledgeWorkerPostgresTest {
         return db.queryForObject("select count(*) from knowledge_chunks where document_id=?", Integer.class, id);
     }
 
+    /** Represents another process with its own claim/completion transaction template. */
+    private KnowledgeIngestionWorker anotherWorker() {
+        return new KnowledgeIngestionWorker(jobs, documents, chunks, storage, new PdfBoxDocumentParser(),
+                new PlainTextMarkdownParser(), new KnowledgeChunker(), embedding, manager,
+                Duration.ofSeconds(120), Duration.ofSeconds(60));
+    }
+
+    private Map<String, Object> jobState(UUID documentId) {
+        return db.queryForMap("select status,attempts,lease_token,locked_until,last_error_code,updated_at from knowledge_ingestion_jobs where document_id=?", documentId);
+    }
+
+    private static KnowledgeIngestionWorker.Claim claimTogether(KnowledgeIngestionWorker instance,
+            CountDownLatch ready, CountDownLatch start) throws InterruptedException {
+        ready.countDown();
+        assertThat(start.await(5, TimeUnit.SECONDS)).isTrue();
+        return instance.claimNext();
+    }
+
     @Test
     void completesOnceAndEmbedsOutsideTheTransaction() {
         UUID id = upload();
@@ -150,6 +168,96 @@ class KnowledgeWorkerPostgresTest {
         db.update("update knowledge_ingestion_jobs set status='RUNNING',attempts=3,locked_until=now()-interval '1 second' where document_id=?", exhausted);
         worker.claimNext();
         assertThat(documentState(exhausted)).isEqualTo("FAILED");
+        var terminal = jobState(exhausted);
+        assertThat(terminal.get("status")).isEqualTo("FAILED");
+        assertThat(terminal.get("attempts")).isEqualTo(3);
+        assertThat(terminal.get("last_error_code")).isEqualTo("INGESTION_ATTEMPTS_EXHAUSTED");
+        assertThat(terminal.get("lease_token")).isNull();
+        assertThat(terminal.get("locked_until")).isNull();
+        assertThat(chunkCount(exhausted)).isZero();
+        assertThat(worker.claimNext()).isNull();
+    }
+
+    @Test
+    void staleCompletionAndFailureAfterNewWorkerCommitPreserveTheWinningData() {
+        UUID id = upload();
+        var old = worker.claimNext();
+        db.update("update knowledge_ingestion_jobs set locked_until=now()-interval '1 second' where document_id=?", id);
+        float[] oldVector = new DeterministicMockEmbeddingProvider().embed("W1 obsolete result").vector();
+        float[] winnerVector = new DeterministicMockEmbeddingProvider().embed("W2 winning result").vector();
+        var obsolete = new KnowledgeIngestionWorker.EmbeddedPage(new ParsedPage("W1 obsolete result", 1), oldVector);
+        var winner = new KnowledgeIngestionWorker.EmbeddedPage(new ParsedPage("W2 winning result", 2), winnerVector);
+        try (var replacement = anotherWorker()) {
+            var current = replacement.claimNext();
+            assertThat(current).isNotNull();
+            assertThat(current.jobId()).isEqualTo(old.jobId());
+            assertThat(current.token()).isNotEqualTo(old.token());
+            assertThat(jobState(id).get("attempts")).isEqualTo(2);
+            replacement.complete(current, List.of(winner));
+            UUID winnerId = db.queryForObject("select id from knowledge_chunks where document_id=?", UUID.class, id);
+            var completedJob = jobState(id);
+            var readyDocument = db.queryForMap("select status,published,failure_code,updated_at from knowledge_documents where id=?", id);
+            assertThat(completedJob.get("status")).isEqualTo("COMPLETED");
+            assertThat(completedJob.get("lease_token")).isNull();
+            assertThat(completedJob.get("locked_until")).isNull();
+            assertThat(readyDocument.get("status")).isEqualTo("READY");
+            assertThat(readyDocument.get("published")).isEqualTo(false);
+            worker.complete(old, List.of(obsolete));
+            worker.fail(old, "STALE_WORKER_FAILURE", true);
+            replacement.complete(current, List.of(winner));
+            assertThat(jobState(id)).isEqualTo(completedJob);
+            assertThat(db.queryForMap("select status,published,failure_code,updated_at from knowledge_documents where id=?", id)).isEqualTo(readyDocument);
+            assertThat(chunkCount(id)).isEqualTo(1);
+            var saved = chunks.findById(winnerId).orElseThrow();
+            assertThat(saved.getContent()).isEqualTo("W2 winning result");
+            assertThat(saved.getPageNumber()).isEqualTo(2);
+            assertThat(saved.getEmbedding()).containsExactly(winnerVector);
+            assertThat(saved.getEmbedding()).isNotEqualTo(oldVector);
+        }
+    }
+
+    @Test
+    void expiredLeaseCannotCompleteOrFailBeforeAnotherWorkerReclaimsIt() {
+        UUID id = upload();
+        var expired = worker.claimNext();
+        db.update("update knowledge_ingestion_jobs set locked_until=now()-interval '1 second' where document_id=?", id);
+        var before = jobState(id);
+        assertThat(before.get("status")).isEqualTo("RUNNING");
+        assertThat(before.get("lease_token")).isEqualTo(expired.token());
+        var section = new KnowledgeIngestionWorker.EmbeddedPage(new ParsedPage("Late result", null),
+                new DeterministicMockEmbeddingProvider().embed("Late result").vector());
+        worker.complete(expired, List.of(section));
+        worker.fail(expired, "EXPIRED_WORKER_FAILURE", true);
+        assertThat(jobState(id)).isEqualTo(before);
+        assertThat(documentState(id)).isEqualTo("PROCESSING");
+        assertThat(chunkCount(id)).isZero();
+        verifyNoInteractions(embedding);
+    }
+
+    @Test
+    void concurrentWorkersClaimOneJobOnlyOnce() throws Exception {
+        UUID id = upload();
+        var ready = new CountDownLatch(2);
+        var start = new CountDownLatch(1);
+        try (var replacement = anotherWorker(); var executor = Executors.newFixedThreadPool(2)) {
+            var first = executor.submit(() -> claimTogether(worker, ready, start));
+            var second = executor.submit(() -> claimTogether(replacement, ready, start));
+            try { assertThat(ready.await(5, TimeUnit.SECONDS)).isTrue(); }
+            finally { start.countDown(); }
+            var claims = java.util.stream.Stream.of(first.get(5, TimeUnit.SECONDS), second.get(5, TimeUnit.SECONDS))
+                    .filter(Objects::nonNull).toList();
+            assertThat(claims).singleElement().satisfies(claim -> {
+                assertThat(claim.documentId()).isEqualTo(id);
+                assertThat(jobState(id).get("lease_token")).isEqualTo(claim.token());
+            });
+        }
+        var running = jobState(id);
+        assertThat(running.get("status")).isEqualTo("RUNNING");
+        assertThat(running.get("attempts")).isEqualTo(1);
+        assertThat(db.queryForObject("select count(*) from knowledge_ingestion_jobs where document_id=?", Integer.class, id)).isEqualTo(1);
+        assertThat(documentState(id)).isEqualTo("PROCESSING");
+        assertThat(chunkCount(id)).isZero();
+        verifyNoInteractions(embedding);
     }
 
     @Test

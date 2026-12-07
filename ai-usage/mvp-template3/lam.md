@@ -1,5 +1,15 @@
 # Nhật ký sử dụng AI — Code MVP & Template 3 (Nguyễn Đức Lãm - `24120083`)
 
+## SCRUM-47 · Phiên 4 · Phase 3, lease/crash/stale worker
+
+- **Thời gian** — 07/12/2026 (UTC+7).
+- **Tác giả** — Nguyễn Đức Lãm (phụ trách SCRUM-47).
+- **Công cụ/Model** — OpenAI Codex.
+- **Prompt đã khử dữ liệu nhạy cảm** — Tiếp tục phase kế tiếp của SCRUM-47 sau Phase 2: xác minh worker lease, crash và stale worker không ghi đè kết quả mới.
+- **Nội dung AI tạo** — Thêm ba test vào KnowledgeWorkerPostgresTest: stale completion/failure sau khi W2 commit; lease hết hạn chưa được nhận lại; hai instance/thread claim cùng một job. Tạo dữ liệu W1/W2 khác nhau, so sánh chunk ID/content/page/vector và job/document snapshot trước/sau. Tăng assertion crash ở lượt thứ ba: FAILED, giữ attempts=3, mã lỗi hết lượt, lease được xóa, không có chunk hoặc claim lượt thứ tư. Cập nhật kế hoạch/checklist, không sửa code nghiệp vụ hoặc API/schema.
+- **Nội dung tự kiểm chứng & hiệu chỉnh** — Chạy suite worker trên DB PostgreSQL 16/pgvector riêng: 10/10 PASS, 0 failure/error/skip. Xác nhận token mới khác token cũ nhưng cùng job, kết quả W2 không bị stale W1 hoặc completion lặp thay đổi; token hết hạn chưa reclaim không được ghi; cạnh tranh claim chỉ một winner/token/attempt và các ca SKIP LOCKED/rollback cũ vẫn đạt. Các ca mới dùng transaction DB thật, SQL hết lease và CountDownLatch/future timeout; hai instance ở cùng JVM, không phải thử nghiệm triển khai đa máy. Không phát hiện lỗi cần sửa implementation; không chạy lại toàn bộ suite hoặc nghiệm thu Phase 4–6.
+- **Minh chứng/Commit** — [Worker tests](../../backend/src/test/java/vn/edu/hcmus/helpdesk/knowledge/infrastructure/KnowledgeWorkerPostgresTest.java), [kế hoạch Phase 3](../../docs/plans/2026-12-07-scrum-47-knowledge-tests.md). Baseline trước phase là 3767481 trên test/knowledge-scrum47; chạy Maven 3.10.1/Java 21 với `--offline -Dtest=KnowledgeWorkerPostgresTest test`, env test Phase 1, poll một giờ, mock embedding. Log `/tmp/clarune-s47-tools/phase3-tests.log`; JUnit XML trong backend/target/surefire-reports (gitignore). Chưa commit/push cập nhật Phase 3 hoặc xác nhận thay reviewer; giữ container test cho phase tiếp theo.
+
 ## SCRUM-47 · Phiên 3 · Phase 2, upload/sanitize/private storage
 
 - **Thời gian** — 07/12/2026 (UTC+7).

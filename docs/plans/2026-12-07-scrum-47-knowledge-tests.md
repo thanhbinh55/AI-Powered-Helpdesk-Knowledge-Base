@@ -130,6 +130,17 @@ AI_MODE=mock KNOWLEDGE_POLL_DELAY_MS=3600000 ./mvnw --batch-mode --no-transfer-p
 
 ## Phase 3 · Lease, crash và stale worker
 
+**Hoàn tất ngày 07/12/2026** — Bổ sung 3 ca và tăng cường ca crash ở lượt cuối trong KnowledgeWorkerPostgresTest. Suite worker đạt **10/10**, 0 failure/error/skip, trên PostgreSQL/pgvector thật; dùng hai instance worker trong cùng JVM với transaction template riêng và hai thread cho ca cạnh tranh. Không thay đổi implementation worker, schema hoặc API.
+
+**Bằng chứng TC-KB-06**:
+
+- [x] `staleCompletionAndFailureAfterNewWorkerCommitPreserveTheWinningData`: W1 hết lease, W2 nhận cùng job với token mới/attempts=2 rồi commit kết quả riêng. W1 completion/failure sau đó và duplicate completion của W2 không đổi job/document snapshot (kể cả updatedAt), không nhân đôi chunk. Chunk ID cũ của W2 còn tồn tại, nội dung W2/trang 2/vector W2 được giữ nguyên, khác kết quả W1.
+- [x] `expiredLeaseCannotCompleteOrFailBeforeAnotherWorkerReclaimsIt`: lease hết hạn nhưng chưa reclaim vẫn không được complete/fail; job/token/metadata giữ nguyên, document PROCESSING và không có chunk.
+- [x] `concurrentWorkersClaimOneJobOnlyOnce`: hai thread/instance được giải phóng cùng latch, mỗi claim dùng transaction riêng; chỉ một claim/token hợp lệ, attempts=1, một job RUNNING và chưa có chunk.
+- [x] Giữ các ca SKIP LOCKED khi job khác đang khóa, stale token trước completion mới và rollback; tăng cường final-crash để assert FAILED/attempts=3/INGESTION_ATTEMPTS_EXHAUSTED, xóa lease, không chunk và không claim lượt thứ tư.
+
+Ca mới dùng SQL đưa lease về quá khứ cùng latch/future có timeout, không chờ lease thật hoặc giả lập khóa DB bằng Mockito. Log lần chạy `/tmp/clarune-s47-tools/phase3-tests.log`, command `-Dtest=KnowledgeWorkerPostgresTest test` bằng Java 21/Maven 3.10.1/cache offline/env test Phase 1, AI_MODE=mock/poll một giờ. Đây là suite worker của Phase 3, chưa phải full verify SCRUM-47. Container test được giữ cho Phase 4.
+
 **Tệp test:** `backend/src/test/java/vn/edu/hcmus/helpdesk/knowledge/infrastructure/KnowledgeWorkerPostgresTest.java`.
 
 1. Tái sử dụng `expiredLeaseRejectsOldCompletionAndRecoversFinalCrash` và `skipLockedDoesNotBlockOrAcquireTheSameJob`.
@@ -209,7 +220,7 @@ DB phải có pgvector; cách tạo DB test và môi trường được ghi ở 
 
 - [x] Phase 1: baseline, nhánh, mapping TC, checklist và môi trường test riêng.
 - [x] Phase 2: upload/sanitize/private file, 15 test PASS và sửa lỗi Unicode control.
-- [ ] Phase 3: lease/crash/stale completion.
+- [x] Phase 3: lease/crash/stale completion, 10 test worker PASS.
 - [ ] Phase 4: retry/backoff/PDF scan.
 - [ ] Phase 5: publish/archive/snapshot.
 - [ ] Phase 6: full verify, báo cáo SCRUM-47 và hồ sơ review.
