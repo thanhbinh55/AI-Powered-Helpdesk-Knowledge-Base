@@ -190,6 +190,18 @@ AI_MODE=mock KNOWLEDGE_POLL_DELAY_MS=3600000 ./mvnw --batch-mode --no-transfer-p
 
 ## Phase 5 · READY/published, archive và snapshot AI
 
+**Hoàn tất ngày 07/12/2026** — Tăng cường năm test hiện có trong KnowledgePublicationPostgresTest, giữ tổng số 9 ca. Suite đạt **9/9**, 0 failure/error/skip, trên PostgreSQL 16/pgvector riêng. Không sửa implementation, schema, contract hoặc UI.
+
+**Bằng chứng TC-KB-05 và contract nguồn AI**:
+
+- [x] Cả Admin/Agent tìm kiếm rỗng khi tài liệu READY/unpublished; Admin vẫn xem được hai trường trạng thái riêng, Agent không xem được detail. Sau publish cả hai tìm đúng document/chunk; sau archive tìm kiếm rỗng, Agent detail 404, republish 409. Agent publish/archive bị 403; publish lặp giữ publishedAt.
+- [x] Với limit=1, nguồn hợp lệ similarity 0.8 vẫn được trả dù nguồn chưa công bố, PROCESSING/published=true, FAILED/published=true hoặc archived có vector giống query (similarity 1). Hai trạng thái published nhưng chưa READY được tạo trực tiếp bằng SQL để kiểm tra độc lập điều kiện status; không phải luồng publish hợp lệ. Customer và Agent disabled bị từ chối trước khi embed; query hợp lệ chỉ embed một lần.
+- [x] Guard kiểm tra toàn bộ tập nguồn: trộn nguồn hợp lệ với READY/unpublished, PROCESSING/FAILED dù published=true, nguồn đã archive hoặc ID không tồn tại đều false. Hai nguồn READY/published cùng hợp lệ và ID lặp vẫn đúng; guard yêu cầu transaction caller. Chạy lại ca shared lock: archive chờ transaction guard kết thúc rồi mới hoàn tất.
+- [x] Tạo PDF thật có chữ ở trang 2, upload/parse/embed rồi tạo suggestion qua AISuggestionApplicationService thật với LLM stub. Sau archive: ARCHIVED/unpublished/archivedAt, archive lặp giữ thời điểm, search rỗng và guard false. So sánh toàn bộ row ai_suggestion_sources cùng chunk trước/sau; giữ source ID/chunk ID, title/excerpt/page=2, citation order/score, vector và metadata chunk. Lịch sử vẫn GENERATED với cùng nội dung gợi ý và toàn bộ CitationDto bằng nhau.
+- [x] Archive trong lúc LLM đang tạo draft, trước transaction lưu: service trả 409/CONFLICT, lịch sử giữ FAILED/errorCode=AI_SOURCE_UNAVAILABLE, không có suggestedText/citation mới; chunk nguồn vẫn còn.
+
+Chạy command bên dưới bằng Java 21/Maven 3.10.1, thêm `--offline -Dmaven.repo.local="$SCRUM47_MAVEN_REPOSITORY"` với env test Phase 1. AI_MODE=mock, vector test 768 chiều được kiểm soát, LLM stub, poll một giờ. Log `/tmp/clarune-s47-tools/phase5-tests.log`, JUnit XML ở `backend/target/surefire-reports/`. Kết quả chỉ cho suite publication, chưa phải full verify/CI hoặc đánh giá chất lượng semantic live. Giữ container test cho Phase 6.
+
 **Tệp test:** `backend/src/test/java/vn/edu/hcmus/helpdesk/knowledge/KnowledgePublicationPostgresTest.java`; dùng lại `frontend/tests/knowledge/real-api.spec.ts` khi cần đối soát browser.
 
 1. Chuẩn bị query/vector kiểm soát được để test không phụ thuộc chất lượng semantic của mock hash.
@@ -234,7 +246,7 @@ DB phải có pgvector; cách tạo DB test và môi trường được ghi ở 
 - [x] Phase 2: upload/sanitize/private file, 15 test PASS và sửa lỗi Unicode control.
 - [x] Phase 3: lease/crash/stale completion, 10 test worker PASS.
 - [x] Phase 4: retry/backoff/PDF scan, 24 test liên quan PASS.
-- [ ] Phase 5: publish/archive/snapshot.
+- [x] Phase 5: publish/archive/snapshot, 9 test publication PASS.
 - [ ] Phase 6: full verify, báo cáo SCRUM-47 và hồ sơ review.
 
 ## Gợi ý commit

@@ -1,5 +1,15 @@
 # Nhật ký sử dụng AI — Code MVP & Template 3 (Nguyễn Đức Lãm - `24120083`)
 
+## SCRUM-47 · Phiên 6 · Phase 5, publish/archive/snapshot
+
+- **Thời gian** — 07/12/2026 (UTC+7).
+- **Tác giả** — Nguyễn Đức Lãm (phụ trách SCRUM-47).
+- **Công cụ/Model** — OpenAI Codex.
+- **Prompt đã khử dữ liệu nhạy cảm** — Tiếp tục Phase 5 của SCRUM-47 theo kế hoạch: kiểm chứng hai trục READY/published, publish/archive, guard nguồn và bảo toàn snapshot trích dẫn AI.
+- **Nội dung AI tạo** — Tăng cường năm test hiện có trong KnowledgePublicationPostgresTest: luồng READY/unpublished → publish → archive cho Admin/Agent, quyền publish/archive và republish; top-k loại nguồn có điểm cao nhưng chưa công bố/chưa READY; guard từ chối tập nguồn hỗn hợp; snapshot PDF trang 2 sau archive; lỗi nguồn mất hiệu lực trước AI-save. Thêm helper tạo PDF thật qua PDFBox, giữ bộ lọc/query vector cố định 768 chiều. Cập nhật kế hoạch và nhật ký; không thêm dependency/API/migration hoặc đổi implementation/UI.
+- **Nội dung tự kiểm chứng & hiệu chỉnh** — Suite publication đạt 9/9 PASS, 0 failure/error/skip trên PostgreSQL 16/pgvector riêng. PDF được parser/worker thật xử lý, suggestion tạo qua service AI thật với LLM stub; so sánh toàn bộ row nguồn và chunk trước/sau archive cùng toàn bộ CitationDto trong lịch sử (source/chunk ID, title/excerpt/page=2, order/score). Xác nhận ARCHIVED/unpublished/archivedAt, giữ thời điểm archive lặp, search mới rỗng và guard false nhưng lịch sử GENERATED còn nguyên. SQL fixture cố ý giữ published=true ở PROCESSING/FAILED để kiểm tra độc lập lọc status trước top-k và guard. Chạy lại ca khóa nguồn giữ đến commit; archive trước AI-save trả 409/CONFLICT, lưu FAILED/AI_SOURCE_UNAVAILABLE mà không có citation hoặc suggestedText mới. Không chạy full verify, UI hoặc Gemini live; không suy vector cố định thành bằng chứng chất lượng RAG, không xác nhận nghiệm thu Phase 6 hoặc thay reviewer.
+- **Minh chứng/Commit** — [Publication tests](../../backend/src/test/java/vn/edu/hcmus/helpdesk/knowledge/KnowledgePublicationPostgresTest.java), [kế hoạch Phase 5](../../docs/plans/2026-12-07-scrum-47-knowledge-tests.md). Baseline 60b7ca6 trên test/knowledge-scrum47; Java 21/Maven 3.10.1, env test Phase 1, AI_MODE=mock/poll một giờ. Command `--offline -Dtest=KnowledgePublicationPostgresTest test` với cache Maven tạm. Log `/tmp/clarune-s47-tools/phase5-tests.log`, JUnit XML trong backend/target/surefire-reports (gitignore); đây là kiểm thử cục bộ, chưa phải CI. Chưa commit/push Phase 5; giữ container cho Phase 6.
+
 ## SCRUM-47 · Phiên 5 · Phase 4, retry/backoff/PDF scan
 
 - **Thời gian** — 07/12/2026 (UTC+7).

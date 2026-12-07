@@ -2,6 +2,9 @@ package vn.edu.hcmus.helpdesk.knowledge;
 
 import org.junit.jupiter.api.*;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
+import org.apache.pdfbox.pdmodel.*;
+import org.apache.pdfbox.pdmodel.font.PDType1Font;
+import org.apache.pdfbox.pdmodel.font.Standard14Fonts;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
@@ -17,11 +20,15 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 import vn.edu.hcmus.helpdesk.ai.application.AISuggestionApplicationService;
 import vn.edu.hcmus.helpdesk.ai.infrastructure.LLMChatProviderPort;
 import vn.edu.hcmus.helpdesk.common.error.AppException;
+import vn.edu.hcmus.helpdesk.common.error.ErrorCode;
+import org.springframework.http.HttpStatus;
 import vn.edu.hcmus.helpdesk.common.security.*;
 import vn.edu.hcmus.helpdesk.identity.infrastructure.*;
 import vn.edu.hcmus.helpdesk.knowledge.application.KnowledgeApplicationService;
 import vn.edu.hcmus.helpdesk.knowledge.infrastructure.KnowledgeIngestionWorker;
 import vn.edu.hcmus.helpdesk.knowledge.port.*;
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
 import java.nio.file.*;
 import java.time.Instant;
 import java.util.*;
@@ -108,6 +115,28 @@ class KnowledgePublicationPostgresTest {
         return id;
     }
 
+    /** Keeps a non-null citation page grounded in the real PDF parser. */
+    private UUID readyPdf() throws IOException {
+        try (var pdf = new PDDocument(); var output = new ByteArrayOutputStream()) {
+            pdf.addPage(new PDPage());
+            var page = new PDPage();
+            pdf.addPage(page);
+            try (var content = new PDPageContentStream(pdf, page)) {
+                content.beginText();
+                content.setFont(new PDType1Font(Standard14Fonts.FontName.HELVETICA), 12);
+                content.newLineAtOffset(50, 700);
+                content.showText("TV warranty: Check TV power before requesting service.");
+                content.endText();
+            }
+            pdf.save(output);
+            UUID id = service.uploadDocument(admin, "TV warranty PDF", new MockMultipartFile("file", "warranty.pdf",
+                    "application/pdf", output.toByteArray())).id();
+            worker.pollAndProcessNextJob();
+            assertThat(service.getDocument(admin, id).status().name()).isEqualTo("READY");
+            return id;
+        }
+    }
+
     private UUID chunk(UUID documentId) {
         return db.queryForObject("select id from knowledge_chunks where document_id=? order by chunk_index limit 1", UUID.class, documentId);
     }
@@ -136,12 +165,23 @@ class KnowledgePublicationPostgresTest {
     @Test
     void httpPublicationDetailAndArchivePreserveSectionsAndMetadata() throws Exception {
         UUID id = ready();
+        for (var actor : List.of(admin, agent)) assertThat(retriever.search("TV", actor, 1, 0.72)).isEmpty();
+        mvc.perform(get("/api/v1/knowledge/documents/{id}", id).header("Authorization", adminToken))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.status").value("READY"))
+                .andExpect(jsonPath("$.data.published").value(false));
+        mvc.perform(get("/api/v1/knowledge/documents/{id}", id).header("Authorization", agentToken)).andExpect(status().isNotFound());
         mvc.perform(post("/api/v1/knowledge/documents/{id}/publish", id).header("Authorization", agentToken))
                 .andExpect(status().isForbidden());
         mvc.perform(post("/api/v1/knowledge/documents/{id}/publish", id).header("Authorization", adminToken))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.data.published").value(true));
         var publishedAt = service.publish(admin, id).publishedAt();
         assertThat(service.publish(admin, id).publishedAt()).isEqualTo(publishedAt);
+        for (var actor : List.of(admin, agent)) {
+            assertThat(retriever.search("TV", actor, 1, 0.72)).singleElement().satisfies(result -> {
+                assertThat(result.documentId()).isEqualTo(id);
+                assertThat(result.chunkId()).isEqualTo(chunk(id));
+            });
+        }
         db.update("insert into knowledge_chunks(id,document_id,chunk_index,page_number,content,embedding) values(?,?,1,2,'Second section',cast(? as vector))",
                 UUID.randomUUID(), id, Arrays.toString(vector(1, 0)));
         mvc.perform(get("/api/v1/knowledge/documents/{id}", id).param("chunkPage", "1").param("chunkSize", "1")
@@ -151,10 +191,15 @@ class KnowledgePublicationPostgresTest {
                 .andExpect(jsonPath("$.data.chunks[0].pageNumber").value(2))
                 .andExpect(jsonPath("$.data.storageKey").doesNotExist())
                 .andExpect(jsonPath("$.data.chunks[0].embedding").doesNotExist());
+        mvc.perform(post("/api/v1/knowledge/documents/{id}/archive", id).header("Authorization", agentToken))
+                .andExpect(status().isForbidden());
         mvc.perform(post("/api/v1/knowledge/documents/{id}/archive", id).header("Authorization", adminToken))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.data.status").value("ARCHIVED"))
                 .andExpect(jsonPath("$.data.published").value(false)).andExpect(jsonPath("$.data.archivedAt").isNotEmpty());
         mvc.perform(get("/api/v1/knowledge/documents/{id}", id).header("Authorization", agentToken)).andExpect(status().isNotFound());
+        mvc.perform(post("/api/v1/knowledge/documents/{id}/publish", id).header("Authorization", adminToken))
+                .andExpect(status().isConflict()).andExpect(jsonPath("$.error.code").value("DOCUMENT_NOT_READY"));
+        for (var actor : List.of(admin, agent)) assertThat(retriever.search("TV", actor, 1, 0.72)).isEmpty();
         assertThat(db.queryForObject("select count(*) from knowledge_chunks where document_id=?", Integer.class, id)).isEqualTo(2);
     }
 
@@ -164,7 +209,15 @@ class KnowledgePublicationPostgresTest {
         service.publish(admin, allowed);
         db.update("update knowledge_chunks set embedding=cast(? as vector) where document_id=?", Arrays.toString(vector(0.8f, 0.6f)), allowed);
         UUID unpublished = ready();
+        for (String state : List.of("PROCESSING", "FAILED")) {
+            UUID notReady = ready();
+            service.publish(admin, notReady);
+            db.update("update knowledge_documents set status=? where id=?", state, notReady);
+            assertThatThrownBy(() -> service.publish(admin, notReady)).isInstanceOfSatisfying(AppException.class,
+                    error -> assertThat(error.getErrorCode()).isEqualTo(ErrorCode.DOCUMENT_NOT_READY));
+        }
         UUID archived = ready();
+        service.publish(admin, archived);
         service.archive(admin, archived);
         clearInvocations(embedding);
         var results = retriever.search("TV", agent, 1, 0.72);
@@ -180,6 +233,13 @@ class KnowledgePublicationPostgresTest {
                 .andExpect(jsonPath("$.data[0].excerpt").isNotEmpty());
         mvc.perform(get("/api/v1/knowledge/search").param("q", "TV").header("Authorization", customerToken))
                 .andExpect(status().isForbidden());
+        clearInvocations(embedding);
+        assertThatThrownBy(() -> retriever.search("TV", customer, 1, 0.72)).isInstanceOfSatisfying(AppException.class,
+                error -> assertThat(error.getErrorCode()).isEqualTo(ErrorCode.FORBIDDEN));
+        var disabled = new ActorPrincipal(agent.userId(), agent.email(), UserRole.AGENT, false);
+        assertThatThrownBy(() -> retriever.search("TV", disabled, 1, 0.72)).isInstanceOfSatisfying(AppException.class,
+                error -> assertThat(error.getErrorCode()).isEqualTo(ErrorCode.ACCOUNT_DISABLED));
+        verifyNoInteractions(embedding);
         service.archive(admin, allowed);
         assertThat(retriever.search("TV", agent, 1, 0.72)).isEmpty();
         assertThat(unpublished).isNotEqualTo(allowed);
@@ -267,14 +327,26 @@ class KnowledgePublicationPostgresTest {
         UUID id = ready();
         service.publish(admin, id);
         UUID chunk = chunk(id);
+        UUID other = ready();
+        UUID otherChunk = chunk(other);
         var transaction = new TransactionTemplate(manager);
         assertThat(transaction.<Boolean>execute(status -> retriever.areChunksStillPublishable(List.of(chunk, chunk)))).isTrue();
+        assertThat(transaction.<Boolean>execute(status -> retriever.areChunksStillPublishable(List.of(chunk, otherChunk)))).isFalse();
+        service.publish(admin, other);
+        assertThat(transaction.<Boolean>execute(status -> retriever.areChunksStillPublishable(List.of(chunk, otherChunk)))).isTrue();
+        for (String state : List.of("PROCESSING", "FAILED")) {
+            db.update("update knowledge_documents set status=? where id=?", state, other);
+            assertThat(transaction.<Boolean>execute(status -> retriever.areChunksStillPublishable(List.of(chunk, otherChunk)))).isFalse();
+        }
+        db.update("update knowledge_documents set status='READY' where id=?", other);
         assertThat(transaction.<Boolean>execute(status -> retriever.areChunksStillPublishable(List.of(chunk, UUID.randomUUID())))).isFalse();
         assertThat(transaction.<Boolean>execute(status -> retriever.areChunksStillPublishable(List.of()))).isFalse();
         assertThatThrownBy(() -> retriever.areChunksStillPublishable(List.of(chunk)))
                 .isInstanceOf(org.springframework.transaction.IllegalTransactionStateException.class);
         service.archive(admin, id);
         assertThat(transaction.<Boolean>execute(status -> retriever.areChunksStillPublishable(List.of(chunk)))).isFalse();
+        assertThat(transaction.<Boolean>execute(status -> retriever.areChunksStillPublishable(List.of(chunk, otherChunk)))).isFalse();
+        assertThat(transaction.<Boolean>execute(status -> retriever.areChunksStillPublishable(List.of(otherChunk)))).isTrue();
     }
 
     @Test
@@ -304,14 +376,41 @@ class KnowledgePublicationPostgresTest {
     }
 
     @Test
-    void aiSaveKeepsCitationSnapshotAfterArchive() {
-        UUID id = ready();
+    void aiSaveKeepsCitationSnapshotAfterArchive() throws IOException {
+        UUID id = readyPdf();
         service.publish(admin, id);
         var suggestion = ai.generateSuggestion(agent, ticket);
         assertThat(suggestion.status().name()).isEqualTo("GENERATED");
-        String excerpt = suggestion.citations().getFirst().excerpt();
-        service.archive(admin, id);
-        assertThat(ai.listHistory(agent, ticket).getFirst().citations().getFirst().excerpt()).isEqualTo(excerpt);
+        var citation = suggestion.citations().getFirst();
+        assertThat(suggestion.citations()).hasSize(1);
+        assertThat(citation.sourceId()).isNotNull();
+        assertThat(citation.chunkId()).isEqualTo(chunk(id));
+        assertThat(citation.documentTitle()).isEqualTo("TV warranty PDF");
+        assertThat(citation.excerpt()).contains("Check TV power");
+        assertThat(citation.pageNumber()).isEqualTo(2);
+        assertThat(citation.citationOrder()).isEqualTo(1);
+        assertThat(citation.score()).isCloseTo(1.0, within(0.000001));
+        var sourceBefore = db.queryForList("select * from ai_suggestion_sources where suggestion_id=? order by citation_order", suggestion.id());
+        var chunkBefore = db.queryForMap("select id,document_id,chunk_index,page_number,content,embedding::text,created_at from knowledge_chunks where id=?", citation.chunkId());
+        Instant beforeArchive = Instant.now();
+        var archived = service.archive(admin, id);
+        assertThat(archived.status().name()).isEqualTo("ARCHIVED");
+        assertThat(archived.published()).isFalse();
+        assertThat(archived.archivedAt()).isBetween(beforeArchive, Instant.now());
+        var archivedAt = service.getDocument(admin, id).archivedAt();
+        assertThat(service.archive(admin, id).archivedAt()).isEqualTo(archivedAt);
+        assertThat(retriever.search("TV", agent, 1, 0.72)).isEmpty();
+        assertThat(new TransactionTemplate(manager).<Boolean>execute(status ->
+                retriever.areChunksStillPublishable(List.of(citation.chunkId())))).isFalse();
+        var history = ai.listHistory(agent, ticket);
+        assertThat(history).singleElement().satisfies(saved -> {
+            assertThat(saved.id()).isEqualTo(suggestion.id());
+            assertThat(saved.status().name()).isEqualTo("GENERATED");
+            assertThat(saved.suggestedText()).isEqualTo(suggestion.suggestedText());
+            assertThat(saved.citations()).containsExactly(citation);
+        });
+        assertThat(db.queryForList("select * from ai_suggestion_sources where suggestion_id=? order by citation_order", suggestion.id())).isEqualTo(sourceBefore);
+        assertThat(db.queryForMap("select id,document_id,chunk_index,page_number,content,embedding::text,created_at from knowledge_chunks where id=?", citation.chunkId())).isEqualTo(chunkBefore);
         assertThat(db.queryForObject("select count(*) from knowledge_chunks where document_id=?", Integer.class, id)).isEqualTo(1);
     }
 
@@ -325,8 +424,19 @@ class KnowledgePublicationPostgresTest {
             return new LLMChatProviderPort.Draft("Kiểm tra nguồn điện [1].",
                     List.of(input.sources().getFirst().chunkId().toString()), "test-llm");
         }).when(llm).generateDraft(any(), any());
-        assertThatThrownBy(() -> ai.generateSuggestion(agent, ticket)).isInstanceOf(AppException.class);
+        assertThatThrownBy(() -> ai.generateSuggestion(agent, ticket)).isInstanceOfSatisfying(AppException.class, error -> {
+            assertThat(error.getHttpStatus()).isEqualTo(HttpStatus.CONFLICT);
+            assertThat(error.getErrorCode()).isEqualTo(ErrorCode.CONFLICT);
+        });
         assertThat(db.queryForObject("select status from ai_suggestions where ticket_id=?", String.class, ticket)).isEqualTo("FAILED");
+        assertThat(db.queryForObject("select error_code from ai_suggestions where ticket_id=?", String.class, ticket)).isEqualTo("AI_SOURCE_UNAVAILABLE");
         assertThat(db.queryForObject("select count(*) from ai_suggestion_sources s join ai_suggestions a on a.id=s.suggestion_id where a.ticket_id=?", Integer.class, ticket)).isZero();
+        assertThat(ai.listHistory(agent, ticket)).singleElement().satisfies(failed -> {
+            assertThat(failed.status().name()).isEqualTo("FAILED");
+            assertThat(failed.errorCode()).isEqualTo("AI_SOURCE_UNAVAILABLE");
+            assertThat(failed.suggestedText()).isNull();
+            assertThat(failed.citations()).isEmpty();
+        });
+        assertThat(db.queryForObject("select count(*) from knowledge_chunks where document_id=?", Integer.class, id)).isEqualTo(1);
     }
 }
