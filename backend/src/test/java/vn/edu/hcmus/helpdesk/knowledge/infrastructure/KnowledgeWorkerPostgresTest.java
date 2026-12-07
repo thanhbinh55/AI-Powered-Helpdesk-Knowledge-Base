@@ -6,6 +6,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.mock.mockito.MockBean;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.http.HttpStatus;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
@@ -13,6 +14,8 @@ import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.transaction.support.TransactionTemplate;
 import vn.edu.hcmus.helpdesk.common.ai.DeterministicMockEmbeddingProvider;
+import vn.edu.hcmus.helpdesk.common.error.AppException;
+import vn.edu.hcmus.helpdesk.common.error.ErrorCode;
 import vn.edu.hcmus.helpdesk.common.security.*;
 import vn.edu.hcmus.helpdesk.knowledge.application.KnowledgeApplicationService;
 import vn.edu.hcmus.helpdesk.knowledge.port.*;
@@ -135,6 +138,8 @@ class KnowledgeWorkerPostgresTest {
     @Test
     void transientFailureRetriesThreeTimesAndKeepsNoPartialChunks() {
         UUID id = upload();
+        UUID jobId = db.queryForObject("select id from knowledge_ingestion_jobs where document_id=?", UUID.class, id);
+        assertThat(jobs.findById(jobId).orElseThrow().getAttempts()).isZero();
         when(embedding.embed(anyString())).thenReturn(new DeterministicMockEmbeddingProvider().embed("ok"))
                 .thenThrow(new IllegalStateException("private provider details"));
         for (int attempt = 1; attempt <= 3; attempt++) {
@@ -142,9 +147,62 @@ class KnowledgeWorkerPostgresTest {
             worker.pollAndProcessNextJob();
             assertThat(chunkCount(id)).isZero();
             assertThat(db.queryForObject("select attempts from knowledge_ingestion_jobs where document_id=?", Integer.class, id)).isEqualTo(attempt);
+            var failed = jobs.findById(jobId).orElseThrow();
+            assertThat(failed.getStatus().name()).isEqualTo(attempt < 3 ? "PENDING" : "FAILED");
+            assertThat(documentState(id)).isEqualTo(attempt < 3 ? "PROCESSING" : "FAILED");
+            assertThat(failed.getLeaseToken()).isNull();
+            assertThat(failed.getLockedUntil()).isNull();
+            assertThat(failed.getLastErrorCode()).isEqualTo("INGESTION_ERROR");
+            if (attempt < 3) {
+                assertThat(Duration.between(failed.getUpdatedAt(), failed.getNextRunAt())).isEqualTo(Duration.ofSeconds(5L * attempt));
+                db.update("update knowledge_ingestion_jobs set next_run_at=now()+interval '1 hour' where id=?", jobId);
+                var before = jobState(id);
+                assertThat(worker.claimNext()).isNull();
+                assertThat(jobState(id)).isEqualTo(before);
+            }
         }
         assertThat(documentState(id)).isEqualTo("FAILED");
         assertThat(db.queryForObject("select last_error_code from knowledge_ingestion_jobs where document_id=?", String.class, id)).isEqualTo("INGESTION_ERROR");
+        var terminal = jobState(id);
+        db.update("update knowledge_ingestion_jobs set next_run_at=now()-interval '1 second' where id=?", jobId);
+        clearInvocations(embedding);
+        worker.pollAndProcessNextJob();
+        verifyNoInteractions(embedding);
+        assertThat(jobState(id)).isEqualTo(terminal);
+        assertThat(chunkCount(id)).isZero();
+        assertThatThrownBy(() -> service.retry(admin, id)).isInstanceOfSatisfying(AppException.class, error -> {
+            assertThat(error.getHttpStatus()).isEqualTo(HttpStatus.CONFLICT);
+            assertThat(error.getErrorCode()).isEqualTo(ErrorCode.INGESTION_ATTEMPTS_EXHAUSTED);
+        });
+    }
+
+    @Test
+    void transientQuotaFailureThenSuccessReusesTheJobAndStoresChunksOnlyOnce() {
+        UUID id = upload();
+        UUID jobId = db.queryForObject("select id from knowledge_ingestion_jobs where document_id=?", UUID.class, id);
+        doThrow(new AppException(ErrorCode.AI_RATE_LIMITED, "fixture quota", HttpStatus.TOO_MANY_REQUESTS))
+                .doAnswer(call -> new DeterministicMockEmbeddingProvider().embed(call.getArgument(0)))
+                .when(embedding).embed(anyString());
+        worker.pollAndProcessNextJob();
+        assertThat(jobState(id).get("status")).isEqualTo("PENDING");
+        assertThat(jobState(id).get("last_error_code")).isEqualTo("AI_RATE_LIMITED");
+        assertThat(jobState(id).get("attempts")).isEqualTo(1);
+        assertThat(chunkCount(id)).isZero();
+        db.update("update knowledge_ingestion_jobs set next_run_at=now()-interval '1 second' where id=?", jobId);
+        worker.pollAndProcessNextJob();
+        assertThat(documentState(id)).isEqualTo("READY");
+        assertThat(db.queryForObject("select published from knowledge_documents where id=?", Boolean.class, id)).isFalse();
+        assertThat(db.queryForObject("select failure_code from knowledge_documents where id=?", String.class, id)).isNull();
+        var completed = jobs.findById(jobId).orElseThrow();
+        assertThat(completed.getStatus().name()).isEqualTo("COMPLETED");
+        assertThat(completed.getAttempts()).isEqualTo(2);
+        assertThat(completed.getLastErrorCode()).isNull();
+        assertThat(completed.getLeaseToken()).isNull();
+        assertThat(completed.getLockedUntil()).isNull();
+        worker.pollAndProcessNextJob();
+        verify(embedding, times(3)).embed(anyString());
+        assertThat(db.queryForObject("select count(*) from knowledge_ingestion_jobs where document_id=?", Integer.class, id)).isEqualTo(1);
+        assertThat(db.queryForList("select chunk_index from knowledge_chunks where document_id=? order by chunk_index", Integer.class, id)).containsExactly(0, 1);
     }
 
     @Test

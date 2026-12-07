@@ -1,5 +1,15 @@
 # Nhật ký sử dụng AI — Code MVP & Template 3 (Nguyễn Đức Lãm - `24120083`)
 
+## SCRUM-47 · Phiên 5 · Phase 4, retry/backoff/PDF scan
+
+- **Thời gian** — 07/12/2026 (UTC+7).
+- **Tác giả** — Nguyễn Đức Lãm (phụ trách SCRUM-47).
+- **Công cụ/Model** — OpenAI Codex.
+- **Prompt đã khử dữ liệu nhạy cảm** — Tiếp tục Phase 4 của SCRUM-47 theo kế hoạch: kiểm chứng retry, backoff, giới hạn attempts và PDF scan.
+- **Nội dung AI tạo** — Tăng assertion cho retry ba lần: trạng thái job/document, backoff 5/10 giây, xóa lease, không partial chunk, không có lượt thứ tư và manual retry 409 khi hết budget. Thêm ca AI_RATE_LIMITED rồi thành công trên cùng job, READY/unpublished và không nhân đôi chunk. Chuyển ca retry cạnh tranh sang controller MockMvc/JWT để xác nhận chính xác một 200/một 409, giữ attempts và xóa lỗi cũ. Tăng ca PDF ảnh qua HTTP thật: kiểm tra job PENDING/0 rồi FAILED/1, UNSUPPORTED_SCANNED_PDF, không tự retry hoặc gọi embedding. Cập nhật kế hoạch và nhật ký; không đổi implementation/API/schema.
+- **Nội dung tự kiểm chứng & hiệu chỉnh** — Ba suite worker (11), HTTP (4), publication (9) đạt 24/24 PASS, 0 failure/error/skip trên PostgreSQL 16/pgvector riêng. Kiểm tra nextRunAt/updatedAt đúng backoff thực tế, dùng SQL điều khiển thời điểm đến hạn và latch/future có timeout cho retry đồng thời; không chờ backoff thật. Lỗi quota phục hồi ở attempt 2, giữ một job và chunk index 0/1. PDF scan thất bại vĩnh viễn ở attempt 1, không embedding/publish. Không phát hiện lỗi cần sửa code nghiệp vụ. Chưa chạy full verify, UI hoặc Gemini live trong phase này; không xác nhận nghiệm thu Phase 5–6 hoặc thay reviewer.
+- **Minh chứng/Commit** — [Worker tests](../../backend/src/test/java/vn/edu/hcmus/helpdesk/knowledge/infrastructure/KnowledgeWorkerPostgresTest.java), [HTTP tests](../../backend/src/test/java/vn/edu/hcmus/helpdesk/knowledge/KnowledgeHttpPostgresTest.java), [publication/retry tests](../../backend/src/test/java/vn/edu/hcmus/helpdesk/knowledge/KnowledgePublicationPostgresTest.java), [kế hoạch Phase 4](../../docs/plans/2026-12-07-scrum-47-knowledge-tests.md). Baseline 5f4bc63 trên test/knowledge-scrum47; Maven 3.10.1/Java 21, env test Phase 1, mock embedding 768 chiều, poll một giờ. Command `--offline -Dtest=KnowledgeWorkerPostgresTest,KnowledgeHttpPostgresTest,KnowledgePublicationPostgresTest test` với cache Maven tạm. Log `/tmp/clarune-s47-tools/phase4-tests.log`, JUnit XML trong backend/target/surefire-reports (gitignore); chưa phải bằng chứng CI. Chưa commit/push Phase 4; giữ container cho phase tiếp theo.
+
 ## SCRUM-47 · Phiên 4 · Phase 3, lease/crash/stale worker
 
 - **Thời gian** — 07/12/2026 (UTC+7).

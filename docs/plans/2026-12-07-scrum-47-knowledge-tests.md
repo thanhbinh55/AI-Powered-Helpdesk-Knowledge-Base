@@ -160,6 +160,18 @@ AI_MODE=mock KNOWLEDGE_POLL_DELAY_MS=3600000 ./mvnw --batch-mode --no-transfer-p
 
 ## Phase 4 · Retry, backoff và PDF scan
 
+**Hoàn tất ngày 07/12/2026** — Ba suite KnowledgeWorkerPostgresTest (11), KnowledgeHttpPostgresTest (4), KnowledgePublicationPostgresTest (9) đạt **24/24**, 0 failure/error/skip, trên PostgreSQL 16/pgvector riêng. Thêm một ca phục hồi sau lỗi quota và tăng cường ba ca có sẵn. Không phát hiện lỗi cần sửa implementation; giữ nguyên API/schema.
+
+**Bằng chứng TC-KB-03/04 và phần retry TC-KB-07**:
+
+- [x] Upload tạo attempts=0; claim tăng lần lượt 1/2/3. Sau lỗi tạm thời, hai lượt đầu PENDING/document PROCESSING, xóa lease và không lưu chunk dở dang. Chênh lệch nextRunAt/updatedAt thực tế đúng 5 giây rồi 10 giây.
+- [x] Đưa nextRunAt tới tương lai bằng SQL để kiểm tra claim không nhận job hoặc đổi metadata; đưa về quá khứ để chạy lượt kế, không chờ backoff thật. Lượt thứ ba FAILED; poll tiếp không gọi embedding hoặc tăng attempts. Manual retry trả 409/INGESTION_ATTEMPTS_EXHAUSTED.
+- [x] Lỗi AI_RATE_LIMITED ở lượt đầu rồi thành công ở lượt hai: dùng lại cùng job, tài liệu READY/unpublished, xóa failureCode/lastErrorCode/lease; chỉ có hai chunk với index 0/1 và poll lại không embed thêm.
+- [x] Hai request retry qua MockMvc/JWT, chạy đồng thời bằng latch/thread riêng: đúng một 200 và một 409/DOCUMENT_NOT_READY. Một job PENDING, giữ attempts=1, xóa lỗi cũ, document PROCESSING; retry khi attempts=3 bị từ chối và giữ FAILED.
+- [x] PDF chỉ ảnh qua HTTP thật: 202/PENDING/attempts=0, sau worker FAILED/UNSUPPORTED_SCANNED_PDF/attempts=1, xóa lease, không chunk hoặc embedding. Poll lại dù nextRunAt đã tới không tự retry lỗi vĩnh viễn; publish bị từ chối. PDF hỏng vẫn thuộc validation 415 ở Phase 2.
+
+Chạy command bên dưới bằng Java 21/Maven 3.10.1, thêm `--offline -Dmaven.repo.local="$SCRUM47_MAVEN_REPOSITORY"` với env test Phase 1, AI_MODE=mock/poll một giờ. Log `/tmp/clarune-s47-tools/phase4-tests.log`; JUnit XML ở `backend/target/surefire-reports/`. Đây là kết quả ba suite liên quan, chưa phải full verify hoặc CI SCRUM-47. Giữ container test cho Phase 5.
+
 **Tệp test:** `KnowledgeWorkerPostgresTest.java`, `KnowledgeHttpPostgresTest.java`, `KnowledgePublicationPostgresTest.java` trong các thư mục đã nêu.
 
 1. Kiểm tra attempts tăng khi claim, không tăng khi upload và không reset khi manual retry.
@@ -221,7 +233,7 @@ DB phải có pgvector; cách tạo DB test và môi trường được ghi ở 
 - [x] Phase 1: baseline, nhánh, mapping TC, checklist và môi trường test riêng.
 - [x] Phase 2: upload/sanitize/private file, 15 test PASS và sửa lỗi Unicode control.
 - [x] Phase 3: lease/crash/stale completion, 10 test worker PASS.
-- [ ] Phase 4: retry/backoff/PDF scan.
+- [x] Phase 4: retry/backoff/PDF scan, 24 test liên quan PASS.
 - [ ] Phase 5: publish/archive/snapshot.
 - [ ] Phase 6: full verify, báo cáo SCRUM-47 và hồ sơ review.
 

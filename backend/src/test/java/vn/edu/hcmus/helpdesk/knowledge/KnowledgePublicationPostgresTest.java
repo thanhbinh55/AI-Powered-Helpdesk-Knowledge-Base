@@ -205,26 +205,38 @@ class KnowledgePublicationPostgresTest {
         UUID id = upload();
         UUID job = db.queryForObject("select id from knowledge_ingestion_jobs where document_id=?", UUID.class, id);
         mvc.perform(post("/api/v1/knowledge/documents/{id}/publish", id).header("Authorization", adminToken)).andExpect(status().isConflict());
-        db.update("update knowledge_documents set status='FAILED' where id=?", id);
-        db.update("update knowledge_ingestion_jobs set status='FAILED',attempts=1 where id=?", job);
+        db.update("update knowledge_documents set status='FAILED',failure_code='AI_PROVIDER_ERROR' where id=?", id);
+        db.update("update knowledge_ingestion_jobs set status='FAILED',attempts=1,last_error_code='AI_PROVIDER_ERROR' where id=?", job);
+        var ready = new CountDownLatch(2);
         var start = new CountDownLatch(1);
         try (var executor = Executors.newFixedThreadPool(2)) {
-            Callable<Boolean> retry = () -> {
-                start.await();
-                try { service.retry(admin, id); return true; }
-                catch (AppException exception) { return false; }
+            Callable<Integer> retry = () -> {
+                ready.countDown();
+                assertThat(start.await(5, TimeUnit.SECONDS)).isTrue();
+                var response = mvc.perform(post("/api/v1/knowledge/documents/{id}/retry", id).header("Authorization", adminToken))
+                        .andReturn().getResponse();
+                if (response.getStatus() == 409) assertThat(response.getContentAsString()).contains("DOCUMENT_NOT_READY");
+                return response.getStatus();
             };
             var first = executor.submit(retry);
             var second = executor.submit(retry);
-            start.countDown();
-            assertThat(List.of(first.get(5, TimeUnit.SECONDS), second.get(5, TimeUnit.SECONDS))).containsExactlyInAnyOrder(true, false);
+            try { assertThat(ready.await(5, TimeUnit.SECONDS)).isTrue(); }
+            finally { start.countDown(); }
+            assertThat(List.of(first.get(5, TimeUnit.SECONDS), second.get(5, TimeUnit.SECONDS))).containsExactlyInAnyOrder(200, 409);
         }
         assertThat(db.queryForObject("select attempts from knowledge_ingestion_jobs where id=?", Integer.class, job)).isEqualTo(1);
         assertThat(db.queryForObject("select count(*) from knowledge_ingestion_jobs where document_id=?", Integer.class, id)).isEqualTo(1);
+        assertThat(db.queryForObject("select status from knowledge_ingestion_jobs where id=?", String.class, job)).isEqualTo("PENDING");
+        assertThat(db.queryForObject("select last_error_code from knowledge_ingestion_jobs where id=?", String.class, job)).isNull();
+        assertThat(db.queryForObject("select status from knowledge_documents where id=?", String.class, id)).isEqualTo("PROCESSING");
+        assertThat(db.queryForObject("select failure_code from knowledge_documents where id=?", String.class, id)).isNull();
+        assertThat(db.queryForObject("select count(*) from knowledge_chunks where document_id=?", Integer.class, id)).isZero();
         db.update("update knowledge_documents set status='FAILED' where id=?", id);
         db.update("update knowledge_ingestion_jobs set status='FAILED',attempts=3 where id=?", job);
         mvc.perform(post("/api/v1/knowledge/documents/{id}/retry", id).header("Authorization", adminToken))
                 .andExpect(status().isConflict()).andExpect(jsonPath("$.error.code").value("INGESTION_ATTEMPTS_EXHAUSTED"));
+        assertThat(db.queryForObject("select attempts from knowledge_ingestion_jobs where id=?", Integer.class, job)).isEqualTo(3);
+        assertThat(db.queryForObject("select status from knowledge_ingestion_jobs where id=?", String.class, job)).isEqualTo("FAILED");
     }
 
     @Test

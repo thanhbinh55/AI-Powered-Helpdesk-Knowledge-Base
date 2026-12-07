@@ -181,12 +181,24 @@ class KnowledgeHttpPostgresTest {
         var uploaded = upload("scanned.pdf", bytes, adminToken);
         assertThat(uploaded.getStatusCode()).isEqualTo(HttpStatus.ACCEPTED);
         UUID id = UUID.fromString(uploaded.getBody().at("/data/id").asText());
+        UUID jobId = db.queryForObject("select id from knowledge_ingestion_jobs where document_id=?", UUID.class, id);
+        assertThat(db.queryForObject("select status from knowledge_ingestion_jobs where id=?", String.class, jobId)).isEqualTo("PENDING");
+        assertThat(db.queryForObject("select attempts from knowledge_ingestion_jobs where id=?", Integer.class, jobId)).isZero();
         worker.pollAndProcessNextJob();
         var detail = request("/api/v1/knowledge/documents/" + id, HttpMethod.GET, adminToken).getBody();
         assertThat(detail.at("/data/status").asText()).isEqualTo("FAILED");
         assertThat(detail.at("/data/failureCode").asText()).isEqualTo("UNSUPPORTED_SCANNED_PDF");
         assertThat(detail.at("/data/published").asBoolean()).isFalse();
         assertThat(detail.at("/data/chunkCount").asInt()).isZero();
+        var failed = db.queryForMap("select status,attempts,lease_token,locked_until,last_error_code from knowledge_ingestion_jobs where id=?", jobId);
+        assertThat(failed.get("status")).isEqualTo("FAILED");
+        assertThat(failed.get("attempts")).isEqualTo(1);
+        assertThat(failed.get("last_error_code")).isEqualTo("UNSUPPORTED_SCANNED_PDF");
+        assertThat(failed.get("lease_token")).isNull();
+        assertThat(failed.get("locked_until")).isNull();
+        db.update("update knowledge_ingestion_jobs set next_run_at=now()-interval '1 second' where id=?", jobId);
+        worker.pollAndProcessNextJob();
+        assertThat(db.queryForObject("select attempts from knowledge_ingestion_jobs where id=?", Integer.class, jobId)).isEqualTo(1);
         assertThat(request("/api/v1/knowledge/documents/" + id + "/publish", HttpMethod.POST, adminToken).getStatusCode())
                 .isEqualTo(HttpStatus.CONFLICT);
         verifyNoInteractions(embedding);
