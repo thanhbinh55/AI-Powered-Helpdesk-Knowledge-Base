@@ -192,7 +192,7 @@ class KnowledgeHttpPostgresTest {
     @Test
     void actualMultipartRejectsSpoofedAndOversizedFilesAndAcceptsTheExactLimit() throws IOException {
         var spoofed = upload("fake.pdf", "MZ executable content".getBytes(StandardCharsets.UTF_8), adminToken);
-        assertThat(spoofed.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+        assertThat(spoofed.getStatusCode()).isEqualTo(HttpStatus.UNSUPPORTED_MEDIA_TYPE);
         assertThat(spoofed.getBody().at("/error/code").asText()).isEqualTo("UNSUPPORTED_FILE_TYPE");
         var oversized = upload("large.txt", new byte[KnowledgeFileValidator.MAX_BYTES + 1], adminToken);
         assertThat(oversized.getStatusCode()).isEqualTo(HttpStatus.PAYLOAD_TOO_LARGE);

@@ -38,14 +38,14 @@ public class KnowledgeFileValidator {
         String mime;
         if (lower.endsWith(".pdf")) {
             if (!new String(bytes, 0, Math.min(bytes.length, 5), StandardCharsets.US_ASCII).equals("%PDF-")) {
-                throw invalid("Nội dung tệp PDF không hợp lệ");
+                throw unsupported("Nội dung tệp PDF không hợp lệ");
             }
             try (var document = Loader.loadPDF(bytes)) {
                 if (document.isEncrypted() || document.getNumberOfPages() == 0) {
-                    throw invalid("PDF mã hóa hoặc không có trang chưa được hỗ trợ");
+                    throw unsupported("PDF mã hóa hoặc không có trang chưa được hỗ trợ");
                 }
             } catch (IOException exception) {
-                throw invalid("Không đọc được cấu trúc PDF");
+                throw unsupported("Không đọc được cấu trúc PDF");
             }
             mime = "application/pdf";
         } else if (lower.endsWith(".txt") || lower.endsWith(".md")) {
@@ -53,21 +53,25 @@ public class KnowledgeFileValidator {
             try {
                 text = StandardCharsets.UTF_8.newDecoder().decode(ByteBuffer.wrap(bytes)).toString();
             } catch (CharacterCodingException exception) {
-                throw invalid("Tệp văn bản phải dùng UTF-8");
+                throw unsupported("Tệp văn bản phải dùng UTF-8");
             }
             if (text.codePoints().anyMatch(value -> Character.isISOControl(value)
                     && value != '\t' && value != '\r' && value != '\n' && value != '\f')) {
-                throw invalid("Tệp chứa dữ liệu nhị phân");
+                throw unsupported("Tệp chứa dữ liệu nhị phân");
             }
             mime = lower.endsWith(".md") ? "text/markdown" : "text/plain";
         } else {
-            throw invalid("Chỉ hỗ trợ PDF, TXT và Markdown");
+            throw unsupported("Chỉ hỗ trợ PDF, TXT và Markdown");
         }
         return new ValidatedFile(filename, mime, bytes);
     }
 
     private static AppException invalid(String message) {
-        return AppException.badRequest(ErrorCode.UNSUPPORTED_FILE_TYPE, message);
+        return AppException.badRequest(ErrorCode.VALIDATION_FAILED, message);
+    }
+
+    private static AppException unsupported(String message) {
+        return new AppException(ErrorCode.UNSUPPORTED_FILE_TYPE, message, HttpStatus.UNSUPPORTED_MEDIA_TYPE);
     }
 
     private static AppException tooLarge() {

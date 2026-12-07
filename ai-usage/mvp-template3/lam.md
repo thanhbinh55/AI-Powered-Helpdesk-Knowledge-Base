@@ -1,5 +1,15 @@
 # Nhật ký sử dụng AI — Code MVP & Template 3 (Nguyễn Đức Lãm - `24120083`)
 
+## SCRUM-47 · Phiên 1 · Chuẩn hóa HTTP upload 415/413
+
+- **Thời gian** — 07/12/2026 (UTC+7).
+- **Tác giả** — Nguyễn Đức Lãm (phụ trách SCRUM-47).
+- **Công cụ/Model** — OpenAI Codex.
+- **Prompt đã khử dữ liệu nhạy cảm** — Theo xác nhận của người phụ trách, giữ mã TC theo SRS, đổi lỗi định dạng upload sang HTTP 415 và giữ quá dung lượng HTTP 413.
+- **Nội dung AI tạo** — Tách validation request 400 VALIDATION_FAILED (thiếu/rỗng/tên tệp không hợp lệ) khỏi lỗi 415 UNSUPPORTED_FILE_TYPE (extension, PDF giả/hỏng/mã hóa, UTF-8 sai hoặc dữ liệu nhị phân). Giữ 413 FILE_TOO_LARGE và kiểm chứng MIME thực tế từ nội dung. Cập nhật test unit/HTTP, chú thích ErrorCode, chỉ mục API, catalog expected và hồ sơ bàn giao; không đổi định danh TC trong SRS. Frontend đã có fixture xử lý 415 nên không cần sửa UI.
+- **Nội dung tự kiểm chứng & hiệu chỉnh** — Trợ lý chuẩn bị lại Java 21/Maven 3.10.1 và DB PostgreSQL 16/pgvector tạm do bộ công cụ /tmp của phiên trước không còn. Chạy KnowledgeUploadTest và KnowledgeHttpPostgresTest: 8/8 PASS, 0 lỗi/skip. Kiểm tra 415 cho PDF sai magic bytes, PDF hỏng, TXT nhị phân, MD sai UTF-8 và extension không hỗ trợ; kiểm tra 400 cho request thiếu/rỗng/tên không hợp lệ; HTTP thật xác nhận 415, 413 ở 10 MiB + 1 byte, 202 tại đúng giới hạn, sanitize tên và PDF scan vẫn xử lý nền. Chạy lại một ca Playwright server MIME error: 1/1 PASS, giữ form và khóa gửi trùng khi nhận 415. Kiểm tra diff và link tài liệu đạt. Đây là kiểm thử tập trung cho thay đổi, không phải lần chạy lại toàn bộ suite/đánh giá live hoặc xác nhận hoàn thành toàn bộ SCRUM-47.
+- **Minh chứng/Commit** — [Validator](../../backend/src/main/java/vn/edu/hcmus/helpdesk/knowledge/infrastructure/KnowledgeFileValidator.java), [unit tests](../../backend/src/test/java/vn/edu/hcmus/helpdesk/knowledge/KnowledgeUploadTest.java), [HTTP tests](../../backend/src/test/java/vn/edu/hcmus/helpdesk/knowledge/KnowledgeHttpPostgresTest.java), [contract](../../reports/04-api-contract.md). Chạy Maven 3.10.1 (cùng version wrapper) với `-Dtest=KnowledgeUploadTest,KnowledgeHttpPostgresTest test`, AI_MODE=mock, poll một giờ và biến DB test; chạy `npm run test:knowledge -- --grep 'server MIME errors'` từ frontend. Log cục bộ tại `/tmp/clarune-s47-tools/backend-tests.log` và `ui-test.log`. Chưa commit/push thay đổi, chưa có kết quả CI hoặc review của người phụ trách cho cập nhật này.
+
 > Ghi nhận các phiên làm việc với AI phục vụ cài đặt mã nguồn MVP & kiểm thử Template 3.
 > Mỗi phiên ghi đủ 7 trường: Thời gian, Tác giả, Công cụ/Model, Prompt đã khử dữ liệu nhạy cảm, Nội dung AI tạo, Nội dung tự kiểm chứng & hiệu chỉnh, Minh chứng/Commit.
 

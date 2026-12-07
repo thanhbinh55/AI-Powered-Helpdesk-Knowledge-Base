@@ -6,6 +6,7 @@ import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.SimpleTransactionStatus;
 import vn.edu.hcmus.helpdesk.common.error.AppException;
+import vn.edu.hcmus.helpdesk.common.error.ErrorCode;
 import vn.edu.hcmus.helpdesk.common.security.*;
 import vn.edu.hcmus.helpdesk.knowledge.application.KnowledgeApplicationService;
 import vn.edu.hcmus.helpdesk.knowledge.domain.*;
@@ -32,17 +33,42 @@ class KnowledgeUploadTest {
         var validated = validator.validate(text);
         assertThat(validated.filename()).isEqualTo("note.md");
         assertThat(validated.mimeType()).isEqualTo("text/markdown");
-        assertThatThrownBy(() -> validator.validate(new MockMultipartFile("file", "fake.pdf", "application/pdf", "fake".getBytes())))
-                .isInstanceOf(AppException.class);
-        assertThatThrownBy(() -> validator.validate(new MockMultipartFile("file", "fake.txt", "text/plain", new byte[]{0, 1, 2})))
-                .isInstanceOf(AppException.class);
+        var unsupported = List.of(
+                new MockMultipartFile("file", "fake.pdf", "application/pdf", "fake".getBytes()),
+                new MockMultipartFile("file", "broken.pdf", "application/pdf", "%PDF-not-a-document".getBytes()),
+                new MockMultipartFile("file", "fake.txt", "text/plain", new byte[]{0, 1, 2}),
+                new MockMultipartFile("file", "invalid.md", "text/markdown", new byte[]{(byte) 0xc3, 0x28}),
+                new MockMultipartFile("file", "program.exe", "text/plain", "not supported".getBytes()));
+        for (var file : unsupported) {
+            assertThatThrownBy(() -> validator.validate(file)).isInstanceOfSatisfying(AppException.class, error -> {
+                assertThat(error.getHttpStatus().value()).isEqualTo(415);
+                assertThat(error.getErrorCode()).isEqualTo(ErrorCode.UNSUPPORTED_FILE_TYPE);
+            });
+        }
         assertThatThrownBy(() -> validator.validate(new MockMultipartFile("file", "big.txt", "text/plain", new byte[KnowledgeFileValidator.MAX_BYTES + 1])))
-                .isInstanceOfSatisfying(AppException.class, error -> assertThat(error.getHttpStatus().value()).isEqualTo(413));
+                .isInstanceOfSatisfying(AppException.class, error -> {
+                    assertThat(error.getHttpStatus().value()).isEqualTo(413);
+                    assertThat(error.getErrorCode()).isEqualTo(ErrorCode.FILE_TOO_LARGE);
+                });
         try (var pdf = new PDDocument(); var output = new ByteArrayOutputStream()) {
             pdf.addPage(new PDPage());
             pdf.save(output);
             assertThat(validator.validate(new MockMultipartFile("file", "scan.pdf", "text/plain", output.toByteArray())).mimeType())
                     .isEqualTo("application/pdf");
+        }
+    }
+
+    @Test
+    void missingEmptyOrInvalidlyNamedFilesRemainValidationErrors() {
+        var files = Arrays.asList(null,
+                new MockMultipartFile("file", "empty.txt", "text/plain", new byte[0]),
+                new MockMultipartFile("file", "", "text/plain", "content".getBytes()),
+                new MockMultipartFile("file", "x".repeat(256), "text/plain", "content".getBytes()));
+        for (var file : files) {
+            assertThatThrownBy(() -> validator.validate(file)).isInstanceOfSatisfying(AppException.class, error -> {
+                assertThat(error.getHttpStatus().value()).isEqualTo(400);
+                assertThat(error.getErrorCode()).isEqualTo(ErrorCode.VALIDATION_FAILED);
+            });
         }
     }
 
