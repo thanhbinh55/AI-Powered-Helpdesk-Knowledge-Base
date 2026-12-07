@@ -1,5 +1,25 @@
 # Nhật ký sử dụng AI — Code MVP & Template 3 (Nguyễn Đức Lãm - `24120083`)
 
+## SCRUM-47 · Phiên 3 · Phase 2, upload/sanitize/private storage
+
+- **Thời gian** — 07/12/2026 (UTC+7).
+- **Tác giả** — Nguyễn Đức Lãm (phụ trách SCRUM-47).
+- **Công cụ/Model** — OpenAI Codex.
+- **Prompt đã khử dữ liệu nhạy cảm** — Tiếp tục phase kế tiếp của kế hoạch SCRUM-47 sau Phase 1, kiểm tra upload/sanitize/file private theo mã TC của SRS.
+- **Nội dung AI tạo** — Bổ sung test sanitize tên Unix/Windows/control Unicode và lưu metadata với storageKey UUID riêng, kiểm tra không overwrite nguồn, dọn file khi stream lỗi, từ chối key traversal/symlink. Tăng assertion job PENDING/attempts=0/maxAttempts=3, phản hồi 415/413 và không tạo file/job khi reject hoặc thiếu quyền. Sửa một dòng regex trong validator để loại Unicode control; giữ nguyên API và các mã lỗi.
+- **Nội dung tự kiểm chứng & hiệu chỉnh** — Unit test mới FAIL đúng tại tên chứa U+0085/U+009F: regex Cntrl còn giữ control C1. Đổi sang Unicode category Cc, rồi chạy cả ba suite KnowledgeUploadTest/KnowledgeHttpPostgresTest/KnowledgeUploadPostgresTest: 15/15 PASS (6 unit, 4 HTTP thật, 5 integration MockMvc/DB), 0 failure/error/skip. Kiểm chứng giữ byte nguồn, key khác nhau dù basename trùng, MIME xác định từ nội dung dù client khai báo sai, tệp đúng/vượt 10 MiB, PDF/UTF-8/extension không hỗ trợ, nguồn private, rollback và không để dữ liệu khi bị từ chối. Dùng DB riêng clarune_test trong container clarune-s47-db của Phase 1, Java 21/Maven 3.10.1, mock embedding, poll một giờ. Không chạy lại toàn bộ suite hoặc xác nhận nghiệm thu Phase 3–6. Giữ nguyên cập nhật tài liệu Phase 1 còn trong working tree.
+- **Minh chứng/Commit** — [Unit tests](../../backend/src/test/java/vn/edu/hcmus/helpdesk/knowledge/KnowledgeUploadTest.java), [HTTP tests](../../backend/src/test/java/vn/edu/hcmus/helpdesk/knowledge/KnowledgeHttpPostgresTest.java), [DB upload tests](../../backend/src/test/java/vn/edu/hcmus/helpdesk/knowledge/KnowledgeUploadPostgresTest.java), [kế hoạch Phase 2](../../docs/plans/2026-12-07-scrum-47-knowledge-tests.md). Chạy `-Dtest=KnowledgeUploadTest,KnowledgeHttpPostgresTest,KnowledgeUploadPostgresTest test` bằng Maven cùng version wrapper và env test, cache Maven offline. Log trước sửa `/tmp/clarune-s47-tools/phase2-unit.log`; log lần chạy cuối `/tmp/clarune-s47-tools/phase2-tests.log`. Chưa commit/push/PR, không tự xác nhận review hoặc đóng SCRUM-47.
+
+## SCRUM-47 · Phiên 2 · Phase 1, baseline và môi trường kiểm thử
+
+- **Thời gian** — 07/12/2026 (UTC+7).
+- **Tác giả** — Nguyễn Đức Lãm (phụ trách SCRUM-47).
+- **Công cụ/Model** — OpenAI Codex.
+- **Prompt đã khử dữ liệu nhạy cảm** — Triển khai Phase 1 của kế hoạch SCRUM-47 sau khi tác giả pull main, chuyển nhánh và commit phần sửa mã lỗi upload.
+- **Nội dung AI tạo** — Cập nhật kế hoạch với baseline commit/nhánh, bảng assertion đã có/còn thiếu theo TC-KB-01..07 của SRS, checklist hoàn thành Phase 1 và cách dùng môi trường tạm cho phase tiếp theo. Chuẩn bị PostgreSQL/pgvector/private storage/env test riêng bên ngoài repo; không sửa logic nghiệp vụ.
+- **Nội dung tự kiểm chứng & hiệu chỉnh** — Git xác nhận HEAD fbb6d90 trên test/knowledge-scrum47; main/ref origin/main cục bộ cùng ff45eee đã merge PR #25/SCRUM-37, main là tổ tiên và nhánh task chỉ thêm một commit. Không có tracked/staged changes trước cập nhật tài liệu; giữ nguyên Word/plans untracked ngoài index. Đối chiếu SRS, contract 415/413 và source test để xác định các assertion Windows/control filename, backoff, stale worker sau W2 commit và snapshot nhiều trường cần kiểm tra ở phase tiếp. Java 21.0.13.1, Maven 3.10.1 chạy được. Container tạm clarune-s47-db tại 127.0.0.1:32769 dùng DB/user clarune_test; pg_isready đạt, vector 0.8.7 sẵn có, public schema chưa có bảng ứng dụng. Chỉ kiểm tra chuẩn bị môi trường; chưa chạy Flyway/test/worker mới và không xác nhận lại toàn bộ suite trong Phase 1. Container được giữ chạy cho Phase 2.
+- **Minh chứng/Commit** — [Kế hoạch SCRUM-47, Phase 1](../../docs/plans/2026-12-07-scrum-47-knowledge-tests.md). Đã dùng git status/log/merge-base/rev-list, java -version, mvn --version, pg_isready và SQL kiểm tra DB/extension. File env tạm có quyền 600 ở /tmp/clarune-s47-tools/phase1-test.env, storage ở /tmp/clarune-s47-tools/phase1-storage; không đưa file env vào repo. Chưa commit/push các cập nhật Phase 1; không tự xác nhận review hoặc đóng SCRUM-47.
+
 ## SCRUM-47 · Phiên 1 · Chuẩn hóa HTTP upload 415/413
 
 - **Thời gian** — 07/12/2026 (UTC+7).

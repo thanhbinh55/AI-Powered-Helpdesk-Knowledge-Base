@@ -32,7 +32,7 @@ public class KnowledgeFileValidator {
         String filename = file.getOriginalFilename();
         if (filename == null) throw invalid("Thiếu tên tệp");
         filename = filename.replace('\\', '/');
-        filename = filename.substring(filename.lastIndexOf('/') + 1).replaceAll("\\p{Cntrl}", "").trim();
+        filename = filename.substring(filename.lastIndexOf('/') + 1).replaceAll("\\p{Cc}", "").trim();
         if (filename.isEmpty() || filename.length() > 255) throw invalid("Tên tệp không hợp lệ");
         String lower = filename.toLowerCase(Locale.ROOT);
         String mime;

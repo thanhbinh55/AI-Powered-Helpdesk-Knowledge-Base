@@ -73,6 +73,18 @@ class KnowledgeUploadTest {
     }
 
     @Test
+    void sanitizesUnixWindowsAndUnicodeControlCharactersInOriginalNames() throws Exception {
+        byte[] content = "# TV warranty".getBytes(java.nio.charset.StandardCharsets.UTF_8);
+        for (String filename : List.of("../../policy.md", "C:\\fakepath\\policy.md",
+                "..\\..\\po\u0000li\tcy.md", "folder/po\r\nlicy.md", "po\u0085li\u009fcy.md")) {
+            var file = validator.validate(new MockMultipartFile("file", filename, "application/x-msdownload", content));
+            assertThat(file.filename()).isEqualTo("policy.md");
+            assertThat(file.mimeType()).isEqualTo("text/markdown");
+            assertThat(file.content()).containsExactly(content);
+        }
+    }
+
+    @Test
     void storageRejectsPathsAndCleansOnlyOldUnreferencedFiles() throws Exception {
         var storage = new LocalPrivateFileStorageAdapter(directory.toString());
         storage.store("kept", new ByteArrayInputStream(new byte[]{1}));
@@ -80,13 +92,38 @@ class KnowledgeUploadTest {
         storage.store("recent", new ByteArrayInputStream(new byte[]{3}));
         Files.setLastModifiedTime(directory.resolve("kept"), FileTime.from(Instant.EPOCH));
         Files.setLastModifiedTime(directory.resolve("orphan"), FileTime.from(Instant.EPOCH));
-        assertThatThrownBy(() -> storage.read("../secret")).isInstanceOf(IllegalArgumentException.class);
+        for (String key : Arrays.asList(null, "", "../secret", "..\\secret", "/absolute", "bad/key", "bad\u0000key")) {
+            assertThatThrownBy(() -> storage.read(key)).isInstanceOf(IllegalArgumentException.class);
+            assertThatThrownBy(() -> storage.store(key, new ByteArrayInputStream(new byte[]{9})))
+                    .isInstanceOf(IllegalArgumentException.class);
+        }
         storage.removeOrphans(Set.of("kept"), Instant.now().minusSeconds(60));
         assertThat(directory.resolve("kept")).exists();
         assertThat(directory.resolve("recent")).exists();
         assertThat(directory.resolve("orphan")).doesNotExist();
         Files.createSymbolicLink(directory.resolve("link"), directory.resolve("kept"));
         assertThatThrownBy(() -> storage.read("link")).isInstanceOf(IOException.class);
+        assertThatThrownBy(() -> storage.store("link", new ByteArrayInputStream(new byte[]{9}))).isInstanceOf(IOException.class);
+        assertThat(Files.readAllBytes(directory.resolve("kept"))).containsExactly((byte) 1);
+    }
+
+    @Test
+    void storageRemovesInterruptedWritesAndNeverOverwritesExistingSources() throws Exception {
+        var storage = new LocalPrivateFileStorageAdapter(directory.toString());
+        storage.store("existing", new ByteArrayInputStream(new byte[]{1, 2}));
+        assertThatThrownBy(() -> storage.store("existing", new ByteArrayInputStream(new byte[]{9})))
+                .isInstanceOf(FileAlreadyExistsException.class);
+        assertThat(Files.readAllBytes(directory.resolve("existing"))).containsExactly((byte) 1, (byte) 2);
+        var broken = new InputStream() {
+            private boolean first = true;
+            @Override public int read() throws IOException {
+                if (first) { first = false; return 42; }
+                throw new IOException("fixture stream interrupted");
+            }
+        };
+        assertThatThrownBy(() -> storage.store("interrupted", broken)).isInstanceOf(IOException.class);
+        assertThat(directory.resolve("interrupted")).doesNotExist();
+        assertThat(directory.resolve("existing")).exists();
     }
 
     @Test

@@ -144,7 +144,10 @@ class KnowledgeHttpPostgresTest {
             assertThat(uploaded.getStatusCode()).isEqualTo(HttpStatus.ACCEPTED);
             UUID id = UUID.fromString(uploaded.getBody().at("/data/id").asText());
             assertThat(uploaded.getBody().at("/data/status").asText()).isEqualTo("UPLOADED");
-            assertThat(db.queryForObject("select status from knowledge_ingestion_jobs where document_id=?", String.class, id)).isEqualTo("PENDING");
+            var pending = db.queryForMap("select status,attempts,max_attempts from knowledge_ingestion_jobs where document_id=?", id);
+            assertThat(pending.get("status")).isEqualTo("PENDING");
+            assertThat(pending.get("attempts")).isEqualTo(0);
+            assertThat(pending.get("max_attempts")).isEqualTo(3);
             verifyNoInteractions(embedding);
             worker.pollAndProcessNextJob();
             assertThat(db.queryForObject("select status from knowledge_documents where id=?", String.class, id)).isEqualTo("READY");
@@ -191,13 +194,20 @@ class KnowledgeHttpPostgresTest {
 
     @Test
     void actualMultipartRejectsSpoofedAndOversizedFilesAndAcceptsTheExactLimit() throws IOException {
+        long initialJobs = db.queryForObject("select count(*) from knowledge_ingestion_jobs", Long.class);
         var spoofed = upload("fake.pdf", "MZ executable content".getBytes(StandardCharsets.UTF_8), adminToken);
         assertThat(spoofed.getStatusCode()).isEqualTo(HttpStatus.UNSUPPORTED_MEDIA_TYPE);
         assertThat(spoofed.getBody().at("/error/code").asText()).isEqualTo("UNSUPPORTED_FILE_TYPE");
+        var invalidUtf8 = upload("invalid.md", new byte[]{(byte) 0xc3, 0x28}, adminToken);
+        assertThat(invalidUtf8.getStatusCode()).isEqualTo(HttpStatus.UNSUPPORTED_MEDIA_TYPE);
+        assertThat(invalidUtf8.getBody().at("/error/code").asText()).isEqualTo("UNSUPPORTED_FILE_TYPE");
+        assertThat(upload("program.exe", "text disguised as executable".getBytes(StandardCharsets.UTF_8), adminToken).getStatusCode())
+                .isEqualTo(HttpStatus.UNSUPPORTED_MEDIA_TYPE);
         var oversized = upload("large.txt", new byte[KnowledgeFileValidator.MAX_BYTES + 1], adminToken);
         assertThat(oversized.getStatusCode()).isEqualTo(HttpStatus.PAYLOAD_TOO_LARGE);
         assertThat(oversized.getBody().at("/error/code").asText()).isEqualTo("FILE_TOO_LARGE");
         assertThat(db.queryForObject("select count(*) from knowledge_documents where uploaded_by=?", Integer.class, adminId)).isZero();
+        assertThat(db.queryForObject("select count(*) from knowledge_ingestion_jobs", Long.class)).isEqualTo(initialJobs);
         try (var files = Files.list(STORAGE)) { assertThat(files.count()).isZero(); }
         byte[] exact = new byte[KnowledgeFileValidator.MAX_BYTES];
         Arrays.fill(exact, (byte) 'a');
