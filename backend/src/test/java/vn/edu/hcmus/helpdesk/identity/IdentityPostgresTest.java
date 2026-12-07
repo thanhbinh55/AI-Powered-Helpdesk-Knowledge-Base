@@ -56,15 +56,16 @@ class IdentityPostgresTest {
         String normalized = rawEmail.toLowerCase();
         createdEmails.add(normalized);
 
+        String pass = randomPassword();
         String bodyWithSpoofedRole = """
                 {
                   "fullName": "Nguyen Van A",
                   "email": "%s",
-                  "password": "Password@123",
-                  "confirmPassword": "Password@123",
+                  "password": "%s",
+                  "confirmPassword": "%s",
                   "role": "ADMIN"
                 }
-                """.formatted(rawEmail);
+                """.formatted(rawEmail, pass, pass);
 
         mvc.perform(post("/api/v1/auth/register")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -81,10 +82,10 @@ class IdentityPostgresTest {
                 {
                   "fullName": "Duplicate User",
                   "email": "%s",
-                  "password": "Password@123",
-                  "confirmPassword": "Password@123"
+                  "password": "%s",
+                  "confirmPassword": "%s"
                 }
-                """.formatted(normalized.toUpperCase());
+                """.formatted(normalized.toUpperCase(), pass, pass);
 
         mvc.perform(post("/api/v1/auth/register")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -95,7 +96,9 @@ class IdentityPostgresTest {
 
     @Test
     void tcId02_loginVerifiesBcryptHashAndHidesEmailExistence() throws Exception {
-        String email = registerCustomer(uniqueEmail("tc02"), "Secret@123");
+        String validPass = randomPassword();
+        String wrongPass = randomPassword();
+        String email = registerCustomer(uniqueEmail("tc02"), validPass);
 
         String hash = db.queryForObject(
                 "select password_hash from users where email = ?", String.class, email);
@@ -104,8 +107,8 @@ class IdentityPostgresTest {
         MvcResult wrongPassword = mvc.perform(post("/api/v1/auth/login")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
-                                {"email":"%s","password":"Wrong@999"}
-                                """.formatted(email)))
+                                {"email":"%s","password":"%s"}
+                                """.formatted(email, wrongPass)))
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.error.code").value("INVALID_CREDENTIALS"))
                 .andReturn();
@@ -113,8 +116,8 @@ class IdentityPostgresTest {
         MvcResult unknownEmail = mvc.perform(post("/api/v1/auth/login")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
-                                {"email":"nobody-%s@example.test","password":"Wrong@999"}
-                                """.formatted(UUID.randomUUID())))
+                                {"email":"nobody-%s@example.test","password":"%s"}
+                                """.formatted(UUID.randomUUID(), wrongPass)))
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.error.code").value("INVALID_CREDENTIALS"))
                 .andReturn();
@@ -128,8 +131,9 @@ class IdentityPostgresTest {
 
     @Test
     void tcId03_refreshTokenRotationIssuesNewCookieAndBlocksOldTokenReuse() throws Exception {
-        String email = registerCustomer(uniqueEmail("tc03"), "Secret@123");
-        LoginSession session = login(email, "Secret@123");
+        String pass = randomPassword();
+        String email = registerCustomer(uniqueEmail("tc03"), pass);
+        LoginSession session = login(email, pass);
         assertThat(session.refreshCookie()).isNotNull();
 
         MvcResult rotated = mvc.perform(post("/api/v1/auth/refresh")
@@ -150,8 +154,10 @@ class IdentityPostgresTest {
 
     @Test
     void tcId04_disablingAgentRevokesSessionsAndBlocksExistingJwtImmediately() throws Exception {
-        String adminEmail = createDirectUser(uniqueEmail("admin04"), "Admin@123", "ADMIN");
-        String adminToken = login(adminEmail, "Admin@123").accessToken();
+        String adminPass = randomPassword();
+        String agentPass = randomPassword();
+        String adminEmail = createDirectUser(uniqueEmail("admin04"), adminPass, "ADMIN");
+        String adminToken = login(adminEmail, adminPass).accessToken();
 
         String agentEmail = uniqueEmail("agent04");
         createdEmails.add(agentEmail);
@@ -159,14 +165,14 @@ class IdentityPostgresTest {
                         .header("Authorization", "Bearer " + adminToken)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
-                                {"fullName":"Support Agent","email":"%s","password":"Agent@123"}
-                                """.formatted(agentEmail)))
+                                {"fullName":"Support Agent","email":"%s","password":"%s"}
+                                """.formatted(agentEmail, agentPass)))
                 .andExpect(status().isCreated())
                 .andReturn();
         String agentId = objectMapper.readTree(createdAgent.getResponse().getContentAsString())
                 .path("data").path("id").asText();
 
-        LoginSession agentSession = login(agentEmail, "Agent@123");
+        LoginSession agentSession = login(agentEmail, agentPass);
 
         mvc.perform(get("/api/v1/users/me")
                         .header("Authorization", "Bearer " + agentSession.accessToken()))
@@ -192,13 +198,14 @@ class IdentityPostgresTest {
 
     @Test
     void tcId05_rbacBlocksCustomerAndAgentFromAdminAgentsEndpoint() throws Exception {
-        String customerEmail = registerCustomer(uniqueEmail("cust05"), "Secret@123");
-        String agentEmail = createDirectUser(uniqueEmail("agent05"), "Secret@123", "AGENT");
-        String adminEmail = createDirectUser(uniqueEmail("admin05"), "Secret@123", "ADMIN");
+        String pass = randomPassword();
+        String customerEmail = registerCustomer(uniqueEmail("cust05"), pass);
+        String agentEmail = createDirectUser(uniqueEmail("agent05"), pass, "AGENT");
+        String adminEmail = createDirectUser(uniqueEmail("admin05"), pass, "ADMIN");
 
-        String customerToken = login(customerEmail, "Secret@123").accessToken();
-        String agentToken = login(agentEmail, "Secret@123").accessToken();
-        String adminToken = login(adminEmail, "Secret@123").accessToken();
+        String customerToken = login(customerEmail, pass).accessToken();
+        String agentToken = login(agentEmail, pass).accessToken();
+        String adminToken = login(adminEmail, pass).accessToken();
 
         mvc.perform(get("/api/v1/admin/agents")
                         .header("Authorization", "Bearer " + customerToken))
@@ -215,8 +222,11 @@ class IdentityPostgresTest {
 
     @Test
     void tcId06_profileUpdateAndChangePasswordValidation() throws Exception {
-        String email = registerCustomer(uniqueEmail("tc06"), "Secret@123");
-        String token = login(email, "Secret@123").accessToken();
+        String oldPass = randomPassword();
+        String wrongPass = randomPassword();
+        String newPass = randomPassword();
+        String email = registerCustomer(uniqueEmail("tc06"), oldPass);
+        String token = login(email, oldPass).accessToken();
 
         mvc.perform(patch("/api/v1/users/me")
                         .header("Authorization", "Bearer " + token)
@@ -229,19 +239,23 @@ class IdentityPostgresTest {
                         .header("Authorization", "Bearer " + token)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
-                                {"currentPassword":"Wrong@123","newPassword":"NewPass@123","confirmPassword":"NewPass@123"}
-                                """))
+                                {"currentPassword":"%s","newPassword":"%s","confirmPassword":"%s"}
+                                """.formatted(wrongPass, newPass, newPass)))
                 .andExpect(status().isBadRequest());
 
         mvc.perform(put("/api/v1/users/me/password")
                         .header("Authorization", "Bearer " + token)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
-                                {"currentPassword":"Secret@123","newPassword":"NewPass@123","confirmPassword":"NewPass@123"}
-                                """))
+                                {"currentPassword":"%s","newPassword":"%s","confirmPassword":"%s"}
+                                """.formatted(oldPass, newPass, newPass)))
                 .andExpect(status().isNoContent());
 
-        login(email, "NewPass@123");
+        login(email, newPass);
+    }
+
+    private String randomPassword() {
+        return "Test-" + UUID.randomUUID();
     }
 
     private String uniqueEmail(String prefix) {
