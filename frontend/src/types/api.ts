@@ -262,10 +262,26 @@ export interface KnowledgeDocumentDto {
   updatedAt: string;
 }
 
+export interface KnowledgeDocumentDetailDto extends KnowledgeDocumentDto {
+  chunks: KnowledgeChunkDto[];
+  chunkCount: number;
+  chunkPage: PageMetadata;
+  attempts: number;
+  maxAttempts: number;
+}
+
+export interface KnowledgeChunkDto {
+  id: string;
+  chunkIndex: number;
+  pageNumber: number | null;
+  content: string;
+}
+
 export interface RetrievedChunkDto {
   chunkId: string;
   documentId: string;
   documentTitle: string;
+  chunkIndex: number;
   pageNumber?: number | null;
   excerpt: string;
   similarityScore: number;

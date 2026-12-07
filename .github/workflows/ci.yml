@@ -50,10 +50,12 @@ jobs:
           DB_USERNAME: clarune
           DB_PASSWORD: clarune_ci
           JWT_SECRET: clarune-ci-only-signing-key-for-tests
+          AI_MODE: mock
+          KNOWLEDGE_POLL_DELAY_MS: '3600000'
         run: ./mvnw --batch-mode --no-transfer-progress verify
 
   frontend:
-    name: Frontend build
+    name: Frontend build and Knowledge UI tests
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -71,3 +73,5 @@ jobs:
 
       - run: npm ci
       - run: npm run build
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:knowledge

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
-import { UserRole, KnowledgeDocument, User } from './types';
+import { UserRole, User } from './types';
 import { UserProfileDto } from './types/api';
-import { currentUserMock, mockKnowledgeDocuments, mockUsers } from './mock/data';
+import { currentUserMock, mockUsers } from './mock/data';
 import { aiWorkflowApi } from './services/aiWorkflowApi';
 import { identityApi } from './services/identityApi';
 import { ticketApi } from './services/ticketApi';
@@ -28,7 +28,6 @@ export function App() {
   const [isQueueCollapsed, setIsQueueCollapsed] = useState(false);
   const [selection, setSelection] = useState<(StaffTicketSelection & { opened: number }) | null>(null);
   const [ticketRevision, setTicketRevision] = useState(0);
-  const [documents, setDocuments] = useState<KnowledgeDocument[]>(mockKnowledgeDocuments);
   const [users, setUsers] = useState<User[]>(mockUsers);
 
   // Silent session restore on F5/reload using HttpOnly Refresh Cookie
@@ -144,40 +143,6 @@ export function App() {
     );
   }
 
-  // Handlers for Knowledge Base (until SCRUM-37 is merged)
-  const handleUploadDocument = (title: string, category: string, filename: string) => {
-    const newDoc: KnowledgeDocument = {
-      id: `doc-${Date.now()}`,
-      title,
-      filename,
-      fileSize: '1.2 MB',
-      status: 'PROCESSING',
-      chunkCount: 16,
-      isPublished: false,
-      uploadedAt: new Date().toISOString(),
-      category,
-      summary: 'Đang trích xuất chunks và tính toán vector embeddings...',
-    };
-
-    setDocuments((prev) => [newDoc, ...prev]);
-
-    setTimeout(() => {
-      setDocuments((prev) =>
-        prev.map((d) => (d.id === newDoc.id ? { ...d, status: 'READY', isPublished: true } : d))
-      );
-    }, 2500);
-  };
-
-  const handleTogglePublish = (id: string) => {
-    setDocuments((prev) => prev.map((d) => (d.id === id ? { ...d, isPublished: !d.isPublished } : d)));
-  };
-
-  const handleArchiveDocument = (id: string) => {
-    setDocuments((prev) =>
-      prev.map((d) => (d.id === id ? { ...d, status: 'ARCHIVED', isPublished: false } : d))
-    );
-  };
-
   const handleToggleUserActive = (userId: string) => {
     setUsers((prev) => prev.map((u) => (u.id === userId ? { ...u, active: !u.active } : u)));
   };
@@ -276,10 +241,8 @@ export function App() {
 
             {activeTab === 'KNOWLEDGE_BASE' && (
               <KnowledgeBaseView
-                documents={documents}
-                onUploadDocument={handleUploadDocument}
-                onTogglePublish={handleTogglePublish}
-                onArchiveDocument={handleArchiveDocument}
+                key={`${authUser?.id}-${role}`}
+                role={role}
               />
             )}
 

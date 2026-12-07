@@ -1,0 +1,55 @@
+import { FormEvent, useCallback, useState } from 'react';
+import { Search } from 'lucide-react';
+import { knowledgeApi } from '../../services/knowledgeApi';
+import { DocumentCard, LoadError, useKnowledgeResource } from './knowledgeView';
+
+/** Renders matched text as React nodes so source content never becomes executable HTML. */
+function Highlight({ text, query }: { text: string; query: string }) {
+  const escaped = query.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  return <>{text.split(new RegExp(`(${escaped})`, 'gi')).map((part, index) =>
+    part.toLocaleLowerCase() === query.toLocaleLowerCase() ? <strong key={index}>{part}</strong> : part)}</>;
+}
+
+/** K01/K02 uses semantic search; the sidebar contains only documents returned by this query. */
+export function KnowledgeSearch({ query, onSearch, onOpen }: {
+  query: string; onSearch: (query: string) => void; onOpen: (id: string, chunkIndex: number, chunkId: string) => void;
+}) {
+  const [draft, setDraft] = useState(query);
+  const load = useCallback((signal: AbortSignal) => query
+    ? knowledgeApi.searchPublished(query, 10, signal) : Promise.resolve([]), [query]);
+  const { data, error, loading, reload } = useKnowledgeResource(load);
+  const documents = [...new Map(data?.map(chunk => [chunk.documentId, chunk])).values()];
+  const submit = (event: FormEvent) => {
+    event.preventDefault();
+    if (!draft.trim()) return;
+    if (draft.trim() === query) reload(); else onSearch(draft.trim());
+  };
+  return <div className="kb-search-layout">
+    <div><header className="kb-heading"><h1>Kho chính sách</h1>
+      <p>Tìm trong các tài liệu đã công bố. Trợ lý AI chỉ trích dẫn từ những tài liệu này.</p></header>
+      <form className="kb-search-form" onSubmit={submit}>
+        <label className="kb-search-input"><Search size={20} /><span className="sr-only">Câu hỏi hoặc từ khóa</span>
+          <input value={draft} maxLength={4000} onChange={event => setDraft(event.target.value)}
+            placeholder="Ví dụ: đổi trả tivi trong 7 ngày" required /></label>
+        <button className="kb-primary" disabled={!draft.trim()} type="submit">Tìm kiếm</button>
+      </form>
+      {error ? <LoadError error={error} onRetry={reload} /> : loading && query ? <p role="status">Đang tìm kiếm…</p>
+        : !query ? <p className="kb-empty">Nhập câu hỏi để tra cứu chính sách bảo hành, đổi trả hoặc hướng dẫn xử lý lỗi.</p>
+        : !data?.length ? <div className="kb-empty" role="status"><h2>Không có kết quả phù hợp</h2>
+          <p>Thử mô tả lỗi cụ thể hơn hoặc dùng từ khóa khác, ví dụ “tivi không lên nguồn”.</p></div>
+        : <><p className="kb-caption" role="status">{data.length} đoạn phù hợp trong {documents.length} tài liệu</p>
+          <div className="kb-cards">{data.map(chunk => <DocumentCard key={chunk.chunkId} number={chunk.chunkIndex + 1} pageNumber={chunk.pageNumber}>
+            <h2>{chunk.documentTitle}</h2><p className="kb-caption">Đã công bố · Độ phù hợp {Math.round(chunk.similarityScore * 100)}%</p>
+            <p className="kb-excerpt"><Highlight text={chunk.excerpt} query={query} /></p>
+            <button className="kb-link" onClick={() => onOpen(chunk.documentId, chunk.chunkIndex, chunk.chunkId)}>Đọc tài liệu</button>
+          </DocumentCard>)}</div></>}
+    </div>
+    <aside><div className="kb-side-panel"><h2>Tài liệu trong kết quả</h2>
+      {documents.length ? documents.map(document => <button key={document.documentId}
+        onClick={() => onOpen(document.documentId, document.chunkIndex, document.chunkId)}>{document.documentTitle}</button>)
+        : <p>Các tài liệu phù hợp sẽ xuất hiện sau khi tìm kiếm.</p>}</div>
+      <div className="kb-note"><h2>Lưu ý phiên bản</h2><p>Tài liệu đã lưu trữ không xuất hiện trong kết quả và gợi ý AI mới.
+        Các trích dẫn trong lịch sử vẫn được giữ lại.</p></div>
+    </aside>
+  </div>;
+}

@@ -20,3 +20,11 @@ Nguồn chuẩn: [SRS Mục 11](SRS-master.md), [MVP_CONTRACTS](MVP_CONTRACTS.md
 Không dùng `/articles/*`, `/ai/classify-ticket` hoặc KB search public của bản khung cũ. Mẫu JSON, nullability, pagination, timeout và mapping prototype có trong SRS/contract; phải bổ sung fixtures/OpenAPI và chạy fake/real cùng contract trước khi coi xong DEV-0.
 
 HTTP: 400 validation, 401 token sai/thiếu, 403 sai role/disabled, 404 không tồn tại hoặc không có quyền tài nguyên, 409 state/version, 413 upload quá lớn, 429 quota, 502 provider/output lỗi, 504 timeout. Không lộ raw secrets/provider error. Suggestion sourceId là **chunk UUID**, suggestionId là JSON còn source_suggestion_id là cột DB.
+
+## Knowledge · SCRUM-37, triển khai cục bộ 06/12/2026
+
+Hợp đồng đầy đủ và kiểm thử ở [hồ sơ bàn giao Knowledge](../docs/testing/2026-12-06-scrum-37-handoff.md). Ngoài hai route trong chỉ mục, có `GET /knowledge/documents` (Admin), `GET /knowledge/documents/{id}` (Admin hoặc Agent với READY/published), và ba POST `/knowledge/documents/{id}/publish`, `/knowledge/documents/{id}/archive`, `/knowledge/documents/{id}/retry` (Admin), tất cả dưới prefix `/api/v1`.
+
+Chi tiết giữ metadata ngay dưới `data`, thêm `chunks`, `chunkCount`, `chunkPage`, `attempts`, `maxAttempts`. Chunk gồm `id`, `chunkIndex`, `pageNumber` nullable và `content`; tham số `chunkPage=0&chunkSize=20`, size tối đa 100. JSON search bổ sung `chunkIndex` cùng `chunkId`, `documentId`, `documentTitle`, `pageNumber`, `excerpt`, `similarityScore`; frontend dùng chỉ số bắt đầu 0 này để mở đúng trang nguồn. Không có route binary download và không lộ storageKey/vector.
+
+Port KnowledgeRetriever giữ chữ ký đã chốt. Search gọi ngoài DB transaction; kiểm tra publishability gọi bên trong transaction lưu suggestion/snapshot để giữ shared document lock đến commit. DTO frontend/service/caller AI đã đối chiếu bằng test; owner phía nhận chưa xác nhận review. Chưa có OpenAPI hoàn chỉnh được kiểm chứng cho thay đổi này.

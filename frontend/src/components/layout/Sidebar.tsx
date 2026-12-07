@@ -112,7 +112,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
             )}
             <button
               onClick={() => onSelectTab('KNOWLEDGE_BASE')}
-              title="Kho tài liệu RAG"
+              title="Kho chính sách"
               className={`w-full flex items-center ${isOpen ? 'space-x-2.5 px-3' : 'justify-center px-2'} py-2.5 rounded-xl text-xs font-medium transition ${
                 currentTab === 'KNOWLEDGE_BASE'
                   ? 'bg-helpdesk-50 text-helpdesk-700 font-semibold shadow-2xs'
@@ -120,7 +120,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
               }`}
             >
               <BookOpen className={`w-4 h-4 ${currentTab === 'KNOWLEDGE_BASE' ? 'text-helpdesk-600' : 'text-slate-400'}`} />
-              {isOpen && <span>Kho tài liệu RAG</span>}
+              {isOpen && <span>Kho chính sách</span>}
             </button>
           </div>
 

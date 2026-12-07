@@ -3,6 +3,10 @@
 .env.local
 *.env
 
+# Private Knowledge document uploads
+/storage/knowledge/
+/backend/storage/knowledge/
+
 # Submission archives
 *.zip
 *.tar.gz
@@ -16,6 +20,8 @@ dist/
 out/
 *.tsbuildinfo
 .vite/
+frontend/test-results/
+frontend/playwright-report/
 .gradle/
 bin/
 

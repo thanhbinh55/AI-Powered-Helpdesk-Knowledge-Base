@@ -28,7 +28,7 @@
 | **Module D (Auth & Users)** | NOT RUN | 0 | 0 | 0 | Chưa đo |
 | **TỔNG CỘNG** | **0** | **0** | **0** | **0** | **Chưa đo** |
 
-**Chưa có bằng chứng chạy test ứng dụng trong bản cập nhật tài liệu này.** NOT RUN/coverage chưa đo không có nghĩa đã chạy và fail, cũng không có nghĩa pass. Gia Phúc tổng hợp từ task test riêng của từng owner; Lãm clean-environment smoke. Kế hoạch/ID test ở [05-test-plan.md](05-test-plan.md) và [SRS 14.2](SRS-master.md).
+**Bảng trên là baseline tổng hợp chưa được chốt lại từ các owner.** Kết quả cục bộ SCRUM-37/Knowledge của phiên bắt đầu 06/12/2026 được ghi riêng tại [hồ sơ nghiệm thu và bàn giao](../docs/testing/2026-12-06-scrum-37-handoff.md), gồm ma trận TC-KB-01..07, lệnh chạy và phân biệt mock/live. Không dùng kết quả này để tự xác nhận review của các owner khác. NOT RUN/coverage chưa đo không có nghĩa đã chạy và fail, cũng không có nghĩa pass. Gia Phúc tổng hợp từ task test riêng của từng owner; Lãm clean-environment smoke. Kế hoạch/ID test ở [05-test-plan.md](05-test-plan.md) và [SRS 14.2](SRS-master.md).
 
 Mỗi lần chạy cần ghi thời điểm, command, commit/PR, mode mock/live, dataset/model/dimension khi có, expected/actual và link artifact. Kiểm tra CSV/dry-run Jira chỉ là kiểm tra kế hoạch, không phải kết quả test ứng dụng.
 

@@ -1,0 +1,58 @@
+import { useCallback, useState } from 'react';
+import { knowledgeApi } from '../../services/knowledgeApi';
+import { KnowledgeDocumentDto, PageResponse } from '../../types/api';
+import { ArchiveDialog, DOCUMENT_PAGE_SIZE, formatDate, formatSize, isProcessing, LoadError,
+  Pagination, PollingNotice, ProcessingStatus, PublicationStatus, useKnowledgeAction, useKnowledgeResource } from './knowledgeView';
+
+const hasPendingDocuments = (result: PageResponse<KnowledgeDocumentDto>) => result.data.some(isProcessing);
+
+/** K04 presents the server's paginated ledger with separate lifecycle and publication columns. */
+export function KnowledgeLedger({ onOpen, onUpload }: { onOpen: (id: string) => void; onUpload: () => void }) {
+  const [page, setPage] = useState(0);
+  const [archiveTarget, setArchiveTarget] = useState<KnowledgeDocumentDto | null>(null);
+  const [notice, setNotice] = useState('');
+  const load = useCallback((signal: AbortSignal) => knowledgeApi.listDocuments(page, DOCUMENT_PAGE_SIZE, signal), [page]);
+  const { data, error, loading, pollingStopped, reload } = useKnowledgeResource(load, hasPendingDocuments);
+  const action = useKnowledgeAction();
+  const completed = (message: string) => { setNotice(message); setArchiveTarget(null); reload(); };
+  return <>
+    <header className="kb-heading kb-heading-actions"><div><h1>Quản lý tài liệu</h1>
+      <p>Tải tài liệu lên, theo dõi xử lý và công bố để trợ lý AI dùng làm nguồn.</p></div>
+      <button className="kb-primary" onClick={onUpload}>Tải tài liệu lên</button></header>
+    {notice && <p className="kb-success" role="status">{notice}</p>}
+    {action.error && !archiveTarget && <p className="kb-alert" role="alert">{action.error}</p>}
+    {error && <LoadError error={error} onRetry={reload} />}
+    {pollingStopped && <PollingNotice onRefresh={reload} />}
+    {loading ? <p role="status">Đang tải sổ tài liệu…</p> : data && <div className="kb-ledger">
+      <div className="kb-ledger-heading"><span>SỔ TÀI LIỆU · KHO CHÍNH SÁCH</span><span>{data.page.totalElements} TÀI LIỆU</span></div>
+      <div className="kb-table-scroll"><table>
+        <caption className="sr-only">Sổ tài liệu tri thức</caption>
+        <thead><tr><th scope="col">SỐ</th><th scope="col">TÀI LIỆU</th><th scope="col">TẢI LÊN</th>
+          <th scope="col">XỬ LÝ</th><th scope="col">CÔNG BỐ</th><th scope="col">THAO TÁC</th></tr></thead>
+        <tbody>{data.data.map((document, index) => <tr key={document.id}>
+          <td className="kb-row-number">{String(page * DOCUMENT_PAGE_SIZE + index + 1).padStart(2, '0')}</td>
+          <td><button className="kb-document-title" onClick={() => onOpen(document.id)}>{document.title}</button>
+            <p className="kb-caption"><span className="kb-file-label">{document.originalFilename.split('.').pop()?.toUpperCase()}</span>{' '}
+              {formatSize(document.sizeBytes)}{document.chunkCount != null && ` · ${document.chunkCount} đoạn`}</p>
+            {document.status === 'READY' && !document.published && <span className="kb-awaiting">CHỜ CÔNG BỐ</span>}</td>
+          <td className="kb-caption">{formatDate(document.createdAt)}</td>
+          <td><ProcessingStatus document={document} /></td>
+          <td><PublicationStatus document={document} /></td>
+          <td><div className="kb-row-actions">
+            {document.status === 'READY' && !document.published && <button disabled={action.busy}
+              onClick={() => action.run(signal => knowledgeApi.publishDocument(document.id, signal), () => completed('Đã công bố tài liệu.'))}>Công bố</button>}
+            {document.status === 'READY' && <button className="kb-link" disabled={action.busy} onClick={() => setArchiveTarget(document)}>Lưu trữ</button>}
+            {document.status === 'FAILED' && <button className="kb-link" onClick={() => onOpen(document.id)}>Xem chi tiết</button>}
+            {isProcessing(document) && <span className="kb-caption">Chờ xử lý xong</span>}
+            {document.status === 'ARCHIVED' && <span>—</span>}
+          </div></td>
+        </tr>)}</tbody>
+      </table></div>
+      {!data.data.length && <p className="kb-empty">Chưa có tài liệu. Tải lên tài liệu đầu tiên để bắt đầu.</p>}
+      <Pagination page={data.page} onChange={setPage} unit="tài liệu" />
+    </div>}
+    {archiveTarget && <ArchiveDialog document={archiveTarget} busy={action.busy} error={action.error}
+      onClose={() => setArchiveTarget(null)} onConfirm={() => action.run(signal => knowledgeApi.archiveDocument(archiveTarget.id, signal),
+        () => completed('Đã lưu trữ tài liệu. Các trích dẫn trong lịch sử được giữ nguyên.'))} />}
+  </>;
+}
