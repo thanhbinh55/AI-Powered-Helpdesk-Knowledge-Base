@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+from __future__ import annotations
+
 """
 SCRUM-49: Seed demo accounts, Electronics FAQ/Policy KB documents, and sample tickets
 against a running Clarune backend (default: http://localhost:8080).
