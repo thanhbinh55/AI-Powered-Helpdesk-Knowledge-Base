@@ -1,5 +1,15 @@
 # Nhật ký sử dụng AI — Code MVP & Template 3 (Nguyễn Đức Lãm - `24120083`)
 
+## SCRUM-47 · Phiên 7 · Phase 6, full verify và hồ sơ kiểm thử
+
+- **Thời gian** — 07/12/2026 (UTC+7).
+- **Tác giả** — Nguyễn Đức Lãm (phụ trách SCRUM-47).
+- **Công cụ/Model** — OpenAI Codex.
+- **Prompt đã khử dữ liệu nhạy cảm** — Tiếp tục phase cuối SCRUM-47 sau Phase 5: chạy kiểm thử tổng thể, tổng hợp bằng chứng TC-KB-01..07 và hồ sơ bàn giao.
+- **Nội dung AI tạo** — Báo cáo SCRUM-47 với baseline/môi trường/mode, bảng precondition/fixture/test/expected/actual theo SRS, bug đã sửa, lệnh tái tạo DB/test, artifact và phần NOT RUN. Cập nhật checklist kế hoạch, liên kết báo cáo trong task cá nhân; sửa diễn đạt upload để tách sai định dạng 415 khỏi PDF scan hợp lệ 202 rồi worker FAILED. Không đổi source nghiệp vụ/test/schema/CI trong phase này, không tick Done task hoặc review thay người khác.
+- **Nội dung tự kiểm chứng & hiệu chỉnh** — Maven verify đầy đủ BUILD SUCCESS, 136/136 test PASS trong 22 suite, 0 failure/error/skip; đóng gói JAR thành công. Đối chiếu JUnit XML: 37 test upload/parser/worker/publication và 17 test embedding/configuration nằm trong tổng 136. Playwright K05 server MIME errors đạt 1/1 trên Chromium, API fixture 415, giữ form và chống gửi trùng. Lượt verify offline đầu dừng trước test vì cache thiếu maven-jar-plugin 3.4.2; chạy lại có mạng để tải dependency, không bỏ qua test hoặc đổi pom. DB PostgreSQL 16.16/vector 0.8.7 riêng, Flyway V1–V5 hợp lệ/schema V5; Java 21.0.13.1/Maven 3.10.1/Node 24.14.1. Mock embedding 768 chiều, SQL vector và LLM stub; live adapter chỉ qua MockRestServiceServer. Không chạy full UI/build, JAR/browser thật hoặc Gemini live trong phase này. Sau kiểm thử dừng container riêng có --rm và dọn 12 thư mục storage tạm rỗng thuộc phiên, giữ log/cache. Không xác nhận chất lượng RAG, CI hoặc review từ các kết quả cục bộ.
+- **Minh chứng/Commit** — [Báo cáo kiểm thử SCRUM-47](../../docs/testing/2026-12-07-scrum-47-results.md), [kế hoạch](../../docs/plans/2026-12-07-scrum-47-knowledge-tests.md), [task cá nhân](../../task/mvp-template3/lam.md). Baseline 80fa094 trên test/knowledge-scrum47; command Maven `--batch-mode --no-transfer-progress -Dmaven.repo.local="$SCRUM47_MAVEN_REPOSITORY" verify` với env test Phase 1; frontend `npm run test:knowledge -- --grep 'server MIME errors'`. Log `/tmp/clarune-s47-tools/phase6-verify.log`, phase6-verify-offline.log, phase6-ui.log; XML trong backend/target/surefire-reports và Playwright output trong frontend/test-results/fixtures (gitignore). Các artifact này không phải URL CI được công bố; DB đã dọn, chạy lại phải tạo DB mới. Chưa commit/push/PR hoặc tự đóng SCRUM-47.
+
 ## SCRUM-47 · Phiên 6 · Phase 5, publish/archive/snapshot
 
 - **Thời gian** — 07/12/2026 (UTC+7).

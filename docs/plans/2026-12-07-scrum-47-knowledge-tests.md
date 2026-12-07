@@ -36,7 +36,7 @@
 - [x] Một ca UI nhận MIME error 415, giữ form/chống gửi trùng: **1/1 PASS**.
 - [x] Contract/case catalog/hồ sơ bàn giao/AI usage đã cập nhật cho thay đổi mã lỗi.
 - [x] Tác giả đã commit thay đổi 415/413 tại `fbb6d90` trên `test/knowledge-scrum47`.
-- [ ] Hoàn tất các phase kiểm tra và bằng chứng bên dưới.
+- [x] Hoàn tất các phase kiểm tra và bằng chứng bên dưới; review/CI sau PR vẫn chờ xác nhận.
 
 Kết quả 128 test trong [hồ sơ SCRUM-37](../testing/2026-12-06-scrum-37-handoff.md) là lịch sử trước cập nhật 415; chưa coi đó là lần verify đầy đủ của SCRUM-47. Không dự kiến trước số test cuối cùng khi chưa chạy.
 
@@ -221,6 +221,14 @@ AI_MODE=mock KNOWLEDGE_POLL_DELAY_MS=3600000 ./mvnw --batch-mode --no-transfer-p
 
 ## Phase 6 · Chạy tổng thể, báo cáo và bàn giao
 
+**Hoàn tất kiểm thử và hồ sơ cục bộ ngày 07/12/2026** — Baseline `80fa094` trên `test/knowledge-scrum47`. Maven verify đạt **BUILD SUCCESS, 136/136 test PASS** trong 22 suite, 0 failure/error/skip; đã đóng gói Spring Boot JAR. Trong đó Knowledge upload/parser/worker/publication có 37 test, embedding/configuration có 17 test. Ca Playwright K05 nhận 415, giữ form và chống gửi trùng đạt **1/1** với API fixture. Không chạy thêm full UI/build/browser API thật hoặc Gemini live trong phase này.
+
+Đã tạo [báo cáo SCRUM-47](../testing/2026-12-07-scrum-47-results.md) với precondition/fixture/test method/expected/actual của TC-KB-01..07 theo SRS, mode/model/dimension, bug Unicode control đã sửa, lệnh tái tạo và phần NOT RUN. Cập nhật liên kết trong task cá nhân và tách rõ sai định dạng 415 với PDF scan 202 → FAILED. Các checkbox task SCRUM-47 và task liên quan giữ nguyên, không xác nhận thay reviewer.
+
+Lượt verify offline đầu dừng trước test vì thiếu maven-jar-plugin 3.4.2 trong cache. Chạy lại không có `--offline` để Maven tải dependency; không đổi pom/CI hoặc bỏ qua test. Log cuối `/tmp/clarune-s47-tools/phase6-verify.log`, log offline `/tmp/clarune-s47-tools/phase6-verify-offline.log`, log UI `/tmp/clarune-s47-tools/phase6-ui.log`; JUnit XML ở `backend/target/surefire-reports/`. GitHub Actions cho thay đổi mới chưa có URL/kết quả trong phiên này.
+
+Sau kiểm tra đã dừng container DB riêng `clarune-s47-db` (`--rm`, tự xóa volume ẩn danh) và dọn 12 thư mục storage tạm rỗng của phiên; giữ log/cache công cụ. Env Phase 1 không thể dùng nguyên cổng DB cũ sau cleanup, cần tạo DB mới khi chạy lại. Chưa commit/push/mở PR; hồ sơ sẵn sàng cho Bình review và Quý Phúc đối soát contract nguồn AI.
+
 **Tệp đầu ra:** tạo `docs/testing/2026-12-07-scrum-47-results.md`; cập nhật `ai-usage/mvp-template3/lam.md` và liên kết trong tài liệu/task khi cần. Dùng lại CI hiện có; không đổi schema hoặc pipeline nếu chưa phát hiện thiếu sót.
 
 1. Chạy các test mới ở phase tương ứng; lưu ca phát hiện lỗi và kết quả sau sửa.
@@ -247,7 +255,7 @@ DB phải có pgvector; cách tạo DB test và môi trường được ghi ở 
 - [x] Phase 3: lease/crash/stale completion, 10 test worker PASS.
 - [x] Phase 4: retry/backoff/PDF scan, 24 test liên quan PASS.
 - [x] Phase 5: publish/archive/snapshot, 9 test publication PASS.
-- [ ] Phase 6: full verify, báo cáo SCRUM-47 và hồ sơ review.
+- [x] Phase 6: full verify 136 test, UI 415, báo cáo SCRUM-47 và hồ sơ chờ review/CI.
 
 ## Gợi ý commit
 
