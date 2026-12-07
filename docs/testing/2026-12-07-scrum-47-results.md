@@ -116,3 +116,17 @@ Các suite Knowledge tạo private storage trong thư mục tạm riêng, không
 - CI hiện có ở [Application CI](../../.github/workflows/ci.yml) chạy Maven verify với PostgreSQL/pgvector, mock embedding và poll một giờ; frontend build cùng Knowledge UI tests. Chưa có xác nhận GitHub Actions cho commit/PR mới trong phiên này.
 - Reviewer mặc định: **Bình review Lãm**; owner phía nhận contract AI: **Quý Phúc**. Cần đối chiếu `search` gọi ngoài transaction và `areChunksStillPublishable` trong transaction lưu gợi ý, cùng dữ liệu snapshot. Chưa xác nhận thay reviewer hoặc gửi thông báo tự động.
 - Người phụ trách commit/push/mở PR; merge bởi người có quyền khác tác giả sau review/checks. Không tự tick Done SCRUM-47, đóng task liên quan hoặc xác nhận branch protection đã bật.
+
+## Rà soát trước push
+
+Ngày 07/12/2026, sau commit báo cáo **b13eb6e**, fetch phát hiện `origin/main` đã lên **537ffb5**, thêm 5 commit từ base ff45eee (Identity tests, E2E/seed và báo cáo nhóm). Không có file được sửa đồng thời ở hai phía; `git merge-tree --write-tree b13eb6e 537ffb5` kết hợp thành công, tạo cây **f9f4af23317d29751b6f5efc83c6e1b802834ccc**. Nhánh làm việc chưa merge/rebase; thay đổi lịch sử và source của nhánh vẫn giữ nguyên.
+
+Xuất cây kết hợp sang thư mục tạm riêng, tạo DB PostgreSQL/pgvector sạch và chạy Maven verify với Java 21/Maven 3.10.1/cache offline, mock embedding, poll một giờ: **BUILD SUCCESS, 149/149 test PASS, 25 suite, 0 failure/error/skip**, bao gồm các test Identity/E2E mới trên main. Đây là kiểm thử bản kết hợp dự kiến, khác lần 136 test ở baseline Phase 6; không thay số liệu lịch sử hoặc coi là kết quả GitHub Actions. Không chạy lại frontend trong lượt rà này.
+
+Log: `/tmp/clarune-s47-tools/prepush-merged-verify.log`. Đường dẫn snapshot/JUnit XML được lưu trong `/tmp/clarune-s47-tools/review-root.txt`; artifact nằm ngoài repo. Kết quả kiểm tra link, whitespace và đối chiếu số liệu nhật ký/báo cáo đạt. Không thấy file env/private key được track hoặc mẫu khóa Google/GitHub/private key trong file thay đổi; đây là kiểm tra mẫu có giới hạn. Hai tệp Word và kế hoạch SCRUM-37 cá nhân vẫn untracked, ngoài commit task.
+
+Đã dừng/xóa container DB riêng `clarune-s47-review-db` cùng volume ẩn danh, dọn private storage của bản test và 4 thư mục storage test rỗng mới. Giữ snapshot/log/JUnit để đối chiếu, không thay đổi DB hoặc storage nhóm.
+
+**Điểm cần xử lý khi bàn giao:** đồng bộ nhánh với main mới theo cách nhóm sử dụng, commit phần ghi chú rà soát, rồi push/PR và chờ CI/reviewer. Báo cáo tổng hợp của nhóm trên main còn dùng số Knowledge lịch sử; đối chiếu báo cáo SCRUM-47 này khi tổng hợp kết quả sau tích hợp, không tự cộng kết quả từ hai baseline khác nhau.
+
+**Giới hạn test cần lưu ý:** `archiveWaitsForSourceGuardUntilTheSaveTransactionCommits` dùng latch và chờ 150 ms để xác nhận archive chưa hoàn tất. Latch được báo trước khi gọi service, nên một thread bị trì hoãn có thể thỏa timeout mà chưa thực sự chờ khóa DB. Code khóa nguồn đã được đọc và ca này PASS; tăng cường quan sát lock wait trong PostgreSQL sẽ làm bằng chứng cạnh tranh chắc chắn hơn. Chưa sửa test này trong lượt rà trước push.

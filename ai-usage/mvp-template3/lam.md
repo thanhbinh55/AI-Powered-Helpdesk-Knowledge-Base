@@ -1,5 +1,19 @@
 # Nhật ký sử dụng AI — Code MVP & Template 3 (Nguyễn Đức Lãm - `24120083`)
 
+Trong SCRUM-47, người phụ trách yêu cầu giữ mã TC theo SRS, chốt lỗi định dạng upload là 415 và giữ 413 cho quá dung lượng, đồng thời duyệt triển khai theo từng phase. Codex hỗ trợ viết/sửa code, tạo test, chạy lệnh và tổng hợp bằng chứng. Trường “Tác giả” ghi người phụ trách task; các lượt kiểm chứng bằng công cụ trong những phiên dưới do Codex thực hiện. Review thủ công của người phụ trách hoặc reviewer cần được ghi riêng sau khi thực hiện.
+
+## SCRUM-47 · Phiên 8 · Rà soát trước push
+
+- **Thời gian** — 07/12/2026 (UTC+7).
+- **Tác giả** — Nguyễn Đức Lãm (phụ trách SCRUM-47).
+- **Công cụ/Model** — OpenAI Codex; skill humanizer hỗ trợ rà câu chữ.
+- **Prompt đã khử dữ liệu nhạy cảm** — Rà lại thay đổi trước push, kiểm tra ai-usage đã cập nhật và cách diễn đạt vai trò của người phụ trách so với phần agent hỗ trợ.
+- **Nội dung AI tạo** — Ghi chú phân biệt vai trò ở đầu nhật ký và bổ sung kết quả rà soát vào báo cáo SCRUM-47. Giữ nguyên các phiên lịch sử, số liệu và phần AI tạo; không chuyển kết quả Codex chạy thành việc người phụ trách tự thực hiện. Không sửa code nghiệp vụ/test, không merge/rebase hoặc push nhánh.
+- **Nội dung tự kiểm chứng & hiệu chỉnh** — Codex kiểm tra đủ 7 trường trong 7 phiên SCRUM-47 trước phiên này, link nhật ký/báo cáo và log/JUnit gốc: 136 test/22 suite PASS, UI 415 1/1 PASS. Diff không có lỗi whitespace; không thấy file .env/private key được track hoặc mẫu khóa Google/GitHub/private key trong các file thay đổi (kiểm tra mẫu, không phải chứng nhận quét secrets toàn diện). Fetch xác nhận origin/main đã lên 537ffb5, hơn base cũ 5 commit. Merge-tree với HEAD b13eb6e không có xung đột; xuất bản kết hợp sang thư mục tạm, chạy Maven verify với DB PostgreSQL/pgvector sạch riêng: BUILD SUCCESS, 149/149 test trong 25 suite, 0 failure/error/skip. Chưa chạy thêm UI hoặc GitHub Actions. Ghi nhận giới hạn test chờ archive dựa vào timeout 150 ms thay vì quan sát lock wait trong DB; đây là điểm có thể tăng độ chắc chắn, chưa sửa trong lượt rà này. Chưa có xác nhận review thủ công của người phụ trách/reviewer từ lượt kiểm tra bằng công cụ này.
+- **Minh chứng/Commit** — [Báo cáo rà soát trước push](../../docs/testing/2026-12-07-scrum-47-results.md#rà-soát-trước-push), [test khóa nguồn](../../backend/src/test/java/vn/edu/hcmus/helpdesk/knowledge/KnowledgePublicationPostgresTest.java). Baseline b13eb6e, main 537ffb5, cây kết hợp f9f4af23317d29751b6f5efc83c6e1b802834ccc. Chạy Maven 3.10.1/Java 21 với `--offline --batch-mode --no-transfer-progress -Dmaven.repo.local="$SCRUM47_MAVEN_REPOSITORY" verify`, AI_MODE=mock/poll một giờ, DB riêng clarune-s47-review-db. Log `/tmp/clarune-s47-tools/prepush-merged-verify.log`; đường dẫn bản test/JUnit được giữ ở `/tmp/clarune-s47-tools/review-root.txt`. Nhánh hiện tại vẫn chưa tích hợp main mới; chưa commit/push lượt rà soát.
+
+Sau kiểm tra đã dừng/xóa DB riêng có --rm, dọn private storage của bản test và 4 thư mục storage test rỗng mới; giữ snapshot/log/JUnit để đối chiếu.
+
 ## SCRUM-47 · Phiên 7 · Phase 6, full verify và hồ sơ kiểm thử
 
 - **Thời gian** — 07/12/2026 (UTC+7).
