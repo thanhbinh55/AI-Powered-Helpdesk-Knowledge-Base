@@ -115,6 +115,8 @@ Mỗi yêu cầu là một **phiếu tiếp nhận bảo hành**: có cuống gh
 - **Lưu thành công trong biểu mẫu:** hiện ngay cạnh nút vừa bấm một dòng chữ `status/success/fg` kèm icon circle-check 16px (ví dụ I04-Thành công). Sau khi đổi mật khẩu, xóa trống các ô mật khẩu. "Lưu thay đổi" ở thẻ thông tin cá nhân dùng cùng mẫu ("Đã lưu thông tin.").
 - **Nút bị khóa:** dùng biến thể `Kiểu=Disabled` của `v3 / Button` (nền `status/neutral/bg`, viền `border/default`, chữ `text/disabled`). Luôn kèm một dòng giải thích vì sao nút bị khóa.
 
+- **Dải xanh đầu trang của khách (09/12/2026):** chỉ một hàng dưới thanh menu, tiêu đề 28px, hết ở khoảng 132px trên máy tính. Bản code bỏ dòng chữ nhỏ phía trên tiêu đề, câu giới thiệu và chữ "Phiếu trống" theo góp ý của Lê Quý Phúc; khung Figma v3 còn bản cao cũ.
+
 ### Chuyển động: đóng dấu khi đổi trạng thái (18/11/2026)
 
 Mẫu: frame "A03-Đóng dấu v3 · Motion · Đã giải quyết" (trang Agent). Khi phiếu đổi trạng thái, dấu mới đập xuống chỗ dấu cũ ở cuống phiếu; dấu cũ ẩn ngay lúc bắt đầu.
