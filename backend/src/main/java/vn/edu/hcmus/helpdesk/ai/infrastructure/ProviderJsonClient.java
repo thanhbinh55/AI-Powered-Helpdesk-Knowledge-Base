@@ -30,6 +30,7 @@ import static vn.edu.hcmus.helpdesk.common.error.ErrorCode.*;
 
 final class ProviderJsonClient {
     private static final int MAX_RESPONSE_BYTES = 256 * 1024;
+    private static final long RETRY_DELAY_NANOS = TimeUnit.MILLISECONDS.toNanos(500);
     private final HttpClient client;
     private final ObjectMapper mapper;
     private final ObjectReader reader;
@@ -50,28 +51,32 @@ final class ProviderJsonClient {
         long deadline = System.nanoTime() + Math.min(timeout.toNanos(), remaining.toNanos());
         try {
             String body = mapper.writeValueAsString(payload);
-            long nanosLeft = deadline - System.nanoTime();
-            if (nanosLeft <= 0) throw failure(AI_PROVIDER_TIMEOUT);
-            var request = HttpRequest.newBuilder(uri).timeout(Duration.ofNanos(nanosLeft))
-                    .header("Authorization", "Bearer " + key).header("Content-Type", "application/json")
-                    .POST(HttpRequest.BodyPublishers.ofString(body)).build();
-            var pending = client.sendAsync(request, ProviderJsonClient::responseBody);
-            HttpResponse<String> response;
-            try {
-                response = pending.get(deadline - System.nanoTime(), TimeUnit.NANOSECONDS);
-            } catch (TimeoutException | InterruptedException ex) {
-                pending.cancel(true);
-                throw ex;
+            boolean retried = false;
+            while (true) {
+                long nanosLeft = deadline - System.nanoTime();
+                if (nanosLeft <= 0) throw failure(retried ? AI_PROVIDER_ERROR : AI_PROVIDER_TIMEOUT);
+                var request = HttpRequest.newBuilder(uri).timeout(Duration.ofNanos(nanosLeft))
+                        .header("Authorization", "Bearer " + key).header("Content-Type", "application/json")
+                        .POST(HttpRequest.BodyPublishers.ofString(body)).build();
+                var pending = client.sendAsync(request, ProviderJsonClient::responseBody);
+                HttpResponse<String> response;
+                try {
+                    response = pending.get(deadline - System.nanoTime(), TimeUnit.NANOSECONDS);
+                } catch (TimeoutException | InterruptedException ex) {
+                    pending.cancel(true);
+                    throw ex;
+                }
+                int status = response.statusCode();
+                if (status == 503 && !retried && deadline - System.nanoTime() > RETRY_DELAY_NANOS) {
+                    retried = true;
+                    TimeUnit.NANOSECONDS.sleep(RETRY_DELAY_NANOS);
+                    continue;
+                }
+                if (status != 200) throw failure(status == 429 ? AI_RATE_LIMITED : AI_PROVIDER_ERROR);
+                JsonNode decoded = reader.readValue(response.body());
+                if (decoded == null || !decoded.isObject()) throw failure(AI_PROVIDER_ERROR);
+                return decoded;
             }
-            if (response.statusCode() != 200) {
-                throw failure(switch (response.statusCode()) {
-                    case 429 -> AI_RATE_LIMITED;
-                    default -> AI_PROVIDER_ERROR;
-                });
-            }
-            JsonNode decoded = reader.readValue(response.body());
-            if (decoded == null || !decoded.isObject()) throw failure(AI_PROVIDER_ERROR);
-            return decoded;
         } catch (TimeoutException ex) {
             throw failure(AI_PROVIDER_TIMEOUT);
         } catch (InterruptedException ex) {

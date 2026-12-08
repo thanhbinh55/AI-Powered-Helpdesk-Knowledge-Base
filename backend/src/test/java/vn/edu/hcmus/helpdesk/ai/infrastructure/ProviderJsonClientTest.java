@@ -16,6 +16,8 @@ import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.HexFormat;
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.IntSupplier;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -68,6 +70,47 @@ class ProviderJsonClientTest {
         assertError(401, "private provider detail", AI_PROVIDER_ERROR);
     }
 
+    @Test
+    void retriesServiceUnavailableOnceAndReturnsTheSuccessfulResponse() throws IOException {
+        var requests = new AtomicInteger();
+        var server = providerReturning(() -> requests.incrementAndGet() == 1 ? 503 : 200,
+                "{\"content\":\"ok\"}".getBytes(StandardCharsets.UTF_8), 0);
+        try {
+            long start = System.nanoTime();
+            assertThat(client.post(endpoint(server), Map.of(), REMAINING).path("content").asText()).isEqualTo("ok");
+            assertThat(requests.get()).isEqualTo(2);
+            assertThat(System.nanoTime() - start).isGreaterThanOrEqualTo(Duration.ofMillis(500).toNanos());
+        } finally {
+            server.stop(0);
+        }
+    }
+
+    @ParameterizedTest
+    @ValueSource(ints = {503, 429, 500})
+    void onlyRetriesServiceUnavailableAndStopsAfterTwoRequests(int status) throws IOException {
+        var requests = new AtomicInteger();
+        var server = providerReturning(() -> {
+            requests.incrementAndGet();
+            return status;
+        }, new byte[0], 0);
+        assertError(server, REMAINING, status == 429 ? AI_RATE_LIMITED : AI_PROVIDER_ERROR);
+        assertThat(requests.get()).isEqualTo(status == 503 ? 2 : 1);
+    }
+
+    @Test
+    void returnsProviderErrorWithinTheDeadlineWhenTheRetryDelayCannotFit() throws IOException {
+        var requests = new AtomicInteger();
+        var server = providerReturning(() -> {
+            requests.incrementAndGet();
+            return 503;
+        }, new byte[0], 0);
+        var remaining = Duration.ofMillis(400);
+        long start = System.nanoTime();
+        assertError(server, remaining, AI_PROVIDER_ERROR);
+        assertThat(System.nanoTime() - start).isLessThan(remaining.toNanos());
+        assertThat(requests.get()).isEqualTo(1);
+    }
+
     /** TC-AI-05: a provider slower than the remaining budget fails as AI_PROVIDER_TIMEOUT. */
     @Test
     void tcAi05SlowProviderTimesOut() throws IOException {
@@ -94,13 +137,17 @@ class ProviderJsonClientTest {
     }
 
     private static HttpServer providerReturning(int status, byte[] response, long delayMs) throws IOException {
+        return providerReturning(() -> status, response, delayMs);
+    }
+
+    private static HttpServer providerReturning(IntSupplier status, byte[] response, long delayMs) throws IOException {
         var server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
         server.createContext("/provider", exchange -> {
             try (exchange) {
                 exchange.getRequestBody().readAllBytes();
                 if (delayMs > 0) Thread.sleep(delayMs);
                 exchange.getResponseHeaders().set("Content-Type", "application/json; charset=UTF-8");
-                exchange.sendResponseHeaders(status, 0);
+                exchange.sendResponseHeaders(status.getAsInt(), 0);
                 exchange.getResponseBody().write(response);
             } catch (InterruptedException ex) {
                 Thread.currentThread().interrupt();

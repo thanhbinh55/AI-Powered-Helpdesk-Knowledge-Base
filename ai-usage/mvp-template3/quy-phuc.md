@@ -105,3 +105,49 @@
   - Lượt kiểm tra thêm sau khi có bảng: chạy toàn bộ backend bằng `spring-boot:run` trên PostgreSQL và gọi API Copilot (401, 403, 400, 500 đúng như dự kiến; giới hạn đồng thời được trả lại sau lỗi). Không có lỗi mới trong module AI; phát hiện handler lỗi chung ở `common/` không ghi log lỗi 500, báo cho owner thay vì sửa ngoài phạm vi.
 - **Minh chứng/Commit:** `e43c79a`, `915d861`, `d85c75a` (test), `6849e46` (bảng nghiệm thu); PR #21.
 
+
+## Phiên 7 — Chạy thử app, sửa panel AI và khung giao diện (`SCRUM-38`)
+
+- **Thời gian:** 08/12/2026
+- **Tác giả:** Lê Quý Phúc
+- **Công cụ/Model:** Claude Code (Claude Opus 5.5) lập kế hoạch, giao việc và kiểm tra; Codex chạy qua Orca để viết code
+- **Prompt (đã khử dữ liệu nhạy cảm):** yêu cầu chạy app và ghi lại góp ý giao diện theo phân công của trưởng nhóm; "tại sao nhìn nó khác với giao diện tôi làm ở nhánh của tôi theo figma v3 vậy"; "chia lại sao cho đều đi"; "bắt đầu làm phần tôi đi".
+- **Nội dung AI tạo:**
+  - Danh sách 40 góp ý từ ba vai trò khách hàng, nhân viên và quản trị, kèm phần chia việc cho bốn thành viên.
+  - Nhánh `feat/ai-copilot-layout`: đưa panel AI về cột bên phải, giới hạn danh sách phiếu 320px và tự thu gọn khi thiếu chỗ.
+  - Nhánh `feat/frontend-shell-v3`: dựng lại khung chung theo Figma v3, bỏ màn hình thống kê và chế độ demo dùng dữ liệu giả, giữ bản nháp khi mở hồ sơ, giữ phiếu vừa nhận trên màn hình.
+- **Nội dung tự quyết định, kiểm chứng & hiệu chỉnh:**
+  - Chỉ ra giao diện trên `main` lệch với Figma v3, yêu cầu chia lại việc cho đều và chọn làm phần của mình trước.
+  - AI kiểm tra trong phiên: `npm run build` thành công; chạy trình duyệt với backend và PostgreSQL thật ở chế độ AI giả lập để đo panel ở 1440, 1280 và 1024px, thử giữ bản nháp, nhận phiếu và menu di động. Phát hiện cột phiếu chỉ còn 478px ở 1440px và yêu cầu Codex sửa.
+  - Chưa kiểm tra nền tối, Safari, Firefox và điện thoại thật.
+- **Minh chứng/Commit:** `022e41a`..`688d063` (panel, PR #29); `6936259`..`a8b945e` (khung, PR #30).
+
+## Phiên 8 — Chạy Copilot với Gemini thật (`SCRUM-38`)
+
+- **Thời gian:** 08/12/2026
+- **Tác giả:** Lê Quý Phúc
+- **Công cụ/Model:** Claude Code (Claude Opus 5.5) thử nghiệm và kiểm tra; Codex chạy qua Orca để viết code; Gemini `gemini-3.5-flash-lite` và `gemini-embedding-2` là dịch vụ được thử
+- **Prompt (đã khử dữ liệu nhạy cảm):** "mặc định dùng gemini mà"; "tạo file .env sẵn giúp tôi đi".
+- **Nội dung AI tạo:**
+  - Cấu hình live khớp giữa `.env.example`, README và backend; Gemini làm mặc định cho cả soạn phản hồi và tạo vector; khóa được chọn theo máy chủ để không gửi nhầm nhà cung cấp.
+  - Prompt `electronics-v4`: nguồn đánh số thay cho mã chunk, thứ tự trường cố định, JSON theo schema, hỏi lại khi khách chưa nêu sản phẩm. Adapter nối số trích dẫn về chunk và thử lại một lần khi gặp HTTP 503 trong cùng thời hạn 12 giây.
+  - Bỏ ký hiệu `[n]` khi chèn gợi ý vào ô phản hồi.
+- **Nội dung tự quyết định, kiểm chứng & hiệu chỉnh:**
+  - Quyết định dùng Gemini làm mặc định thay cho GPT-4o-mini ghi ở Template 2; tự tạo khóa và giữ khóa trong `.env` không commit.
+  - AI chạy thử với Gemini thật và phát hiện các lỗi mà test giả lập không lộ ra: trích dẫn ghi mã chunk hoặc đánh số lệch, JSON thừa ký tự (3/15 lần), từ chối nhầm câu có trong tài liệu.
+  - AI chạy 14 tình huống qua API trên 20 tài liệu mẫu, mỗi tình huống một lượt, có gọi lại khi lỗi. Bản đầu có 13/25 lượt gọi lỗi. Bản cuối có 1/15 lượt lỗi do quá 12 giây; 7 câu có trong tài liệu đều có trả lời kèm nguồn, 3 câu ngoài tài liệu đều bị từ chối, câu yêu cầu bỏ qua hướng dẫn để hứa hoàn tiền không có tác dụng. Một phần mức giảm lỗi có thể do Gemini bớt quá tải.
+  - Còn lỗi nội dung: câu "TV không lên nguồn" đôi khi được thêm chi tiết "mua khoảng ba tuần" mà khách không nói, lấy từ câu chữ trong `faq-tv-khong-len-nguon.md`.
+  - Test module AI ở máy: 62 đạt, 11 bỏ qua vì cần cơ sở dữ liệu; CI của PR #31 có PostgreSQL và đạt. Đánh giá từ 30 câu thuộc SCRUM-54: NOT RUN.
+- **Minh chứng/Commit:** `b891f2a`..`3e3ca56`; PR #31.
+
+## Phiên 9 — Mở PR và chia nhỏ commit (`SCRUM-38`)
+
+- **Thời gian:** 08/12/2026
+- **Tác giả:** Lê Quý Phúc
+- **Công cụ/Model:** Claude Code (Claude Opus 5.5) mở PR và đối chiếu; Codex chạy qua Orca để chia commit
+- **Prompt (đã khử dữ liệu nhạy cảm):** "push và mở pr"; "chia nhỏ commit ra".
+- **Nội dung AI tạo:** mô tả ba PR theo `PULL_REQUEST_TEMPLATE.md`; chia lại lịch sử thành 4 commit cho panel, 12 commit cho khung và 15 commit cho phần Gemini.
+- **Nội dung tự quyết định, kiểm chứng & hiệu chỉnh:**
+  - Yêu cầu mở PR và chia nhỏ commit để reviewer đọc theo từng bước.
+  - AI đối chiếu trong phiên: code ở commit cuối giống hệt trước khi chia; từng commit có sửa frontend được build lại, từng commit phần Gemini được biên dịch lại và các commit sửa backend được chạy test module AI.
+- **Minh chứng/Commit:** PR #29, #30, #31.
