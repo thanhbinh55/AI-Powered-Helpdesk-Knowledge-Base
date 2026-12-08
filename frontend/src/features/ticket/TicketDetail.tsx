@@ -105,7 +105,7 @@ export function TicketDetail({ id, role, actorId, openAssignment, copilotSlot, o
           {role === 'AGENT' && ticket.status === 'OPEN' && <button className="tk-primary" disabled={busy}
             onClick={() => change(() => ticketApi.claimTicket(id, { version: ticket.version })
               .then(claimed => setData({ ...data, ticket: claimed })), true)}>Nhận xử lý</button>}
-          {role === 'ADMIN' && writable && <button disabled={busy} onClick={() => setDialog('assign')}>
+          {role === 'ADMIN' && writable && <button className={ticket.status === 'IN_PROGRESS' ? undefined : 'tk-primary'} disabled={busy} onClick={() => setDialog('assign')}>
             {ticket.assignedAgentId ? 'Chuyển người phụ trách' : 'Phân công'}</button>}
           {assigned && ticket.status === 'IN_PROGRESS' && <>
             <button disabled={busy} onClick={() => transition('REQUEST_INFO')}>Yêu cầu thêm thông tin</button>

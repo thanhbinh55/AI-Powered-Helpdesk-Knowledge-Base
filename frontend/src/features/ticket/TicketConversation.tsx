@@ -86,7 +86,7 @@ export function Composer({ id, ticketNumber, staff, busy, readOnly, copilotSlot,
         <button disabled={locked} aria-pressed={!internal} onClick={() => setVisibility('PUBLIC')}>Trả lời khách hàng</button>
         <button disabled={locked} aria-pressed={internal} onClick={() => { setVisibility('INTERNAL'); setView(null); setPendingDiscard(null); }}>Ghi chú nội bộ</button>
       </>}
-      {!internal && <button ref={trigger} disabled={locked} aria-controls={panelId} aria-expanded={!!view}
+      {!internal && <button className="tk-ai-trigger" ref={trigger} disabled={locked} aria-controls={panelId} aria-expanded={!!view}
         onClick={() => { if (view) closePanel(); else { setView(readOnly ? 'history' : 'suggestion'); void copilot.loadHistory(); } }}>
         {readOnly ? 'Lịch sử gợi ý AI' : 'Trợ lý AI'}</button>}
     </div> : <h3>Trả lời nhân viên hỗ trợ</h3>}
