@@ -50,16 +50,15 @@ export function KnowledgeLedger({ onOpen, onUpload, onCompose }: {
     {error && <LoadError error={error} onRetry={reload} />}
     {pollingStopped && <PollingNotice onRefresh={reload} />}
     {loading ? <p role="status">Đang tải sổ tài liệu…</p> : data && <div className="kb-ledger">
-      <div className="kb-ledger-heading"><span>SỔ TÀI LIỆU · KHO CHÍNH SÁCH</span><span>{data.page.totalElements} TÀI LIỆU</span></div>
+      <div className="kb-ledger-heading"><span>Danh sách tài liệu</span><span>{data.page.totalElements} tài liệu</span></div>
       <div className="kb-table-scroll"><table>
         <caption className="sr-only">Sổ tài liệu tri thức</caption>
-        <thead><tr><th scope="col">SỐ</th><th scope="col">TÀI LIỆU</th><th scope="col">TẢI LÊN</th>
-          <th scope="col">XỬ LÝ</th><th scope="col">CÔNG BỐ</th><th scope="col">THAO TÁC</th></tr></thead>
-        <tbody>{data.data.map((document, index) => <tr key={document.id}>
-          <td className="kb-row-number">{String(page * DOCUMENT_PAGE_SIZE + index + 1).padStart(2, '0')}</td>
+        <thead><tr><th scope="col"><span className="sr-only">Loại tệp</span></th><th scope="col">Tài liệu</th><th scope="col">Tải lên</th>
+          <th scope="col">Xử lý</th><th scope="col">Công bố</th><th scope="col"><span className="sr-only">Thao tác</span></th></tr></thead>
+        <tbody>{data.data.map(document => <tr key={document.id}>
+          <td><span className="kb-file-label">{document.originalFilename.split('.').pop()?.toUpperCase()}</span></td>
           <td><button className="kb-document-title" onClick={() => onOpen(document.id)}>{document.title}</button>
-            <p className="kb-caption"><span className="kb-file-label">{document.originalFilename.split('.').pop()?.toUpperCase()}</span>{' '}
-              {formatSize(document.sizeBytes)}{document.chunkCount != null && ` · ${document.chunkCount} đoạn`}
+            <p className="kb-caption">{formatSize(document.sizeBytes)}{document.chunkCount != null && ` · ${document.chunkCount} đoạn`}
               {document.viewCount != null && ` · ${document.viewCount.toLocaleString('vi-VN')} lượt xem`}</p>
             {(document.category || !!document.tags?.length) && <div className="kb-taxonomy">
               {document.category && <span className="kb-category">{document.category}</span>}

@@ -157,10 +157,7 @@ export function DocumentCard({ number, children, pageNumber, highlighted = false
     if (highlighted) card.current?.scrollIntoView({ block: 'nearest' });
   }, [highlighted]);
   return <article ref={card} className={`kb-document-card${highlighted ? ' kb-highlighted' : ''}`}>
-    <div className="kb-card-face">
-      <div className="kb-stub"><span>ĐOẠN</span><strong>{String(number).padStart(2, '0')}</strong></div>
-      <div className="kb-card-body">{children}</div>
-      {pageNumber != null && <span className="kb-page-number">TRANG {pageNumber}</span>}
-    </div>
+    <p className="kb-card-label">Đoạn {number}{pageNumber != null && ` · Trang ${pageNumber}`}</p>
+    {children}
   </article>;
 }
