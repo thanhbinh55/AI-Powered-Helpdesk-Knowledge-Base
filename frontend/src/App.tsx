@@ -225,7 +225,6 @@ export function App() {
           <ProfileView
             user={authUser}
             onUserUpdated={setAuthUser}
-            onLogout={handleLogout}
             onBack={() => setShowProfile(false)}
           />
         </div>
