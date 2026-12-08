@@ -1,162 +1,117 @@
-import React from 'react';
-import { 
-  Inbox, 
-  CheckCircle2, 
-  BookOpen, 
-  Users, 
-  HelpCircle
-} from 'lucide-react';
-import { UserRole } from '../../types';
+import { useEffect, useRef, useState } from 'react';
+import { BookOpen, CheckCircle2, Inbox, LogOut, Menu, UserRound, Users, X } from 'lucide-react';
+import type { UserProfileDto } from '../../types/api';
 
 export type NavTab = 'QUEUE' | 'MY_TICKETS' | 'KNOWLEDGE_BASE' | 'ADMIN_USERS';
 
 interface SidebarProps {
-  currentTab: NavTab;
+  user: UserProfileDto;
+  currentTab: NavTab | null;
   onSelectTab: (tab: NavTab) => void;
-  role: UserRole;
   openTicketCount: number;
   assignedTicketCount: number;
-  isOpen: boolean;
+  onOpenProfile: () => void;
+  onLogout: () => void;
 }
 
-export const Sidebar: React.FC<SidebarProps> = ({
-  currentTab,
-  onSelectTab,
-  role,
-  openTicketCount,
-  assignedTicketCount,
-  isOpen
-}) => {
+function Rail({ user, currentTab, onSelectTab, openTicketCount, assignedTicketCount, onOpenProfile, onLogout,
+  onClose }: SidebarProps & { onClose?: () => void }) {
+  const admin = user.role === 'ADMIN';
+  const role = admin ? 'Quản trị viên' : 'Nhân viên';
+  const items = [
+    { tab: 'QUEUE', label: admin ? 'Phiếu tiếp nhận' : 'Phiếu chưa nhận', Icon: Inbox, count: openTicketCount },
+    ...(!admin ? [{ tab: 'MY_TICKETS', label: 'Phiếu của tôi', Icon: CheckCircle2, count: assignedTicketCount } as const] : []),
+    { tab: 'KNOWLEDGE_BASE', label: 'Kho chính sách', Icon: BookOpen },
+    ...(admin ? [{ tab: 'ADMIN_USERS', label: 'Nhân viên', Icon: Users } as const] : []),
+  ] as const;
+
+  function select(action: () => void) {
+    onClose?.();
+    action();
+  }
+
   return (
-    <aside 
-      className={`bg-white border-r border-slate-200 flex flex-col justify-between select-none h-[calc(100vh-3.5rem)] shrink-0 transition-all duration-200 ease-in-out z-20 ${
-        isOpen ? 'w-56' : 'w-16'
-      }`}
-    >
-      <div className="p-2 space-y-4">
-        {/* Workspace Title (Only visible when expanded) */}
-        {isOpen && (
-          <div className="px-3 pt-2">
-            <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">
-              {role === 'ADMIN' ? 'Admin Portal' : 'Agent Workspace'}
-            </span>
-          </div>
-        )}
-
-        {/* Navigation Links */}
-        <nav className="space-y-1">
-          {/* Module C: Tickets */}
-          {role !== 'CUSTOMER' && (
-            <>
-              <button
-                onClick={() => onSelectTab('QUEUE')}
-                title="Hàng đợi OPEN"
-                className={`w-full flex items-center ${isOpen ? 'justify-between px-3' : 'justify-center px-2'} py-2.5 rounded-xl text-xs font-medium transition ${
-                  currentTab === 'QUEUE'
-                    ? 'bg-helpdesk-50 text-helpdesk-700 font-semibold shadow-2xs'
-                    : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'
-                }`}
-              >
-                <div className="flex items-center space-x-2.5">
-                  <div className="relative">
-                    <Inbox className={`w-4 h-4 ${currentTab === 'QUEUE' ? 'text-helpdesk-600' : 'text-slate-400'}`} />
-                    {!isOpen && openTicketCount > 0 && (
-                      <span className="absolute -top-1 -right-1 w-2 h-2 bg-helpdesk-500 rounded-full ring-2 ring-white"></span>
-                    )}
-                  </div>
-                  {isOpen && <span>Hàng đợi OPEN</span>}
-                </div>
-                {isOpen && openTicketCount > 0 && (
-                  <span className="bg-helpdesk-100 text-helpdesk-700 text-[10px] font-bold px-1.5 py-0.5 rounded-full">
-                    {openTicketCount}
-                  </span>
-                )}
-              </button>
-
-              <button
-                onClick={() => onSelectTab('MY_TICKETS')}
-                title="Đang xử lý"
-                className={`w-full flex items-center ${isOpen ? 'justify-between px-3' : 'justify-center px-2'} py-2.5 rounded-xl text-xs font-medium transition ${
-                  currentTab === 'MY_TICKETS'
-                    ? 'bg-helpdesk-50 text-helpdesk-700 font-semibold shadow-2xs'
-                    : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'
-                }`}
-              >
-                <div className="flex items-center space-x-2.5">
-                  <div className="relative">
-                    <CheckCircle2 className={`w-4 h-4 ${currentTab === 'MY_TICKETS' ? 'text-helpdesk-600' : 'text-slate-400'}`} />
-                    {!isOpen && assignedTicketCount > 0 && (
-                      <span className="absolute -top-1 -right-1 w-2 h-2 bg-emerald-500 rounded-full ring-2 ring-white"></span>
-                    )}
-                  </div>
-                  {isOpen && <span>Đang xử lý</span>}
-                </div>
-                {isOpen && assignedTicketCount > 0 && (
-                  <span className="bg-emerald-100 text-emerald-800 text-[10px] font-bold px-1.5 py-0.5 rounded-full">
-                    {assignedTicketCount}
-                  </span>
-                )}
-              </button>
-            </>
-          )}
-
-          {/* Module B: Knowledge Base */}
-          <div className="pt-2">
-            {isOpen && (
-              <span className="px-3 text-[9px] font-bold text-slate-400 uppercase tracking-wider block mb-1">
-                Tri thức
-              </span>
-            )}
-            <button
-              onClick={() => onSelectTab('KNOWLEDGE_BASE')}
-              title="Kho chính sách"
-              className={`w-full flex items-center ${isOpen ? 'space-x-2.5 px-3' : 'justify-center px-2'} py-2.5 rounded-xl text-xs font-medium transition ${
-                currentTab === 'KNOWLEDGE_BASE'
-                  ? 'bg-helpdesk-50 text-helpdesk-700 font-semibold shadow-2xs'
-                  : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'
-              }`}
-            >
-              <BookOpen className={`w-4 h-4 ${currentTab === 'KNOWLEDGE_BASE' ? 'text-helpdesk-600' : 'text-slate-400'}`} />
-              {isOpen && <span>Kho chính sách</span>}
+    <aside className="shell-rail">
+      <header className="shell-rail-heading">
+        <span className="shell-brand">Clarune</span>
+        <span className="shell-label">Sổ tiếp nhận bảo hành</span>
+        {onClose && <button className="shell-menu-button" autoFocus aria-label="Đóng menu" onClick={onClose}><X /></button>}
+      </header>
+      <nav className="shell-rail-nav" aria-label="Khu vực làm việc">
+        {items.map(item => {
+          const { tab, label, Icon } = item;
+          return (
+            <button key={tab} aria-label={label} title={label} aria-current={currentTab === tab ? 'page' : undefined}
+              className="shell-rail-button" data-ticket={tab === 'QUEUE' || tab === 'MY_TICKETS' ? '' : undefined}
+              onClick={() => select(() => onSelectTab(tab))}>
+              <Icon />
+              <span className="shell-rail-text">{label}</span>
+              {'count' in item && <span className="shell-count">{item.count}</span>}
             </button>
-          </div>
-
-          {/* Module D: Identity & Users (Admin only) */}
-          {role === 'ADMIN' && (
-            <div className="pt-2">
-              {isOpen && (
-                <span className="px-3 text-[9px] font-bold text-slate-400 uppercase tracking-wider block mb-1">
-                  Quản trị
-                </span>
-              )}
-              <button
-                onClick={() => onSelectTab('ADMIN_USERS')}
-                title="Quản lý Agent & User"
-                className={`w-full flex items-center ${isOpen ? 'space-x-2.5 px-3' : 'justify-center px-2'} py-2.5 rounded-xl text-xs font-medium transition ${
-                  currentTab === 'ADMIN_USERS'
-                    ? 'bg-purple-50 text-purple-700 font-semibold shadow-2xs'
-                    : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'
-                }`}
-              >
-                <Users className={`w-4 h-4 ${currentTab === 'ADMIN_USERS' ? 'text-purple-600' : 'text-slate-400'}`} />
-                {isOpen && <span>Quản lý Agent</span>}
-              </button>
-            </div>
-          )}
-        </nav>
-      </div>
-
-      {/* Footer Info */}
-      <div className="p-2 border-t border-slate-100 space-y-1">
-        {isOpen && (
-          <div className="px-3 py-1 flex items-center justify-between text-[10px] text-slate-400">
-            <span>Spring AI v1.0</span>
-            <span className="flex items-center gap-1 text-slate-400 hover:text-slate-600 cursor-pointer">
-              <HelpCircle className="w-3 h-3" /> Trợ giúp
+          );
+        })}
+      </nav>
+      <footer className="shell-rail-footer">
+        <button className="shell-staff-card" aria-label={`Hồ sơ của ${user.fullName}`} title="Hồ sơ"
+          aria-current={currentTab === null ? 'page' : undefined} onClick={() => select(onOpenProfile)}>
+          <UserRound className="shell-profile-icon" />
+          <span className="shell-card-details">
+            <span className="shell-card-heading">
+              <span className="shell-label">{admin ? 'Thẻ quản trị viên' : 'Thẻ nhân viên'}</span>
+              <strong className="font-clarune-condensed">{user.fullName}</strong>
             </span>
-          </div>
-        )}
-      </div>
+            <span className="shell-card-fields">
+              <span><span className="shell-label">Vai trò</span>{role}</span>
+              <span className="truncate" title={admin ? undefined : user.email}>
+                <span className="shell-label">{admin ? 'Phạm vi' : 'Email'}</span>{admin ? 'Tất cả' : user.email}
+              </span>
+            </span>
+          </span>
+        </button>
+        <button className="shell-rail-button" aria-label="Đăng xuất" title="Đăng xuất" onClick={() => select(onLogout)}>
+          <LogOut /><span className="shell-rail-text">Đăng xuất</span>
+        </button>
+      </footer>
     </aside>
   );
-};
+}
+
+export function Sidebar(props: SidebarProps) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const closeMenu = () => dialog.current?.close();
+
+  useEffect(() => {
+    const desktop = window.matchMedia('(min-width: 768px)');
+    const closeOnResize = () => { if (desktop.matches) dialog.current?.close(); };
+    desktop.addEventListener('change', closeOnResize);
+    return () => desktop.removeEventListener('change', closeOnResize);
+  }, []);
+
+  return (
+    <>
+      <header className="shell-bar shell-staff-bar">
+        <span className="shell-brand">Clarune</span>
+        <button className="shell-menu-button" aria-label="Mở menu" aria-haspopup="dialog" aria-expanded={menuOpen}
+          aria-controls="staff-menu" onClick={() => { dialog.current?.showModal(); setMenuOpen(true); }}>
+          <Menu />
+        </button>
+      </header>
+      <div className="shell-desktop-rail"><Rail {...props} /></div>
+      <dialog id="staff-menu" ref={dialog} className="shell-menu" aria-label="Menu Clarune"
+        onClick={event => { if (event.target === event.currentTarget) closeMenu(); }}
+        onKeyDown={event => {
+          if (event.key !== 'Tab') return;
+          const buttons = event.currentTarget.querySelectorAll('button');
+          const first = buttons[0];
+          const last = buttons[buttons.length - 1];
+          if (document.activeElement !== (event.shiftKey ? first : last)) return;
+          event.preventDefault();
+          (event.shiftKey ? last : first).focus();
+        }}
+        onClose={() => setMenuOpen(false)}>
+        <Rail {...props} onClose={closeMenu} />
+      </dialog>
+    </>
+  );
+}

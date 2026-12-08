@@ -22,7 +22,6 @@ export function App() {
   const [showProfile, setShowProfile] = useState(false);
 
   const [activeTab, setActiveTab] = useState<NavTab>('QUEUE');
-  const [isSidebarOpen, setIsSidebarOpen] = useState(true);
   const [isQueueCollapsed, setIsQueueCollapsed] = useState(false);
   const [selection, setSelection] = useState<(StaffTicketSelection & { opened: number }) | null>(null);
   const [ticketRevision, setTicketRevision] = useState(0);
@@ -101,9 +100,9 @@ export function App() {
       if (!role || role === 'CUSTOMER') return;
       const [open, assigned] = await Promise.all([
         ticketApi.listTickets({ status: 'OPEN', size: 1 }),
-        ticketApi.listTickets({ assignedTo: 'me', size: 1 }),
+        role === 'AGENT' ? ticketApi.listTickets({ assignedTo: 'me', size: 1 }) : undefined,
       ]);
-      return { open: open.page.totalElements, assigned: assigned.page.totalElements };
+      return { open: open.page.totalElements, assigned: assigned?.page.totalElements };
     }, [role, activeTab, ticketRevision])
   );
 
@@ -143,15 +142,24 @@ export function App() {
   };
 
   return (
-    <div className="shell">
-      <Navbar
-        currentRole={authUser.role}
-        currentUser={activeDisplayUser}
-        isSidebarOpen={isSidebarOpen}
-        onToggleSidebar={() => setIsSidebarOpen(!isSidebarOpen)}
-        onOpenProfile={() => setShowProfile((prev) => !prev)}
-        onLogout={handleLogout}
-      />
+    <div className={customer ? 'shell' : 'shell shell-staff'}>
+      {customer ? (
+        <Navbar
+          currentUser={activeDisplayUser}
+          onOpenProfile={() => setShowProfile((prev) => !prev)}
+          onLogout={handleLogout}
+        />
+      ) : (
+        <Sidebar
+          user={authUser}
+          currentTab={showProfile ? null : activeTab}
+          onSelectTab={handleSelectTab}
+          openTicketCount={counts.data?.open ?? 0}
+          assignedTicketCount={counts.data?.assigned ?? 0}
+          onOpenProfile={() => setShowProfile(true)}
+          onLogout={handleLogout}
+        />
+      )}
 
       <div className="shell-content">
         {showProfile ? (
@@ -162,15 +170,6 @@ export function App() {
           <CustomerPortal onSendMessage={handleSendMessage} />
         ) : (
           <>
-            <Sidebar
-              currentTab={activeTab}
-              onSelectTab={handleSelectTab}
-              role={authUser.role}
-              openTicketCount={counts.data?.open ?? 0}
-              assignedTicketCount={counts.data?.assigned ?? 0}
-              isOpen={isSidebarOpen}
-            />
-
             {(activeTab === 'QUEUE' || activeTab === 'MY_TICKETS') && (
               <>
                 <TicketQueue

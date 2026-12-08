@@ -1,42 +1,22 @@
 import React from 'react';
-import { Sparkles, Bot, Bell, PanelLeftClose, PanelLeft, LogOut, UserCircle2 } from 'lucide-react';
-import { UserRole, User } from '../../types';
+import { Sparkles, Bell, LogOut, UserCircle2 } from 'lucide-react';
+import { User } from '../../types';
 
 interface NavbarProps {
-  currentRole: UserRole;
   currentUser: User;
-  isSidebarOpen: boolean;
-  onToggleSidebar: () => void;
   onOpenProfile?: () => void;
   onLogout?: () => void;
 }
 
 export const Navbar: React.FC<NavbarProps> = ({
-  currentRole,
   currentUser,
-  isSidebarOpen,
-  onToggleSidebar,
   onOpenProfile,
   onLogout,
 }) => {
   return (
     <header className="h-14 bg-white border-b border-slate-200 px-4 flex items-center justify-between select-none sticky top-0 z-30">
-      {/* Brand Logo & Sidebar Toggle */}
+      {/* Brand Logo */}
       <div className="flex items-center space-x-3">
-        {currentRole !== 'CUSTOMER' && (
-          <button
-            onClick={onToggleSidebar}
-            title={isSidebarOpen ? 'Thu gọn thanh chức năng' : 'Mở rộng thanh chức năng'}
-            className="p-1.5 text-slate-500 hover:text-slate-800 hover:bg-slate-100 rounded-lg transition"
-          >
-            {isSidebarOpen ? (
-              <PanelLeftClose className="w-5 h-5" />
-            ) : (
-              <PanelLeft className="w-5 h-5 text-helpdesk-600" />
-            )}
-          </button>
-        )}
-
         <div className="flex items-center space-x-2.5">
           <img src={`${import.meta.env.BASE_URL}brand/clarune-mark.svg`} alt="" className="w-8 h-8" />
           <div>
@@ -49,17 +29,6 @@ export const Navbar: React.FC<NavbarProps> = ({
             <p className="text-[10px] text-slate-400 font-medium">HCMUS • Group 04</p>
           </div>
         </div>
-      </div>
-
-      {/* Environment Indicator */}
-      <div className="flex items-center space-x-3">
-        {currentRole === 'ADMIN' && (
-          <div className="hidden lg:flex items-center space-x-1.5 text-xs text-slate-500 bg-slate-50 border border-slate-200/80 px-2.5 py-1 rounded-full">
-            <Bot className="w-3.5 h-3.5 text-emerald-600 animate-pulse" />
-            <span className="font-medium text-slate-600">RAG Engine:</span>
-            <span className="text-emerald-700 font-semibold">pgvector Connected</span>
-          </div>
-        )}
       </div>
 
       {/* User Info & Actions */}
