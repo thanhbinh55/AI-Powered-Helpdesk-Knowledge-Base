@@ -1,5 +1,5 @@
 import { useCallback, useState } from 'react';
-import { ArrowDown, ArrowLeft, ArrowUp, Search } from 'lucide-react';
+import { ArrowDown, ArrowLeft, ArrowUp, Eye, Search, ThumbsUp } from 'lucide-react';
 import { formatTime } from '../../lib/formatTime';
 import { plainText } from '../../lib/plainText';
 import { useHistoryState } from '../../lib/useHistoryState';
@@ -62,17 +62,17 @@ function QaHome({ query, onSearch, onOpen, onCreateTicket }: {
             : 'Hiện chưa có bài viết để bắt đầu. Bạn có thể thử tìm kiếm.'}</p>
           : <section aria-labelledby="qa-results-title">
             <h2 id="qa-results-title" className="tk-kicker">{query ? 'Kết quả tìm kiếm' : 'Bài viết để bắt đầu'}</h2>
-            <ul>{data.map(article => <li key={article.documentId} className="qa-card">
-              <span className="qa-stub tk-perforation">{article.category || 'Khác'}</span>
-              <div className="qa-card-body">
-                <h3><button className="qa-title" onClick={() => onOpen(article)}>{article.title}</button></h3>
-                {article.excerpt && <p>{plainText(article.excerpt)}</p>}
+            <ul className="qa-list">{data.map(article => <li key={article.documentId}>
+              <h3><button className="qa-title" onClick={() => onOpen(article)}>{article.title}</button></h3>
+              {article.excerpt && <p>{plainText(article.excerpt)}</p>}
+              <div className="qa-row-foot">
+                {article.category && <span className="qa-category">{article.category}</span>}
                 <Tags tags={article.tags} onSearch={search} />
+                {(article.helpfulCount != null || article.viewCount != null) && <div className="qa-counts">
+                  {article.helpfulCount != null && <span><ThumbsUp size={14} aria-hidden="true" />{count(article.helpfulCount)} hữu ích</span>}
+                  {article.viewCount != null && <span><Eye size={15} aria-hidden="true" />{count(article.viewCount)} lượt xem</span>}
+                </div>}
               </div>
-              {(article.helpfulCount != null || article.viewCount != null) && <div className="qa-counts">
-                {article.helpfulCount != null && <span><strong>{count(article.helpfulCount)}</strong> hữu ích</span>}
-                {article.viewCount != null && <span><strong>{count(article.viewCount)}</strong> lượt xem</span>}
-              </div>}
             </li>)}</ul>
           </section>}
       </div>
@@ -114,9 +114,9 @@ function QaArticle({ article, query, onSearch, onCreateTicket }: {
       <ArrowLeft size={16} aria-hidden="true" />Quay lại Hỏi đáp
     </button>
     <div className={onCreateTicket && 'tk-columns'}>
-      <article className="tk-sheet qa-sheet">
+      <article className="qa-sheet">
         <header>
-          <span className="tk-kicker">{data?.category || article.category || 'Khác'}</span>
+          {(data?.category || article.category) && <span className="qa-category">{data?.category || article.category}</span>}
           <h1>{title}</h1>
           {(updatedAt || views != null) && <p>
             {updatedAt && <span>Cập nhật <time dateTime={updatedAt}>{formatTime(updatedAt)}</time></span>}
@@ -150,12 +150,14 @@ function ArticleVotes({ id, initial }: { id: string; initial: KnowledgeVotesDto 
     totals => setVotes({ ...totals, myVote: totals?.myVote === undefined ? helpful : totals.myVote }));
   return <div className="qa-votes" role="group" aria-label="Bài viết có hữu ích?">
     <span aria-hidden="true">Hữu ích?</span>
+    <div className="qa-vote-pill">
       <button aria-label="Hữu ích" aria-pressed={votes.myVote === true} disabled={action.busy}
         onClick={() => votes.myVote !== true && rate(true)}><ArrowUp size={19} aria-hidden="true" /></button>
       {votes.helpfulCount != null && votes.notHelpfulCount != null &&
         <output aria-label="Điểm hữu ích">{count(votes.helpfulCount - votes.notHelpfulCount)}</output>}
       <button aria-label="Không hữu ích" aria-pressed={votes.myVote === false} disabled={action.busy}
         onClick={() => votes.myVote !== false && rate(false)}><ArrowDown size={19} aria-hidden="true" /></button>
+    </div>
     {action.busy && <p role="status">Đang gửi đánh giá…</p>}
     {action.error && <p className="qa-vote-error" role="alert">Không thể gửi đánh giá. Vui lòng thử lại.</p>}
   </div>;
