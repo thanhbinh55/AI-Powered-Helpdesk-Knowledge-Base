@@ -132,14 +132,20 @@
 .kb-view .kb-examples button { padding: 6px 14px; border-radius: 999px; font-size: 13px; }
 
 .kb-view button { text-decoration: none; }
-.kb-editor-fields > div, .kb-editor-source { display: grid; gap: 6px; min-width: 0; }
-.kb-editor label, .kb-editor-preview > h2 { font-weight: 600; }
-.kb-editor :is(input, select, textarea) {
+.kb-filters { display: flex; flex-wrap: wrap; align-items: end; gap: 12px; margin-bottom: 16px; }
+.kb-filters > div, .kb-editor-fields > div, .kb-editor-source { display: grid; gap: 6px; min-width: 0; }
+.kb-filters label, .kb-editor label, .kb-editor-preview > h2 { font-weight: 600; }
+:is(.kb-filters, .kb-editor) :is(input, select, textarea) {
   width: 100%; min-width: 0; padding: 10px 12px; border: 1px solid var(--border-input);
   border-radius: 6px; background: var(--bg-surface); color: var(--text-primary); font: inherit; font-weight: 400;
 }
-.kb-editor :is(select, textarea):focus { outline: none; border-color: var(--carbon-default); }
+:is(.kb-filters, .kb-editor) :is(select, textarea):focus { outline: none; border-color: var(--carbon-default); }
+.kb-filters :is(input, select) { height: 40px; }
 .kb-editor input::placeholder { color: var(--text-secondary); }
+.kb-taxonomy { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin-top: 6px; color: var(--text-secondary); font-size: 12px; overflow-wrap: anywhere; }
+.kb-view .kb-tag { max-width: 100%; padding: 2px 8px; border: 1px solid var(--border-default); border-radius: 4px; color: var(--text-secondary); background: var(--bg-subtle); text-align: left; }
+.kb-view button.kb-tag:hover { color: var(--carbon-default); border-color: var(--carbon-default); }
+.kb-view .kb-document-title { overflow-wrap: anywhere; }
 
 .kb-editor { padding: clamp(16px, 2vw, 24px); background: var(--bg-surface); border: 1px solid var(--border-default); border-radius: 8px; }
 .kb-editor-fields, .kb-editor-panes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px 20px; }
@@ -190,5 +196,9 @@
   .kb-editor-panes { --kb-editor-pane-height: 10rem; }
   .kb-editor-preview { grid-template-rows: 14rem; }
   .kb-editor .kb-actions { padding-top: 12px; margin-top: 12px; }
+  .kb-filters > div { flex: 1 1 130px; }
   .kb-editor .kb-actions > [role=status] { flex-basis: 100%; }
+  .kb-ledger tbody tr { grid-template-columns: 40px minmax(0, 1fr) minmax(0, 1fr); }
+  .kb-ledger tbody td { padding-inline: 8px; }
+  .kb-ledger td:first-child { width: auto; }
 }
