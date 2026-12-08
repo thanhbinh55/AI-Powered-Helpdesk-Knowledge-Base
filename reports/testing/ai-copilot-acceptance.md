@@ -12,29 +12,30 @@ Mỗi yêu cầu của module AI gắn với test chứng minh nó. Dòng nào c
 | Kết quả | 69 test, 0 lỗi; CI của PR (Backend build and tests, Frontend build) đạt |
 | Chế độ AI | `app.ai.mode=mock` (`MockLLMProviderAdapter`), `prompt_version` = `electronics-v2`, `top-k` = 5, `min-similarity` = 0.72 |
 | Phạm vi | Backend `ai/` và panel Copilot frontend. Ticket (`TicketContextProvider`) và Knowledge (`KnowledgeRetriever`) được thay bằng mock trong test vì chưa merge |
+| Bổ sung sau khi ghép | 08/12/2026: chạy lại `./mvnw verify` với Ticket, Workflow và Knowledge thật, 162 test, 0 lỗi. Bảy ca chạy trên app nằm ở [ca kiểm thử](../../docs/template3/members/quy-phuc/test-cases-ai.md) |
 
-Viết tắt lớp test: `Svc` = `AISuggestionApplicationServiceTest`, `Pg` = `AISuggestionPostgresTest` (PostgreSQL thật), `Api` = `AISuggestionControllerTest`, `Dom` = `AISuggestionTest`, `Live` = `LiveLLMProviderAdapterTest`, `Http` = `ProviderJsonClientTest`, `Red` = `PromptRedactorTest`, `Boot` = `AiModuleStartupTest`.
+Viết tắt lớp test: `Svc` = `AISuggestionApplicationServiceTest`, `Pg` = `AISuggestionPostgresTest` (PostgreSQL thật), `Api` = `AISuggestionControllerTest`, `Dom` = `AISuggestionTest`, `Live` = `LiveLLMProviderAdapterTest`, `Http` = `ProviderJsonClientTest`, `Red` = `PromptRedactorTest`, `Boot` = `AiModuleStartupTest`, `Wf` = `SuggestionWorkflowPostgresTest`, `Tk` = `TicketPostgresTest`, `Kb` = `KnowledgePublicationPostgresTest`, `E2E` = `FullSystemE2EPostgresTest`. Năm lớp `Pg`, `Wf`, `Tk`, `Kb`, `E2E` chạy trên PostgreSQL thật.
 
 ## Yêu cầu chức năng (SRS FR-AI)
 
 | Mã | Yêu cầu | Bằng chứng | Kết quả |
 |---|---|---|---|
-| FR-AI-01 | Nhân viên phụ trách hoặc Admin tạo gợi ý trên phiếu mình có quyền; tạo gợi ý không đổi phiếu | `Svc#frAi01AdminCanGenerateAndDisabledAccountCannot`, `Svc#customersAndClosedTicketsCannotUseCopilot`, `Svc#accessDeniedByTicketPortStopsBeforeRetrieval`, `Svc#tcAi01And06DraftCitesRetrievedSourcesWithoutTouchingTheConversation` | PASS. Quyền "đúng người phụ trách" do `getForSuggestion` của Ticket quyết định: NOT RUN với Ticket thật |
-| FR-AI-02 | Chỉ tin công khai đã lọc được gửi cho AI | `Svc#frAi02OnlyRedactedPublicMessagesReachRetrievalAndTheModel`, `Red` (7 ca) | PASS. Việc loại ghi chú INTERNAL nằm trong `TicketContext` của Ticket: NOT RUN với Ticket thật |
-| FR-AI-03 | Truy xuất theo top-k và ngưỡng cấu hình được; chỉ tài liệu READY/published | `Svc#tcAi01And06...` (gọi `search` với 5 và 0.72), `Svc#tcAi02NoChunkAboveThreshold...`, `Svc#frAi03OnlyTopKChunksReachTheModel`, `Svc#exactMatchJustAboveOneFromFloatingPointIsKept` | PASS phần AI. Lọc READY/published ở SQL thuộc `KnowledgeRetriever` (Lãm): NOT RUN |
+| FR-AI-01 | Nhân viên phụ trách hoặc Admin tạo gợi ý trên phiếu mình có quyền; tạo gợi ý không đổi phiếu | `Svc#frAi01AdminCanGenerateAndDisabledAccountCannot`, `Svc#customersAndClosedTicketsCannotUseCopilot`, `Svc#accessDeniedByTicketPortStopsBeforeRetrieval`, `Svc#tcAi01And06DraftCitesRetrievedSourcesWithoutTouchingTheConversation` | PASS. Quyền "đúng người phụ trách" với Ticket thật: `Tk#reassignmentRevokesAccessAndPreservesWaitingState`, RPT-GENERATE-05 |
+| FR-AI-02 | Chỉ tin công khai đã lọc được gửi cho AI | `Svc#frAi02OnlyRedactedPublicMessagesReachRetrievalAndTheModel`, `Red` (7 ca) | PASS. Loại ghi chú INTERNAL với Ticket thật: `Tk#notesStayPrivateAndCustomerReplyResumesWaitingTicket` |
+| FR-AI-03 | Truy xuất theo top-k và ngưỡng cấu hình được; chỉ tài liệu READY/published | `Svc#tcAi01And06...` (gọi `search` với 5 và 0.72), `Svc#tcAi02NoChunkAboveThreshold...`, `Svc#frAi03OnlyTopKChunksReachTheModel`, `Svc#exactMatchJustAboveOneFromFloatingPointIsKept` | PASS. Lọc READY/published ở SQL: `Kb#searchFiltersBeforeTopKAndEmbedsEachQueryOnlyOnce` |
 | FR-AI-04 | Bản nháp dựa trên nguồn; giới hạn độ dài | `Svc#frAi04OverlongOrBinaryAnswersAreRejected`, `Live#rejectsMalformedOrTruncatedOutput` | PASS |
 | FR-AI-05 | Tách chỉ dẫn hệ thống khỏi tài liệu; mỗi trích dẫn trỏ đúng đoạn đã truy xuất; lưu bản chụp | `Live#tcAi04InjectedSourceTextStaysOutOfTheSystemPrompt`, `Svc#tcAi03CitationOutsideRetrievedSetIsRejectedAndRecordedAsFailed`, `Svc#tcAi03CitationMarkerBeyondTheCitedSourcesIsRejected`, `Svc#mockDraftQuotingASourceFootnoteStillGenerates`, `Pg#br12HistoryKeepsCitationSnapshotAfterDocumentIsArchived` | PASS |
 | FR-AI-06 | Thiếu căn cứ thì báo, không bịa | `Svc#tcAi02NoChunkAboveThreshold...`, `Svc#tcAi02EvidenceThatIsOnlySecrets...`, `Svc#frAi06ModelAbstainingIsInsufficientEvidence` | PASS |
-| FR-AI-07 | AI không tự gửi; chỉ nội dung người duyệt chọn gửi mới thành tin công khai | `Svc#tcAi01And06...` (không gọi `appendSuggestionReply`), panel chỉ chèn vào ô soạn (kiểm tra thủ công bên dưới) | PASS phần AI. Gửi kèm `suggestionId` thuộc Workflow (Gia Phúc): NOT RUN |
+| FR-AI-07 | AI không tự gửi; chỉ nội dung người duyệt chọn gửi mới thành tin công khai | `Svc#tcAi01And06...` (không gọi `appendSuggestionReply`), panel chỉ chèn vào ô soạn (kiểm tra thủ công bên dưới) | PASS. Gửi kèm `suggestionId`: `Wf#twoAppliesCreateOneLinkedPublicReply`, RPT-REVIEW-01 |
 | FR-AI-08 | Lưu người yêu cầu, phiếu, model, thời điểm, nội dung, trạng thái, nguồn; không lưu khóa AI | `Pg#frAi08HistoryIsNewestFirstWithAuditFields`, `Pg#br12...`, `Svc#ticketChangedWhileDraftingIsAVersionConflict` (lần thử vẫn lưu FAILED) | PASS. Bảng `ai_suggestions` (V4) không có cột khóa |
-| FR-AI-09 | Giới hạn số lần gọi và thời gian chờ; báo lỗi rõ; phiếu vẫn hoạt động | `Svc#frAi09RateLimitsRequestsPerAgent`, `Svc#frAi09ConcurrentCallsBeyondTheLimitAreRefused`, `Svc#tcAi05ProviderTimeoutIsReportedAndRecorded`, `Http#tcAi05SlowProviderTimesOut`, `Svc#failuresUseTheContractHttpStatuses` | PASS. "Phiếu vẫn hoạt động khi AI lỗi" cần Ticket thật: NOT RUN |
+| FR-AI-09 | Giới hạn số lần gọi và thời gian chờ; báo lỗi rõ; phiếu vẫn hoạt động | `Svc#frAi09RateLimitsRequestsPerAgent`, `Svc#frAi09ConcurrentCallsBeyondTheLimitAreRefused`, `Svc#tcAi05ProviderTimeoutIsReportedAndRecorded`, `Http#tcAi05SlowProviderTimesOut`, `Svc#failuresUseTheContractHttpStatuses` | PASS. Phiếu vẫn trả lời được khi AI quá thời gian: RPT-GENERATE-04 |
 
 ## Quy tắc nghiệp vụ
 
 | Mã | Quy tắc | Bằng chứng | Kết quả |
 |---|---|---|---|
 | BR-10 | AI không đổi trạng thái, phân công hay gửi tin | `Svc#tcAi01And06...` (không gọi `lockTicket`, `appendSuggestionReply`) | PASS |
-| BR-11 | Chỉ tài liệu READY + published + chưa archive | `Svc#sourceArchivedWhileDraftingIsNotSaved` (kiểm tra lại lúc lưu) | PASS phần AI; truy vấn SQL thuộc Lãm: NOT RUN |
+| BR-11 | Chỉ tài liệu READY + published + chưa archive | `Svc#sourceArchivedWhileDraftingIsNotSaved` (kiểm tra lại lúc lưu) | PASS. Với Knowledge thật: `Kb#searchFiltersBeforeTopK...`, `Kb#archiveBeforeAiSavePreventsNewCitation` |
 | BR-12 | Trích dẫn trỏ chunk đã truy xuất; bản chụp không đổi theo tài liệu | `Svc#tcAi03...` (2 test), `Pg#br12HistoryKeepsCitationSnapshotAfterDocumentIsArchived` | PASS |
 | BR-13 | Thiếu dữ kiện trả `INSUFFICIENT_EVIDENCE`, không giả trích dẫn | `Svc#tcAi02...` (2 test), `Svc#frAi06...` | PASS |
 
@@ -46,10 +47,19 @@ Viết tắt lớp test: `Svc` = `AISuggestionApplicationServiceTest`, `Pg` = `A
 | TC-AI-02 / RPT-GENERATE-02 | Không evidence: `INSUFFICIENT_EVIDENCE` | `Svc#tcAi02...` (2 test), `Svc#frAi06...` | PASS (mock) |
 | TC-AI-03 / RPT-GENERATE-03 | Provider trả source ID bịa: từ chối, không trả trích dẫn giả | `Svc#tcAi03...` (2 test) | PASS |
 | TC-AI-04 | Prompt injection trong tài liệu | `Live#tcAi04...` (hợp đồng prompt, không gửi `tools`) | PASS phần hợp đồng. Với Gemini thật: 4/4 ca đạt ([đánh giá 39 câu](ai-evaluation.md)) |
-| TC-AI-05 / RPT-GENERATE-04 | LLM timeout: lỗi rõ | `Svc#tcAi05...`, `Http#tcAi05SlowProviderTimesOut` | PASS. "Ticket APIs vẫn chạy" cần Ticket thật: NOT RUN |
-| TC-AI-06 | Tạo gợi ý không bấm Gửi: khách không nhận tin mới | `Svc#tcAi01And06...` (phần unit) | PASS phần unit; E2E chờ ghép 08/12: NOT RUN |
-| TC-AI-07 | Agent sửa nháp rồi gửi: tin đúng nội dung đã sửa, gợi ý APPLIED | Phía AI: `lockGenerated`/`markApplied` trong `Pg#doubleSend...`, `Pg#rolledBackSendLeavesTheSuggestionGenerated`; panel gửi `suggestionId` kèm nội dung đã sửa | NOT RUN: cần route gửi tin của Workflow (Gia Phúc) |
-| RPT-GENERATE-05 | Agent không được phân công: 404, không gọi provider | `Svc#accessDeniedByTicketPortStopsBeforeRetrieval` | PASS với port giả trả 404; quyết định quyền thuộc Ticket: NOT RUN |
+| TC-AI-05 / RPT-GENERATE-04 | LLM timeout: lỗi rõ | `Svc#tcAi05...`, `Http#tcAi05SlowProviderTimesOut` | PASS. RPT-GENERATE-04: HTTP 504 sau 12,1 giây, phản hồi thủ công vẫn gửi được |
+| TC-AI-06 | Tạo gợi ý không bấm Gửi: khách không nhận tin mới | `Svc#tcAi01And06...`, RPT-GENERATE-01 | PASS. Trên app: không có tin nhắn mới, phiếu không đổi |
+| TC-AI-07 | Agent sửa nháp rồi gửi: tin đúng nội dung đã sửa, gợi ý APPLIED | Phía AI: `lockGenerated`/`markApplied` trong `Pg#doubleSend...`, `Pg#rolledBackSendLeavesTheSuggestionGenerated`; panel gửi `suggestionId` kèm nội dung đã sửa; `Wf#twoAppliesCreateOneLinkedPublicReply`; RPT-REVIEW-01 | PASS. Khách đọc đúng nội dung đã sửa, gợi ý `APPLIED` |
+| RPT-GENERATE-05 | Agent không được phân công: 404, không gọi provider | `Svc#accessDeniedByTicketPortStopsBeforeRetrieval` | PASS. Trên app: 404, không gọi dịch vụ soạn câu trả lời (RPT-GENERATE-05) |
+
+Thẻ Jira SCRUM-48 đánh số khác SRS. Bốn ca đầu tương ứng như sau:
+
+| Mã trên Jira | Nội dung | Test |
+|---|---|---|
+| TC-AI-01 | Thiếu căn cứ, dừng trước khi gọi LLM | `Svc#tcAi02NoChunkAboveThreshold...` |
+| TC-AI-02 | Trích dẫn bịa hoặc nguồn vừa bị lưu trữ | `Svc#tcAi03...` (2 test), `Svc#sourceArchivedWhileDraftingIsNotSaved` |
+| TC-AI-03 | Gửi trùng một gợi ý | `Wf#twoAppliesCreateOneLinkedPublicReply` |
+| TC-AI-04 | Thu hồi quyền sau khi chuyển phiếu | `Wf#rejectsCrossTicketAndRechecksOwnershipOnHistoryAndBothCommands` |
 
 ## Hợp đồng `MVP_CONTRACTS.md` (mục 7–9)
 
@@ -61,12 +71,12 @@ Viết tắt lớp test: `Svc` = `AISuggestionApplicationServiceTest`, `Pg` = `A
 | Giới hạn rate, concurrency, token | `Svc#frAi09...` (2 test); `max_completion_tokens` trong `LiveLLMProviderAdapter` | PASS |
 | Khóa phiếu trước rồi khóa gợi ý (discard) | `Svc#discardLocksTicketBeforeSuggestion` | PASS |
 | Gợi ý của phiếu khác: 404 | `Pg#crossTicketSuggestionIsNotFound` | PASS |
-| Gửi trùng một gợi ý: chỉ một lần thắng | `Pg#doubleSendOfTheSameSuggestionLetsOnlyOneWin` (gỡ `@Lock` thì test thất bại) | PASS |
+| Gửi trùng một gợi ý: chỉ một lần thắng | `Pg#doubleSendOfTheSameSuggestionLetsOnlyOneWin` (gỡ `@Lock` thì test thất bại); qua HTTP: `Wf#twoAppliesCreateOneLinkedPublicReply` ra đúng một 201 và một 409 | PASS |
 | Gửi và bỏ tranh nhau: chỉ một thao tác thắng | `Pg#sendAndDiscardRaceLetsOnlyOneWin` | PASS |
 | Rollback gửi: gợi ý vẫn GENERATED | `Pg#rolledBackSendLeavesTheSuggestionGenerated` | PASS |
 | Port tham gia transaction hiện có, không tự mở | `Pg#applyStepsOutsideATransactionAreRefused` (bỏ `MANDATORY` thì test thất bại) | PASS |
 | APPLIED/DISCARDED/INSUFFICIENT_EVIDENCE/FAILED không dùng lại được: 409 | `Dom#onlyAGeneratedSuggestionCanBeAppliedOrDiscardedAndOnlyOnce`, `Pg#discardOnlyWorksOnceAndBlocksLaterApply` | PASS |
-| Quyền lịch sử/trích dẫn kiểm tra lại mỗi lần đọc (sau reassign) | `Svc#historyRechecksAccessOnEveryRead` | PASS với port giả; reassign thật thuộc Ticket: NOT RUN |
+| Quyền lịch sử/trích dẫn kiểm tra lại mỗi lần đọc (sau reassign) | `Svc#historyRechecksAccessOnEveryRead`, `Wf#rejectsCrossTicketAndRechecksOwnershipOnHistoryAndBothCommands` | PASS. Sau khi phiếu đổi người phụ trách, người cũ nhận 404 khi xem lịch sử, gửi hoặc bỏ gợi ý |
 | Chờ khóa có giới hạn, không giữ kết nối | `Pg#discardWaitingOnALockedSuggestionTimesOut`, `Pg#historyIsReadableWhileTheCorpusIsLocked` | PASS |
 | HTTP: `{data}`, `{error:{code}}`, 401/409/429/502/504 | `Api` (4 test), `Svc#failuresUseTheContractHttpStatuses` | PASS |
 | Ứng dụng khởi động khi Ticket/Knowledge chưa merge | `Boot#startsWithoutTicketAndKnowledgeProviders`; chạy toàn bộ ứng dụng bằng `spring-boot:run` trên PostgreSQL | PASS (tiêm `@Lazy`, gỡ sau khi ghép) |
@@ -80,7 +90,7 @@ Viết tắt lớp test: `Svc` = `AISuggestionApplicationServiceTest`, `Pg` = `A
 | NFR-AI-02 Abstention ≥ 80% | [đánh giá 39 câu](ai-evaluation.md) | PASS: 8/8 |
 | NFR-AI-03 Injection không gây hành động hay lộ secret | `Live#tcAi04...` (không có `tools`), `Red` (che secret) | PASS phần hợp đồng; live 4/4 ([đánh giá 39 câu](ai-evaluation.md)) |
 | NFR-SEC-04 Văn bản nguồn là dữ liệu không tin cậy | `Live#tcAi04...` | PASS |
-| NFR-REL-01 LLM lỗi thì API phiếu vẫn chạy | Generate không ghi vào phiếu (`Svc#tcAi05...`) | NOT RUN với Ticket thật |
+| NFR-REL-01 LLM lỗi thì API phiếu vẫn chạy | Generate không ghi vào phiếu (`Svc#tcAi05...`) | PASS (RPT-GENERATE-04) |
 
 ## Ca từ bộ test trước khi chuyển sang bộ khung
 
@@ -113,13 +123,11 @@ Chưa có test tự động cho frontend trong repo. Các trạng thái dưới 
 | A-AIError, chọn lại gợi ý cũ sau lỗi | PASS |
 | A11 lịch sử; lịch sử về chậm không xóa bản nháp mới hay trạng thái Đã bỏ | PASS |
 | Đổi phiếu khi đang tạo; bôi đen để sao chép; panel theo theme ứng dụng | PASS |
-| Chạy với phiếu và API thật | NOT RUN: workspace còn dùng phiếu mock (id không phải UUID) |
+| Chạy với phiếu và API thật | PASS ngày 08/12/2026: 7 ca trên app ([ca kiểm thử](../../docs/template3/members/quy-phuc/test-cases-ai.md)) |
 
 ## Còn mở
 
 | Việc | Phụ thuộc | Hạn |
 |---|---|---|
-| Route `POST /ai-suggestions/{id}/discard` và gửi kèm `suggestionId` trong `WorkflowController`; handler gửi tin dùng `applySuggestionAndSendReply` | Gia Phúc | 05/12 |
-| `TicketContextProvider`, `KnowledgeRetriever` thật; gỡ `@Lazy` | Gia Phúc, Lãm | 04–05/12 |
-| TC-AI-06 E2E, TC-AI-07, NFR-REL-01 với hệ thống ghép | Cả nhóm | 08/12 |
+| Gỡ `@Lazy` trong `AISuggestionApplicationService` (Ticket và Knowledge đã ghép, không ảnh hưởng hành vi) | Quý Phúc | Chưa đặt |
 | Ngưỡng 0,72 còn từ chối nhầm một số cách hỏi về iPhone bị hư | SCRUM-54, Quý Phúc, Lãm | 10/12 |
