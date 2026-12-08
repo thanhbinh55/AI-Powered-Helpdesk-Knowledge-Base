@@ -105,7 +105,8 @@
 .tk-sheet label { margin-bottom: 16px; }
 .tk-sheet input, .tk-sheet textarea, .tk-filters select { margin-top: 6px; }
 .tk .tk-sheet textarea { min-height: 180px; }
-.tk-sheet footer { display: flex; justify-content: flex-end; gap: 8px; }
+.tk-sheet footer { display: flex; }
+:is(.tk-sheet, .tk-dialog) footer { justify-content: flex-end; gap: 8px; }
 .tk-sheet footer, .tk-composer footer, .tk-dialog footer { border-top: 1px dashed #a99b87; padding-top: 12px; margin-top: 12px; }
 .tk-filters { align-items: flex-end; margin: 16px 0; }
 .tk-filters label { flex: 1 1 130px; }
@@ -162,15 +163,14 @@
 .tk-admin-row { display: flex; align-items: center; border-top: 1px solid var(--rule); }
 .tk-admin-row .tk-row { flex: 1; min-width: 0; }
 .tk-admin-row .tk-assign { margin: 0 10px 0 0; }
-.with-detail .tk-admin-row { flex-direction: column; align-items: stretch; }
-.with-detail .tk-admin-row .tk-assign { align-self: flex-end; margin: 0 10px 8px; }
+.tk-composer footer button { margin-left: auto; }
 .tk-customer .tk-row .tk-number { background: var(--teal-bg); color: var(--teal); border-color: var(--teal-border); }
 .tk-ledger .tk-row .tk-number { border-right: 4px double #c39599; background: transparent; }
 .tk .tk-row[aria-current=true] { background: var(--bg-subtle); border-color: var(--ink); }
 .tk-row small, .tk-history small, .tk-option small { display: block; font-weight: 400; }
 .tk .tk-stamp {
   display: inline-block; width: fit-content; padding: 2px 7px; border: 2px solid currentColor;
-  border-radius: 4px; color: var(--ink); font: 700 13px/1.45 var(--condensed); letter-spacing: .03em;
+  border-radius: 4px; white-space: nowrap; color: var(--ink); font: 700 13px/1.45 var(--condensed); letter-spacing: .03em;
 }
 .tk .status-WAITING_CUSTOMER { color: var(--status-warning-fg); background: var(--status-warning-bg); }
 .tk .status-RESOLVED { color: var(--status-success-fg); background: #e5f5e9; }
@@ -243,7 +243,7 @@
 .tk .tk-composer textarea { min-height: 52px; field-sizing: content; }
 .tk-composer footer { margin-top: 8px; padding-top: 8px; border-color: var(--border-strong); }
 .tk-composer.internal footer { border-color: #de9ca8; }
-.tk-notice { margin: 12px 0; background: #fff2cd; }
+.tk-notice { margin: 12px 0; background: var(--status-warning-bg); border-color: #f0db9d; }
 .tk-copilot { padding: 14px; background: #eee9ff; border: 1px solid #c3b3e4; margin: 10px 0; }
 .tk-history { padding-top: 16px; }
 .tk-history li { border-left: 2px solid var(--ink); padding: 2px 14px 16px; margin-left: 4px; }
@@ -251,6 +251,9 @@
 .tk-dialog::backdrop { background: #17223988; }
 .tk-dialog .tk-option { padding: 9px; background: white; margin-top: 8px; border: 1px solid var(--rule); border-radius: 6px; }
 .tk-dialog .tk-option:has(:checked) { background: var(--bg-subtle); border-color: var(--ink); }
+.tk .tk-dialog h2 { color: var(--text-primary); font: 700 26px/1.2 var(--condensed); }
+.tk .tk-dialog h3 { color: var(--text-primary); }
+.tk-dialog input[type=radio] { margin-right: 6px; }
 .tk-dialog fieldset { margin: 14px 0; }
 .tk [role=alert] { margin: 12px 0; color: #983833; }
 @media (max-width: 767px) {
@@ -291,6 +294,9 @@
   }
   :is(.tk-customer, .tk-queue:not(.with-detail)) .tk-register:not(.tk-ledger) .tk-number { padding-left: 16px; font-size: 22px; font-weight: 700; }
   .tk-customer .tk-slip { grid-template-columns: 176px minmax(0, 1fr); }
+}
+
+@media (min-width: 1024px) {
   .tk-queue:not(.with-detail) .tk-ledger .tk-row {
     grid-template-columns: 132px minmax(0, 1fr) 290px; min-height: 56px;
   }
@@ -300,15 +306,12 @@
   .tk-queue:not(.with-detail) .tk-admin-row:not(:has(.tk-assign)) { padding-right: 122px; }
   .tk-queue:not(.with-detail) .tk-ledger .tk-row > strong,
   .tk-queue:not(.with-detail) .tk-ledger .tk-row-meta { align-self: center; margin: 0; }
-}
-
-@media (min-width: 1024px) {
   .tk-columns { grid-template-columns: minmax(0, 1fr) 320px; }
   .tk-container:has(> .tk-detail) { display: flex; gap: 24px; }
   .tk-customer .tk-detail + .tk-aside { display: grid; flex: 0 0 320px; margin-top: 44px; }
 }
 
-@media (min-width: 768px) and (min-height: 650px), (min-height: 800px) {
+@media (min-width: 768px) and (min-height: 560px), (min-height: 800px) {
   .tk-customer:has(.tk-detail) { padding-block: 16px 20px; }
   .tk-container:has(> .tk-detail) { height: 100%; }
   :is(.tk-workspace, .tk-customer) .tk-detail { display: flex; flex-direction: column; align-items: stretch; height: 100%; }

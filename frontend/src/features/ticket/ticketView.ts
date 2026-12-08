@@ -4,7 +4,7 @@ import { identityApi } from '../../services/identityApi';
 import { TicketBackendStatus, UserRole } from '../../types/api';
 
 export const statusName: Record<TicketBackendStatus, string> = {
-  OPEN: 'Mới', IN_PROGRESS: 'Đang xử lý', WAITING_CUSTOMER: 'Chờ khách phản hồi',
+  OPEN: 'Mới', IN_PROGRESS: 'Đang xử lý', WAITING_CUSTOMER: 'Chờ khách',
   RESOLVED: 'Đã giải quyết', CLOSED: 'Đã đóng',
 };
 

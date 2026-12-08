@@ -42,11 +42,13 @@ export function TicketList({ role, mine, revision, selected, onSelect }: Props) 
   }), [q, page, status, openQueue, mine, agent, revision]);
   const { data, error, retry } = useLoad(load);
 
+  // A ticket someone is responsible for has left the OPEN state.
+  const filters = mine ? statuses.filter(s => s !== 'OPEN') : statuses;
   const filterStatus = (value: typeof status) => { setStatus(value); setPage(0); };
 
   return <section className="tk-list">
     {!openQueue && !selected && <nav className="tk-tabs tk-status-tabs" aria-label="Lọc theo trạng thái">
-      {(['', ...statuses] as const).map(s => <button key={s} aria-pressed={status === s} onClick={() => filterStatus(s)}>
+      {(['', ...filters] as const).map(s => <button key={s} aria-pressed={status === s} onClick={() => filterStatus(s)}>
         {s ? statusLabel(s, customer) : 'Tất cả'}</button>)}
     </nav>}
     <div className="tk-filters">
@@ -57,7 +59,7 @@ export function TicketList({ role, mine, revision, selected, onSelect }: Props) 
       {!openQueue && selected && <label><span className="sr-only">Trạng thái</span>
         <select value={status} onChange={e => filterStatus(e.target.value as typeof status)}>
           <option value="">Tất cả trạng thái</option>
-          {statuses.map(s => <option key={s} value={s}>{statusName[s]}</option>)}
+          {filters.map(s => <option key={s} value={s}>{statusName[s]}</option>)}
         </select>
       </label>}
       {role === 'ADMIN' && <AgentFilter onChange={value => { setAgent(value); setPage(0); }} />}
@@ -78,7 +80,7 @@ export function TicketList({ role, mine, revision, selected, onSelect }: Props) 
             {customer && t.status === 'WAITING_CUSTOMER' &&
               <span className="tk-row-alert">Nhân viên cần bạn bổ sung thông tin để tiếp tục xử lý.<b>Trả lời</b></span>}
             </button>
-            {role === 'ADMIN' && t.status !== 'RESOLVED' && t.status !== 'CLOSED' &&
+            {role === 'ADMIN' && !selected && t.status !== 'RESOLVED' && t.status !== 'CLOSED' &&
               <button className="tk-assign" aria-label={'Phân công ' + t.ticketNumber}
                 onClick={() => onSelect(t, true)}>{t.assignedAgentId ? 'Chuyển giao' : 'Phân công'}</button>}
           </div>)}

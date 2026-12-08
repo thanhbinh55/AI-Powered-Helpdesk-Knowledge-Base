@@ -140,7 +140,7 @@ export function TicketDetail({ id, role, actorId, openAssignment, copilotSlot, o
           {(assigned || (customer && writable)) && <Composer id={id} ticketNumber={ticket.ticketNumber} staff={!customer} busy={busy} readOnly={!writable}
             draft={draft} setDraft={setDraft} copilotSlot={copilotSlot}
             onSend={(body, visibility, suggestionId) => change(() => onSend(body, visibility, suggestionId))} />}
-          {role === 'AGENT' && ticket.status === 'OPEN' && <p>Nhận xử lý phiếu để trả lời hoặc ghi chú nội bộ.</p>}
+          {role === 'AGENT' && ticket.status === 'OPEN' && <p className="tk-notice">Nhận xử lý phiếu để trả lời hoặc ghi chú nội bộ.</p>}
           {ticket.status === 'RESOLVED' && <section className="tk-notice"><h3>Phiếu đã giải quyết · Chờ xác nhận</h3>
             {customer && <div className="tk-actions"><button disabled={busy} onClick={() => transition('REOPEN')}>Mở lại yêu cầu</button>
               <button className="tk-primary" disabled={busy} onClick={() => setDialog('close')}>Xác nhận đóng</button></div>}</section>}
