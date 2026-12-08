@@ -168,8 +168,9 @@ export function AISuggestionCard({
                   <div className="copilot-summary-header">
                     <h3 id={`${titleId}-summary`} className="copilot-result-label font-semibold">Tóm tắt hội thoại AI</h3>
                     {!readOnly && <button type="button" className="copilot-link" disabled={!canGenerate || summary.loading || !!discardStep}
+                      aria-label={summary.data && !summary.error ? 'Cập nhật tóm tắt' : undefined}
                       onClick={() => void summary.generate()}>
-                      {summary.error ? 'Thử lại' : summary.data ? 'Cập nhật tóm tắt' : 'Tạo tóm tắt'}
+                      {summary.error ? 'Thử lại' : summary.data ? 'Cập nhật' : 'Tạo tóm tắt'}
                     </button>}
                   </div>
                   {summary.loading && <p role="status">Đang tạo tóm tắt…</p>}

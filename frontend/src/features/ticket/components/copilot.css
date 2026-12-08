@@ -55,8 +55,7 @@
 }
 
 .copilot-summary { gap: 8px; }
-.copilot-summary-header { display: grid; justify-items: start; }
-.copilot-summary-header button { text-align: left; }
+.copilot-summary-header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 8px; }
 .copilot-summary > p, .copilot-summary-body { font-size: 13px; }
 .copilot-summary [role=alert] { color: var(--copilot-danger-text); }
 .copilot-summary-body { overflow-wrap: anywhere; }

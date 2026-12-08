@@ -49,7 +49,7 @@ for (const width of [390, 1366]) {
     await expect(summary.getByRole('listitem')).toHaveCount(3);
     await expect(summary.getByRole('heading', { name: 'Bước tiếp theo' })).toBeVisible();
     await expect(summary).toContainText('Hỏi khách về model tivi và đầu phát.');
-    await expect(panel.getByRole('button', { name: 'Cập nhật tóm tắt' })).toBeVisible();
+    await expect(panel.getByRole('button', { name: 'Cập nhật tóm tắt' })).toHaveText('Cập nhật');
     expect(await summary.evaluate(element => element.scrollHeight <= element.clientHeight)).toBe(true);
     await capture(page, 'staff-summary-result', width);
 
