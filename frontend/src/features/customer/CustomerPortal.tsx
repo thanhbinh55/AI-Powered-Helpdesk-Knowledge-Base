@@ -1,4 +1,5 @@
 import { useCallback, useState } from 'react';
+import { ArrowLeft, Plus } from 'lucide-react';
 import { ticketApi } from '../../services/ticketApi';
 import { TicketBackendStatus } from '../../types/api';
 import { TicketDetail } from '../ticket/TicketDetail';
@@ -20,7 +21,7 @@ function CreateTicket({ onCreated, onBack }: { onCreated: (id: string) => void; 
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   return <>
-    <button className="tk-back" onClick={onBack} disabled={busy}>← Về danh sách</button>
+    <button className="tk-back" onClick={onBack} disabled={busy}><ArrowLeft size={16} aria-hidden="true" />Về danh sách</button>
     <div className="tk-columns"><form className="tk-sheet" onSubmit={async e => {
       e.preventDefault();
       if (busy) return;
@@ -64,16 +65,19 @@ const stampGuide: [TicketBackendStatus, string][] = [
   ['CLOSED', 'Yêu cầu đã kết thúc.'],
 ];
 
-function CustomerList({ revision, open, create }: { revision: number; open: (id: string) => void; create: () => void }) {
+function CustomerList({ name, revision, open, create }: { name?: string; revision: number; open: (id: string) => void; create: () => void }) {
   const counts = useLoad(useCallback(() => Promise.all([
     ticketApi.listTickets({ status: 'WAITING_CUSTOMER', size: 1 }),
     ticketApi.listTickets({ status: 'IN_PROGRESS', size: 1 }),
   ]), [revision]), true);
+  const [waiting, active] = counts.data?.map(result => result.page.totalElements) ?? [];
   return <><header className="tk-hero">
-    <div><span className="tk-kicker">Sổ bảo hành của bạn</span><h1>Yêu cầu của tôi</h1>
-      {counts.data && <div className="tk-counters"><span>{counts.data[0].page.totalElements} cần bạn trả lời</span>
-        <span>{counts.data[1].page.totalElements} đang xử lý</span></div>}</div>
-    <button className="tk-blank" onClick={create}><small>Phiếu trống · Liên 1</small>+ Tạo yêu cầu mới</button>
+    <div><span className="tk-kicker">Sổ bảo hành của bạn</span><h1>{name ? `Xin chào, ${name.trim().split(/\s+/).pop()}` : 'Yêu cầu của tôi'}</h1>
+      <div className="tk-counters">
+        {!!waiting && <span className="waiting">{waiting} yêu cầu cần bạn trả lời</span>}
+        {!!active && <span>{active} yêu cầu đang xử lý</span>}
+        {waiting === 0 && active === 0 && <p>Theo dõi tiến độ và trao đổi với nhân viên ngay trong từng phiếu.</p>}</div></div>
+    <button className="tk-blank" onClick={create}><small>Phiếu trống · Liên 1</small><span><Plus size={18} aria-hidden="true" />Tạo yêu cầu mới</span></button>
     <span className="perforated-edge" aria-hidden="true" />
   </header><div className="tk-columns"><TicketList role="CUSTOMER" revision={revision} onSelect={t => open(t.id)} />
     <aside className="tk-aside"><PrepareNote />
@@ -91,7 +95,7 @@ export function CustomerPortal({ view, onNavigate, onSendMessage }: CustomerPort
   if (!actor.data) return <main className="tk tk-customer">Đang tải cổng khách hàng…</main>;
   if (actor.data.role !== 'CUSTOMER') return <main className="tk tk-customer">Cổng này dành cho tài khoản khách hàng.</main>;
   return <main className="tk tk-customer"><div className="tk-container">
-    {view.screen === 'list' && <CustomerList revision={revision} open={id => onNavigate({ screen: 'detail', id })} create={create} />}
+    {view.screen === 'list' && <CustomerList name={actor.data.fullName} revision={revision} open={id => onNavigate({ screen: 'detail', id })} create={create} />}
     {view.screen === 'create' && <CreateTicket onCreated={id => onNavigate({ screen: 'detail', id }, true)} onBack={list} />}
     {view.screen === 'detail' && <TicketDetail key={view.id} id={view.id} role="CUSTOMER" actorId={actor.data.id} onBack={list}
       onSend={body => onSendMessage(view.id, body)}
