@@ -27,7 +27,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /** MVP_CONTRACTS Section 8: {data} wrapper, error envelope and status codes on the Copilot routes. */
-@WebMvcTest(AISuggestionController.class)
+@WebMvcTest(controllers = AISuggestionController.class, properties = "app.security.allow-dev-actor-headers=true")
 class AISuggestionControllerTest {
     private static final String ROUTE = "/api/v1/tickets/{ticketId}/ai-suggestions";
     private final UUID ticketId = UUID.randomUUID();

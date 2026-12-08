@@ -26,7 +26,7 @@ public class TicketApplicationService implements TicketContextProvider {
     public TicketDto createTicket(ActorPrincipal actor, String subject, String description) {
         require(actor.isCustomer());
         Instant now = Instant.now();
-        String number = "HD-" + UUID.randomUUID().toString().replace("-", "").substring(0, 16).toUpperCase(Locale.ROOT);
+        String number = "HD-" + UUID.randomUUID().toString().replace("-", "").substring(0, 6).toUpperCase(Locale.ROOT);
         Ticket ticket = tickets.save(Ticket.createNew(number, actor.userId(), subject, now));
         messages.save(TicketMessage.createPublic(ticket.getId(), actor.userId(), description, null, now));
         record(ticket, actor, TicketEventType.TICKET_CREATED, null, state(ticket.getStatus()), now);
@@ -127,10 +127,37 @@ public class TicketApplicationService implements TicketContextProvider {
     }
 
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
-    public List<TicketEvent> listEvents(ActorPrincipal actor, UUID id) {
+    public List<TicketEventDto> listEvents(ActorPrincipal actor, UUID id) {
         require(!actor.isCustomer());
         staffAccess(find(id), actor);
-        return events.findByTicketIdOrderByCreatedAtAscIdAsc(id);
+        List<TicketEvent> raw = events.findByTicketIdOrderByCreatedAtAscIdAsc(id);
+        Set<UUID> userIds = new HashSet<>();
+        for (TicketEvent e : raw) {
+            if (e.getActorId() != null) userIds.add(e.getActorId());
+            collectAssignedId(e.getOldValue(), userIds);
+            collectAssignedId(e.getNewValue(), userIds);
+        }
+        Map<UUID, String> names = new HashMap<>();
+        if (!userIds.isEmpty()) {
+            for (Object[] row : events.findUserNamesByIds(userIds)) {
+                if (row[0] instanceof UUID uid && row[1] instanceof String fullName) {
+                    names.put(uid, fullName);
+                } else if (row[0] != null && row[1] != null) {
+                    names.put(UUID.fromString(row[0].toString()), row[1].toString());
+                }
+            }
+        }
+        return raw.stream().map(e -> TicketEventDto.from(e, names)).toList();
+    }
+
+    private void collectAssignedId(Map<String, String> values, Set<UUID> sink) {
+        if (values == null) return;
+        String agentId = values.get("assignedAgentId");
+        if (agentId == null || agentId.isBlank()) return;
+        try {
+            sink.add(UUID.fromString(agentId));
+        } catch (IllegalArgumentException ignored) {
+        }
     }
 
     public TicketMessageDto addMessage(ActorPrincipal actor, UUID id, String body, MessageVisibility visibility) {

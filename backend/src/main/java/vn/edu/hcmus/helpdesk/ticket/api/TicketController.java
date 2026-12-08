@@ -74,7 +74,7 @@ public class TicketController {
     }
 
     @GetMapping("/{id}/events")
-    ApiResponse<List<TicketEvent>> listEvents(@CurrentActor ActorPrincipal actor, @PathVariable UUID id) {
+    ApiResponse<List<TicketEventDto>> listEvents(@CurrentActor ActorPrincipal actor, @PathVariable UUID id) {
         return ApiResponse.of(service.listEvents(actor, id));
     }
 }

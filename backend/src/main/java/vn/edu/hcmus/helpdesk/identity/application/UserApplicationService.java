@@ -24,6 +24,8 @@ import vn.edu.hcmus.helpdesk.identity.infrastructure.UserRepository;
 import vn.edu.hcmus.helpdesk.identity.port.UserPrincipalPort;
 
 import java.time.Instant;
+import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
@@ -102,7 +104,9 @@ public class UserApplicationService implements UserPrincipalPort {
             case INACTIVE -> userRepository.findByRoleAndEnabled(UserRole.AGENT, false, pageable);
             case ALL -> userRepository.findByRole(UserRole.AGENT, pageable);
         };
-        return PageResponse.from(page.map(AgentSummaryDto::from));
+        Map<UUID, Long> openCounts = loadOpenTicketCounts(page.getContent().stream().map(User::getId).toList());
+        return PageResponse.from(page.map(agent ->
+                AgentSummaryDto.from(agent, openCounts.getOrDefault(agent.getId(), 0L))));
     }
 
     @Transactional
@@ -134,7 +138,23 @@ public class UserApplicationService implements UserPrincipalPort {
             authSessionRepository.revokeAllActiveByUserId(agentId, now);
         }
 
-        return AgentSummaryDto.from(agent);
+        Map<UUID, Long> openCounts = loadOpenTicketCounts(List.of(agentId));
+        return AgentSummaryDto.from(agent, openCounts.getOrDefault(agentId, 0L));
+    }
+
+    private Map<UUID, Long> loadOpenTicketCounts(List<UUID> agentIds) {
+        Map<UUID, Long> counts = new HashMap<>();
+        if (agentIds == null || agentIds.isEmpty()) {
+            return counts;
+        }
+        for (Object[] row : userRepository.countOpenTicketsByAgentIds(agentIds)) {
+            if (row[0] instanceof UUID id && row[1] instanceof Number count) {
+                counts.put(id, count.longValue());
+            } else if (row[0] != null && row[1] instanceof Number count) {
+                counts.put(UUID.fromString(row[0].toString()), count.longValue());
+            }
+        }
+        return counts;
     }
 
     private User findUserOrThrow(UUID userId) {

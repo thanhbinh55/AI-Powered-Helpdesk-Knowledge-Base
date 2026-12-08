@@ -254,6 +254,34 @@ class IdentityPostgresTest {
         login(email, newPass);
     }
 
+    @Test
+    void spoofedDevActorHeadersAreRejectedByDefault() throws Exception {
+        mvc.perform(get("/api/v1/admin/agents")
+                        .header("X-Actor-Id", UUID.randomUUID().toString())
+                        .header("X-Actor-Role", "ADMIN"))
+                .andExpect(status().isUnauthorized());
+
+        mvc.perform(get("/api/v1/tickets")
+                        .header("X-Actor-Id", UUID.randomUUID().toString())
+                        .header("X-Actor-Role", "ADMIN"))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void createAgentRejectsDigitsOnlyPassword() throws Exception {
+        String adminPass = randomPassword();
+        String adminEmail = createDirectUser(uniqueEmail("admin-pw"), adminPass, "ADMIN");
+        String adminToken = login(adminEmail, adminPass).accessToken();
+
+        mvc.perform(post("/api/v1/admin/agents")
+                        .header("Authorization", "Bearer " + adminToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"fullName":"Weak Pass Agent","email":"%s","password":"%s"}
+                                """.formatted(uniqueEmail("weak"), "0".repeat(8))))
+                .andExpect(status().isBadRequest());
+    }
+
     private String randomPassword() {
         return "Test-" + UUID.randomUUID();
     }

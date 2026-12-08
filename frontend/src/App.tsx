@@ -196,6 +196,7 @@ export function App() {
             user={profileDto}
             onUserUpdated={(updated) => setAuthUser(updated)}
             onLogout={handleLogout}
+            onBack={() => setShowProfile(false)}
             isDemoMode={!isLiveAuth}
           />
         ) : role === 'CUSTOMER' ? (

@@ -136,12 +136,12 @@ def main():
         samples = [
             (
                 customer_tokens[0],
-                "HD-1048 TV Samsung không lên nguồn",
+                "TV Samsung không lên nguồn",
                 "TV Samsung 55 inch nhà mình bật không lên nguồn, đèn standby không sáng. Hướng dẫn kiểm tra giúp mình.",
             ),
             (
                 customer_tokens[1],
-                "HD-1054 TV mất tiếng khi cắm HDMI",
+                "TV mất tiếng khi cắm HDMI",
                 "Khi mình cắm laptop qua cổng HDMI vào TV thì có hình nhưng không có tiếng. Cách xử lý như thế nào?",
             ),
         ]
