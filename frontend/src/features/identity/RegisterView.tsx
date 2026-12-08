@@ -78,21 +78,13 @@ export const RegisterView: React.FC<RegisterViewProps> = ({
       <div className="relative w-full max-w-[960px] my-4">
         <div
           aria-hidden
-          className="hidden md:block absolute inset-0 bg-[#fff4db] rounded-[8px] shadow-[0_2px_4px_rgba(22,26,36,0.08),0_24px_56px_rgba(22,26,36,0.48)] rotate-[0.8deg] translate-y-6"
-        >
-          <span className="absolute right-6 bottom-1 font-clarune-condensed font-semibold text-[11px] tracking-[0.72px] text-[#8a5a00]">
-            LIÊN 3 · KHÁCH GIỮ
-          </span>
-        </div>
+          className="hidden md:block absolute inset-0 bg-[#fff4db] rounded-[8px] shadow-[0_2px_4px_rgba(22,26,36,0.08),0_24px_56px_rgba(22,26,36,0.48)] rotate-[0.8deg] translate-y-3"
+        />
 
         <div
           aria-hidden
-          className="hidden md:block absolute inset-0 bg-[#fce9ec] rounded-[8px] shadow-[0_2px_4px_rgba(22,26,36,0.08),0_24px_56px_rgba(22,26,36,0.48)] -rotate-[0.8deg] translate-y-5"
-        >
-          <span className="absolute left-7 bottom-1 font-clarune-condensed font-semibold text-[11px] tracking-[0.72px] text-[#9e1028]">
-            LIÊN 2 · LƯU NỘI BỘ
-          </span>
-        </div>
+          className="hidden md:block absolute inset-0 bg-[#fce9ec] rounded-[8px] shadow-[0_2px_4px_rgba(22,26,36,0.08),0_24px_56px_rgba(22,26,36,0.48)] -rotate-[0.8deg] translate-y-2"
+        />
 
         <div
           aria-hidden
@@ -159,7 +151,7 @@ export const RegisterView: React.FC<RegisterViewProps> = ({
           <div className="flex-1 px-6 sm:px-14 py-9 flex flex-col justify-center">
             <div className="border-b border-[#d5ddf0] pb-3 mb-5">
               <p className="font-clarune-condensed font-semibold text-[12px] tracking-[0.72px] text-[#7a5c45]">
-                PHIẾU ĐĂNG KÝ · LIÊN 1
+                PHIẾU ĐĂNG KÝ
               </p>
             </div>
 

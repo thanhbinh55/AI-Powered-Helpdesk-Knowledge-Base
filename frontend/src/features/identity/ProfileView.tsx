@@ -210,7 +210,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                 <span className="font-clarune-condensed font-bold text-[20px] text-[#1d3fa8]">01</span>
                 <h2 className="font-semibold text-[16px] text-[#161a24]">Thông tin cá nhân</h2>
                 <p className="ml-auto font-clarune-condensed font-semibold text-[12px] tracking-[0.72px] text-[#7a5c45]">
-                  {staff ? 'HỒ SƠ NHÂN SỰ' : 'HỒ SƠ CÁ NHÂN'} · LIÊN 1
+                  {staff ? 'HỒ SƠ NHÂN SỰ' : 'HỒ SƠ CÁ NHÂN'}
                 </p>
               </div>
 

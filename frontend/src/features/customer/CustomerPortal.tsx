@@ -110,7 +110,7 @@ function CreateTicket({ initialSubject = '', onCreated, onBack }: { initialSubje
       catch (err) { setError(errorText(err)); }
       finally { setBusy(false); }
     }}>
-      <span className="tk-kicker">Phiếu yêu cầu bảo hành · Liên 1</span><h1>Tạo yêu cầu</h1>
+      <span className="tk-kicker">Phiếu yêu cầu bảo hành</span><h1>Tạo yêu cầu</h1>
       <label>Tiêu đề<input required minLength={5} maxLength={150} value={subject} disabled={busy}
         onChange={e => setSubject(e.target.value)} placeholder="Ví dụ: TV mất tiếng khi kết nối HDMI" /></label>
       <div className="sr-only" role="status">{articles.length > 0 ? `Có ${articles.length} bài viết có thể hữu ích.` : ''}</div>
@@ -162,7 +162,7 @@ function CustomerList({ name, revision, open, create }: { name?: string; revisio
         {!!waiting && <span className="waiting">{waiting} yêu cầu cần bạn trả lời</span>}
         {!!active && <span>{active} yêu cầu đang xử lý</span>}
         {waiting === 0 && active === 0 && <p>Theo dõi tiến độ và trao đổi với nhân viên ngay trong từng phiếu.</p>}</div></div>
-    <button className="tk-blank" onClick={create}><small>Phiếu trống · Liên 1</small><span><Plus size={18} aria-hidden="true" />Tạo yêu cầu mới</span></button>
+    <button className="tk-blank" onClick={create}><small>Phiếu trống</small><span><Plus size={18} aria-hidden="true" />Tạo yêu cầu mới</span></button>
     <span className="perforated-edge" aria-hidden="true" />
   </header><div className="tk-columns"><TicketList role="CUSTOMER" revision={revision} onSelect={t => open(t.id)} />
     <aside className="tk-aside"><PrepareNote />

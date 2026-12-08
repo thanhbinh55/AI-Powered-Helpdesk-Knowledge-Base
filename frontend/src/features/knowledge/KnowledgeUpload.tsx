@@ -39,7 +39,7 @@ export function KnowledgeUpload({ onCancel, onUploaded }: {
       <p>Hệ thống xử lý tài liệu sau khi tải lên. Trợ lý AI chỉ dùng tài liệu đã công bố.</p></header>
     <div className="kb-upload-layout">
       <form className="kb-upload-paper" onSubmit={submit} aria-busy={action.busy}>
-        <p className="kb-label kb-form-heading">PHIẾU NHẬN TÀI LIỆU · LIÊN 1</p>
+        <p className="kb-label kb-form-heading">PHIẾU NHẬN TÀI LIỆU</p>
         <fieldset disabled={action.busy}>
           <label htmlFor="kb-upload-title">Tiêu đề tài liệu</label>
           <input id="kb-upload-title" value={title} maxLength={MAX_TITLE_LENGTH} required onChange={event => setTitle(event.target.value)}
