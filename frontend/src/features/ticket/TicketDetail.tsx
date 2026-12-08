@@ -1,11 +1,13 @@
 import { useCallback, useState } from 'react';
+import { ArrowLeft, CircleCheck, Circle, Clock } from 'lucide-react';
 import { ApiClientError } from '../../lib/apiClient';
 import { ticketApi } from '../../services/ticketApi';
-import { MessageVisibility, TicketAction, TicketEventType, UserRole } from '../../types/api';
+import { MessageVisibility, TicketAction, TicketBackendStatus, TicketDto, TicketEventType, UserRole } from '../../types/api';
 import { AssignDialog, TicketDialog } from './TicketDialog';
 import { StatusStamp } from './TicketList';
 import { Composer, ReplyDraft, Thread } from './TicketConversation';
-import { errorText, formatTime, statusName, useLoad } from './ticketView';
+import { formatTime } from '../../lib/formatTime';
+import { errorText, statusName, useLoad } from './ticketView';
 
 const eventNames: Record<TicketEventType, string> = {
   TICKET_CREATED: 'Tạo yêu cầu', CLAIMED: 'Nhận xử lý', ASSIGNED: 'Phân công',
@@ -27,6 +29,25 @@ function EventHistory({ id }: { id: string }) {
   })}</ol>;
 }
 
+const nextStep: Record<TicketBackendStatus, string> = {
+  OPEN: 'Yêu cầu đã được ghi nhận và đang chờ nhân viên nhận xử lý. Bạn có thể bổ sung thông tin ngay trong hội thoại.',
+  IN_PROGRESS: 'Nhân viên đang xử lý yêu cầu và sẽ trả lời trong hội thoại này.',
+  WAITING_CUSTOMER: 'Nhân viên cần thêm thông tin. Hãy trả lời trong hội thoại để phiếu được xử lý tiếp.',
+  RESOLVED: 'Nhân viên đã đánh dấu giải quyết xong. Hãy xác nhận đóng, hoặc mở lại nếu vấn đề vẫn còn.',
+  CLOSED: 'Phiếu đã kết thúc. Nếu cần hỗ trợ thêm, hãy tạo yêu cầu mới.',
+};
+
+function CustomerAside({ ticket }: { ticket: TicketDto }) {
+  return <aside className="tk-aside">
+    <section className="tk-next"><h2>Bước tiếp theo</h2><p>{nextStep[ticket.status]}</p></section>
+    <section className="tk-info"><h2>Thông tin yêu cầu</h2><dl>
+      <div><dt className="tk-kicker">Mã yêu cầu</dt><dd>{ticket.ticketNumber}</dd></div>
+      <div><dt className="tk-kicker">Gửi lúc</dt><dd>{formatTime(ticket.createdAt)}</dd></div>
+      <div><dt className="tk-kicker">Cập nhật</dt><dd>{formatTime(ticket.updatedAt)}</dd></div>
+    </dl></section>
+  </aside>;
+}
+
 type Props = {
   id: string; role: UserRole; actorId?: string; openAssignment?: boolean;
   copilotSlot?: HTMLDivElement | null;
@@ -43,8 +64,11 @@ export function TicketDetail({ id, role, actorId, openAssignment, copilotSlot, o
   const [draft, setDraft] = useState<ReplyDraft>({ PUBLIC: '', INTERNAL: '' });
   const { data, error: loadError, retry, setData } = useLoad(useCallback(async () => {
     const [ticket, messages] = await Promise.all([ticketApi.getTicket(id), ticketApi.listMessages(id)]);
-    return { ticket, messages };
-  }, [id, revision]));
+    // Only the assignee and admins may read events; the conversation still works without them.
+    const events = role === 'ADMIN' || (role === 'AGENT' && ticket.assignedAgentId === actorId)
+      ? await ticketApi.listEvents(id).catch(() => []) : [];
+    return { ticket, messages, events };
+  }, [id, revision, role, actorId]), true);
   const ticket = data?.ticket;
   const customer = role === 'CUSTOMER';
   const assigned = !!ticket && (role === 'ADMIN' || ticket.assignedAgentId === actorId);
@@ -74,22 +98,44 @@ export function TicketDetail({ id, role, actorId, openAssignment, copilotSlot, o
   function transition(action: TicketAction) {
     if (ticket) void change(() => ticketApi.transitionTicket(id, { action, version: ticket.version }));
   }
-  return <article className="tk-detail tk-sheet">
-    <button className="tk-back" onClick={onBack}>← Về danh sách</button>
+  return <><article className="tk-detail">
+    <button className="tk-back" onClick={onBack}><ArrowLeft size={16} aria-hidden="true" />Về danh sách</button>
     {loadError ? <p role="alert">{loadError} <button onClick={retry}>Thử lại</button></p>
       : !data || !ticket ? <p role="status">Đang tải phiếu…</p> : <>
-        <header className="tk-heading"><div><span className="tk-number">{ticket.ticketNumber}</span>
-          <h1>{ticket.subject}</h1><small>Tiếp nhận {formatTime(ticket.createdAt)}</small></div>
-          <StatusStamp status={ticket.status} /></header>
+        <header className="tk-slip">
+          <div className="tk-slip-stub tk-perforation">
+            <span className="tk-kicker">Phiếu tiếp nhận</span>
+            <span className="tk-number">{ticket.ticketNumber}</span>
+          </div>
+          <div className="tk-slip-body">
+            <h1>{ticket.subject}</h1>
+            <div className="tk-slip-fields">
+              {!customer && ticket.requesterName && <div>
+                <span className="tk-kicker">Khách hàng</span><strong>{ticket.requesterName}</strong>
+              </div>}
+              {(customer || role === 'ADMIN') && <div>
+                <span className="tk-kicker">Người phụ trách</span><strong>{ticket.assignedAgentName || 'Chưa có'}</strong>
+              </div>}
+              <div><span className="tk-kicker">Tiếp nhận</span>
+                <time dateTime={ticket.createdAt}>{formatTime(ticket.createdAt)}</time>
+              </div>
+              <StatusStamp status={ticket.status} customer={customer} />
+            </div>
+          </div>
+        </header>
         {customer && <ol className="tk-progress" aria-label="Tiến trình yêu cầu">
-          {['Tiếp nhận', 'Xử lý', 'Giải quyết', 'Đóng phiếu'].map((s, i) => <li key={s} data-done={
-            i <= ({ OPEN: 0, IN_PROGRESS: 1, WAITING_CUSTOMER: 1, RESOLVED: 2, CLOSED: 3 })[ticket.status]
-          }>{s}</li>)}</ol>}
+          {['Đã tiếp nhận', 'Đang xử lý', 'Đã giải quyết', 'Đã đóng'].map((s, i) => {
+            const reached = { OPEN: 0, IN_PROGRESS: 1, WAITING_CUSTOMER: 1, RESOLVED: 2, CLOSED: 3 }[ticket.status];
+            const step = i > reached ? 'next' : i === 1 && reached === 1 ? 'current' : 'done';
+            const Icon = { next: Circle, current: Clock, done: CircleCheck }[step];
+            return <li key={s} data-step={step} aria-current={i === reached ? 'step' : undefined}><Icon size={18} aria-hidden="true" />{s}</li>;
+          })}</ol>}
         {!customer && <div className="tk-actions">
           {role === 'AGENT' && ticket.status === 'OPEN' && <button className="tk-primary" disabled={busy}
             onClick={() => change(() => ticketApi.claimTicket(id, { version: ticket.version })
-              .then(claimed => setData({ ...data, ticket: claimed })), true)}>Nhận xử lý</button>}
-          {role === 'ADMIN' && writable && <button disabled={busy} onClick={() => setDialog('assign')}>
+              .then(async claimed => setData({ ...data, ticket: claimed, events: await ticketApi.listEvents(id).catch(() => []) })), true)}>Nhận xử lý</button>}
+          {role === 'AGENT' && ticket.status === 'OPEN' && <small>Nhận phiếu để trả lời khách hoặc dùng trợ lý AI.</small>}
+          {role === 'ADMIN' && writable && <button className={ticket.status === 'IN_PROGRESS' ? undefined : 'tk-primary'} disabled={busy} onClick={() => setDialog('assign')}>
             {ticket.assignedAgentId ? 'Chuyển người phụ trách' : 'Phân công'}</button>}
           {assigned && ticket.status === 'IN_PROGRESS' && <>
             <button disabled={busy} onClick={() => transition('REQUEST_INFO')}>Yêu cầu thêm thông tin</button>
@@ -99,14 +145,15 @@ export function TicketDetail({ id, role, actorId, openAssignment, copilotSlot, o
           <button aria-pressed={!history} onClick={() => setHistory(false)}>Hội thoại</button>
           <button aria-pressed={history} onClick={() => setHistory(true)}>Lịch sử yêu cầu</button></nav>}
         {history && assigned ? <EventHistory id={id} /> : <>
-          <Thread messages={data.messages} role={role} actorId={actorId || ticket.requesterId} />
+          <Thread messages={data.messages} events={data.events} role={role} actorId={actorId || ticket.requesterId} />
           {ticket.status === 'WAITING_CUSTOMER' && <p className="tk-notice">{customer
             ? 'Nhân viên đang chờ bạn bổ sung thông tin.' : 'Đang chờ khách hàng phản hồi.'}</p>}
           {(assigned || (customer && writable)) && <Composer id={id} ticketNumber={ticket.ticketNumber} staff={!customer} busy={busy} readOnly={!writable}
             draft={draft} setDraft={setDraft} copilotSlot={copilotSlot}
             onSend={(body, visibility, suggestionId) => change(() => onSend(body, visibility, suggestionId))} />}
-          {role === 'AGENT' && ticket.status === 'OPEN' && <p>Nhận xử lý phiếu để trả lời hoặc ghi chú nội bộ.</p>}
           {ticket.status === 'RESOLVED' && <section className="tk-notice"><h3>Phiếu đã giải quyết · Chờ xác nhận</h3>
+            <p>{customer ? 'Vấn đề đã ổn chưa? Đóng phiếu nếu xong, hoặc mở lại để nhân viên xử lý tiếp.'
+              : 'Khách hàng sẽ xác nhận đóng phiếu, hoặc mở lại nếu vấn đề vẫn còn.'}</p>
             {customer && <div className="tk-actions"><button disabled={busy} onClick={() => transition('REOPEN')}>Mở lại yêu cầu</button>
               <button className="tk-primary" disabled={busy} onClick={() => setDialog('close')}>Xác nhận đóng</button></div>}</section>}
           {ticket.status === 'CLOSED' && <section className="tk-notice"><h3>Phiếu đã đóng</h3>
@@ -120,7 +167,6 @@ export function TicketDetail({ id, role, actorId, openAssignment, copilotSlot, o
         <button className="tk-primary" disabled={busy} onClick={() => transition('CLOSE')}>Đồng ý đóng</button></footer>
     </TicketDialog>}
     {dialog === 'assign' && ticket && <AssignDialog ticket={ticket} busy={busy} error={error} onClose={() => setDialog(null)}
-      requesterName={data?.messages.find(m => m.authorId === ticket.requesterId)?.authorName}
       onAssign={assignedAgentId => change(() => ticketApi.assignTicket(id, { assignedAgentId, version: ticket.version }))} />}
     {dialog === 'conflict' && <TicketDialog title={claimConflict ? 'Yêu cầu đã có nhân viên khác tiếp nhận' : 'Phiếu vừa được cập nhật'}
       onClose={() => { setDialog(null); if (claimConflict) onBack(); }}>
@@ -128,5 +174,5 @@ export function TicketDetail({ id, role, actorId, openAssignment, copilotSlot, o
       <footer><button className="tk-primary" onClick={() => { setDialog(null); if (claimConflict || loadError) onBack(); }}>
         {claimConflict ? 'Về hàng đợi' : 'Xem dữ liệu mới'}</button></footer>
     </TicketDialog>}
-  </article>;
+  </article>{customer && ticket && <CustomerAside ticket={ticket} />}</>;
 }

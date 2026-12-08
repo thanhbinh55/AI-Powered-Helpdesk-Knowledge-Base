@@ -1,5 +1,6 @@
 import { FormEvent, useCallback, useState } from 'react';
 import { Search } from 'lucide-react';
+import { plainText } from '../../lib/plainText';
 import { knowledgeApi } from '../../services/knowledgeApi';
 import { DocumentCard, LoadError, useKnowledgeResource } from './knowledgeView';
 
@@ -9,6 +10,8 @@ function Highlight({ text, query }: { text: string; query: string }) {
   return <>{text.split(new RegExp(`(${escaped})`, 'gi')).map((part, index) =>
     part.toLocaleLowerCase() === query.toLocaleLowerCase() ? <strong key={index}>{part}</strong> : part)}</>;
 }
+
+const examples = ['Đổi trả TV trong 7 ngày', 'TV không lên nguồn', 'Máy giặt báo lỗi 5C', 'Điện thoại sạc chậm'];
 
 /** K01/K02 uses semantic search; the sidebar contains only documents returned by this query. */
 export function KnowledgeSearch({ query, onSearch, onOpen }: {
@@ -24,6 +27,8 @@ export function KnowledgeSearch({ query, onSearch, onOpen }: {
     if (!draft.trim()) return;
     if (draft.trim() === query) reload(); else onSearch(draft.trim());
   };
+  const tryExamples = <div className="kb-examples">{examples.map(example =>
+    <button key={example} type="button" onClick={() => { setDraft(example); onSearch(example); }}>{example}</button>)}</div>;
   return <div className="kb-search-layout">
     <div><header className="kb-heading"><h1>Kho chính sách</h1>
       <p>Tìm trong các tài liệu đã công bố. Trợ lý AI chỉ trích dẫn từ những tài liệu này.</p></header>
@@ -34,20 +39,20 @@ export function KnowledgeSearch({ query, onSearch, onOpen }: {
         <button className="kb-primary" disabled={!draft.trim()} type="submit">Tìm kiếm</button>
       </form>
       {error ? <LoadError error={error} onRetry={reload} /> : loading && query ? <p role="status">Đang tìm kiếm…</p>
-        : !query ? <p className="kb-empty">Nhập câu hỏi để tra cứu chính sách bảo hành, đổi trả hoặc hướng dẫn xử lý lỗi.</p>
+        : !query ? <div className="kb-empty"><h2>Bạn cần tra cứu điều gì?</h2>
+          <p>Nhập câu hỏi như cách khách hàng hỏi, hoặc thử một câu mẫu.</p>{tryExamples}</div>
         : !data?.length ? <div className="kb-empty" role="status"><h2>Không có kết quả phù hợp</h2>
-          <p>Thử mô tả lỗi cụ thể hơn hoặc dùng từ khóa khác, ví dụ “tivi không lên nguồn”.</p></div>
+          <p>Kho tìm theo ý nghĩa của câu, nên hãy viết cả câu thay vì một hai từ. Câu mẫu:</p>{tryExamples}</div>
         : <><p className="kb-caption" role="status">{data.length} đoạn phù hợp trong {documents.length} tài liệu</p>
           <div className="kb-cards">{data.map(chunk => <DocumentCard key={chunk.chunkId} number={chunk.chunkIndex + 1} pageNumber={chunk.pageNumber}>
             <h2>{chunk.documentTitle}</h2><p className="kb-caption">Đã công bố · Độ phù hợp {Math.round(chunk.similarityScore * 100)}%</p>
-            <p className="kb-excerpt"><Highlight text={chunk.excerpt} query={query} /></p>
+            <p className="kb-excerpt"><Highlight text={plainText(chunk.excerpt)} query={query} /></p>
             <button className="kb-link" onClick={() => onOpen(chunk.documentId, chunk.chunkIndex, chunk.chunkId)}>Đọc tài liệu</button>
           </DocumentCard>)}</div></>}
     </div>
-    <aside><div className="kb-side-panel"><h2>Tài liệu trong kết quả</h2>
-      {documents.length ? documents.map(document => <button key={document.documentId}
-        onClick={() => onOpen(document.documentId, document.chunkIndex, document.chunkId)}>{document.documentTitle}</button>)
-        : <p>Các tài liệu phù hợp sẽ xuất hiện sau khi tìm kiếm.</p>}</div>
+    <aside>{documents.length > 0 && <div className="kb-side-panel"><h2>Tài liệu trong kết quả</h2>
+      {documents.map(document => <button key={document.documentId}
+        onClick={() => onOpen(document.documentId, document.chunkIndex, document.chunkId)}>{document.documentTitle}</button>)}</div>}
       <div className="kb-note"><h2>Lưu ý phiên bản</h2><p>Tài liệu đã lưu trữ không xuất hiện trong kết quả và gợi ý AI mới.
         Các trích dẫn trong lịch sử vẫn được giữ lại.</p></div>
     </aside>

@@ -1,11 +1,17 @@
 import { useCallback, useState } from 'react';
+import { ArrowLeft, Plus } from 'lucide-react';
 import { ticketApi } from '../../services/ticketApi';
+import { TicketBackendStatus } from '../../types/api';
 import { TicketDetail } from '../ticket/TicketDetail';
-import { TicketList } from '../ticket/TicketList';
+import { StatusStamp, TicketList } from '../ticket/TicketList';
 import { currentActor, errorText, useLoad } from '../ticket/ticketView';
 import '../ticket/tickets.css';
 
+export type PortalView = { screen: 'list' | 'create' } | { screen: 'detail'; id: string };
+
 interface CustomerPortalProps {
+  view: PortalView;
+  onNavigate: (view: PortalView, replace?: boolean) => void;
   onSendMessage: (ticketId: string, content: string) => Promise<void>;
 }
 
@@ -14,10 +20,9 @@ function CreateTicket({ onCreated, onBack }: { onCreated: (id: string) => void; 
   const [description, setDescription] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  return <article className="tk-sheet">
-    <button className="tk-back" onClick={onBack} disabled={busy}>← Về danh sách</button>
-    <span className="tk-kicker">Phiếu yêu cầu bảo hành · Liên 1</span><h1>Tạo yêu cầu</h1>
-    <div className="tk-create-grid"><form onSubmit={async e => {
+  return <>
+    <button className="tk-back" onClick={onBack} disabled={busy}><ArrowLeft size={16} aria-hidden="true" />Về danh sách</button>
+    <div className="tk-columns"><form className="tk-sheet" onSubmit={async e => {
       e.preventDefault();
       if (busy) return;
       setBusy(true);
@@ -26,46 +31,74 @@ function CreateTicket({ onCreated, onBack }: { onCreated: (id: string) => void; 
       catch (err) { setError(errorText(err)); }
       finally { setBusy(false); }
     }}>
+      <span className="tk-kicker">Phiếu yêu cầu bảo hành · Liên 1</span><h1>Tạo yêu cầu</h1>
       <label>Tiêu đề<input required minLength={5} maxLength={150} value={subject} disabled={busy}
         onChange={e => setSubject(e.target.value)} placeholder="Ví dụ: TV mất tiếng khi kết nối HDMI" /></label>
       <label>Mô tả vấn đề<textarea required minLength={10} maxLength={5000} value={description} disabled={busy}
         onChange={e => setDescription(e.target.value)} aria-describedby="tk-description-tip" /></label>
-      <small id="tk-description-tip">Từ 10 đến 5.000 ký tự. Vui lòng không gửi mật khẩu.</small>
+      <small id="tk-description-tip">Tiêu đề từ 5 đến 150 ký tự, mô tả từ 10 đến 5.000 ký tự. Không gửi mật khẩu hoặc mã xác thực.</small>
       {error && <p role="alert">{error}</p>}
-      <footer><button className="tk-primary" disabled={busy || subject.trim().length < 5 || description.trim().length < 10}>
+      <footer><button type="button" onClick={onBack} disabled={busy}>Hủy</button>
+        <button className="tk-primary" disabled={busy || subject.trim().length < 5 || description.trim().length < 10}>
         {busy ? 'Đang gửi…' : 'Gửi yêu cầu'}</button></footer>
-    </form><aside><h3>Sau khi gửi</h3><p>Bạn sẽ nhận được mã phiếu để theo dõi yêu cầu và trao đổi với nhân viên.</p>
-      <h3>Thông tin nên có sẵn</h3><p>Model thiết bị, dấu hiệu sự cố và các bước bạn đã thử.</p></aside></div>
-  </article>;
+    </form><aside className="tk-aside">
+      <section className="tk-next"><h2>Sau khi gửi</h2>
+        <p>Bạn nhận được mã phiếu để theo dõi yêu cầu và trao đổi với nhân viên ngay trong phiếu.</p></section>
+      <PrepareNote />
+    </aside></div>
+  </>;
 }
 
-function CustomerList({ revision, open, create }: { revision: number; open: (id: string) => void; create: () => void }) {
+function PrepareNote() {
+  return <section className="tk-note"><h2>Khi gửi yêu cầu, nên có sẵn</h2><ul>
+    <li>Tên và model thiết bị</li>
+    <li>Mô tả lỗi: xảy ra khi nào, đèn hoặc âm báo gì</li>
+    <li>Các bước bạn đã thử</li>
+  </ul></section>;
+}
+
+const stampGuide: [TicketBackendStatus, string][] = [
+  ['OPEN', 'Đã ghi nhận, chờ nhân viên nhận.'],
+  ['IN_PROGRESS', 'Nhân viên đã nhận và đang xử lý.'],
+  ['WAITING_CUSTOMER', 'Nhân viên cần thêm thông tin từ bạn.'],
+  ['RESOLVED', 'Đã xử lý xong, chờ bạn xác nhận.'],
+  ['CLOSED', 'Yêu cầu đã kết thúc.'],
+];
+
+function CustomerList({ name, revision, open, create }: { name?: string; revision: number; open: (id: string) => void; create: () => void }) {
   const counts = useLoad(useCallback(() => Promise.all([
     ticketApi.listTickets({ status: 'WAITING_CUSTOMER', size: 1 }),
     ticketApi.listTickets({ status: 'IN_PROGRESS', size: 1 }),
-  ]), [revision]));
+  ]), [revision]), true);
+  const [waiting, active] = counts.data?.map(result => result.page.totalElements) ?? [];
   return <><header className="tk-hero">
-    <div><span className="tk-kicker">Sổ bảo hành của bạn</span><h1>Yêu cầu của tôi</h1>
-      {counts.data && <div className="tk-counters"><span>{counts.data[0].page.totalElements} cần bạn trả lời</span>
-        <span>{counts.data[1].page.totalElements} đang xử lý</span></div>}</div>
-    <button className="tk-blank" onClick={create}><small>Phiếu trống · Liên 1</small>+ Tạo yêu cầu mới</button>
-  </header><TicketList role="CUSTOMER" revision={revision} onSelect={t => open(t.id)} /></>;
+    <div><span className="tk-kicker">Sổ bảo hành của bạn</span><h1>{name ? `Xin chào, ${name.trim().split(/\s+/).pop()}` : 'Yêu cầu của tôi'}</h1>
+      <div className="tk-counters">
+        {!!waiting && <span className="waiting">{waiting} yêu cầu cần bạn trả lời</span>}
+        {!!active && <span>{active} yêu cầu đang xử lý</span>}
+        {waiting === 0 && active === 0 && <p>Theo dõi tiến độ và trao đổi với nhân viên ngay trong từng phiếu.</p>}</div></div>
+    <button className="tk-blank" onClick={create}><small>Phiếu trống · Liên 1</small><span><Plus size={18} aria-hidden="true" />Tạo yêu cầu mới</span></button>
+    <span className="perforated-edge" aria-hidden="true" />
+  </header><div className="tk-columns"><TicketList role="CUSTOMER" revision={revision} onSelect={t => open(t.id)} />
+    <aside className="tk-aside"><PrepareNote />
+      <section className="tk-info tk-guide"><h2>Cách đọc dấu trên phiếu</h2><dl>{stampGuide.map(([status, text]) =>
+        <div key={status}><dt><StatusStamp status={status} customer /></dt><dd>{text}</dd></div>)}</dl></section>
+    </aside></div></>;
 }
 
-export function CustomerPortal({ onSendMessage }: CustomerPortalProps) {
+export function CustomerPortal({ view, onNavigate, onSendMessage }: CustomerPortalProps) {
   const actor = useLoad(currentActor);
-  const [view, setView] = useState<'list' | 'create' | 'detail'>('list');
-  const [id, setId] = useState('');
   const [revision, setRevision] = useState(0);
-  function open(ticketId: string) { setId(ticketId); setView('detail'); }
+  const list = () => onNavigate({ screen: 'list' });
+  const create = () => onNavigate({ screen: 'create' });
   if (actor.error) return <main className="tk tk-customer"><p role="alert">{actor.error} <button onClick={actor.retry}>Thử lại</button></p></main>;
   if (!actor.data) return <main className="tk tk-customer">Đang tải cổng khách hàng…</main>;
   if (actor.data.role !== 'CUSTOMER') return <main className="tk tk-customer">Cổng này dành cho tài khoản khách hàng.</main>;
   return <main className="tk tk-customer"><div className="tk-container">
-    {view === 'list' && <CustomerList revision={revision} open={open} create={() => setView('create')} />}
-    {view === 'create' && <CreateTicket onCreated={open} onBack={() => setView('list')} />}
-    {view === 'detail' && <TicketDetail key={id} id={id} role="CUSTOMER" actorId={actor.data.id} onBack={() => setView('list')}
-      onSend={body => onSendMessage(id, body)}
-      onChange={() => setRevision(n => n + 1)} onCreate={() => setView('create')} />}
+    {view.screen === 'list' && <CustomerList name={actor.data.fullName} revision={revision} open={id => onNavigate({ screen: 'detail', id })} create={create} />}
+    {view.screen === 'create' && <CreateTicket onCreated={id => onNavigate({ screen: 'detail', id }, true)} onBack={list} />}
+    {view.screen === 'detail' && <TicketDetail key={view.id} id={view.id} role="CUSTOMER" actorId={actor.data.id} onBack={list}
+      onSend={body => onSendMessage(view.id, body)}
+      onChange={() => setRevision(n => n + 1)} onCreate={create} />}
   </div></main>;
 }

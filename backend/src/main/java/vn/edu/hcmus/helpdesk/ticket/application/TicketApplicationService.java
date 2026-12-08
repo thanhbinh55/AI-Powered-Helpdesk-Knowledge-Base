@@ -30,7 +30,7 @@ public class TicketApplicationService implements TicketContextProvider {
         Ticket ticket = tickets.save(Ticket.createNew(number, actor.userId(), subject, now));
         messages.save(TicketMessage.createPublic(ticket.getId(), actor.userId(), description, null, now));
         record(ticket, actor, TicketEventType.TICKET_CREATED, null, state(ticket.getStatus()), now);
-        return TicketDto.from(ticket);
+        return toDto(ticket);
     }
 
     @Transactional(readOnly = true)
@@ -57,7 +57,8 @@ public class TicketApplicationService implements TicketContextProvider {
             }
             return cb.and(filters.toArray(Predicate[]::new));
         }, paging);
-        return PageResponse.from(result.map(TicketDto::from));
+        Map<UUID, String> names = userNames(result.getContent());
+        return PageResponse.from(result.map(t -> TicketDto.from(t, names)));
     }
 
     private UUID parseAssignee(ActorPrincipal actor, String value) {
@@ -72,7 +73,7 @@ public class TicketApplicationService implements TicketContextProvider {
 
     @Transactional(readOnly = true)
     public TicketDto getTicket(ActorPrincipal actor, UUID id) {
-        return TicketDto.from(visibleTicket(actor, id));
+        return toDto(visibleTicket(actor, id));
     }
 
     public TicketDto claimTicket(ActorPrincipal actor, UUID id, long version) {
@@ -84,7 +85,7 @@ public class TicketApplicationService implements TicketContextProvider {
         }
         Ticket ticket = find(id);
         record(ticket, actor, TicketEventType.CLAIMED, state(TicketStatus.OPEN), assignment(ticket), now);
-        return TicketDto.from(ticket);
+        return toDto(ticket);
     }
 
     public TicketDto assignTicket(ActorPrincipal actor, UUID id, UUID agentId, long version) {
@@ -100,7 +101,7 @@ public class TicketApplicationService implements TicketContextProvider {
         ticket.assignToAgent(agentId, now);
         tickets.flush();
         record(ticket, actor, type, before, assignment(ticket), now);
-        return TicketDto.from(ticket);
+        return toDto(ticket);
     }
 
     public TicketDto transitionTicket(ActorPrincipal actor, UUID id, TicketAction action, long version) {
@@ -114,7 +115,7 @@ public class TicketApplicationService implements TicketContextProvider {
         ticket.applyTransition(action, actor.role(), now);
         tickets.flush();
         statusChanged(ticket, actor, before, now);
-        return TicketDto.from(ticket);
+        return toDto(ticket);
     }
 
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
@@ -137,6 +138,24 @@ public class TicketApplicationService implements TicketContextProvider {
             collectAssignedId(e.getOldValue(), userIds);
             collectAssignedId(e.getNewValue(), userIds);
         }
+        Map<UUID, String> names = userNames(userIds);
+        return raw.stream().map(e -> TicketEventDto.from(e, names)).toList();
+    }
+
+    private TicketDto toDto(Ticket ticket) {
+        return TicketDto.from(ticket, userNames(List.of(ticket)));
+    }
+
+    private Map<UUID, String> userNames(List<Ticket> list) {
+        Set<UUID> ids = new HashSet<>();
+        for (Ticket t : list) {
+            ids.add(t.getRequesterId());
+            if (t.getAssignedAgentId() != null) ids.add(t.getAssignedAgentId());
+        }
+        return userNames(ids);
+    }
+
+    private Map<UUID, String> userNames(Set<UUID> userIds) {
         Map<UUID, String> names = new HashMap<>();
         if (!userIds.isEmpty()) {
             for (Object[] row : events.findUserNamesByIds(userIds)) {
@@ -147,7 +166,7 @@ public class TicketApplicationService implements TicketContextProvider {
                 }
             }
         }
-        return raw.stream().map(e -> TicketEventDto.from(e, names)).toList();
+        return names;
     }
 
     private void collectAssignedId(Map<String, String> values, Set<UUID> sink) {

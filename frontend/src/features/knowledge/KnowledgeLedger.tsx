@@ -1,7 +1,8 @@
 import { useCallback, useState } from 'react';
+import { formatTime } from '../../lib/formatTime';
 import { knowledgeApi } from '../../services/knowledgeApi';
 import { KnowledgeDocumentDto, PageResponse } from '../../types/api';
-import { ArchiveDialog, DOCUMENT_PAGE_SIZE, formatDate, formatSize, isProcessing, LoadError,
+import { ArchiveDialog, DOCUMENT_PAGE_SIZE, formatSize, isProcessing, LoadError,
   Pagination, PollingNotice, ProcessingStatus, PublicationStatus, useKnowledgeAction, useKnowledgeResource } from './knowledgeView';
 
 const hasPendingDocuments = (result: PageResponse<KnowledgeDocumentDto>) => result.data.some(isProcessing);
@@ -35,7 +36,7 @@ export function KnowledgeLedger({ onOpen, onUpload }: { onOpen: (id: string) => 
             <p className="kb-caption"><span className="kb-file-label">{document.originalFilename.split('.').pop()?.toUpperCase()}</span>{' '}
               {formatSize(document.sizeBytes)}{document.chunkCount != null && ` · ${document.chunkCount} đoạn`}</p>
             {document.status === 'READY' && !document.published && <span className="kb-awaiting">CHỜ CÔNG BỐ</span>}</td>
-          <td className="kb-caption">{formatDate(document.createdAt)}</td>
+          <td className="kb-caption">{formatTime(document.createdAt)}</td>
           <td><ProcessingStatus document={document} /></td>
           <td><PublicationStatus document={document} /></td>
           <td><div className="kb-row-actions">

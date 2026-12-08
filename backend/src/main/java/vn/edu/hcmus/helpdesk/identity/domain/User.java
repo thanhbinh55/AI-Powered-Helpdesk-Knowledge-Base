@@ -43,6 +43,12 @@ public class User {
     @Column(name = "enabled", nullable = false)
     private boolean enabled;
 
+    @Column(name = "failed_login_attempts", nullable = false)
+    private int failedLoginAttempts;
+
+    @Column(name = "locked_until")
+    private Instant lockedUntil;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 
@@ -93,6 +99,32 @@ public class User {
     public void setEnabled(boolean enabled, Instant now) {
         this.enabled = enabled;
         this.updatedAt = now;
+    }
+
+    public boolean isLocked(Instant now) {
+        return this.lockedUntil != null && this.lockedUntil.isAfter(now);
+    }
+
+    public boolean recordFailedLogin(int maxAttempts, long lockDurationMinutes, Instant now) {
+        if (this.lockedUntil != null && !this.lockedUntil.isAfter(now)) {
+            this.failedLoginAttempts = 0;
+            this.lockedUntil = null;
+        }
+        this.failedLoginAttempts += 1;
+        this.updatedAt = now;
+        if (this.failedLoginAttempts >= maxAttempts) {
+            this.lockedUntil = now.plusSeconds(lockDurationMinutes * 60L);
+            return true;
+        }
+        return false;
+    }
+
+    public void resetLoginLockout(Instant now) {
+        if (this.failedLoginAttempts != 0 || this.lockedUntil != null) {
+            this.failedLoginAttempts = 0;
+            this.lockedUntil = null;
+            this.updatedAt = now;
+        }
     }
 
     public static String normalizeEmail(String rawEmail) {

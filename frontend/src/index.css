@@ -42,6 +42,16 @@
   font-family: 'Encode Sans Condensed', 'Encode Sans', sans-serif;
 }
 
+/* Torn edge of a blue banner; it replaces the one under the customer bar directly above it. */
+.perforated-edge {
+  position: absolute;
+  inset: auto 0 0;
+  height: 7px;
+  background: radial-gradient(circle at 50% 100%, var(--bg-canvas) 4px, #b3bad0 5px, rgb(22 26 36 / 40%) 6px, transparent 7px)
+    0 0 / 36px 7px repeat-x;
+}
+.shell:has(.perforated-edge) .shell-customer-bar::after { display: none; }
+
 /* Custom sleek scrollbar for HelpDesk panes */
 ::-webkit-scrollbar {
   width: 6px;

@@ -140,6 +140,23 @@
   - Test module AI ở máy: 62 đạt, 11 bỏ qua vì cần cơ sở dữ liệu; CI của PR #31 có PostgreSQL và đạt. Đánh giá từ 30 câu thuộc SCRUM-54: NOT RUN.
 - **Minh chứng/Commit:** `b891f2a`..`3e3ca56`; PR #31.
 
+## Phiên 12 — Đưa giao diện về Figma v3 và sửa lỗi sử dụng (`SCRUM-36`, `SCRUM-38`)
+
+- **Thời gian:** 08/12/2026
+- **Tác giả:** Lê Quý Phúc
+- **Công cụ/Model:** Claude Code (Claude Opus 5.5) rà soát, sửa code và kiểm tra; Codex chạy qua Orca viết bản đầu của màn phiếu; Gemini `gemini-3.5-flash-lite` và `gemini-embedding-2` dùng khi thử trên app
+- **Prompt (đã khử dữ liệu nhạy cảm):** "bạn có thấy giao diện xấu không"; "sửa đi"; "đừng có để underline cho button như này, sửa lại toàn web; với lại đừng focus"; "vẫn thấy UI/UX hiện tại có nhiều chỗ chưa tốt"; "kiểm tra lại tiếp"; "tiếp tục kiểm tra UI/UX đi"; "kiểm tra tiếp UI/UX vì tôi thật sự vẫn chưa hài lòng".
+- **Nội dung AI tạo:**
+  - Đưa màn phiếu, cổng khách hàng, sổ quản trị và hộp thoại về Figma v3; sửa bố cục trên máy tính bảng, điện thoại và laptop màn hình thấp.
+  - Danh sách và hội thoại tự cập nhật khoảng 15 giây một lần; Back, Forward và F5 giữ đúng màn đang mở.
+  - Sửa câu chữ gây hiểu nhầm, điền sẵn email sau khi đăng ký, ghim nút của bảng trợ lý AI.
+  - Lượt sau: API phiếu trả thêm tên khách và người phụ trách; danh sách, hội thoại và thanh tiến trình làm theo Figma v3; bảng trợ lý AI mở sẵn trên màn rộng; thêm câu mẫu ở kho chính sách.
+- **Nội dung tự quyết định, kiểm chứng & hiệu chỉnh:**
+  - Chỉ ra giao diện chưa đạt, yêu cầu bỏ gạch chân ở nút và bỏ viền focus ở ô nhập trên toàn web, yêu cầu rà lại nhiều lượt.
+  - AI kiểm tra trong phiên: build thành công; 14/14 test giao diện đạt, có một test mới cho Back và F5; đi trọn một ca từ đăng ký đến đóng phiếu với Gemini thật; 18 điểm kiểm tra với hai người dùng cùng lúc đều đạt. Sau lượt sửa cuối, 163/163 test backend đạt.
+  - Chưa kiểm tra Safari, Firefox và điện thoại thật.
+- **Minh chứng/Commit:** `66c6638`..`7aef468`, `03d9960`..`aa92187`.
+
 ## Phiên 9 — Mở PR và chia nhỏ commit (`SCRUM-38`)
 
 - **Thời gian:** 08/12/2026

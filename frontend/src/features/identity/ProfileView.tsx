@@ -1,12 +1,11 @@
 import React, { useState } from 'react';
-import { AlertCircle, ArrowLeft, CheckCircle2, Loader2, LogOut } from 'lucide-react';
+import { AlertCircle, ArrowLeft, CheckCircle2, Loader2 } from 'lucide-react';
 import { ApiClientError, identityApi } from '../../services';
 import { UserProfileDto } from '../../types/api';
 
 interface ProfileViewProps {
   user: UserProfileDto;
   onUserUpdated: (updated: UserProfileDto) => void;
-  onLogout: () => void;
   onBack?: () => void;
   isDemoMode?: boolean;
 }
@@ -25,7 +24,6 @@ const BARCODE_WIDTHS = [3, 1, 2, 1, 4, 1, 2, 1, 1, 3, 1, 2, 4, 1, 2, 1, 3, 1, 2,
 export const ProfileView: React.FC<ProfileViewProps> = ({
   user,
   onUserUpdated,
-  onLogout,
   onBack,
   isDemoMode = false,
 }) => {
@@ -107,8 +105,8 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
   return (
     <div className="flex-1 bg-[#f5f7fc] min-h-[calc(100vh-3.5rem)] overflow-y-auto">
       {/* Top Cobalt Banner (Figma I03) */}
-      <div className="bg-[#1d3fa8] px-6 sm:px-10 pt-6 pb-12 text-white relative overflow-hidden">
-        <div className="max-w-6xl mx-auto flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+      <div className="bg-[#1d3fa8] pt-5 pb-8 text-white relative overflow-hidden">
+        <div className="max-w-6xl mx-auto px-4 sm:px-10 flex flex-col sm:flex-row sm:items-end justify-between gap-4">
           <div>
             {onBack && (
               <button
@@ -127,25 +125,13 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
               Hồ sơ của tôi
             </h1>
           </div>
-          <button
-            type="button"
-            onClick={onLogout}
-            className="inline-flex items-center gap-2 px-4 py-2 rounded-[6px] bg-white/10 hover:bg-white/20 border border-white/25 text-[13px] font-semibold transition self-start sm:self-auto"
-          >
-            <LogOut className="w-4 h-4" />
-            <span>Đăng xuất</span>
-          </button>
         </div>
 
         {/* Perforated strip */}
         <div
           aria-hidden
-          className="absolute bottom-2 left-0 right-0 flex justify-between px-4 opacity-90 pointer-events-none"
-        >
-          {Array.from({ length: 36 }).map((_, idx) => (
-            <span key={idx} className="w-2 h-2 rounded-full bg-[#f5f7fc]" />
-          ))}
-        </div>
+          className="perforated-edge"
+        />
       </div>
 
       {/* Main Content */}
@@ -247,7 +233,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                     required
                     value={fullName}
                     onChange={(e) => setFullName(e.target.value)}
-                    className="w-full h-[44px] px-3 bg-white border border-[#7585b2] rounded-[6px] text-[14px] text-[#161a24] focus:outline-none focus:ring-2 focus:ring-[#1d3fa8]/20 focus:border-[#1d3fa8]"
+                    className="w-full h-[44px] px-3 bg-white border border-[#7585b2] rounded-[6px] text-[14px] text-[#161a24] focus:outline-none focus:border-[#1d3fa8]"
                   />
                 </div>
 
@@ -317,8 +303,8 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                   required
                   value={currentPassword}
                   onChange={(e) => setCurrentPassword(e.target.value)}
-                  placeholder="••••••••••"
-                  className="w-full h-[44px] px-3 bg-white border border-[#7585b2] rounded-[6px] text-[14px] text-[#161a24] focus:outline-none focus:ring-2 focus:ring-[#1d3fa8]/20 focus:border-[#1d3fa8]"
+                  placeholder="Nhập mật khẩu hiện tại"
+                  className="w-full h-[44px] px-3 bg-white border border-[#7585b2] rounded-[6px] text-[14px] text-[#161a24] focus:outline-none focus:border-[#1d3fa8]"
                 />
               </div>
 
@@ -335,7 +321,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                     value={newPassword}
                     onChange={(e) => setNewPassword(e.target.value)}
                     placeholder="Tối thiểu 8 ký tự"
-                    className="w-full h-[44px] px-3 bg-white border border-[#7585b2] rounded-[6px] text-[14px] text-[#161a24] focus:outline-none focus:ring-2 focus:ring-[#1d3fa8]/20 focus:border-[#1d3fa8]"
+                    className="w-full h-[44px] px-3 bg-white border border-[#7585b2] rounded-[6px] text-[14px] text-[#161a24] focus:outline-none focus:border-[#1d3fa8]"
                   />
                 </div>
 
@@ -350,7 +336,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                     value={confirmPassword}
                     onChange={(e) => setConfirmPassword(e.target.value)}
                     placeholder="Nhập lại mật khẩu mới"
-                    className="w-full h-[44px] px-3 bg-white border border-[#7585b2] rounded-[6px] text-[14px] text-[#161a24] focus:outline-none focus:ring-2 focus:ring-[#1d3fa8]/20 focus:border-[#1d3fa8]"
+                    className="w-full h-[44px] px-3 bg-white border border-[#7585b2] rounded-[6px] text-[14px] text-[#161a24] focus:outline-none focus:border-[#1d3fa8]"
                   />
                 </div>
               </div>
