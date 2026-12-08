@@ -2,7 +2,7 @@ import { useCallback, useRef, useState } from 'react';
 import { ArrowLeft, CircleCheck, Circle, Clock } from 'lucide-react';
 import { ApiClientError } from '../../lib/apiClient';
 import { ticketApi } from '../../services/ticketApi';
-import { MessageVisibility, TicketAction, TicketBackendStatus, TicketDto, TicketEventType, UserRole } from '../../types/api';
+import { ArticleDraft, MessageVisibility, TicketAction, TicketBackendStatus, TicketDto, TicketEventType, UserRole } from '../../types/api';
 import { AssignDialog, TicketDialog } from './TicketDialog';
 import { ClassificationBadges, StatusStamp } from './TicketList';
 import { Composer, ReplyDraft, Thread } from './TicketConversation';
@@ -53,6 +53,7 @@ type Props = {
   id: string; role: UserRole; actorId?: string; openAssignment?: boolean;
   copilotSlot?: HTMLDivElement | null;
   onBack: () => void; onChange: (claimed?: boolean) => void; onCreate?: () => void;
+  onComposeArticle?: (draft: ArticleDraft) => void;
   onSend: (body: string, visibility: MessageVisibility, suggestionId?: string) => Promise<void>;
 };
 export function TicketDetail({ id, role, actorId, openAssignment, copilotSlot, onBack, onChange, onCreate, onSend }: Props) {

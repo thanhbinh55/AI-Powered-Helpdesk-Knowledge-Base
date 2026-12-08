@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { TicketDetail } from './TicketDetail';
+import type { ArticleDraft } from '../../types/api';
 import type { StaffTicketSelection } from './ticketView';
 
 interface TicketWorkspaceProps {
@@ -8,9 +9,10 @@ interface TicketWorkspaceProps {
   onSendMessage: (ticketId: string, content: string, isInternal: boolean, suggestionId?: string) => Promise<void>;
   onChange: (claimed?: boolean) => void;
   onBack: () => void;
+  onComposeArticle: (draft: ArticleDraft) => void;
 }
 
-export function TicketWorkspace({ selection, onCollapseQueue, onSendMessage, onChange, onBack }: TicketWorkspaceProps) {
+export function TicketWorkspace({ selection, onCollapseQueue, onSendMessage, onChange, onBack, onComposeArticle }: TicketWorkspaceProps) {
   const workspace = useRef<HTMLElement>(null);
   const [copilotSlot, setCopilotSlot] = useState<HTMLDivElement | null>(null);
 
@@ -36,7 +38,7 @@ export function TicketWorkspace({ selection, onCollapseQueue, onSendMessage, onC
   return <>
     <section ref={workspace} className="tk tk-workspace" aria-label="Chi tiết yêu cầu">
       <TicketDetail {...selection} copilotSlot={copilotSlot}
-        onChange={claimed => onChange(claimed && workspace.current !== null)} onBack={onBack}
+        onChange={claimed => onChange(claimed && workspace.current !== null)} onBack={onBack} onComposeArticle={onComposeArticle}
         onSend={(body, visibility, suggestionId) => onSendMessage(selection.id, body, visibility === 'INTERNAL', suggestionId)} />
     </section>
     <div ref={setCopilotSlot} className="h-[calc(100dvh-var(--shell-top))] shrink-0" />

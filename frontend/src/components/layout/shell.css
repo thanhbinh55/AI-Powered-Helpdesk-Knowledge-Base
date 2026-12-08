@@ -282,7 +282,7 @@
 .shell-rail .shell-profile-icon { display: none; }
 
 @media (max-width: 767px) {
-  .shell-customer-name { display: none; }
+  .shell-customer-name, .shell-wide-only { display: none; }
   .shell-customer-bar > button { margin-inline-start: auto; }
 }
 

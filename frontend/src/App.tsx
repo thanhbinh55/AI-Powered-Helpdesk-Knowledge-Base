@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { UserProfileDto } from './types/api';
+import { ArticleDraft, UserProfileDto } from './types/api';
 import { useHistoryState } from './lib/useHistoryState';
 import { aiWorkflowApi } from './services/aiWorkflowApi';
 import { identityApi } from './services/identityApi';
@@ -8,6 +8,7 @@ import { StaffTicketSelection, useLoad } from './features/ticket/ticketView';
 import { Navbar, Sidebar, NavTab } from './components/layout';
 import { TicketQueue, TicketWorkspace } from './features/ticket';
 import { KnowledgeBaseView } from './features/knowledge';
+import { QaView } from './features/qa';
 import { CustomerPortal, PortalView } from './features/customer';
 import { AdminUserView } from './features/admin';
 import { LoginView, RegisterView, ProfileView } from './features/identity';
@@ -22,6 +23,8 @@ type Navigation = {
   profile: boolean;
   selection: StaffTicketSelection | null;
   portal: PortalView;
+  /** Opens the article editor with text taken from a ticket. */
+  draft?: ArticleDraft;
 };
 
 const startAt = (user: UserProfileDto | null): Navigation => ({
@@ -87,7 +90,7 @@ export function App() {
   };
 
   const handleSelectTab = (newTab: NavTab) => {
-    if (newTab !== activeTab) go({ tab: newTab, profile: false, selection: null });
+    if (newTab !== activeTab) go({ tab: newTab, profile: false, selection: null, draft: undefined });
     else if (showProfile) return go({ profile: false });
     setIsQueueCollapsed(false);
   };
@@ -155,8 +158,10 @@ export function App() {
       {customer ? (
         <Navbar
           user={authUser}
-          showProfile={showProfile}
-          onOpenRequests={() => go(showProfile ? { profile: false } : { portal: { screen: 'list' } })}
+          current={showProfile ? 'PROFILE' : activeTab === 'QA' ? 'QA' : 'REQUESTS'}
+          onOpenRequests={() => go(showProfile && activeTab !== 'QA' ? { profile: false }
+            : { tab: 'QUEUE', profile: false, portal: { screen: 'list' } })}
+          onOpenQa={() => go({ tab: 'QA', profile: false })}
           onOpenProfile={() => showProfile || go({ profile: true })}
           onLogout={handleLogout}
         />
@@ -173,7 +178,9 @@ export function App() {
       )}
 
       <div className="shell-content" hidden={showProfile} key={authUser.id}>
-        {customer ? (
+        {activeTab === 'QA' ? (
+          <QaView onCreateTicket={customer ? (subject) => go({ tab: 'QUEUE', portal: { screen: 'create', subject } }) : undefined} />
+        ) : customer ? (
           <CustomerPortal
             view={nav.portal}
             onNavigate={(portal, replace) => go({ portal }, replace)}
@@ -207,6 +214,7 @@ export function App() {
                       }
                       setTicketRevision((value) => value + 1);
                     }}
+                    onComposeArticle={(draft) => go({ tab: 'KNOWLEDGE_BASE', selection: null, draft })}
                     onBack={() => {
                       go({ selection: null });
                       setIsQueueCollapsed(false);
@@ -220,6 +228,7 @@ export function App() {
               <KnowledgeBaseView
                 key={authUser.id}
                 role={authUser.role}
+                draft={nav.draft}
               />
             )}
 
