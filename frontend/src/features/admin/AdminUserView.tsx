@@ -354,7 +354,7 @@ export const AdminUserView: React.FC<AdminUserViewProps> = ({
 
       {/* Modal D02-Thêm: Tạo nhân viên hỗ trợ */}
       {showCreateModal && (
-        <div className="fixed inset-0 bg-[#161a24]/50 backdrop-blur-xs flex items-center justify-center z-50 p-4">
+        <div className="fixed inset-0 !m-0 bg-[#161a24]/50 backdrop-blur-xs flex items-center justify-center z-50 p-4">
           <div className="bg-[#fff9ec] border border-[#d5ddf0] rounded-[8px] max-w-md w-full p-6 space-y-4 shadow-xl">
             <div className="flex items-center justify-between border-b border-[#d5ddf0] pb-3">
               <div>
@@ -443,7 +443,7 @@ export const AdminUserView: React.FC<AdminUserViewProps> = ({
 
       {/* Modal D02-Vô hiệu hóa / Kích hoạt lại */}
       {confirmTarget && (
-        <div className="fixed inset-0 bg-[#161a24]/50 backdrop-blur-xs flex items-center justify-center z-50 p-4">
+        <div className="fixed inset-0 !m-0 bg-[#161a24]/50 backdrop-blur-xs flex items-center justify-center z-50 p-4">
           <div className="bg-[#fff9ec] border border-[#d5ddf0] rounded-[8px] max-w-md w-full p-6 space-y-4 shadow-xl">
             <h3 className="font-clarune-condensed font-bold text-[24px] text-[#161a24]">
               {confirmTarget.currentlyEnabled
