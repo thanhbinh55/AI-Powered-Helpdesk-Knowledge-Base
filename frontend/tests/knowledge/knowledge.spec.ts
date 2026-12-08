@@ -261,6 +261,7 @@ test('K04 creates a Markdown article with normalized tags and replaces the edito
   const previewLink = preview.getByRole('link', { name: 'Hướng dẫn' });
   await expect(previewLink).toHaveAttribute('target', '_blank');
   await expect(previewLink).toHaveAttribute('rel', 'noreferrer');
+  await expect(preview.getByText('<img src=x', { exact: false })).toBeVisible();
   await expect(preview.getByRole('table').getByRole('columnheader', { name: 'Mã' })).toBeVisible();
   await expect(preview.getByRole('cell', { name: 'Mất tín hiệu' })).toBeVisible();
   await expect(preview.locator('img')).toHaveCount(0);

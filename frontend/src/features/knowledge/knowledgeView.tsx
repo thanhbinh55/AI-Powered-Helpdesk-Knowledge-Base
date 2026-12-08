@@ -16,7 +16,7 @@ export const formatSize = (bytes: number) => bytes > 0 && bytes < 10_000 ? '< 0,
 const errorMessage = (error: unknown) => error instanceof Error ? error.message : 'Không thể kết nối. Vui lòng thử lại.';
 
 export function KnowledgeMarkdown({ children }: { children: string }) {
-  return <Markdown skipHtml remarkPlugins={[remarkGfm]} components={{
+  return <Markdown remarkPlugins={[remarkGfm]} components={{
     a: ({ node: _node, ...props }) => <a {...props} target="_blank" rel="noreferrer" />,
     table: ({ node: _node, ...props }) => <div className="kb-markdown-table" tabIndex={0} role="region" aria-label="Bảng trong bài viết">
       <table {...props} />

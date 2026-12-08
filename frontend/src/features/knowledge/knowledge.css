@@ -156,7 +156,7 @@
 .kb-view .kb-document-title, .kb-side-panel > button { overflow-wrap: anywhere; }
 
 .kb-editor, .kb-article-content, .kb-versions { padding: clamp(16px, 2vw, 24px); background: var(--bg-surface); border: 1px solid var(--border-default); border-radius: 8px; }
-.kb-article-content { max-width: 76ch; }
+.kb-article-content > * { max-width: 80ch; }
 .kb-editor-fields, .kb-editor-panes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px 20px; }
 .kb-editor-title { grid-column: 1 / -1; }
 .kb-editor-panes { --kb-editor-pane-height: 30rem; margin-top: 16px; align-items: stretch; }
@@ -230,6 +230,7 @@ summary.kb-version-label:focus-visible { outline: 2px solid var(--carbon-default
   .kb-search-input { padding-inline: 10px; gap: 8px; }
   .kb-filters > div:not(.kb-actions) { flex: 1 1 125px; }
   .kb-filters .kb-actions { flex-basis: 100%; }
+  .kb-filters .kb-actions:not(:has(button:enabled)) { display: none; }
   .kb-filters .kb-actions button { min-height: 44px; }
   .kb-view button.kb-tag { min-height: 28px; min-width: 24px; }
   .kb-meta-summary { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
