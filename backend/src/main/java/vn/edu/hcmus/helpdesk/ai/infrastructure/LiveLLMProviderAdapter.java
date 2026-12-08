@@ -42,11 +42,13 @@ public class LiveLLMProviderAdapter implements LLMChatProviderPort {
 
     @Autowired
     public LiveLLMProviderAdapter(ObjectMapper mapper,
-                                  @Value("${AI_PROVIDER_KEY:}") String key,
+                                  @Value("${AI_PROVIDER_KEY:}") String providerKey,
+                                  @Value("${app.ai.gemini-api-key:}") String geminiKey,
                                   @Value("${AI_CHAT_URL:https://api.openai.com/v1/chat/completions}") URI endpoint,
                                   @Value("${app.ai.llm-model:gpt-4o-mini}") String model,
                                   @Value("${app.ai.provider-timeout:12s}") Duration timeout) {
-        this(mapper, new ProviderJsonClient(mapper, requireKey(key), timeout), endpoint, model);
+        this(mapper, new ProviderJsonClient(mapper, requireKey(endpoint, providerKey, geminiKey), timeout),
+                endpoint, model);
     }
 
     LiveLLMProviderAdapter(ObjectMapper mapper, ProviderJsonClient client, URI endpoint, String model) {
@@ -101,8 +103,13 @@ public class LiveLLMProviderAdapter implements LLMChatProviderPort {
         return ProviderJsonClient.failure(AI_PROVIDER_ERROR);
     }
 
-    private static String requireKey(String key) {
-        if (key == null || key.isBlank()) throw new IllegalArgumentException("Set AI_PROVIDER_KEY when app.ai.mode=live");
+    private static String requireKey(URI endpoint, String providerKey, String geminiKey) {
+        boolean gemini = "generativelanguage.googleapis.com".equalsIgnoreCase(endpoint.getHost());
+        String key = gemini ? geminiKey : providerKey;
+        if (key == null || key.isBlank()) {
+            String variable = gemini ? "GEMINI_API_KEY" : "AI_PROVIDER_KEY";
+            throw new IllegalArgumentException("Set " + variable + " when AI_MODE=live");
+        }
         return key;
     }
 }
