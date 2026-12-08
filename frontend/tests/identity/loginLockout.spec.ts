@@ -11,8 +11,11 @@ for (const width of [390, 1366]) {
           : state === 'invalid' ? 'invalid-date' : undefined;
       await page.route('**/api/v1/auth/refresh', route => route.fulfill({ status: 401, json: {} }));
       let attempts = 0;
-      await page.route('**/api/v1/auth/login', route => {
+      let release = () => {};
+      const reply = new Promise<void>(resolve => { release = resolve; });
+      await page.route('**/api/v1/auth/login', async route => {
         attempts++;
+        if (state === 'future') await reply;
         return attempts === 1
           ? route.fulfill({ status: 423, json: { error: { code: 'ACCOUNT_LOCKED', details: { lockedUntil } } } })
           : route.fulfill({ status: 401, json: { error: { code: 'UNAUTHORIZED' } } });
@@ -23,6 +26,10 @@ for (const width of [390, 1366]) {
       const submit = page.getByRole('button', { name: 'Đăng nhập', exact: true });
       const alert = page.getByRole('alert');
       await submit.click();
+      if (state === 'future') {
+        await expect(page.getByRole('button', { name: 'Đang xử lý…', exact: true })).toBeDisabled();
+        release();
+      }
       await expect(alert).toContainText('Tài khoản đang tạm khóa');
       await expect(alert).toContainText('nhập sai mật khẩu quá nhiều lần');
       await expect(alert).toContainText(state === 'future' ? `Mở khóa lúc ${formatClock(lockedUntil!)} (còn 7 phút).`

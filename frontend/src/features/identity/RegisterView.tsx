@@ -258,9 +258,10 @@ export const RegisterView: React.FC<RegisterViewProps> = ({
               <button
                 type="submit"
                 disabled={loading}
+                aria-label={loading ? 'Đang tạo tài khoản…' : undefined}
                 className="w-full h-11 bg-[#1d3fa8] hover:bg-[#16338a] disabled:opacity-60 text-white font-semibold text-[14px] rounded-[6px] transition flex items-center justify-center gap-2 mt-1"
               >
-                {loading && <Loader2 className="w-4 h-4 animate-spin" />}
+                {loading && <Loader2 aria-hidden="true" className="w-4 h-4 animate-spin" />}
                 <span role={loading ? 'status' : undefined}>{loading ? 'Đang tạo tài khoản…' : 'Tạo tài khoản'}</span>
               </button>
             </form>

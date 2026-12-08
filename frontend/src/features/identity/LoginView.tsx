@@ -254,10 +254,11 @@ export const LoginView: React.FC<LoginViewProps> = ({
               <button
                 type="submit"
                 disabled={loading}
+                aria-label={loading ? 'Đang xử lý…' : undefined}
                 className="w-full h-[44px] bg-[#1d3fa8] hover:bg-[#16338a] disabled:opacity-60 text-white font-semibold text-[14px] rounded-[6px] transition flex items-center justify-center gap-2"
               >
-                {loading && <Loader2 className="w-4 h-4 animate-spin" />}
-                <span role={loading ? 'status' : undefined}>{loading ? 'Đang xử lý...' : 'Đăng nhập'}</span>
+                {loading && <Loader2 aria-hidden="true" className="w-4 h-4 animate-spin" />}
+                <span role={loading ? 'status' : undefined}>{loading ? 'Đang xử lý…' : 'Đăng nhập'}</span>
               </button>
             </form>
 
