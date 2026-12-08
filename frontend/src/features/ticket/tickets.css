@@ -30,6 +30,7 @@
 .with-detail .tk-heading h1 { font: 700 16px/1.2 'Encode Sans', sans-serif; }
 .tk-queue .tk-heading button { min-width: 44px; }
 .with-detail .tk-filters { margin: 8px 0 12px; }
+.with-detail .tk-filters select { padding-inline: 6px; }
 .tk-customer { --gutter: clamp(16px, 2.8vw, 40px); padding: var(--gutter); container-type: inline-size; overflow-x: hidden; }
 .tk-container { max-width: 1360px; margin: auto; }
 .tk-columns { display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px; align-items: start; }
@@ -203,7 +204,8 @@
 }
 .tk-row:has(.tk-row-alert) { background: var(--paper); box-shadow: 0 6px 16px rgb(22 26 36 / 12%); }
 /* Beside an open ticket: title, customer, then stamp and time on one line. */
-.with-detail .tk-row { grid-template-columns: 98px auto minmax(0, 1fr); gap: 3px 10px; padding-right: 10px; }
+.with-detail .tk-list { container-type: inline-size; }
+.with-detail .tk-row { grid-template-columns: 86px auto minmax(0, 1fr); gap: 3px 8px; padding-right: 10px; }
 .with-detail .tk-row .tk-number { grid-row: span 3; padding-inline: 6px; font-size: 14px; font-weight: 600; }
 .with-detail .tk-row > strong {
   grid-column: 2 / -1; margin-top: 10px; font-size: 14px;
@@ -215,7 +217,13 @@
 .with-detail .tk-row-person .tk-classification { display: block; }
 .with-detail .tk-row-person .tk-classification::before { content: none; }
 .with-detail .tk-row .tk-stamp { grid-area: 3 / 2; margin-bottom: 10px; font-size: 12px; transform: none; }
-.with-detail .tk-row-time { grid-area: 3 / 3; margin-bottom: 10px; font-size: 12px; color: var(--muted); }
+.with-detail .tk-row-time { grid-area: 3 / 3; margin-bottom: 10px; font-size: 12px; color: var(--muted); white-space: nowrap; }
+/* Too narrow for the longest stamp beside a full date. */
+@container (max-width: 269px) {
+  .with-detail .tk-row .tk-number { grid-row: span 4; }
+  .with-detail .tk-row-time { grid-area: 3 / 2 / auto / -1; margin-bottom: 0; }
+  .with-detail .tk-row .tk-stamp { grid-area: 4 / 2; justify-self: start; }
+}
 .tk-perforation, .tk-register:not(.tk-ledger) .tk-number {
   position: relative; border-right: 2px dashed var(--border-strong);
 }
