@@ -169,6 +169,14 @@ cd backend && DB_URL=jdbc:postgresql://localhost:5432/helpdesk_db DB_USERNAME=he
 ADMIN_BOOTSTRAP_PASSWORD="<ADMIN_PASSWORD>" DEMO_USER_PASSWORD="<DEMO_PASSWORD>" python3 infra/seed-electronics-demo.py
 ```
 
+#### Chạy trợ lý AI ở chế độ live
+
+Mặc định, `AI_MODE=mock` chạy ngoại tuyến. Hệ thống tạo vector từ mã băm của văn bản và soạn phản hồi mẫu từ các đoạn tìm được. Các câu có nội dung tương tự thường cho vector rất khác nhau, nên ít đoạn vượt ngưỡng tương đồng mặc định (0,72) và trợ lý thường báo “Thiếu căn cứ”.
+
+1. Trong `.env`, đặt `AI_MODE=live`, điền `AI_PROVIDER_KEY` cho dịch vụ chat tương thích OpenAI và `GEMINI_API_KEY` để tạo vector. Có thể đổi `AI_LLM_MODEL` (mặc định `gpt-4o-mini`), `AI_CHAT_URL` (địa chỉ HTTPS đầy đủ của API chat, mặc định `https://api.openai.com/v1/chat/completions`) và `AI_EMBEDDING_MODEL` (mặc định `gemini-embedding-2`).
+2. Cấu hình `DB_URL`, `DB_USERNAME` và `DB_PASSWORD` cho một cơ sở dữ liệu PostgreSQL có pgvector mới, đặt `KNOWLEDGE_STORAGE_DIR` thành thư mục riêng và khởi động backend theo bước 1 ở trên. Vector mock và vector Gemini không so sánh được với nhau, nên cần tạo lại vector cho các tài liệu đã nạp ở chế độ mock.
+3. Chạy lệnh nạp dữ liệu mẫu ở bước 3 khi backend live đã sẵn sàng. Dùng mật khẩu quản trị của backend cho `ADMIN_BOOTSTRAP_PASSWORD` và đặt `ADMIN_BOOTSTRAP_EMAIL` nếu đã đổi email quản trị mặc định. Script bỏ qua tài liệu đã có cùng tiêu đề. Với tài liệu riêng, tải lên lại rồi công bố sau khi xử lý xong.
+
 ### 4.4. Bộ công cụ tự động hóa (DevOps Scripts)
 - **Render báo cáo HTML/PDF:** `./scripts/render_reports.sh` hoặc `python3 scripts/render_reports.py` (xuất ra `reports/rendered/*.html`).
 - **Tổng hợp đóng góp Git:** `python3 scripts/git_contributions.py` (đọc `members.csv` và `git log`).
