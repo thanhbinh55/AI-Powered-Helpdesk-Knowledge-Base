@@ -6,7 +6,11 @@
 
 Apple áp dụng thời hạn một năm tính từ lần mua lẻ đầu tiên. Phạm vi bao gồm lỗi vật liệu hoặc sản xuất của thiết bị và phụ kiện mang thương hiệu Apple trong hộp khi được sử dụng đúng hướng dẫn.
 
-Pin hao mòn theo thời gian được xét theo quy định về linh kiện tiêu hao. Nếu lỗi pin liên quan đến vật liệu hoặc sản xuất, Apple có thể đánh giá theo điều khoản bảo hành. Hư hại do tai nạn hoặc sử dụng sai thuộc nhóm loại trừ.
+Pin hao mòn theo thời gian được xét theo quy định về linh kiện tiêu hao. Nếu lỗi pin liên quan đến vật liệu hoặc sản xuất, Apple có thể đánh giá theo điều khoản bảo hành.
+
+## Hư hại không được bảo hành
+
+Hư hại do tai nạn, như làm rơi máy khiến màn hình bị vỡ, do tiếp xúc với chất lỏng hoặc do sử dụng sai không thuộc phạm vi bảo hành giới hạn, kể cả khi iPhone còn trong thời hạn một năm.
 
 ## Thông tin khi cần bảo dưỡng
 
