@@ -40,7 +40,7 @@
 .tk button:hover:enabled { background: #eef2fb; border-color: var(--ink); }
 .tk :focus-visible { outline: 2px solid #4269b8; outline-offset: 2px; }
 .tk button.tk-primary { background: var(--ink); color: white; border-color: var(--ink); }
-.tk button.tk-primary:hover:enabled { background: #152848; }
+.tk button.tk-primary:hover:enabled { background: #17328a; }
 .tk button:disabled, .tk button.tk-primary:disabled {
   background: var(--bg-subtle); color: var(--muted); border-color: var(--rule); cursor: not-allowed;
 }
@@ -205,7 +205,7 @@
 .tk-workspace .tk-composer { padding-top: 8px; }
 .tk-composer .tk-actions { margin-bottom: 6px; }
 .tk .tk-composer textarea { display: block; min-height: 64px; }
-.tk-workspace .tk-composer textarea { min-height: 52px; height: 52px; }
+.tk-workspace .tk-composer textarea { min-height: 52px; field-sizing: content; }
 .tk-composer footer { margin-top: 8px; padding-top: 8px; border-color: var(--border-strong); }
 .tk-composer.internal footer { border-color: #de9ca8; }
 .tk-notice { margin: 12px 0; background: #fff2cd; }
@@ -245,7 +245,7 @@
 @media (min-width: 768px) {
   .tk-customer .tk-slip { grid-template-columns: 176px minmax(0, 1fr); }
   .tk-queue:not(.with-detail) .tk-ledger .tk-row {
-    grid-template-columns: 120px minmax(0, 1fr) minmax(156px, auto);
+    grid-template-columns: 120px minmax(0, 1fr) minmax(156px, auto); min-height: 56px;
   }
   .tk-queue:not(.with-detail) .tk-ledger .tk-row .tk-number { grid-row: auto; }
   .tk-queue:not(.with-detail) .tk-ledger .tk-row > strong,
@@ -259,5 +259,5 @@
   .tk-workspace :is(.tk-thread, .tk-history) {
     flex: 1 1 88px; min-height: 88px; overflow: auto; overscroll-behavior: contain;
   }
-  .tk-workspace .tk-composer textarea { max-height: 120px; }
+  .tk-workspace .tk-composer textarea { max-height: min(220px, 26dvh); }
 }
