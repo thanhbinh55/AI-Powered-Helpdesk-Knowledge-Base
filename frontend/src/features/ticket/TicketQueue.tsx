@@ -16,7 +16,7 @@ export function TicketQueue({ mine, selectedId, revision, onSelect, isCollapsed,
   if (isCollapsed) return <button className="tk-rail-toggle" onClick={onToggleCollapse}>Mở danh sách</button>;
   return <main className={'tk tk-queue ' + (selectedId ? 'with-detail' : '')}>
     <header className="tk-heading">
-      <div><span className="tk-kicker">{actor?.role === 'ADMIN' ? 'Quản trị yêu cầu' : 'Không gian nhân viên'}</span>
+      <div>{actor?.role === 'ADMIN' && <span className="tk-kicker">Quản trị yêu cầu</span>}
         <h1>{actor?.role === 'ADMIN' ? 'Tất cả yêu cầu' : mine ? 'Yêu cầu tôi phụ trách' : 'Hàng đợi chưa nhận'}</h1></div>
       {selectedId && <button onClick={onToggleCollapse} aria-label="Thu gọn danh sách">‹</button>}
     </header>

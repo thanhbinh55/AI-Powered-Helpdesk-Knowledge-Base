@@ -63,8 +63,9 @@ export function TicketList({ role, mine, revision, selected, onSelect }: Props) 
             <button className="tk-row" aria-current={selected === t.id}
             onClick={() => onSelect(t)}>
             <span className="tk-number">{t.ticketNumber}</span>
-            <span><strong>{t.subject}</strong><small>{formatTime(t.updatedAt)}</small></span>
-            <StatusStamp status={t.status} />
+            <strong>{t.subject}</strong>
+            <span className="tk-row-meta"><StatusStamp status={t.status} />
+              <small>{formatTime(t.updatedAt)}</small></span>
             </button>
             {role === 'ADMIN' && t.status !== 'RESOLVED' && t.status !== 'CLOSED' &&
               <button className="tk-assign" aria-label={'Phân công ' + t.ticketNumber}
