@@ -3,15 +3,13 @@ import {
   Inbox, 
   CheckCircle2, 
   BookOpen, 
-  Bot, 
   Users, 
   Settings,
-  Sparkles,
   HelpCircle
 } from 'lucide-react';
 import { UserRole } from '../../types';
 
-export type NavTab = 'QUEUE' | 'MY_TICKETS' | 'KNOWLEDGE_BASE' | 'AI_INSIGHTS' | 'ADMIN_USERS' | 'SETTINGS';
+export type NavTab = 'QUEUE' | 'MY_TICKETS' | 'KNOWLEDGE_BASE' | 'ADMIN_USERS' | 'SETTINGS';
 
 interface SidebarProps {
   currentTab: NavTab;
@@ -121,32 +119,6 @@ export const Sidebar: React.FC<SidebarProps> = ({
             >
               <BookOpen className={`w-4 h-4 ${currentTab === 'KNOWLEDGE_BASE' ? 'text-helpdesk-600' : 'text-slate-400'}`} />
               {isOpen && <span>Kho chính sách</span>}
-            </button>
-          </div>
-
-          {/* Module A: AI Assistance */}
-          <div className="pt-2">
-            {isOpen && (
-              <span className="px-3 text-[9px] font-bold text-slate-400 uppercase tracking-wider block mb-1">
-                Phân tích & AI
-              </span>
-            )}
-            <button
-              onClick={() => onSelectTab('AI_INSIGHTS')}
-              title="Trợ lý & SLA Stats"
-              className={`w-full flex items-center ${isOpen ? 'space-x-2.5 px-3' : 'justify-center px-2'} py-2.5 rounded-xl text-xs font-medium transition ${
-                currentTab === 'AI_INSIGHTS'
-                  ? 'bg-purple-50 text-purple-700 font-semibold shadow-2xs'
-                  : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'
-              }`}
-            >
-              <Bot className={`w-4 h-4 ${currentTab === 'AI_INSIGHTS' ? 'text-purple-600' : 'text-slate-400'}`} />
-              {isOpen && (
-                <div className="flex items-center space-x-1.5">
-                  <span>Trợ lý & SLA Stats</span>
-                  <Sparkles className="w-3 h-3 text-purple-500" />
-                </div>
-              )}
             </button>
           </div>
 

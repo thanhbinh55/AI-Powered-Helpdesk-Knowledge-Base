@@ -11,7 +11,6 @@ import { TicketQueue, TicketWorkspace } from './features/ticket';
 import { KnowledgeBaseView } from './features/knowledge';
 import { CustomerPortal } from './features/customer';
 import { AdminUserView } from './features/admin';
-import { AIInsightsView } from './features/analytics';
 import { LoginView, RegisterView, ProfileView } from './features/identity';
 
 type AuthScreen = 'LOGIN' | 'REGISTER' | 'WORKSPACE';
@@ -247,8 +246,6 @@ export function App() {
                 role={role}
               />
             )}
-
-            {activeTab === 'AI_INSIGHTS' && <AIInsightsView />}
 
             {activeTab === 'ADMIN_USERS' && (
               <AdminUserView
