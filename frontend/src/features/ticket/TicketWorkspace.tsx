@@ -1,19 +1,40 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { TicketDetail } from './TicketDetail';
 import type { StaffTicketSelection } from './ticketView';
 
 interface TicketWorkspaceProps {
   selection: StaffTicketSelection;
+  onCollapseQueue: () => void;
   onSendMessage: (ticketId: string, content: string, isInternal: boolean, suggestionId?: string) => Promise<void>;
   onChange: () => void;
   onBack: () => void;
 }
 
-export function TicketWorkspace({ selection, onSendMessage, onChange, onBack }: TicketWorkspaceProps) {
+export function TicketWorkspace({ selection, onCollapseQueue, onSendMessage, onChange, onBack }: TicketWorkspaceProps) {
+  const workspace = useRef<HTMLElement>(null);
   const [copilotSlot, setCopilotSlot] = useState<HTMLDivElement | null>(null);
 
+  useEffect(() => {
+    const section = workspace.current;
+    if (!section || !copilotSlot) return;
+
+    // Recheck on panel or viewport resize so the queue can be reopened manually.
+    const updateLayout = () => {
+      if (!copilotSlot.offsetWidth) return;
+      if (section.getBoundingClientRect().width < 480) onCollapseQueue();
+      section.querySelector('.tk-composer form')?.scrollIntoView({ block: 'nearest' });
+    };
+    const observer = new ResizeObserver(updateLayout);
+    observer.observe(copilotSlot);
+    window.addEventListener('resize', updateLayout);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener('resize', updateLayout);
+    };
+  }, [copilotSlot, onCollapseQueue]);
+
   return <>
-    <section className="tk tk-workspace" aria-label="Chi tiết yêu cầu">
+    <section ref={workspace} className="tk tk-workspace" aria-label="Chi tiết yêu cầu">
       <TicketDetail {...selection} copilotSlot={copilotSlot} onChange={onChange} onBack={onBack}
         onSend={(body, visibility, suggestionId) => onSendMessage(selection.id, body, visibility === 'INTERNAL', suggestionId)} />
     </section>

@@ -25,6 +25,8 @@
   min-height: 38px; padding: 7px 13px; background: white; color: #233a67;
   border: 1px solid #9caac0; border-radius: 5px; font-weight: 650;
 }
+.tk-rail-toggle { width: 44px; height: calc(100dvh - 3.5rem); flex: none; padding: 8px 0; writing-mode: vertical-rl; }
+.tk-rail-toggle:focus-visible { outline: 3px solid #4269b8; outline-offset: -4px; }
 .tk button:hover:enabled { background: #eef2fb; border-color: var(--ink); }
 .tk button:disabled { opacity: .5; cursor: not-allowed; }
 .tk :focus-visible { outline: 3px solid #4269b8; outline-offset: 3px; }
@@ -116,6 +118,8 @@
 .tk [role=alert] { margin: 12px 0; color: #983833; }
 @media (max-width: 760px) {
   .tk-workspace { position: fixed; inset: 3.5rem 0 0; z-index: 22; }
+  .tk-rail-toggle { position: fixed; inset: 3.5rem auto auto 0; z-index: 23; }
+  .tk-rail-toggle + .tk-workspace { left: 44px; }
   .tk-queue.with-detail { flex: 1; }
   .tk-create-grid { grid-template-columns: 1fr; }
   .tk-create-grid aside { border: 0; padding: 0; }

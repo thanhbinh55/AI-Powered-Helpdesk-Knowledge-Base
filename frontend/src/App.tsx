@@ -29,6 +29,7 @@ export function App() {
   const [selection, setSelection] = useState<(StaffTicketSelection & { opened: number }) | null>(null);
   const [ticketRevision, setTicketRevision] = useState(0);
   const [users, setUsers] = useState<User[]>(mockUsers);
+  const collapseQueue = useCallback(() => setIsQueueCollapsed(true), []);
 
   // Silent session restore on F5/reload using HttpOnly Refresh Cookie
   useEffect(() => {
@@ -228,6 +229,7 @@ export function App() {
                   <TicketWorkspace
                     key={selection.opened}
                     selection={selection}
+                    onCollapseQueue={collapseQueue}
                     onSendMessage={handleSendMessage}
                     onChange={() => setTicketRevision((value) => value + 1)}
                     onBack={() => {
