@@ -78,7 +78,7 @@ export const RegisterView: React.FC<RegisterViewProps> = ({
       <div className="relative w-full max-w-[960px] my-4">
         <div
           aria-hidden
-          className="hidden md:block absolute inset-0 bg-[#fff4db] rounded-[8px] shadow-[0_2px_4px_rgba(22,26,36,0.08),0_24px_56px_rgba(22,26,36,0.48)] rotate-[0.8deg] translate-y-1.5"
+          className="hidden md:block absolute inset-0 bg-[#fff4db] rounded-[8px] shadow-[0_2px_4px_rgba(22,26,36,0.08),0_24px_56px_rgba(22,26,36,0.48)] rotate-[0.8deg] translate-y-6"
         >
           <span className="absolute right-6 bottom-1 font-clarune-condensed font-semibold text-[11px] tracking-[0.72px] text-[#8a5a00]">
             LIÊN 3 · KHÁCH GIỮ
@@ -87,7 +87,7 @@ export const RegisterView: React.FC<RegisterViewProps> = ({
 
         <div
           aria-hidden
-          className="hidden md:block absolute inset-0 bg-[#fce9ec] rounded-[8px] shadow-[0_2px_4px_rgba(22,26,36,0.08),0_24px_56px_rgba(22,26,36,0.48)] -rotate-[0.8deg] translate-y-1"
+          className="hidden md:block absolute inset-0 bg-[#fce9ec] rounded-[8px] shadow-[0_2px_4px_rgba(22,26,36,0.08),0_24px_56px_rgba(22,26,36,0.48)] -rotate-[0.8deg] translate-y-5"
         >
           <span className="absolute left-7 bottom-1 font-clarune-condensed font-semibold text-[11px] tracking-[0.72px] text-[#9e1028]">
             LIÊN 2 · LƯU NỘI BỘ
@@ -279,7 +279,7 @@ export const RegisterView: React.FC<RegisterViewProps> = ({
         </div>
       </div>
 
-      <p className="text-[13px] text-[#c9d4f5] text-center mt-4">
+      <p className="text-[13px] text-[#c9d4f5] text-center mt-4 md:mt-14">
         Dành cho khách hàng và nhân viên chăm sóc khách hàng của chuỗi điện máy Clarune
       </p>
     </div>
