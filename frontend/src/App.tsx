@@ -47,6 +47,7 @@ export function App() {
   const [isQueueCollapsed, setIsQueueCollapsed] = useState(false);
   const [opening, setOpening] = useState({ count: 0, assign: false });
   const [ticketRevision, setTicketRevision] = useState(0);
+  const [qaVisit, setQaVisit] = useState(0);
   const collapseQueue = useCallback(() => setIsQueueCollapsed(true), []);
 
   // Silent session restore on F5/reload using HttpOnly Refresh Cookie
@@ -161,7 +162,10 @@ export function App() {
           current={showProfile ? 'PROFILE' : activeTab === 'QA' ? 'QA' : 'REQUESTS'}
           onOpenRequests={() => go(showProfile && activeTab !== 'QA' ? { profile: false }
             : { tab: 'QUEUE', profile: false, portal: { screen: 'list' } })}
-          onOpenQa={() => go({ tab: 'QA', profile: false })}
+          onOpenQa={() => {
+            go({ tab: 'QA', profile: false });
+            setQaVisit((value) => value + 1);
+          }}
           onOpenProfile={() => showProfile || go({ profile: true })}
           onLogout={handleLogout}
         />
@@ -179,7 +183,7 @@ export function App() {
 
       <div className="shell-content" hidden={showProfile} key={authUser.id}>
         {activeTab === 'QA' ? (
-          <QaView onCreateTicket={customer ? (subject) => go({ tab: 'QUEUE', portal: { screen: 'create', subject } }) : undefined} />
+          <QaView key={qaVisit} onCreateTicket={customer ? (subject) => go({ tab: 'QUEUE', portal: { screen: 'create', subject } }) : undefined} />
         ) : customer ? (
           <CustomerPortal
             view={nav.portal}

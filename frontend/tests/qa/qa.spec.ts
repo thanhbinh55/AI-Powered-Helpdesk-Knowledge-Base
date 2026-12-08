@@ -242,6 +242,10 @@ test('first article prefills its title and a vote without totals displays only t
   await yes.click();
   await expect(yes).toHaveAttribute('aria-pressed', 'true');
   await expect(page.getByLabel('Điểm hữu ích')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Hỏi đáp', exact: true }).click();
+  await expect(page.getByRole('searchbox', { name: 'Tìm bài viết' })).toBeVisible();
+  await page.goBack();
+  await expect(yes).toBeVisible();
   await page.getByRole('button', { name: 'Tạo yêu cầu hỗ trợ' }).click();
   await expect(page.getByLabel('Tiêu đề', { exact: true })).toHaveValue(warranty.title);
 });
