@@ -6,8 +6,8 @@ import { TicketBackendStatus, TicketDto, UserRole } from '../../types/api';
 import { formatClock, formatDay, formatTime } from '../../lib/formatTime';
 import { activeAgents, errorText, recommendedAgent, statusLabel, statusName, useLoad } from './ticketView';
 
-export function StatusStamp({ status, customer }: { status: TicketBackendStatus; customer?: boolean }) {
-  return <span className={'tk-stamp status-' + status}>{statusLabel(status, customer)}</span>;
+export function StatusStamp({ status, customer, stamped }: { status: TicketBackendStatus; customer?: boolean; stamped?: boolean }) {
+  return <span className={`tk-stamp status-${status}${stamped ? ' tk-stamped' : ''}`}>{statusLabel(status, customer)}</span>;
 }
 
 export function ClassificationBadges({ ticket, labelled }: { ticket: TicketDto; labelled?: boolean }) {
@@ -58,7 +58,11 @@ export function TicketList({ role, mine, revision, selected, onSelect }: Props) 
     q, page, size: 12, status: openQueue ? 'OPEN' : status || undefined,
     assignedTo: mine ? 'me' : agent || undefined,
   }), [q, page, status, openQueue, mine, agent, revision]);
-  const { data, error, retry } = useLoad(load, true);
+  const { data: loaded, error, retry } = useLoad(load, true);
+  // A filter or an update keeps the old rows on screen until the new ones arrive.
+  const last = useRef(loaded);
+  if (loaded) last.current = loaded;
+  const data = last.current;
 
   async function assignRecommended(ticket: TicketDto) {
     if (assignment.current || !ticket.recommendedAgentId) return;
@@ -105,10 +109,11 @@ export function TicketList({ role, mine, revision, selected, onSelect }: Props) 
     </div>
     {assignError && <p role="alert">{assignError}</p>}
     {assigning && <p className="sr-only" role="status">Đang phân công…</p>}
+    {data && !loaded && !error && <p className="sr-only" role="status">Đang tải danh sách…</p>}
     {error ? <p role="alert">{error} <button onClick={retry}>Thử lại</button></p>
       : !data ? <p role="status">Đang tải danh sách…</p>
       : <>
-        <div className={'tk-register ' + (role === 'ADMIN' ? 'tk-ledger' : '')}>
+        <div className={'tk-register ' + (role === 'ADMIN' ? 'tk-ledger' : '')} aria-busy={!loaded}>
           <header className="tk-kicker">{role === 'ADMIN' ? 'Sổ tiếp nhận · Clarune' : 'Danh sách yêu cầu'}
             <span>{data.page.totalElements} phiếu</span></header>
           {role === 'ADMIN' && !selected && data.data.length > 0 && <div className="tk-ledger-columns tk-kicker" aria-hidden="true">
@@ -138,7 +143,7 @@ export function TicketList({ role, mine, revision, selected, onSelect }: Props) 
                 <span className="tk-row-alert">Nhân viên cần bạn bổ sung thông tin để tiếp tục xử lý.<b>Trả lời</b></span>}
               </button>
               {(quickAssign || manualAssign) && <div className="tk-assign-actions">
-                {quickAssign && <button type="button" className="tk-assign tk-assign-recommended" disabled={!!assigning}
+                {quickAssign && <button type="button" className="tk-assign tk-assign-recommended" disabled={!!assigning || !loaded}
                   aria-label={`Gán ngay cho ${recommendation}`}
                   onClick={() => void assignRecommended(t)}>{assigning === t.id ? 'Đang gán…' : 'Gán ngay'}</button>}
                 {manualAssign && <button type="button" className="tk-assign" aria-label={'Phân công ' + t.ticketNumber}

@@ -72,13 +72,15 @@ export function TicketDetail({ id, role, actorId, openAssignment, copilotSlot, o
   const compose = useKnowledgeAction();
   const composeButton = useRef<HTMLButtonElement>(null);
   const [draft, setDraft] = useState<ReplyDraft>({ PUBLIC: '', INTERNAL: '' });
-  const { data, error: loadError, retry, setData } = useLoad(useCallback(async () => {
+  const [stamped, setStamped] = useState<TicketBackendStatus>();
+  const load = useCallback(async () => {
     const [ticket, messages] = await Promise.all([ticketApi.getTicket(id), ticketApi.listMessages(id)]);
     // Only the assignee and admins may read events; the conversation still works without them.
     const events = role === 'ADMIN' || (role === 'AGENT' && ticket.assignedAgentId === actorId)
       ? await ticketApi.listEvents(id).catch(() => []) : [];
     return { ticket, messages, events };
-  }, [id, revision, role, actorId]), true);
+  }, [id, revision, role, actorId]);
+  const { data, error: loadError, retry, setData } = useLoad(load, true);
   const ticket = data?.ticket;
   const customer = role === 'CUSTOMER';
   const recommendation = ticket && recommendedAgent(ticket, role);
@@ -96,8 +98,13 @@ export function TicketDetail({ id, role, actorId, openAssignment, copilotSlot, o
     try {
       await action();
       setDialog(null);
-      if (!claiming) setRevision(n => n + 1);
       onChange(claiming);
+      // The old ticket stays on screen until the new one arrives.
+      const fresh = await load().catch(() => undefined);
+      if (fresh) {
+        setData(fresh);
+        if (fresh.ticket.status !== ticket?.status) setStamped(fresh.ticket.status);
+      } else setRevision(n => n + 1);
       return true;
     } catch (e) {
       if (e instanceof ApiClientError && e.status === 409 && ['TICKET_VERSION_CONFLICT', 'TICKET_ALREADY_CLAIMED'].includes(e.code)) {
@@ -135,9 +142,9 @@ export function TicketDetail({ id, role, actorId, openAssignment, copilotSlot, o
               <div><span className="tk-kicker">Tiếp nhận</span>
                 <time dateTime={ticket.createdAt}>{formatTime(ticket.createdAt)}</time>
               </div>
-              {customer && <StatusStamp status={ticket.status} customer />}
+              {customer && <StatusStamp key={ticket.status} status={ticket.status} stamped={stamped === ticket.status} customer />}
             </div>
-            {!customer && <StatusStamp status={ticket.status} />}
+            {!customer && <StatusStamp key={ticket.status} status={ticket.status} stamped={stamped === ticket.status} />}
             {!customer && <ClassificationBadges ticket={ticket} />}
           </div>
         </header>
@@ -150,8 +157,7 @@ export function TicketDetail({ id, role, actorId, openAssignment, copilotSlot, o
           })}</ol>}
         {!customer && <div className="tk-actions">
           {role === 'AGENT' && ticket.status === 'OPEN' && <button className="tk-primary" disabled={busy}
-            onClick={() => change(() => ticketApi.claimTicket(id, { version: ticket.version })
-              .then(async claimed => setData({ ...data, ticket: claimed, events: await ticketApi.listEvents(id).catch(() => []) })), 'claim')}>Nhận xử lý</button>}
+            onClick={() => change(() => ticketApi.claimTicket(id, { version: ticket.version }), 'claim')}>Nhận xử lý</button>}
           {role === 'AGENT' && ticket.status === 'OPEN' && <small>Nhận phiếu để trả lời khách hoặc dùng trợ lý AI.</small>}
           {role === 'ADMIN' && writable && <div className="tk-slip-routing">
             {recommendation && <span className="tk-recommendation">Gợi ý: {recommendation}</span>}
@@ -179,11 +185,11 @@ export function TicketDetail({ id, role, actorId, openAssignment, copilotSlot, o
         {assigned && !customer && <nav className="tk-tabs" aria-label="Chi tiết phiếu">
           <button aria-pressed={!history} onClick={() => setHistory(false)}>Hội thoại</button>
           <button aria-pressed={history} onClick={() => setHistory(true)}>Lịch sử yêu cầu</button></nav>}
-        {history && assigned ? <EventHistory id={id} /> : <>
+        {history && assigned ? <EventHistory key={ticket.version} id={id} /> : <>
           <Thread messages={data.messages} events={data.events} role={role} actorId={actorId || ticket.requesterId} />
           {ticket.status === 'WAITING_CUSTOMER' && <p className="tk-notice">{customer
             ? 'Nhân viên đang chờ bạn bổ sung thông tin.' : 'Đang chờ khách hàng phản hồi.'}</p>}
-          {(assigned || (customer && writable)) && <Composer id={id} ticketNumber={ticket.ticketNumber} staff={!customer} busy={busy} readOnly={!writable} summary={summary}
+          {(assigned || (customer && writable)) && <Composer key={String(writable)} id={id} ticketNumber={ticket.ticketNumber} staff={!customer} busy={busy} readOnly={!writable} summary={summary}
             draft={draft} setDraft={setDraft} copilotSlot={copilotSlot}
             onSend={(body, visibility, suggestionId) => change(() => onSend(body, visibility, suggestionId))} />}
           {ticket.status === 'RESOLVED' && <section className="tk-notice"><h3>Phiếu đã giải quyết · Chờ xác nhận</h3>

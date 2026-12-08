@@ -245,3 +245,38 @@ test('a long conversation scrolls in its own pane and never the whole page', asy
   await expect(page.getByText('Tin số 12', { exact: true })).toBeVisible();
   expect(await page.locator('html').evaluate(element => element.scrollHeight - element.clientHeight)).toBe(0);
 });
+
+test('a status change keeps the ticket on screen and stamps it once', async ({ page }) => {
+  await page.setViewportSize({ width: 1366, height: 900 });
+  const fixture = await ticketRoutes(page, 'ADMIN', [ticketFixture('1', { status: 'IN_PROGRESS', assignedAgentId: 'agent' })]);
+  let release = () => {};
+  const gate = new Promise<void>(resolve => { release = resolve; });
+  let resolved = false;
+  fixture.handle = async (route, url) => {
+    if (url.pathname.endsWith('/transitions')) {
+      Object.assign(fixture.tickets[0], { status: 'RESOLVED', version: 8 });
+      resolved = true;
+      await payload(route, fixture.tickets[0]);
+      return true;
+    }
+    if (resolved && route.request().method() === 'GET') await gate;
+    return false;
+  };
+  await openLedger(page);
+  await row(page, '1').click();
+  const stamp = detail(page).locator('.tk-stamp');
+  await expect(stamp).toHaveText('Đang xử lý');
+  await expect(stamp).not.toHaveClass(/tk-stamped/);
+  await page.getByRole('button', { name: 'Đánh dấu đã giải quyết' }).click();
+  await expect.poll(() => resolved).toBe(true);
+  await expect(page.locator('.tk-register')).toHaveAttribute('aria-busy', 'true');
+  await expect(row(page, '1')).toBeVisible();
+  await expect(stamp).toHaveText('Đang xử lý');
+  release();
+  await expect(stamp).toHaveText('Đã giải quyết');
+  await expect(stamp).toHaveClass(/tk-stamped/);
+  await expect(row(page, '1')).toContainText('Đã giải quyết');
+  await page.reload();
+  await expect(stamp).toHaveText('Đã giải quyết');
+  await expect(stamp).not.toHaveClass(/tk-stamped/);
+});
