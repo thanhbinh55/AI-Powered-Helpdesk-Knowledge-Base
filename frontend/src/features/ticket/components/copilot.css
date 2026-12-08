@@ -103,6 +103,8 @@
 .copilot-tonal,
 .copilot-ghost { border-color: transparent; }
 .copilot-tonal:hover { border-color: var(--copilot-border); }
+/* A long draft scrolls behind its actions; the offset cancels the panel padding. */
+.copilot-actions { position: sticky; bottom: -20px; margin-bottom: -20px; padding: 8px 0 20px; background: var(--copilot-background); }
 .copilot-danger,
 .copilot-danger:hover { color: #fff; background: var(--copilot-danger); border-color: var(--copilot-danger); }
 .copilot-button:disabled { opacity: 0.55; cursor: not-allowed; }

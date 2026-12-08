@@ -65,7 +65,9 @@ export function AISuggestionCard({
   }, [view]);
 
   useEffect(() => {
-    if (discardStep) discardTitleRef.current?.focus();
+    if (!discardStep) return;
+    discardTitleRef.current?.focus();
+    discardTitleRef.current?.parentElement?.scrollIntoView({ block: 'end' });
   }, [discardStep]);
 
   const isHistory = view === 'history';
@@ -202,14 +204,14 @@ export function AISuggestionCard({
                 )}
               </section>
 
-              {canGenerate && (
-                <div className="flex flex-col gap-2">
+              {canGenerate && !discardStep && (
+                <div className="copilot-actions flex flex-col gap-2">
                   {current?.status === 'DISCARDED' && (
                     <button type="button" className="copilot-button" onClick={onContinueManually}>
                       Tiếp tục soạn thủ công
                     </button>
                   )}
-                  {ready && !isGenerating && !discardStep && (
+                  {ready && !isGenerating && (
                     <button type="button" className="copilot-button copilot-tonal" disabled={discarding} onClick={onInsert}>
                       Chèn vào phản hồi
                     </button>
@@ -217,11 +219,11 @@ export function AISuggestionCard({
                   <div className="flex flex-wrap gap-2">
                     <button
                       type="button" className="copilot-button" onClick={onGenerate}
-                      disabled={isGenerating || discarding || discardStep !== null}
+                      disabled={isGenerating || discarding}
                     >
                       {isGenerating ? 'Đang tạo gợi ý…' : failed ? 'Thử lại' : current ? 'Tạo lại' : 'Tạo gợi ý trả lời'}
                     </button>
-                    {ready && !isGenerating && !discardStep && (
+                    {ready && !isGenerating && (
                       <button type="button" className="copilot-button copilot-ghost" disabled={discarding} onClick={onDiscard}>Bỏ gợi ý</button>
                     )}
                   </div>
