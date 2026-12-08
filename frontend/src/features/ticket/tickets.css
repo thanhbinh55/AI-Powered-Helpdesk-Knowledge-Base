@@ -39,12 +39,14 @@
 .tk-rail-toggle:focus-visible { outline: 3px solid #4269b8; outline-offset: -4px; }
 .tk button:hover:enabled { background: #eef2fb; border-color: var(--ink); }
 .tk :focus-visible { outline: 2px solid #4269b8; outline-offset: 2px; }
+.tk :is(input:not([type=radio]), select, textarea):focus { outline: none; border-color: var(--ink); }
 .tk button.tk-primary { background: var(--ink); color: white; border-color: var(--ink); }
 .tk button.tk-primary:hover:enabled { background: #17328a; }
 .tk button:disabled, .tk button.tk-primary:disabled {
   background: var(--bg-subtle); color: var(--muted); border-color: var(--rule); cursor: not-allowed;
 }
-.tk button.tk-back { background: transparent; border: 0; text-decoration: underline; padding-left: 0; margin-bottom: 4px; }
+.tk button.tk-back { background: transparent; border: 0; padding-inline: 10px; margin: 0 0 4px -10px; }
+.tk button.tk-back:hover:enabled { background: var(--bg-subtle); }
 .tk label, .tk legend { display: block; font-size: 13px; font-weight: 600; color: #704f37; }
 .tk input:not([type=radio]), .tk select, .tk textarea {
   width: 100%; min-height: 40px; padding: 8px 11px; background: white; color: var(--text-primary);

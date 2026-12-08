@@ -55,7 +55,8 @@
 .copilot-result-label,
 .copilot-link { color: var(--copilot-accent); }
 .copilot-result-label { font-size: 12px; text-transform: uppercase; }
-.copilot-link { text-decoration: underline; }
+.copilot-link { font-weight: 600; }
+.copilot-link:hover { color: var(--copilot-ink); }
 .copilot-back { display: inline-flex; align-items: center; gap: 4px; min-height: 24px; }
 .copilot-error { background: var(--copilot-error-bg); border-color: var(--copilot-error-border); }
 .copilot-error .copilot-result-label { color: var(--copilot-danger-text); }
@@ -67,7 +68,7 @@
   padding-top: 8px;
   border-top: 1px solid var(--copilot-source-line);
 }
-.copilot-source:hover { text-decoration: underline; }
+.copilot-source:hover { color: var(--copilot-accent); }
 .copilot-history-row { border-color: var(--copilot-border); }
 .copilot-history-row:hover { background: var(--copilot-tint); }
 .copilot-history-status[data-status='GENERATED'] { color: var(--copilot-ready); }
