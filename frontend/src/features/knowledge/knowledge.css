@@ -145,7 +145,7 @@
 .kb-taxonomy { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin-top: 6px; color: var(--text-secondary); font-size: 12px; overflow-wrap: anywhere; }
 .kb-view .kb-tag { max-width: 100%; padding: 2px 8px; border: 1px solid var(--border-default); border-radius: 4px; color: var(--text-secondary); background: var(--bg-subtle); text-align: left; }
 .kb-view button.kb-tag:hover { color: var(--carbon-default); border-color: var(--carbon-default); }
-.kb-view .kb-document-title { overflow-wrap: anywhere; }
+.kb-view .kb-document-title, .kb-side-panel > button { overflow-wrap: anywhere; }
 
 .kb-editor { padding: clamp(16px, 2vw, 24px); background: var(--bg-surface); border: 1px solid var(--border-default); border-radius: 8px; }
 .kb-editor-fields, .kb-editor-panes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px 20px; }
