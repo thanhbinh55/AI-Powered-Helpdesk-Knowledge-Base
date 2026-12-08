@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
-import { UserRole, User } from './types';
+import { User } from './types';
 import { UserProfileDto } from './types/api';
-import { currentUserMock, mockUsers } from './mock/data';
 import { aiWorkflowApi } from './services/aiWorkflowApi';
 import { identityApi } from './services/identityApi';
 import { ticketApi } from './services/ticketApi';
@@ -21,13 +20,11 @@ export function App() {
   const [registeredNotice, setRegisteredNotice] = useState<string | null>(null);
   const [showProfile, setShowProfile] = useState(false);
 
-  const [demoRole, setDemoRole] = useState<UserRole>('AGENT');
   const [activeTab, setActiveTab] = useState<NavTab>('QUEUE');
   const [isSidebarOpen, setIsSidebarOpen] = useState(true);
   const [isQueueCollapsed, setIsQueueCollapsed] = useState(false);
   const [selection, setSelection] = useState<(StaffTicketSelection & { opened: number }) | null>(null);
   const [ticketRevision, setTicketRevision] = useState(0);
-  const [users, setUsers] = useState<User[]>(mockUsers);
   const collapseQueue = useCallback(() => setIsQueueCollapsed(true), []);
 
   // Silent session restore on F5/reload using HttpOnly Refresh Cookie
@@ -50,24 +47,14 @@ export function App() {
     };
   }, []);
 
-  const role: UserRole = authUser?.role || demoRole;
-  const isLiveAuth = !!authUser;
-
-  const activeDisplayUser: User = authUser
-    ? {
-        id: authUser.id,
-        name: authUser.fullName,
-        email: authUser.email,
-        role: authUser.role,
-        active: authUser.enabled,
-      }
-    : currentUserMock;
+  const role = authUser?.role;
 
   const handleLoginSuccess = (user: UserProfileDto) => {
     setAuthUser(user);
     setShowProfile(false);
     setRegisteredNotice(null);
     setSelection(null);
+    setIsQueueCollapsed(false);
     setAuthScreen('WORKSPACE');
     setActiveTab(user.role === 'ADMIN' ? 'ADMIN_USERS' : 'QUEUE');
   };
@@ -77,6 +64,7 @@ export function App() {
     setAuthUser(null);
     setShowProfile(false);
     setSelection(null);
+    setIsQueueCollapsed(false);
     setAuthScreen('LOGIN');
   };
 
@@ -109,13 +97,13 @@ export function App() {
 
   const counts = useLoad(
     useCallback(async () => {
-      if (authScreen !== 'WORKSPACE' || !isLiveAuth || role === 'CUSTOMER') return;
+      if (!role || role === 'CUSTOMER') return;
       const [open, assigned] = await Promise.all([
         ticketApi.listTickets({ status: 'OPEN', size: 1 }),
         ticketApi.listTickets({ assignedTo: 'me', size: 1 }),
       ]);
       return { open: open.page.totalElements, assigned: assigned.page.totalElements };
-    }, [authScreen, isLiveAuth, role, activeTab, ticketRevision])
+    }, [role, activeTab, ticketRevision])
   );
 
   if (authScreen === 'LOGIN') {
@@ -143,69 +131,38 @@ export function App() {
     );
   }
 
-  const handleToggleUserActive = (userId: string) => {
-    setUsers((prev) => prev.map((u) => (u.id === userId ? { ...u, active: !u.active } : u)));
-  };
-
-  const handleCreateAgent = (name: string, email: string, newRole: UserRole) => {
-    const newUser: User = {
-      id: `usr-${Date.now()}`,
-      name,
-      email,
-      role: newRole,
-      avatar: 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=100',
-      active: true,
-    };
-    setUsers((prev) => [...prev, newUser]);
-  };
-
-  const profileDto: UserProfileDto = authUser || {
-    id: activeDisplayUser.id,
-    email: activeDisplayUser.email,
-    fullName: activeDisplayUser.name,
-    role,
-    enabled: true,
-    createdAt: new Date().toISOString(),
+  if (!authUser) return null;
+  const customer = authUser.role === 'CUSTOMER';
+  const activeDisplayUser: User = {
+    id: authUser.id,
+    name: authUser.fullName,
+    email: authUser.email,
+    role: authUser.role,
+    active: authUser.enabled,
   };
 
   return (
     <div className="min-h-screen flex flex-col bg-[#f5f7fc] font-sans">
       <Navbar
-        currentRole={role}
-        onRoleChange={(newRole) => {
-          setShowProfile(false);
-          setDemoRole(newRole);
-          setSelection(null);
-          if (newRole === 'CUSTOMER') {
-            handleSelectTab('MY_TICKETS');
-          } else {
-            handleSelectTab('QUEUE');
-          }
-        }}
+        currentRole={authUser.role}
         currentUser={activeDisplayUser}
         isSidebarOpen={isSidebarOpen}
         onToggleSidebar={() => setIsSidebarOpen(!isSidebarOpen)}
         onOpenProfile={() => setShowProfile((prev) => !prev)}
         onLogout={handleLogout}
-        isLiveAuth={isLiveAuth}
       />
 
       <div className="flex-1 flex overflow-hidden">
         {showProfile ? (
-          <ProfileView
-            user={profileDto}
-            onUserUpdated={(updated) => setAuthUser(updated)}
-            onLogout={handleLogout}
-            isDemoMode={!isLiveAuth}
-          />
-        ) : role === 'CUSTOMER' ? (
+          <ProfileView user={authUser} onUserUpdated={setAuthUser} onLogout={handleLogout} />
+        ) : customer ? (
           <CustomerPortal onSendMessage={handleSendMessage} />
         ) : (
           <>
             <Sidebar
               currentTab={activeTab}
               onSelectTab={handleSelectTab}
-              role={role}
+              role={authUser.role}
               openTicketCount={counts.data?.open ?? 0}
               assignedTicketCount={counts.data?.assigned ?? 0}
               isOpen={isSidebarOpen}
@@ -214,7 +171,7 @@ export function App() {
             {(activeTab === 'QUEUE' || activeTab === 'MY_TICKETS') && (
               <>
                 <TicketQueue
-                  key={role + activeTab}
+                  key={authUser.role + activeTab}
                   mine={activeTab === 'MY_TICKETS'}
                   selectedId={selection?.id}
                   revision={ticketRevision}
@@ -242,17 +199,17 @@ export function App() {
 
             {activeTab === 'KNOWLEDGE_BASE' && (
               <KnowledgeBaseView
-                key={`${authUser?.id}-${role}`}
-                role={role}
+                key={authUser.id}
+                role={authUser.role}
               />
             )}
 
             {activeTab === 'ADMIN_USERS' && (
               <AdminUserView
-                users={users}
-                onToggleUserActive={handleToggleUserActive}
-                onCreateAgent={handleCreateAgent}
-                isLiveAuth={isLiveAuth}
+                users={[]}
+                onToggleUserActive={() => undefined}
+                onCreateAgent={() => undefined}
+                isLiveAuth
               />
             )}
 

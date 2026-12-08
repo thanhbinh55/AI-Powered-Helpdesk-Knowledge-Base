@@ -4,24 +4,20 @@ import { UserRole, User } from '../../types';
 
 interface NavbarProps {
   currentRole: UserRole;
-  onRoleChange: (role: UserRole) => void;
   currentUser: User;
   isSidebarOpen: boolean;
   onToggleSidebar: () => void;
   onOpenProfile?: () => void;
   onLogout?: () => void;
-  isLiveAuth?: boolean;
 }
 
 export const Navbar: React.FC<NavbarProps> = ({
   currentRole,
-  onRoleChange,
   currentUser,
   isSidebarOpen,
   onToggleSidebar,
   onOpenProfile,
   onLogout,
-  isLiveAuth = false,
 }) => {
   return (
     <header className="h-14 bg-white border-b border-slate-200 px-4 flex items-center justify-between select-none sticky top-0 z-30">
@@ -55,51 +51,13 @@ export const Navbar: React.FC<NavbarProps> = ({
         </div>
       </div>
 
-      {/* Role Switcher (Demo mode) or Environment Indicator (Live Auth) */}
+      {/* Environment Indicator */}
       <div className="flex items-center space-x-3">
         {currentRole === 'ADMIN' && (
           <div className="hidden lg:flex items-center space-x-1.5 text-xs text-slate-500 bg-slate-50 border border-slate-200/80 px-2.5 py-1 rounded-full">
             <Bot className="w-3.5 h-3.5 text-emerald-600 animate-pulse" />
             <span className="font-medium text-slate-600">RAG Engine:</span>
             <span className="text-emerald-700 font-semibold">pgvector Connected</span>
-          </div>
-        )}
-
-        {!isLiveAuth && (
-          <div className="bg-slate-100 p-0.5 rounded-lg border border-slate-200 flex items-center">
-            <span className="text-[10px] font-bold text-slate-400 px-2 uppercase tracking-wider hidden sm:inline">
-              Demo:
-            </span>
-            <button
-              onClick={() => onRoleChange('CUSTOMER')}
-              className={`px-2.5 py-1 text-xs font-medium rounded-md transition-all ${
-                currentRole === 'CUSTOMER'
-                  ? 'bg-white text-emerald-700 shadow-xs font-semibold'
-                  : 'text-slate-600 hover:text-slate-900'
-              }`}
-            >
-              Customer
-            </button>
-            <button
-              onClick={() => onRoleChange('AGENT')}
-              className={`px-2.5 py-1 text-xs font-medium rounded-md transition-all ${
-                currentRole === 'AGENT'
-                  ? 'bg-white text-helpdesk-700 shadow-xs font-semibold'
-                  : 'text-slate-600 hover:text-slate-900'
-              }`}
-            >
-              Support Agent
-            </button>
-            <button
-              onClick={() => onRoleChange('ADMIN')}
-              className={`px-2.5 py-1 text-xs font-medium rounded-md transition-all ${
-                currentRole === 'ADMIN'
-                  ? 'bg-white text-purple-700 shadow-xs font-semibold'
-                  : 'text-slate-600 hover:text-slate-900'
-              }`}
-            >
-              System Admin
-            </button>
           </div>
         )}
       </div>
@@ -141,7 +99,7 @@ export const Navbar: React.FC<NavbarProps> = ({
           <button
             type="button"
             onClick={onLogout}
-            title={isLiveAuth ? 'Đăng xuất' : 'Quay về màn hình Đăng nhập'}
+            title="Đăng xuất"
             className="p-1.5 text-slate-500 hover:text-red-600 hover:bg-red-50 rounded-lg transition"
           >
             <LogOut className="w-4 h-4" />
