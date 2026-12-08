@@ -1,6 +1,7 @@
 package vn.edu.hcmus.helpdesk.identity.application;
 
-import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -24,13 +25,40 @@ import java.util.Map;
  * Handles customer registration, login, atomic refresh-token rotation, and logout (UC-01, UC-02).
  */
 @Service
-@RequiredArgsConstructor
 public class AuthApplicationService {
 
     private final UserRepository userRepository;
     private final AuthSessionRepository authSessionRepository;
     private final PasswordEncoder passwordEncoder;
     private final JwtTokenProvider jwtTokenProvider;
+    private final int maxFailedAttempts;
+    private final long lockDurationMinutes;
+
+    public AuthApplicationService(
+            UserRepository userRepository,
+            AuthSessionRepository authSessionRepository,
+            PasswordEncoder passwordEncoder,
+            JwtTokenProvider jwtTokenProvider
+    ) {
+        this(userRepository, authSessionRepository, passwordEncoder, jwtTokenProvider, 5, 15L);
+    }
+
+    @Autowired
+    public AuthApplicationService(
+            UserRepository userRepository,
+            AuthSessionRepository authSessionRepository,
+            PasswordEncoder passwordEncoder,
+            JwtTokenProvider jwtTokenProvider,
+            @Value("${app.security.lockout.max-attempts:5}") int maxFailedAttempts,
+            @Value("${app.security.lockout.duration-minutes:15}") long lockDurationMinutes
+    ) {
+        this.userRepository = userRepository;
+        this.authSessionRepository = authSessionRepository;
+        this.passwordEncoder = passwordEncoder;
+        this.jwtTokenProvider = jwtTokenProvider;
+        this.maxFailedAttempts = Math.max(maxFailedAttempts, 1);
+        this.lockDurationMinutes = Math.max(lockDurationMinutes, 1L);
+    }
 
     @Transactional
     public UserProfileDto register(RegisterRequest request) {
@@ -56,21 +84,15 @@ public class AuthApplicationService {
         return UserProfileDto.from(userRepository.save(customer));
     }
 
-    @Transactional
+    @Transactional(noRollbackFor = AppException.class)
     public IssuedAuthTokens login(LoginRequest request) {
+        Instant now = Instant.now();
         String normalizedEmail = User.normalizeEmail(request.email());
         User user = userRepository.findByEmailIgnoreCase(normalizedEmail)
                 .orElseThrow(() -> AppException.unauthorized(
                         ErrorCode.INVALID_CREDENTIALS,
                         "Email hoặc mật khẩu không chính xác"
                 ));
-
-        if (!passwordEncoder.matches(request.password(), user.getPasswordHash())) {
-            throw AppException.unauthorized(
-                    ErrorCode.INVALID_CREDENTIALS,
-                    "Email hoặc mật khẩu không chính xác"
-            );
-        }
 
         if (!user.isEnabled()) {
             throw AppException.forbidden(
@@ -79,7 +101,33 @@ public class AuthApplicationService {
             );
         }
 
-        return issueNewSession(user, Instant.now());
+        if (user.isLocked(now)) {
+            throw accountLockedException(user.getLockedUntil());
+        }
+
+        if (!passwordEncoder.matches(request.password(), user.getPasswordHash())) {
+            boolean lockedNow = user.recordFailedLogin(maxFailedAttempts, lockDurationMinutes, now);
+            userRepository.save(user);
+            if (lockedNow) {
+                throw accountLockedException(user.getLockedUntil());
+            }
+            throw AppException.unauthorized(
+                    ErrorCode.INVALID_CREDENTIALS,
+                    "Email hoặc mật khẩu không chính xác"
+            );
+        }
+
+        user.resetLoginLockout(now);
+        return issueNewSession(user, now);
+    }
+
+    private AppException accountLockedException(Instant lockedUntil) {
+        return new AppException(
+                ErrorCode.ACCOUNT_LOCKED,
+                "Tài khoản tạm thời bị khóa do nhập sai mật khẩu quá " + maxFailedAttempts + " lần. Vui lòng thử lại sau.",
+                HttpStatus.LOCKED,
+                Map.of("lockedUntil", lockedUntil.toString())
+        );
     }
 
     @Transactional

@@ -33,4 +33,17 @@ public interface UserRepository extends JpaRepository<User, UUID> {
             GROUP BY assigned_agent_id
             """, nativeQuery = true)
     List<Object[]> countOpenTicketsByAgentIds(@Param("agentIds") Collection<UUID> agentIds);
+
+    @Query(value = """
+            SELECT u.id, u.full_name, COUNT(t.id) AS open_count
+            FROM users u
+            LEFT JOIN tickets t
+              ON t.assigned_agent_id = u.id
+              AND t.status IN ('OPEN', 'IN_PROGRESS', 'WAITING_CUSTOMER')
+            WHERE u.role = 'AGENT' AND u.enabled = true
+            GROUP BY u.id, u.full_name, u.created_at
+            ORDER BY open_count ASC, u.created_at ASC
+            LIMIT 1
+            """, nativeQuery = true)
+    List<Object[]> findLeastLoadedEnabledAgent();
 }

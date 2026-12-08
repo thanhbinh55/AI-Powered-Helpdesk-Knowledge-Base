@@ -44,6 +44,10 @@ server:
 
 # Security & App configuration
 app:
+  security:
+    lockout:
+      max-attempts: ${AUTH_LOCKOUT_MAX_ATTEMPTS:5}
+      duration-minutes: ${AUTH_LOCKOUT_DURATION_MINUTES:15}
   knowledge:
     ingestion:
       poll-delay-ms: ${KNOWLEDGE_POLL_DELAY_MS:5000}

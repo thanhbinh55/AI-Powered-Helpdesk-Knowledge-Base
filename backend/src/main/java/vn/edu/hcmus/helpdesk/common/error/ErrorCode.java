@@ -12,13 +12,14 @@ public enum ErrorCode {
     UNSUPPORTED_FILE_TYPE,
     FILE_TOO_LARGE,
 
-    // 401 Unauthorized / 403 Forbidden
+    // 401 Unauthorized / 403 Forbidden / 423 Locked
     UNAUTHORIZED,
     INVALID_CREDENTIALS,
     TOKEN_EXPIRED,
     REFRESH_TOKEN_REVOKED,
     FORBIDDEN,
     ACCOUNT_DISABLED,
+    ACCOUNT_LOCKED,
 
     // 404 Not Found / 405 / 415
     RESOURCE_NOT_FOUND,
