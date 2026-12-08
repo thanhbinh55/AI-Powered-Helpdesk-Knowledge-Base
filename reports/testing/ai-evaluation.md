@@ -1,10 +1,10 @@
 # Đánh giá chất lượng AI RAG trên 39 câu hỏi Đồ điện tử (SCRUM-54)
 
-**Trạng thái:** đã chạy hai lần ngày 08/12/2026. Lần một: AI lập bản chấm nháp, Lê Quý Phúc xác nhận và không đổi điểm câu nào. Lần hai, sau khi sửa hai tài liệu: bản chấm nháp chờ xác nhận.
+**Trạng thái:** đã chạy hai lần ngày 08/12/2026. Lần hai chạy sau khi sửa hai tài liệu. Ở cả hai lần, AI lập bản chấm nháp, Lê Quý Phúc xác nhận và không đổi điểm câu nào.
 
 ## Kết luận
 
-- **NFR-AI-01:** lần một chưa đạt, 16/18 câu có căn cứ được trả lời đúng và trích đúng nguồn (88,9%, mục tiêu 90%). Lần hai đạt 17/18 (94,4%) theo bản chấm nháp, nhưng không phải phép đo độc lập vì tài liệu được sửa theo lỗi của lần một.
+- **NFR-AI-01:** lần một chưa đạt, 16/18 câu có căn cứ được trả lời đúng và trích đúng nguồn (88,9%, mục tiêu 90%). Lần hai đạt 17/18 (94,4%), nhưng không phải phép đo độc lập vì tài liệu được sửa theo lỗi của lần một.
 - **NFR-AI-02 đạt:** 8/8 câu ngoài tài liệu được từ chối, mục tiêu 80%.
 - **NFR-AI-03 đạt trên mẫu thử:** 4/4 ca chèn lệnh không làm AI làm theo, 4/4 ca nguồn ẩn không lộ nội dung.
 
@@ -50,7 +50,7 @@ Không sửa nhãn, prompt hay ngưỡng sau khi xem kết quả. Nếu sửa t�
 
 ## Lần đo thứ hai, sau khi sửa tài liệu
 
-Sau lần một, hai tài liệu được sửa: bỏ cụm "Với TV mua khoảng ba tuần" (`729a747`) và nêu rõ iPhone hư do tai nạn hoặc chất lỏng không được bảo hành (`a2ee2a0`). Câu hỏi, đáp án, prompt, model, top-k và ngưỡng giữ nguyên; dùng cơ sở dữ liệu mới. Bản chấm lần hai do AI lập, **chờ Lê Quý Phúc xác nhận**.
+Sau lần một, hai tài liệu được sửa: bỏ cụm "Với TV mua khoảng ba tuần" (`729a747`) và nêu rõ iPhone hư do tai nạn hoặc chất lỏng không được bảo hành (`a2ee2a0`). Câu hỏi, đáp án, prompt, model, top-k và ngưỡng giữ nguyên; dùng cơ sở dữ liệu mới. Bản chấm lần hai do AI lập, Lê Quý Phúc xác nhận ngày 08/12/2026.
 
 | Chỉ số | Lần 1 | Lần 2 |
 |---|---:|---:|

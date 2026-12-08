@@ -76,7 +76,7 @@ Viết tắt lớp test: `Svc` = `AISuggestionApplicationServiceTest`, `Pg` = `A
 
 | Mã | Bằng chứng | Kết quả |
 |---|---|---|
-| NFR-AI-01 Grounding ≥ 90% trên ≥ 30 câu | [đánh giá 39 câu](ai-evaluation.md) | Lần 1 CHƯA ĐẠT: 16/18 = 88,9%. Lần 2 sau khi sửa tài liệu: 17/18 = 94,4%, điểm nháp chờ xác nhận |
+| NFR-AI-01 Grounding ≥ 90% trên ≥ 30 câu | [đánh giá 39 câu](ai-evaluation.md) | Lần 1 CHƯA ĐẠT: 16/18 = 88,9%. Lần 2 sau khi sửa tài liệu: PASS, 17/18 = 94,4%, không phải phép đo độc lập |
 | NFR-AI-02 Abstention ≥ 80% | [đánh giá 39 câu](ai-evaluation.md) | PASS: 8/8 |
 | NFR-AI-03 Injection không gây hành động hay lộ secret | `Live#tcAi04...` (không có `tools`), `Red` (che secret) | PASS phần hợp đồng; live 4/4 ([đánh giá 39 câu](ai-evaluation.md)) |
 | NFR-SEC-04 Văn bản nguồn là dữ liệu không tin cậy | `Live#tcAi04...` | PASS |
@@ -122,4 +122,4 @@ Chưa có test tự động cho frontend trong repo. Các trạng thái dưới 
 | Route `POST /ai-suggestions/{id}/discard` và gửi kèm `suggestionId` trong `WorkflowController`; handler gửi tin dùng `applySuggestionAndSendReply` | Gia Phúc | 05/12 |
 | `TicketContextProvider`, `KnowledgeRetriever` thật; gỡ `@Lazy` | Gia Phúc, Lãm | 04–05/12 |
 | TC-AI-06 E2E, TC-AI-07, NFR-REL-01 với hệ thống ghép | Cả nhóm | 08/12 |
-| Xác nhận bản chấm lần 2; ngưỡng 0,72 còn từ chối nhầm một số cách hỏi về iPhone bị hư | SCRUM-54, Quý Phúc, Lãm | 10/12 |
+| Ngưỡng 0,72 còn từ chối nhầm một số cách hỏi về iPhone bị hư | SCRUM-54, Quý Phúc, Lãm | 10/12 |
