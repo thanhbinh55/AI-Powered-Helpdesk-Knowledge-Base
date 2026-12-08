@@ -45,6 +45,29 @@
 /* sr-only text is absolute: keep it inside its parent, or it escapes the scrolling pane and lengthens the page. */
 :where(:has(> .sr-only)) { position: relative; }
 
+/* Open lists follow the app where the browser can style them; elsewhere the native list stays. */
+@supports (appearance: base-select) {
+  select, ::picker(select) { appearance: base-select; }
+  select { position: relative; align-items: center; overflow: hidden; white-space: nowrap; cursor: pointer; }
+  /* Opaque, so a long value ends at the arrow instead of pushing it out. */
+  select::picker-icon {
+    content: ''; position: absolute; inset: 0 0 0 auto; width: 30px; transition: none;
+    background: var(--bg-surface) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none' stroke='%231d3fa8' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m4 6 4 4 4-4'/%3E%3C/svg%3E") center no-repeat;
+  }
+  select:open::picker-icon { transform: scaleY(-1); }
+  ::picker(select) {
+    margin-block: 4px; padding: 4px; border: 1px solid var(--border-strong); border-radius: 8px;
+    background: var(--bg-surface); box-shadow: 0 2px 4px rgb(22 26 36 / 8%), 0 12px 28px rgb(22 26 36 / 16%);
+  }
+  option {
+    min-height: 40px; padding: 8px 10px; gap: 8px; border-radius: 5px;
+    color: var(--text-primary); font-size: 14px; white-space: normal; overflow-wrap: anywhere; cursor: pointer;
+  }
+  :root option:is(:hover, :focus-visible) { outline: none; background: var(--bg-subtle); color: var(--carbon-default); }
+  option:checked { color: var(--carbon-default); font-weight: 600; }
+  option::checkmark { order: 1; margin-inline-start: auto; }
+}
+
 /* Torn edge of a blue banner; it replaces the one under the customer bar directly above it. */
 .perforated-edge {
   position: absolute;

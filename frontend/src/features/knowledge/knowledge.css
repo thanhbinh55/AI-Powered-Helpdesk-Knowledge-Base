@@ -146,6 +146,7 @@
 }
 :is(.kb-filters, .kb-editor) :is(select, textarea):focus { outline: none; border-color: var(--carbon-default); }
 .kb-filters :is(input, select) { height: 42px; }
+.kb-filters > div:first-child { width: min(180px, 100%); }
 .kb-filters > div:nth-child(2) { width: min(220px, 100%); }
 .kb-filters .kb-actions button { min-height: 42px; }
 .kb-view input::placeholder { color: var(--text-secondary); }
