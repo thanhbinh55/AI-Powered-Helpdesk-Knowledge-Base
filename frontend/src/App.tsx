@@ -11,6 +11,7 @@ import { KnowledgeBaseView } from './features/knowledge';
 import { CustomerPortal } from './features/customer';
 import { AdminUserView } from './features/admin';
 import { LoginView, RegisterView, ProfileView } from './features/identity';
+import './components/layout/shell.css';
 
 type AuthScreen = 'LOGIN' | 'REGISTER' | 'WORKSPACE';
 
@@ -142,7 +143,7 @@ export function App() {
   };
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#f5f7fc] font-sans">
+    <div className="shell">
       <Navbar
         currentRole={authUser.role}
         currentUser={activeDisplayUser}
@@ -152,9 +153,11 @@ export function App() {
         onLogout={handleLogout}
       />
 
-      <div className="flex-1 flex overflow-hidden">
+      <div className="shell-content">
         {showProfile ? (
-          <ProfileView user={authUser} onUserUpdated={setAuthUser} onLogout={handleLogout} />
+          <div className="shell-fitted-view">
+            <ProfileView user={authUser} onUserUpdated={setAuthUser} onLogout={handleLogout} />
+          </div>
         ) : customer ? (
           <CustomerPortal onSendMessage={handleSendMessage} />
         ) : (
@@ -205,14 +208,15 @@ export function App() {
             )}
 
             {activeTab === 'ADMIN_USERS' && (
-              <AdminUserView
-                users={[]}
-                onToggleUserActive={() => undefined}
-                onCreateAgent={() => undefined}
-                isLiveAuth
-              />
+              <div className="shell-fitted-view">
+                <AdminUserView
+                  users={[]}
+                  onToggleUserActive={() => undefined}
+                  onCreateAgent={() => undefined}
+                  isLiveAuth
+                />
+              </div>
             )}
-
           </>
         )}
       </div>
