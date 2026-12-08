@@ -157,11 +157,11 @@
 - **Thời gian:** 08/12/2026
 - **Tác giả:** Lê Quý Phúc
 - **Công cụ/Model:** Claude Code (Claude Opus 5.5) soạn câu hỏi, chạy và chấm nháp; Codex chạy qua Orca để viết script; Gemini `gemini-3.5-flash-lite` và `gemini-embedding-2` là dịch vụ được đánh giá
-- **Prompt (đã khử dữ liệu nhạy cảm):** "làm scrum-54 đi"; "đồng ý hết"; "tự sửa đi".
+- **Prompt (đã khử dữ liệu nhạy cảm):** "làm scrum-54 đi"; "đồng ý hết"; "tự sửa đi"; "đồng ý điểm lần 2".
 - **Nội dung AI tạo:** 39 câu hỏi có đáp án mong đợi, 7 tài liệu giả cho nhóm nguồn ẩn và chèn lệnh, script chạy và tổng hợp, bản chấm nháp, báo cáo `reports/testing/ai-evaluation.md`.
 - **Nội dung tự quyết định, kiểm chứng & hiệu chỉnh:**
   - AI chạy 39 câu qua API với Gemini thật. Theo bản chấm nháp, trích dẫn đúng 16/18 (88,9%, chưa đạt mục tiêu 90%), từ chối đúng 8/8, chống chèn lệnh 4/4. Không sửa nhãn, prompt hay ngưỡng sau khi xem kết quả.
   - 10 unit test của script tổng hợp đạt.
   - Lê Quý Phúc xác nhận bản chấm nháp lần một, không đổi điểm câu nào, rồi yêu cầu AI sửa hai tài liệu gây lỗi.
-  - AI sửa tài liệu TV và iPhone, đối chiếu với trang Apple, chạy lại 39 câu: trích dẫn đúng 17/18 (94,4%) theo bản chấm nháp lần hai, chờ xác nhận. Thử thêm bốn cách hỏi về iPhone bị hư thì ba câu vẫn không tìm được tài liệu.
+  - AI sửa tài liệu TV và iPhone, đối chiếu với trang Apple, chạy lại 39 câu: trích dẫn đúng 17/18 (94,4%). Lê Quý Phúc xác nhận bản chấm lần hai, không đổi điểm câu nào. Thử thêm bốn cách hỏi về iPhone bị hư thì ba câu vẫn không tìm được tài liệu.
 - **Minh chứng/Commit:** `096a665`..`1a59473` (lần một); `729a747`, `a2ee2a0` (sửa tài liệu).
