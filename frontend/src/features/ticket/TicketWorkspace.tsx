@@ -6,7 +6,7 @@ interface TicketWorkspaceProps {
   selection: StaffTicketSelection;
   onCollapseQueue: () => void;
   onSendMessage: (ticketId: string, content: string, isInternal: boolean, suggestionId?: string) => Promise<void>;
-  onChange: () => void;
+  onChange: (claimed?: boolean) => void;
   onBack: () => void;
 }
 
@@ -35,7 +35,8 @@ export function TicketWorkspace({ selection, onCollapseQueue, onSendMessage, onC
 
   return <>
     <section ref={workspace} className="tk tk-workspace" aria-label="Chi tiết yêu cầu">
-      <TicketDetail {...selection} copilotSlot={copilotSlot} onChange={onChange} onBack={onBack}
+      <TicketDetail {...selection} copilotSlot={copilotSlot}
+        onChange={claimed => onChange(claimed && workspace.current !== null)} onBack={onBack}
         onSend={(body, visibility, suggestionId) => onSendMessage(selection.id, body, visibility === 'INTERNAL', suggestionId)} />
     </section>
     <div ref={setCopilotSlot} className="h-[calc(100dvh-var(--shell-top))] shrink-0" />

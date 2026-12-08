@@ -184,7 +184,13 @@ export function App() {
                     selection={selection}
                     onCollapseQueue={collapseQueue}
                     onSendMessage={handleSendMessage}
-                    onChange={() => setTicketRevision((value) => value + 1)}
+                    onChange={(claimed) => {
+                      if (claimed) {
+                        setActiveTab('MY_TICKETS');
+                        setIsQueueCollapsed(false);
+                      }
+                      setTicketRevision((value) => value + 1);
+                    }}
                     onBack={() => {
                       setSelection(null);
                       setIsQueueCollapsed(false);
