@@ -32,7 +32,7 @@
 .tk button:disabled { opacity: .5; cursor: not-allowed; }
 .tk :focus-visible { outline: 3px solid #4269b8; outline-offset: 3px; }
 .tk button.tk-primary, .tk button[aria-pressed=true] { background: var(--ink); color: white; border-color: var(--ink); }
-.tk button.tk-primary:hover:enabled { background: #152848; }
+.tk button:is(.tk-primary, [aria-pressed=true]):hover:enabled { background: #152848; }
 .tk button.tk-back { background: transparent; border: 0; text-decoration: underline; padding-left: 0; margin-bottom: 12px; }
 .tk label, .tk legend { display: block; font-size: 13px; font-weight: 650; color: #704f37; }
 .tk input:not([type=radio]), .tk select, .tk textarea {
