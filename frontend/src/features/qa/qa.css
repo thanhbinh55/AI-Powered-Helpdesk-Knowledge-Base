@@ -76,7 +76,8 @@
   border-radius: 50%; background: var(--teal-bg); color: var(--teal); font: 700 15px/1 var(--condensed);
 }
 .qa-reading .kb-markdown blockquote { margin-block: 1.4em; padding: 14px 18px; border: 0; border-radius: 8px; background: var(--paper); color: var(--text-primary); }
-.qa-reading.tk-article-excerpt { font-size: 14px; }
+.qa-reading.tk-article-excerpt { max-width: none; font-size: 14px; }
+.tk-article-markdown > * { max-width: 80ch; }
 .qa-reading > .qa-tags { margin-top: 32px; padding-top: 18px; border-top: 1px solid var(--rule); }
 .qa-excerpt-notice { margin-bottom: 8px; color: var(--muted); font-size: 13px; }
 .qa-votes { display: grid; justify-items: center; gap: 8px; color: var(--muted); font-size: 12px; text-align: center; }
