@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { ArrowLeft } from 'lucide-react';
 import { useHistoryState } from '../../lib/useHistoryState';
-import { UserRole } from '../../types/api';
+import { ArticleDraft, UserRole } from '../../types/api';
 import { KnowledgeSearch } from './KnowledgeSearch';
 import { KnowledgeLedger } from './KnowledgeLedger';
 import { KnowledgeUpload } from './KnowledgeUpload';
@@ -12,14 +12,14 @@ import './knowledge.css';
 
 type Screen = 'SEARCH' | 'LEDGER' | 'UPLOAD' | 'EDITOR' | 'DETAIL';
 
-type View = { screen: Screen; origin: Screen; query: string; editorId?: string; selection: { id: string; page: number; chunkId: string } };
+type View = { screen: Screen; origin: Screen; query: string; editorId?: string; draft?: ArticleDraft; selection: { id: string; page: number; chunkId: string } };
 
 /** Routes Knowledge screens using the authenticated role; each screen reads the server's current state. */
-export function KnowledgeBaseView({ role }: { role: UserRole }) {
+export function KnowledgeBaseView({ role, draft }: { role: UserRole; draft?: ArticleDraft }) {
   const isAdmin = role === 'ADMIN';
   const home: Screen = isAdmin ? 'LEDGER' : 'SEARCH';
   const [view, setView] = useHistoryState<View>('knowledge', {
-    screen: home, origin: home, query: '', selection: { id: '', page: 0, chunkId: '' },
+    screen: draft && isAdmin ? 'EDITOR' : home, origin: home, query: '', draft, selection: { id: '', page: 0, chunkId: '' },
   });
   const { screen, origin, query, selection } = view;
   const [notice, setNotice] = useState('');
@@ -28,7 +28,7 @@ export function KnowledgeBaseView({ role }: { role: UserRole }) {
   /** Opens the actual section page and rechecks source availability through the detail API. */
   const openDocument = (id: string, chunkIndex = 0, chunkId = '') => {
     const fromForm = screen === 'UPLOAD' || screen === 'EDITOR';
-    setView({ ...view, screen: 'DETAIL', editorId: undefined,
+    setView({ ...view, screen: 'DETAIL', editorId: undefined, draft: undefined,
       origin: screen === 'EDITOR' && view.editorId ? origin : fromForm ? 'LEDGER' : screen,
       selection: { id, page: Math.floor(chunkIndex / CHUNK_PAGE_SIZE), chunkId } }, fromForm);
   };
@@ -45,12 +45,12 @@ export function KnowledgeBaseView({ role }: { role: UserRole }) {
     {notice && <p className="kb-success" role="status">{notice}</p>}
     {screen === 'SEARCH' && <KnowledgeSearch key={query} query={query} onSearch={next => setView({ ...view, query: next })} onOpen={openDocument} />}
     {screen === 'LEDGER' && isAdmin && <KnowledgeLedger onOpen={openDocument} onUpload={() => navigate('UPLOAD')}
-      onCompose={() => { setNotice(''); setView({ ...view, screen: 'EDITOR', editorId: undefined }); }} />}
+      onCompose={() => { setNotice(''); setView({ ...view, screen: 'EDITOR', editorId: undefined, draft: undefined }); }} />}
     {screen === 'UPLOAD' && isAdmin && <KnowledgeUpload onCancel={() => navigate('LEDGER')} onUploaded={document => {
       setNotice('Đã tải lên tài liệu.');
       openDocument(document.id);
     }} />}
-    {screen === 'EDITOR' && isAdmin && <KnowledgeArticleEditor key={view.editorId ?? 'new'} id={view.editorId}
+    {screen === 'EDITOR' && isAdmin && <KnowledgeArticleEditor key={view.editorId ?? 'new'} id={view.editorId} draft={view.draft}
       onCancel={() => window.history.back()} onSaved={document => {
         setNotice(view.editorId ? 'Đã lưu thay đổi.' : 'Đã lưu bài viết.');
         openDocument(document.id);

@@ -1,12 +1,12 @@
 import { FormEvent, useCallback, useEffect, useRef, useState } from 'react';
 import { ArrowLeft } from 'lucide-react';
 import { knowledgeApi } from '../../services/knowledgeApi';
-import { KNOWLEDGE_CATEGORIES, KnowledgeDocumentDto, KnowledgeDocumentDetailDto } from '../../types/api';
+import { ArticleDraft, KNOWLEDGE_CATEGORIES, KnowledgeDocumentDto, KnowledgeDocumentDetailDto } from '../../types/api';
 import { CHUNK_PAGE_SIZE, isProcessing, KnowledgeMarkdown, LoadError, MAX_TITLE_LENGTH, useKnowledgeAction, useKnowledgeResource } from './knowledgeView';
 
 type EditorProps = { onCancel: () => void; onSaved: (document: KnowledgeDocumentDto) => void };
 
-export function KnowledgeArticleEditor({ id, onCancel, onSaved }: EditorProps & { id?: string }) {
+export function KnowledgeArticleEditor({ id, draft, onCancel, onSaved }: EditorProps & { id?: string; draft?: ArticleDraft }) {
   const load = useCallback((signal: AbortSignal) => id
     ? knowledgeApi.getDocument(id, 0, CHUNK_PAGE_SIZE, signal) : Promise.resolve(null), [id]);
   const { data, loading, error, reload } = useKnowledgeResource(load);
@@ -17,18 +17,18 @@ export function KnowledgeArticleEditor({ id, onCancel, onSaved }: EditorProps & 
         : <p className="kb-alert" role="alert">Bài viết hiện không thể chỉnh sửa.</p>}
     </>;
   }
-  return <ArticleForm article={id ? data : null} onCancel={onCancel} onSaved={onSaved} />;
+  return <ArticleForm article={id ? data : null} draft={id ? undefined : draft} onCancel={onCancel} onSaved={onSaved} />;
 }
 
-function ArticleForm({ article, onCancel, onSaved }: EditorProps & { article?: KnowledgeDocumentDetailDto | null }) {
+function ArticleForm({ article, draft, onCancel, onSaved }: EditorProps & { article?: KnowledgeDocumentDetailDto | null; draft?: ArticleDraft }) {
   const initialTitle = article?.title ?? '';
   const initialCategory = article?.category ?? '';
   const initialTags = article?.tags?.join(', ') ?? '';
   const initialContent = article?.content ?? '';
-  const [title, setTitle] = useState(initialTitle);
+  const [title, setTitle] = useState(draft?.title.slice(0, MAX_TITLE_LENGTH) ?? initialTitle);
   const [category, setCategory] = useState(initialCategory);
   const [tags, setTags] = useState(initialTags);
-  const [content, setContent] = useState(initialContent);
+  const [content, setContent] = useState(draft?.content ?? initialContent);
   const [preview, setPreview] = useState(false);
   const discard = useRef<HTMLDialogElement>(null);
   const action = useKnowledgeAction();
@@ -64,7 +64,8 @@ function ArticleForm({ article, onCancel, onSaved }: EditorProps & { article?: K
 
   return <>
     <button className="kb-link kb-back" disabled={action.busy} onClick={cancel}><ArrowLeft size={16} /> Quay lại</button>
-    <header className="kb-heading"><h1>{article ? 'Sửa bài viết' : 'Soạn bài mới'}</h1></header>
+    <header className="kb-heading"><h1>{article ? 'Sửa bài viết' : 'Soạn bài mới'}</h1>
+      {draft && <p>Bản nháp lấy từ phiếu. Bỏ tên, số điện thoại, địa chỉ và mã phiếu của khách trước khi lưu.</p>}</header>
     <form className="kb-editor" onSubmit={submit}>
       <fieldset className="kb-editor-fields" disabled={action.busy}>
         <div className="kb-editor-title"><label htmlFor="kb-editor-title">Tiêu đề</label>
