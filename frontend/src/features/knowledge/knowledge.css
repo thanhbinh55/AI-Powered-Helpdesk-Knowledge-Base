@@ -8,7 +8,7 @@
   font-size: 14px;
   line-height: 1.65;
 }
-.kb-view { flex: 1; min-width: 0; height: calc(100dvh - var(--shell-top)); overflow: auto; background: var(--bg-canvas); padding: 24px 32px 40px; text-align: left; }
+.kb-view { flex: 1; min-width: 0; height: calc(100dvh - var(--shell-top)); overflow: auto; background: var(--bg-canvas); padding: 28px clamp(16px, 2.8vw, 40px) 40px; text-align: left; }
 .kb-view button, .kb-dialog button { border: 1px solid var(--border-strong); border-radius: 6px; padding: 8px 15px; color: var(--carbon-default); background: white; font-weight: 600; cursor: pointer; }
 .kb-view button:hover, .kb-dialog button:hover { background: var(--bg-subtle); }
 .kb-view button:disabled, .kb-dialog button:disabled { background: #eef0f4; color: #68738b; border-color: var(--border-default); cursor: not-allowed; }
@@ -119,11 +119,11 @@
 .kb-progress .kb-done::before { background: var(--carbon-default); color: white; }
 .kb-progress .kb-current::before { background: var(--kb-ai-bg); border-color: var(--kb-ai-fg); color: var(--kb-ai-fg); }
 .kb-progress .kb-failed::before { border-color: var(--stamp-default); color: var(--stamp-default); }
-.kb-dialog { width: min(520px, calc(100% - 32px)); padding: 24px; border: 1px solid var(--kb-kraft-border); border-radius: 8px; background: white; box-shadow: 0 12px 40px #161a2450; }
+.kb-dialog { width: min(520px, calc(100% - 32px)); padding: 24px; border: 1px solid var(--kb-kraft-border); border-radius: 8px; background: var(--bg-paper); box-shadow: 0 12px 40px #161a2450; }
 .kb-dialog::backdrop { background: #161a2480; }
 .kb-dialog h2 { font: 700 28px/1.2 'Encode Sans Condensed', sans-serif; margin: 16px 0; }
 .kb-dialog p { margin: 14px 0; }
 .kb-dialog footer { display: flex; justify-content: flex-end; gap: 8px; margin-top: 24px; }
 .kb-view button:disabled:hover, .kb-dialog button:disabled:hover { background: #eef0f4; color: #68738b; }
 @media (max-width: 1100px) { .kb-search-layout, .kb-upload-layout { grid-template-columns: minmax(0, 1fr); } .kb-search-layout > aside { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; } .kb-note { margin-top: 0; } }
-@media (max-width: 650px) { .kb-view { padding: 16px 12px 32px; } .kb-heading h1 { font-size: 28px; } .kb-heading-actions { flex-direction: column; } .kb-search-form { flex-wrap: wrap; } .kb-search-input { flex-basis: 100%; } .kb-search-layout > aside { display: block; } .kb-note { margin-top: 24px; } .kb-stub { flex-basis: 64px; padding: 16px 8px; } .kb-stub strong { font-size: 28px; } .kb-card-body { padding: 14px 12px; } .kb-card-face { flex-wrap: wrap; } .kb-document-card .kb-card-body { flex-basis: calc(100% - 64px); } .kb-page-number { margin: 0 12px 10px auto; } .kb-pagination { flex-direction: column; align-items: flex-start; padding: 14px 8px; } .kb-ledger thead { display: none; } .kb-ledger tbody tr { display: grid; grid-template-columns: 48px auto 1fr; align-items: center; border-bottom: 1px solid var(--border-default); } .kb-ledger tbody td { padding: 0 12px 12px; border: 0; } .kb-ledger tbody td:first-child { grid-row: span 3; align-self: stretch; padding-top: 12px; } .kb-ledger tbody td:nth-child(2) { grid-column: 2 / -1; padding-top: 12px; } .kb-ledger tbody td:nth-child(6) { justify-self: end; } .kb-upload-paper { padding: 18px; } .kb-document-meta { gap: 18px; padding: 16px; } }
+@media (max-width: 650px) { .kb-view { padding: 16px 16px 32px; } .kb-heading h1 { font-size: 28px; } .kb-heading-actions { flex-direction: column; } .kb-search-form { flex-wrap: wrap; } .kb-search-input { flex-basis: 100%; } .kb-search-layout > aside { display: block; } .kb-note { margin-top: 24px; } .kb-stub { flex-basis: 64px; padding: 16px 8px; } .kb-stub strong { font-size: 28px; } .kb-card-body { padding: 14px 12px; } .kb-card-face { flex-wrap: wrap; } .kb-document-card .kb-card-body { flex-basis: calc(100% - 64px); } .kb-page-number { margin: 0 12px 10px auto; } .kb-pagination { flex-direction: column; align-items: flex-start; padding: 14px 8px; } .kb-ledger thead { display: none; } .kb-ledger tbody tr { display: grid; grid-template-columns: 48px auto 1fr; align-items: center; border-bottom: 1px solid var(--border-default); } .kb-ledger tbody td { padding: 0 12px 12px; border: 0; } .kb-ledger tbody td:first-child { grid-row: span 3; align-self: stretch; padding-top: 12px; } .kb-ledger tbody td:nth-child(2) { grid-column: 2 / -1; padding-top: 12px; } .kb-ledger tbody td:nth-child(6) { justify-self: end; } .kb-upload-paper { padding: 18px; } .kb-document-meta { gap: 18px; padding: 16px; } }
