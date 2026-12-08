@@ -9,7 +9,7 @@ import { StatusStamp, TicketList } from '../ticket/TicketList';
 import { currentActor, errorText, useLoad } from '../ticket/ticketView';
 import '../ticket/tickets.css';
 
-export type PortalView = { screen: 'list' | 'create' } | { screen: 'detail'; id: string };
+export type PortalView = { screen: 'list' } | { screen: 'create'; subject?: string } | { screen: 'detail'; id: string };
 
 interface CustomerPortalProps {
   view: PortalView;
@@ -45,8 +45,8 @@ function ArticleSuggestion({ article }: { article: PublicArticleDto }) {
   </li>;
 }
 
-function CreateTicket({ onCreated, onBack }: { onCreated: (id: string) => void; onBack: () => void }) {
-  const [subject, setSubject] = useState('');
+function CreateTicket({ initialSubject = '', onCreated, onBack }: { initialSubject?: string; onCreated: (id: string) => void; onBack: () => void }) {
+  const [subject, setSubject] = useState(initialSubject);
   const [description, setDescription] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -148,7 +148,7 @@ export function CustomerPortal({ view, onNavigate, onSendMessage }: CustomerPort
   if (actor.data.role !== 'CUSTOMER') return <main className="tk tk-customer">Cổng này dành cho tài khoản khách hàng.</main>;
   return <main className="tk tk-customer"><div className="tk-container">
     {view.screen === 'list' && <CustomerList name={actor.data.fullName} revision={revision} open={id => onNavigate({ screen: 'detail', id })} create={create} />}
-    {view.screen === 'create' && <CreateTicket onCreated={id => onNavigate({ screen: 'detail', id }, true)} onBack={list} />}
+    {view.screen === 'create' && <CreateTicket initialSubject={view.subject?.slice(0, 150)} onCreated={id => onNavigate({ screen: 'detail', id }, true)} onBack={list} />}
     {view.screen === 'detail' && <TicketDetail key={view.id} id={view.id} role="CUSTOMER" actorId={actor.data.id} onBack={list}
       onSend={body => onSendMessage(view.id, body)}
       onChange={() => setRevision(n => n + 1)} onCreate={create} />}
