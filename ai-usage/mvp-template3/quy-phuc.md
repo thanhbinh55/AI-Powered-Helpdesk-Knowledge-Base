@@ -157,6 +157,24 @@
   - Chưa kiểm tra Safari, Firefox và điện thoại thật.
 - **Minh chứng/Commit:** `66c6638`..`7aef468`, `03d9960`..`aa92187`.
 
+## Phiên 14 — Giao diện cho các tính năng bổ sung (`SCRUM-67`)
+
+- **Thời gian:** 08/12/2026
+- **Tác giả:** Lê Quý Phúc
+- **Công cụ/Model:** Claude Code (Claude Opus 5.5) chốt types và services, chia việc, xem lại code và kiểm tra; hai phiên Codex chạy qua Orca viết giao diện và test
+- **Prompt (đã khử dữ liệu nhạy cảm):** nội dung thẻ SCRUM-67, "làm nè"; "làm đi"; "ủa nhớ giao việc cho codex nữa".
+- **Nội dung AI tạo:**
+  - Cảnh báo khóa tài khoản; gợi ý bài viết khi khách tạo yêu cầu; tóm tắt hội thoại AI; nhãn phân loại, ưu tiên và nút gán nhân viên được gợi ý.
+  - Trang soạn và sửa bài Markdown có xem trước (thêm thư viện `react-markdown`); lọc theo danh mục và thẻ; tô từ khóa trong kết quả tìm; lịch sử phiên bản, lượt xem và đánh giá bài viết.
+  - 29 test giao diện mới dùng API giả lập.
+- **Nội dung tự quyết định, kiểm chứng & hiệu chỉnh:**
+  - Lê Quý Phúc giao phạm vi theo thẻ Jira và yêu cầu chia việc cho Codex.
+  - Thẻ không kèm định nghĩa DTO và backend V6, V7, V8 chưa có trên GitHub, nên một số tên trường do AI đặt và cần nhóm xác nhận.
+  - Claude xem lại bản đầu và trả về sửa: link trong phần xem trước làm mất bài đang soạn, danh mục để trống vẫn lưu được, lỗi gán nhân viên không nêu lý do, tên nhân viên lặp hai lần.
+  - AI chạy trong phiên: build thành công, 43/43 test giao diện đạt; 18 điểm kiểm tra với backend hiện tại đều đạt. Khi backend chưa có API mới, chỗ liên quan báo lỗi hoặc tự ẩn, các màn khác vẫn dùng được.
+  - Chạy nối với backend V6, V7, V8: NOT RUN.
+- **Minh chứng/Commit:** `d87e505`..`9b73ec8`.
+
 ## Phiên 9 — Mở PR và chia nhỏ commit (`SCRUM-38`)
 
 - **Thời gian:** 08/12/2026
