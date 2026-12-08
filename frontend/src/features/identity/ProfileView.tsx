@@ -18,6 +18,20 @@ const ROLE_LABELS = {
 
 const BARCODE_WIDTHS = [3, 1, 2, 1, 4, 1, 2, 1, 1, 3, 1, 2, 4, 1, 2, 1, 3, 1, 2, 1, 1, 3, 2, 1];
 
+type Message = { type: 'ok' | 'err'; text: string } | null;
+
+function FormMessage({ message }: { message: Message }) {
+  if (!message) return null;
+  const ok = message.type === 'ok';
+  const Icon = ok ? CheckCircle2 : AlertCircle;
+  return (
+    <p role={ok ? 'status' : 'alert'} className={`flex items-center gap-2 text-[13px] leading-[18px] font-medium ${ok ? 'text-[#1e7a4c]' : 'text-[#9e1028]'}`}>
+      <Icon className="w-4 h-4 shrink-0" />
+      <span>{message.text}</span>
+    </p>
+  );
+}
+
 /**
  * Figma ver3 Screen I03 (Customer) / I04 (Agent & Admin) — Hồ sơ cá nhân & Đổi mật khẩu (UC-03).
  */
@@ -29,13 +43,13 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
 }) => {
   const [fullName, setFullName] = useState(user.fullName);
   const [savingProfile, setSavingProfile] = useState(false);
-  const [profileMsg, setProfileMsg] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
+  const [profileMsg, setProfileMsg] = useState<Message>(null);
 
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [savingPassword, setSavingPassword] = useState(false);
-  const [passwordMsg, setPasswordMsg] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
+  const [passwordMsg, setPasswordMsg] = useState<Message>(null);
 
   const roleStyle = ROLE_LABELS[user.role];
   const staff = user.role !== 'CUSTOMER';
@@ -107,33 +121,33 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
   return (
     <div className="flex-1 bg-[#f5f7fc] min-h-[calc(100vh-3.5rem)] overflow-y-auto">
       {/* Blue banner for customers (Figma I03), plain heading beside the staff rail (I04) */}
-      <div className={staff ? 'pt-5' : 'bg-[#1d3fa8] pt-5 pb-8 text-white relative overflow-hidden'}>
+      <div className={staff ? 'pt-4' : 'bg-[#1d3fa8] pt-2 pb-6 text-white relative overflow-hidden'}>
         <div className={container}>
-          {onBack && (
-            <button
-              type="button"
-              onClick={onBack}
-              className={`inline-flex min-h-11 items-center gap-1.5 mb-2 text-[13px] font-semibold transition ${staff ? 'text-[#1d3fa8] hover:text-[#16338a]' : 'text-[#e8eeff] hover:text-white'}`}
-            >
-              <ArrowLeft className="w-4 h-4" />
-              <span>Quay lại</span>
-            </button>
-          )}
-          {!staff && <p className="font-clarune-condensed font-semibold text-[12px] tracking-[0.72px] text-[#c9d4f5]">
-            TÀI KHOẢN CLARUNE
-          </p>}
-          <h1 className={`font-clarune-condensed font-bold ${staff ? 'text-[28px] sm:text-[36px] leading-tight text-[#161a24]' : 'text-[36px] leading-[44px]'}`}>
-            Hồ sơ của tôi
-          </h1>
+          <div className="flex items-center gap-1">
+            {onBack && (
+              <button
+                type="button"
+                onClick={onBack}
+                aria-label="Quay lại"
+                title="Quay lại"
+                className={`grid size-11 -ml-3 shrink-0 place-items-center rounded-md transition ${staff ? 'text-[#1d3fa8] hover:bg-[#e3e9f8]' : 'text-white hover:bg-white/10'}`}
+              >
+                <ArrowLeft className="w-5 h-5" />
+              </button>
+            )}
+            <h1 className={`font-clarune-condensed font-bold text-[28px] sm:text-[36px] leading-tight ${staff ? 'text-[#161a24]' : ''}`}>
+              Hồ sơ của tôi
+            </h1>
+          </div>
           {staff && <p className="text-[13px] text-[#4f5a73] mt-1">Thông tin tài khoản và mật khẩu đăng nhập.</p>}
         </div>
         {!staff && <div aria-hidden className="perforated-edge" />}
       </div>
 
       {/* Main Content */}
-      <div className={`${container} ${staff ? 'py-6' : 'py-8'} grid grid-cols-1 lg:grid-cols-12 gap-8 items-start`}>
+      <div className={`${container} py-5 sm:py-6 grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-start`}>
         {/* Left Column: Account Card + Security Note */}
-        <div className="lg:col-span-4 space-y-6">
+        <div className="lg:col-span-4 grid sm:grid-cols-2 lg:grid-cols-1 gap-6 items-start">
           <div className="bg-white border border-[#d5ddf0] rounded-[8px] shadow-[0_2px_4px_rgba(22,26,36,0.08),0_16px_36px_rgba(22,26,36,0.14)] overflow-hidden lg:-rotate-1">
             <div className={`${roleStyle.stubBg} ${roleStyle.stubBorder} border-b-2 border-dashed p-6 relative`}>
               <span className="absolute right-5 top-5 w-4 h-4 rounded-full border-2 border-[#7585b2]/50 bg-[#f5f7fc]" />
@@ -191,35 +205,14 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
 
           <div className="relative z-10 bg-[#fff9ec] border border-[#d5ddf0] rounded-[8px] shadow-[0_2px_4px_rgba(22,26,36,0.08),0_20px_44px_rgba(22,26,36,0.16)] overflow-hidden">
             {/* Section 01: Personal Info */}
-            <form onSubmit={handleSaveProfile} className="p-6 space-y-4">
-              <div className="border-b border-[#d5ddf0] pb-3">
-                <p className="font-clarune-condensed font-semibold text-[12px] tracking-[0.72px] text-[#7a5c45]">
+            <form onSubmit={handleSaveProfile} className="px-4 sm:px-6 py-5 space-y-4">
+              <div className="flex flex-wrap items-center gap-x-3">
+                <span className="font-clarune-condensed font-bold text-[20px] text-[#1d3fa8]">01</span>
+                <h2 className="font-semibold text-[16px] text-[#161a24]">Thông tin cá nhân</h2>
+                <p className="ml-auto font-clarune-condensed font-semibold text-[12px] tracking-[0.72px] text-[#7a5c45]">
                   {staff ? 'HỒ SƠ NHÂN SỰ' : 'HỒ SƠ CÁ NHÂN'} · LIÊN 1
                 </p>
               </div>
-
-              <div className="flex items-center gap-3">
-                <span className="font-clarune-condensed font-bold text-[20px] text-[#1d3fa8]">01</span>
-                <h2 className="font-semibold text-[16px] text-[#161a24]">Thông tin cá nhân</h2>
-              </div>
-
-              {profileMsg && (
-                <div
-                  role={profileMsg.type === 'ok' ? 'status' : 'alert'}
-                  className={`p-3 rounded-[6px] text-[13px] flex items-center gap-2 ${
-                    profileMsg.type === 'ok'
-                      ? 'bg-emerald-50 border border-emerald-200 text-emerald-800'
-                      : 'bg-[#fce9ec] border border-[#f5c2ca] text-[#9e1028]'
-                  }`}
-                >
-                  {profileMsg.type === 'ok' ? (
-                    <CheckCircle2 className="w-4 h-4 shrink-0" />
-                  ) : (
-                    <AlertCircle className="w-4 h-4 shrink-0" />
-                  )}
-                  <span>{profileMsg.text}</span>
-                </div>
-              )}
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div className="space-y-1.5">
@@ -244,16 +237,18 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                     id="profile-email"
                     type="email"
                     disabled
+                    aria-describedby="profile-email-hint"
                     value={user.email}
                     className="w-full h-[44px] px-3 bg-[#eef2fb] border border-[#d5ddf0] rounded-[6px] text-base sm:text-[14px] text-[#4f5a73] cursor-not-allowed"
                   />
-                  <p className="text-[12px] text-[#4f5a73]">
-                    Email dùng để đăng nhập, không thay đổi được.
-                  </p>
                 </div>
               </div>
 
-              <div className="flex justify-end">
+              <div className="flex flex-wrap items-center justify-end gap-x-4 gap-y-2">
+                <div className="flex-1 basis-56 min-w-0">
+                  <p id="profile-email-hint" hidden={!!profileMsg} className="text-[12px] text-[#4f5a73]">Email dùng để đăng nhập, không thay đổi được.</p>
+                  <FormMessage message={profileMsg} />
+                </div>
                 <button
                   type="submit"
                   disabled={savingProfile}
@@ -268,47 +263,29 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
             {/* Section 02: Change Password */}
             <form
               onSubmit={handleChangePassword}
-              className="p-6 space-y-4 border-t-2 border-dashed border-[#afbde3] relative"
+              className="px-4 sm:px-6 py-5 space-y-4 border-t-2 border-dashed border-[#afbde3] relative"
             >
               <div className="flex items-center gap-3">
                 <span className="font-clarune-condensed font-bold text-[20px] text-[#1d3fa8]">02</span>
                 <h2 className="font-semibold text-[16px] text-[#161a24]">Mật khẩu</h2>
               </div>
 
-              {passwordMsg && (
-                <div
-                  role={passwordMsg.type === 'ok' ? 'status' : 'alert'}
-                  className={`p-3 rounded-[6px] text-[13px] flex items-center gap-2 ${
-                    passwordMsg.type === 'ok'
-                      ? 'bg-emerald-50 border border-emerald-200 text-emerald-800'
-                      : 'bg-[#fce9ec] border border-[#f5c2ca] text-[#9e1028]'
-                  }`}
-                >
-                  {passwordMsg.type === 'ok' ? (
-                    <CheckCircle2 className="w-4 h-4 shrink-0" />
-                  ) : (
-                    <AlertCircle className="w-4 h-4 shrink-0" />
-                  )}
-                  <span>{passwordMsg.text}</span>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                <div className="space-y-1.5">
+                  <label className="block font-semibold text-[14px] text-[#161a24]" htmlFor="pw-current">
+                    Mật khẩu hiện tại
+                  </label>
+                  <input
+                    id="pw-current"
+                    type="password"
+                    required
+                    value={currentPassword}
+                    onChange={(e) => setCurrentPassword(e.target.value)}
+                    placeholder="Nhập mật khẩu hiện tại"
+                    className="w-full h-[44px] px-3 bg-white border border-[#7585b2] rounded-[6px] text-base sm:text-[14px] text-[#161a24] placeholder:text-[#5c6882] focus:outline-none focus:border-[#1d3fa8]"
+                  />
                 </div>
-              )}
 
-              <div className="space-y-1.5">
-                <label className="block font-semibold text-[14px] text-[#161a24]" htmlFor="pw-current">
-                  Mật khẩu hiện tại
-                </label>
-                <input
-                  id="pw-current"
-                  type="password"
-                  required
-                  value={currentPassword}
-                  onChange={(e) => setCurrentPassword(e.target.value)}
-                  placeholder="Nhập mật khẩu hiện tại"
-                  className="w-full h-[44px] px-3 bg-white border border-[#7585b2] rounded-[6px] text-base sm:text-[14px] text-[#161a24] placeholder:text-[#5c6882] focus:outline-none focus:border-[#1d3fa8]"
-                />
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div className="space-y-1.5">
                   <label className="block font-semibold text-[14px] text-[#161a24]" htmlFor="pw-new">
                     Mật khẩu mới
@@ -341,7 +318,8 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                 </div>
               </div>
 
-              <div className="flex justify-end">
+              <div className="flex flex-wrap items-center justify-end gap-x-4 gap-y-2">
+                <div className="flex-1 basis-56 min-w-0"><FormMessage message={passwordMsg} /></div>
                 <button
                   type="submit"
                   disabled={savingPassword}
