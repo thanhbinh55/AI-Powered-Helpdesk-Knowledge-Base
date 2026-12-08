@@ -55,7 +55,6 @@
 .copilot-result-label,
 .copilot-link { color: var(--copilot-accent); }
 .copilot-result-label { font-size: 12px; text-transform: uppercase; }
-.copilot-draft { max-height: 176px; overflow-y: auto; }
 .copilot-link { text-decoration: underline; }
 .copilot-back { display: inline-flex; align-items: center; gap: 4px; min-height: 24px; }
 .copilot-error { background: var(--copilot-error-bg); border-color: var(--copilot-error-border); }
@@ -116,6 +115,7 @@
   .copilot-panel .copilot-button,
   .copilot-panel .copilot-link,
   .copilot-panel .copilot-source { min-height: 44px; }
+  .copilot-panel button.copilot-link { min-width: 44px; }
 }
 
 @media (min-width: 768px) {
