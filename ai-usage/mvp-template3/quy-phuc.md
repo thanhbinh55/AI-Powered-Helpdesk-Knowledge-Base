@@ -139,3 +139,15 @@
   - Còn lỗi nội dung: câu "TV không lên nguồn" đôi khi được thêm chi tiết "mua khoảng ba tuần" mà khách không nói, lấy từ câu chữ trong `faq-tv-khong-len-nguon.md`.
   - Test module AI ở máy: 62 đạt, 11 bỏ qua vì cần cơ sở dữ liệu; CI của PR #31 có PostgreSQL và đạt. Đánh giá từ 30 câu thuộc SCRUM-54: NOT RUN.
 - **Minh chứng/Commit:** `b891f2a`..`3e3ca56`; PR #31.
+
+## Phiên 9 — Mở PR và chia nhỏ commit (`SCRUM-38`)
+
+- **Thời gian:** 08/12/2026
+- **Tác giả:** Lê Quý Phúc
+- **Công cụ/Model:** Claude Code (Claude Opus 5.5) mở PR và đối chiếu; Codex chạy qua Orca để chia commit
+- **Prompt (đã khử dữ liệu nhạy cảm):** "push và mở pr"; "chia nhỏ commit ra".
+- **Nội dung AI tạo:** mô tả ba PR theo `PULL_REQUEST_TEMPLATE.md`; chia lại lịch sử thành 4 commit cho panel, 12 commit cho khung và 15 commit cho phần Gemini.
+- **Nội dung tự quyết định, kiểm chứng & hiệu chỉnh:**
+  - Yêu cầu mở PR và chia nhỏ commit để reviewer đọc theo từng bước.
+  - AI đối chiếu trong phiên: code ở commit cuối giống hệt trước khi chia; từng commit có sửa frontend được build lại, từng commit phần Gemini được biên dịch lại và các commit sửa backend được chạy test module AI.
+- **Minh chứng/Commit:** PR #29, #30, #31.
