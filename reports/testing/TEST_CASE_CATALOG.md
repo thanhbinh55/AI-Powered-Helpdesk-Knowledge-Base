@@ -60,9 +60,9 @@ Related UC UC-14; nguồn FR-AI-01..06/09.
 
 | Report ID | Tên case | Context/input dự kiến | Expected dự kiến cần review | Suite/requirement mapping | Actual/result |
 |---|---|---|---|---|---|
-| RPT-GENERATE-01 | Có evidence | AssignedAgent+nguồnREADY/published | GENERATED,draft/sourceIDđúng,không tạomessage | TC-AI-01/06 | NOT RUN |
-| RPT-GENERATE-02 | Không evidence | Retrieverkết quảrỗng/dướingưỡng | INSUFFICIENT_EVIDENCE,nulltext,citationsrỗng,không bịa | TC-AI-02 | NOT RUN |
-| RPT-GENERATE-03 | Citation bị bịa | Providerfake trả sourceID ngoài tập retrieve | Failclosed/AI_INVALID_CITATION,khôngdraftGENERATED | TC-AI-03 | NOT RUN |
-| RPT-GENERATE-04 | Provider timeout | Fakeproviderhếttimeoutcókiểmsoát | 504/errorrõ,TicketAPIsvẫnchạybìnhthường | TC-AI-05 | NOT RUN |
-| RPT-GENERATE-05 | Agent không assigned | Agentkhácngườiphụtráchgọigenerate | 404ownership,khôngcallprovider/không lộcontext | FR-AI-01/TC-WF-04 | NOT RUN |
+| RPT-GENERATE-01 | Có evidence | AssignedAgent+nguồnREADY/published | GENERATED,draft/sourceIDđúng,không tạomessage | TC-AI-01/06 | Passed 08/12/2026, [đặc tả](../../docs/template3/members/quy-phuc/test-cases-ai.md) |
+| RPT-GENERATE-02 | Không evidence | Retrieverkết quảrỗng/dướingưỡng | INSUFFICIENT_EVIDENCE,nulltext,citationsrỗng,không bịa | TC-AI-02 | Passed 08/12/2026, [đặc tả](../../docs/template3/members/quy-phuc/test-cases-ai.md) |
+| RPT-GENERATE-03 | Citation bị bịa | Providerfake trả sourceID ngoài tập retrieve | 502 AI_PROVIDER_ERROR, lưu FAILED, không có bản nháp | TC-AI-03 | Passed 08/12/2026, [đặc tả](../../docs/template3/members/quy-phuc/test-cases-ai.md) |
+| RPT-GENERATE-04 | Provider timeout | Fakeproviderhếttimeoutcókiểmsoát | 504/errorrõ,TicketAPIsvẫnchạybìnhthường | TC-AI-05 | Passed 08/12/2026, [đặc tả](../../docs/template3/members/quy-phuc/test-cases-ai.md) |
+| RPT-GENERATE-05 | Agent không assigned | Agentkhácngườiphụtráchgọigenerate | 404ownership,khôngcallprovider/không lộcontext | FR-AI-01/TC-WF-04 | Passed 08/12/2026, [đặc tả](../../docs/template3/members/quy-phuc/test-cases-ai.md) |
 
