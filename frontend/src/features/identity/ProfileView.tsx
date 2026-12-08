@@ -38,6 +38,8 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
   const [passwordMsg, setPasswordMsg] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
 
   const roleStyle = ROLE_LABELS[user.role];
+  const staff = user.role !== 'CUSTOMER';
+  const container = `max-w-6xl px-4 sm:px-10 ${staff ? '' : 'mx-auto'}`;
   const joinedDate = new Date(user.createdAt).toLocaleDateString('vi-VN', { day: '2-digit', month: '2-digit', year: 'numeric' });
 
   const handleSaveProfile = async (e: React.FormEvent) => {
@@ -104,38 +106,32 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
 
   return (
     <div className="flex-1 bg-[#f5f7fc] min-h-[calc(100vh-3.5rem)] overflow-y-auto">
-      {/* Top Cobalt Banner (Figma I03) */}
-      <div className="bg-[#1d3fa8] pt-5 pb-8 text-white relative overflow-hidden">
-        <div className="max-w-6xl mx-auto px-4 sm:px-10 flex flex-col sm:flex-row sm:items-end justify-between gap-4">
-          <div>
-            {onBack && (
-              <button
-                type="button"
-                onClick={onBack}
-                className="inline-flex min-h-11 items-center gap-1.5 mb-2 text-[13px] font-semibold text-[#e8eeff] hover:text-white transition"
-              >
-                <ArrowLeft className="w-4 h-4" />
-                <span>Quay lại</span>
-              </button>
-            )}
-            <p className="font-clarune-condensed font-semibold text-[12px] tracking-[0.72px] text-[#c9d4f5]">
-              TÀI KHOẢN CLARUNE
-            </p>
-            <h1 className="font-clarune-condensed font-bold text-[36px] leading-[44px]">
-              Hồ sơ của tôi
-            </h1>
-          </div>
+      {/* Blue banner for customers (Figma I03), plain heading beside the staff rail (I04) */}
+      <div className={staff ? 'pt-5' : 'bg-[#1d3fa8] pt-5 pb-8 text-white relative overflow-hidden'}>
+        <div className={container}>
+          {onBack && (
+            <button
+              type="button"
+              onClick={onBack}
+              className={`inline-flex min-h-11 items-center gap-1.5 mb-2 text-[13px] font-semibold transition ${staff ? 'text-[#1d3fa8] hover:text-[#16338a]' : 'text-[#e8eeff] hover:text-white'}`}
+            >
+              <ArrowLeft className="w-4 h-4" />
+              <span>Quay lại</span>
+            </button>
+          )}
+          {!staff && <p className="font-clarune-condensed font-semibold text-[12px] tracking-[0.72px] text-[#c9d4f5]">
+            TÀI KHOẢN CLARUNE
+          </p>}
+          <h1 className={`font-clarune-condensed font-bold ${staff ? 'text-[28px] sm:text-[36px] leading-tight text-[#161a24]' : 'text-[36px] leading-[44px]'}`}>
+            Hồ sơ của tôi
+          </h1>
+          {staff && <p className="text-[13px] text-[#4f5a73] mt-1">Thông tin tài khoản và mật khẩu đăng nhập.</p>}
         </div>
-
-        {/* Perforated strip */}
-        <div
-          aria-hidden
-          className="perforated-edge"
-        />
+        {!staff && <div aria-hidden className="perforated-edge" />}
       </div>
 
       {/* Main Content */}
-      <div className="max-w-6xl mx-auto px-4 sm:px-10 py-8 grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+      <div className={`${container} ${staff ? 'py-6' : 'py-8'} grid grid-cols-1 lg:grid-cols-12 gap-8 items-start`}>
         {/* Left Column: Account Card + Security Note */}
         <div className="lg:col-span-4 space-y-6">
           <div className="bg-white border border-[#d5ddf0] rounded-[8px] shadow-[0_2px_4px_rgba(22,26,36,0.08),0_16px_36px_rgba(22,26,36,0.14)] overflow-hidden lg:-rotate-1">
@@ -179,7 +175,9 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
               GHI CHÚ BẢO MẬT
             </p>
             <p className="text-[13px] text-[#4f5a73] mt-1 leading-[20px]">
-              Nhân viên Clarune không bao giờ hỏi mật khẩu của bạn. Nếu nghi mật khẩu bị lộ, hãy đổi ngay ở mục 02.
+              {staff
+                ? 'Không dùng chung mật khẩu với đồng nghiệp. Mọi lần nhận, phân công hay chuyển trạng thái phiếu đều ghi lịch sử theo tài khoản của bạn.'
+                : 'Nhân viên Clarune không bao giờ hỏi mật khẩu của bạn. Nếu nghi mật khẩu bị lộ, hãy đổi ngay ở mục 02.'}
             </p>
           </div>
         </div>
@@ -196,7 +194,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
             <form onSubmit={handleSaveProfile} className="p-6 space-y-4">
               <div className="border-b border-[#d5ddf0] pb-3">
                 <p className="font-clarune-condensed font-semibold text-[12px] tracking-[0.72px] text-[#7a5c45]">
-                  HỒ SƠ CÁ NHÂN · LIÊN 1
+                  {staff ? 'HỒ SƠ NHÂN SỰ' : 'HỒ SƠ CÁ NHÂN'} · LIÊN 1
                 </p>
               </div>
 
