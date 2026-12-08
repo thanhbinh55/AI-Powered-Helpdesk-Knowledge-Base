@@ -8,7 +8,9 @@ import { ArchiveDialog, DOCUMENT_PAGE_SIZE, formatSize, isProcessing, LoadError,
 const hasPendingDocuments = (result: PageResponse<KnowledgeDocumentDto>) => result.data.some(isProcessing);
 
 /** K04 presents the server's paginated ledger with separate lifecycle and publication columns. */
-export function KnowledgeLedger({ onOpen, onUpload }: { onOpen: (id: string) => void; onUpload: () => void }) {
+export function KnowledgeLedger({ onOpen, onUpload, onCompose }: {
+  onOpen: (id: string) => void; onUpload: () => void; onCompose: () => void;
+}) {
   const [page, setPage] = useState(0);
   const [archiveTarget, setArchiveTarget] = useState<KnowledgeDocumentDto | null>(null);
   const [notice, setNotice] = useState('');
@@ -19,7 +21,8 @@ export function KnowledgeLedger({ onOpen, onUpload }: { onOpen: (id: string) => 
   return <>
     <header className="kb-heading kb-heading-actions"><div><h1>Quản lý tài liệu</h1>
       <p>Tải tài liệu lên, theo dõi xử lý và công bố để trợ lý AI dùng làm nguồn.</p></div>
-      <button className="kb-primary" onClick={onUpload}>Tải tài liệu lên</button></header>
+      <div className="kb-actions"><button onClick={onUpload}>Tải tài liệu lên</button>
+        <button className="kb-primary" onClick={onCompose}>Soạn bài mới</button></div></header>
     {notice && <p className="kb-success" role="status">{notice}</p>}
     {action.error && !archiveTarget && <p className="kb-alert" role="alert">{action.error}</p>}
     {error && <LoadError error={error} onRetry={reload} />}

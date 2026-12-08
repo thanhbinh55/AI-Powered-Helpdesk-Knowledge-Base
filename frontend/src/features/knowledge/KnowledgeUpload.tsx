@@ -2,7 +2,7 @@ import { FormEvent, useRef, useState } from 'react';
 import { FileText, Upload } from 'lucide-react';
 import { KnowledgeDocumentDto } from '../../types/api';
 import { knowledgeApi } from '../../services/knowledgeApi';
-import { formatSize, useKnowledgeAction } from './knowledgeView';
+import { formatSize, MAX_TITLE_LENGTH, useKnowledgeAction } from './knowledgeView';
 
 const MAX_FILE_BYTES = 10_485_760;
 
@@ -41,7 +41,7 @@ export function KnowledgeUpload({ onCancel, onUploaded }: {
         <p className="kb-label kb-form-heading">PHIẾU NHẬN TÀI LIỆU · LIÊN 1</p>
         <fieldset disabled={action.busy}>
           <label htmlFor="kb-upload-title">Tiêu đề tài liệu</label>
-          <input id="kb-upload-title" value={title} maxLength={200} required onChange={event => setTitle(event.target.value)}
+          <input id="kb-upload-title" value={title} maxLength={MAX_TITLE_LENGTH} required onChange={event => setTitle(event.target.value)}
             placeholder="Ví dụ: Chính sách bảo hành tivi" />
           <label htmlFor="kb-file">Tệp tài liệu</label>
           <input ref={input} id="kb-file" type="file" accept=".pdf,.txt,.md" hidden onChange={event => selectFile(event.target.files)} />

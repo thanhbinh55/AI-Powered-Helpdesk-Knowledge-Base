@@ -6,8 +6,8 @@ import { ArchiveDialog, CHUNK_PAGE_SIZE, DocumentCard, FailureReason, formatSize
   LoadError, Pagination, PollingNotice, ProcessingStatus, PublicationStatus, useKnowledgeAction, useKnowledgeResource } from './knowledgeView';
 
 /** K03/K06 rechecks visibility and displays indexed sections or the current ingestion failure. */
-export function KnowledgeDocumentDetail({ id, initialPage, highlightedChunkId, isAdmin }: {
-  id: string; initialPage: number; highlightedChunkId: string; isAdmin: boolean;
+export function KnowledgeDocumentDetail({ id, initialPage, highlightedChunkId, isAdmin, onEdit }: {
+  id: string; initialPage: number; highlightedChunkId: string; isAdmin: boolean; onEdit: () => void;
 }) {
   const [page, setPage] = useState(initialPage);
   const [confirmArchive, setConfirmArchive] = useState(false);
@@ -29,6 +29,7 @@ export function KnowledgeDocumentDetail({ id, initialPage, highlightedChunkId, i
       {isAdmin && document.status !== 'ARCHIVED' && <div className="kb-actions">
         {document.status === 'READY' && !document.published && <button className="kb-primary" disabled={action.busy}
           onClick={() => action.run(signal => knowledgeApi.publishDocument(id, signal), () => completed('Đã công bố tài liệu.'))}>Công bố tài liệu</button>}
+        {document.content != null && !pending && <button disabled={action.busy} onClick={onEdit}>Sửa bài</button>}
         <button disabled={action.busy} onClick={() => setConfirmArchive(true)}>Lưu trữ tài liệu</button>
       </div>}
     </header>

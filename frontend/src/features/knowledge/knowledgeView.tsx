@@ -1,8 +1,10 @@
 import { ReactNode, useEffect, useRef, useState } from 'react';
+import Markdown from 'react-markdown';
 import { KnowledgeDocumentDto, PageMetadata } from '../../types/api';
 
 export const DOCUMENT_PAGE_SIZE = 7;
 export const CHUNK_PAGE_SIZE = 4;
+export const MAX_TITLE_LENGTH = 200;
 const MAX_POLLS = 60;
 const POLL_INTERVAL_MS = 2000;
 
@@ -11,6 +13,12 @@ export const isProcessing = (document: KnowledgeDocumentDto) =>
 export const formatSize = (bytes: number) => bytes > 0 && bytes < 10_000 ? '< 0,01 MB'
   : `${new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 2 }).format(bytes / 1_000_000)} MB`;
 const errorMessage = (error: unknown) => error instanceof Error ? error.message : 'Không thể kết nối. Vui lòng thử lại.';
+
+export function KnowledgeMarkdown({ children }: { children: string }) {
+  return <Markdown components={{
+    a: ({ node: _node, ...props }) => <a {...props} target="_blank" rel="noreferrer" />,
+  }}>{children}</Markdown>;
+}
 
 /** Cancels stale reads and polls pending ingestion serially for at most sixty reads per refresh. */
 export function useKnowledgeResource<T>(load: (signal: AbortSignal) => Promise<T>, pollWhile?: (data: T) => boolean) {
