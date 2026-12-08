@@ -206,7 +206,7 @@ export const AdminUserView: React.FC<AdminUserViewProps> = ({
       </div>
 
       {/* Filter Tabs */}
-      <div className="border-b border-[#d5ddf0] flex items-center gap-2">
+      <div className="border-b border-[#d5ddf0] flex items-center gap-2 overflow-x-auto whitespace-nowrap">
         {(
           [
             { key: 'ALL', label: `Tất cả${statusFilter === 'ALL' ? ` (${counts.all})` : ''}` },
