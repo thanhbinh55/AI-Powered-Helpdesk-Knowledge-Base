@@ -127,7 +127,7 @@
 .copilot-skeleton i { height: 12px; background: var(--copilot-border); border-radius: 4px; }
 .copilot-skeleton i:last-child { max-width: 140px; }
 
-@media (max-width: 1439px) {
+@media (max-width: 1279px) {
   .copilot-panel .copilot-button,
   .copilot-panel .copilot-link,
   .copilot-panel .copilot-source { min-height: 44px; }
@@ -145,7 +145,7 @@
   }
 }
 
-@media (min-width: 1440px) {
+@media (min-width: 1280px) {
   .copilot-panel,
   .copilot-panel.copilot-history {
     position: static;

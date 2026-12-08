@@ -36,7 +36,7 @@ for (const width of [390, 1366]) {
     await row(page, '1').click();
     await openAssistant(page);
     const panel = assistant(page);
-    expect(await panel.evaluate(element => element.matches(':modal'))).toBe(true);
+    expect(await panel.evaluate(element => element.matches(':modal'))).toBe(width < 1280);
     await expect(panel.getByRole('heading', { name: 'Tóm tắt hội thoại AI' })).toBeVisible();
     await capture(page, 'staff-summary-idle', width);
     await panel.getByRole('button', { name: 'Tạo tóm tắt', exact: true }).click();

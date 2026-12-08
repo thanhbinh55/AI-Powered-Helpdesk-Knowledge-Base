@@ -71,6 +71,7 @@ export function Thread({ messages, events, role, actorId }: ThreadProps) {
 // The AI panel starts open on wide screens, until the agent closes it.
 let panelDismissed = false;
 const wide = window.matchMedia('(min-width: 1440px)');
+const docked = window.matchMedia('(min-width: 1280px)');
 
 export type ReplyDraft = { PUBLIC: string; INTERNAL: string; suggestionId?: string };
 
@@ -87,7 +88,7 @@ export function Composer({ id, ticketNumber, staff, busy, readOnly, copilotSlot,
   const [view, setView] = useState<CopilotView>(() => staff && !readOnly && wide.matches && !panelDismissed ? 'suggestion' : null);
   const [pendingDiscard, setPendingDiscard] = useState<{ id: string; step: 'confirm' | 'error' } | null>(null);
   const [citation, setCitation] = useState<AISuggestionCitationDto | null>(null);
-  const [desktop, setDesktop] = useState(() => wide.matches);
+  const [desktop, setDesktop] = useState(() => docked.matches);
   const textarea = useRef<HTMLTextAreaElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   const panelId = useId();
@@ -96,9 +97,9 @@ export function Composer({ id, ticketNumber, staff, busy, readOnly, copilotSlot,
   const internal = visibility === 'INTERNAL';
   const locked = busy || copilot.discarding;
   useEffect(() => {
-    const resize = () => setDesktop(wide.matches);
-    wide.addEventListener('change', resize);
-    return () => wide.removeEventListener('change', resize);
+    const resize = () => setDesktop(docked.matches);
+    docked.addEventListener('change', resize);
+    return () => docked.removeEventListener('change', resize);
   }, []);
 
   // An already open panel still needs its history count; later openings load it on click.
