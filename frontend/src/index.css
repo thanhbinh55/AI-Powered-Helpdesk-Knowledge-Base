@@ -42,6 +42,9 @@
   font-family: 'Encode Sans Condensed', 'Encode Sans', sans-serif;
 }
 
+/* sr-only text is absolute: keep it inside its parent, or it escapes the scrolling pane and lengthens the page. */
+:where(:has(> .sr-only)) { position: relative; }
+
 /* Torn edge of a blue banner; it replaces the one under the customer bar directly above it. */
 .perforated-edge {
   position: absolute;

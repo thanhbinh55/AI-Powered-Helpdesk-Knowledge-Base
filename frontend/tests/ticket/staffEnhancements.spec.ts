@@ -230,3 +230,18 @@ test('agents see category and priority labels, with no recommendation or assignm
   await expect(detail(page)).toContainText('Ưu tiên thấp');
   await expect(page.getByRole('button', { name: /^Gán / })).toHaveCount(0);
 });
+
+test('a long conversation scrolls in its own pane and never the whole page', async ({ page }) => {
+  await page.setViewportSize({ width: 1366, height: 600 });
+  const fixture = await ticketRoutes(page, 'AGENT');
+  fixture.handle = async (route, url) => {
+    if (!url.pathname.endsWith('/messages')) return false;
+    await payload(route, Array.from({ length: 12 }, (_, index) => ({ id: `m${index}`, authorId: 'customer', authorName: 'Khách hàng mẫu',
+      authorRole: 'CUSTOMER', visibility: 'PUBLIC', body: `Tin số ${index + 1}`, createdAt: '2026-12-06T08:00:00Z' })));
+    return true;
+  };
+  await page.goto('/');
+  await row(page, '1').click();
+  await expect(page.getByText('Tin số 12', { exact: true })).toBeVisible();
+  expect(await page.locator('html').evaluate(element => element.scrollHeight - element.clientHeight)).toBe(0);
+});
