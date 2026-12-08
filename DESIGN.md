@@ -176,6 +176,7 @@ Kết quả rà ui-ux-pro-max cho các màn Agent và Admin mới. Áp dụng ch
 - Dùng token và text style v3; không hardcode màu, cỡ chữ, khoảng cách.
 - Giao diện có Light và Dark; kiểm tra tương phản và trạng thái ở cả hai mode. Chữ phụ và placeholder đạt tối thiểu 4,5:1.
 - Kiểm tra loading, empty, error, disabled, văn bản tiếng Việt dài và responsive khi triển khai. Prototype không chứng minh các trạng thái đã hoạt động trong frontend.
+- **Hỏi đáp:** khách hàng, nhân viên và quản trị viên tìm và đọc bài đã công bố. Danh sách phẳng dùng màu `teal` của cổng khách, bài viết đặt trên mặt giấy `bg/paper` với cột đánh giá bên trái. Khách có thể mở phiếu hỗ trợ với tiêu đề điền sẵn. Nội dung phiếu chỉ xuất hiện trong Hỏi đáp khi quản trị viên biên soạn và công bố thành bài viết. Chưa có frame Figma cho khu vực này.
 - Portal khách hàng xưng "bạn". Nhân viên trả lời khách theo giọng tự nhiên ("chị/anh").
 
 ## Chưa chốt

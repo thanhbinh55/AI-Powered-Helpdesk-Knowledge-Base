@@ -78,6 +78,10 @@ Cập nhật 19/11/2026. File Figma **SE**, các page `Redesign v3 / …`. Quy t
 | C06 · Mobile, yêu cầu của tôi | `111:3570` |
 | C07 · Mobile, chi tiết yêu cầu | `111:3571` |
 
+## Hỏi đáp
+
+Chưa có frame Figma. Cả ba vai trò dùng chung màn tìm kiếm và đọc bài đã công bố. Danh sách dùng màu teal của cổng khách, trang đọc dùng mặt giấy kem và có cột đánh giá bên trái. Từ kết quả hoặc bài viết, khách có thể mở phiếu hỗ trợ với tiêu đề điền sẵn.
+
 ## Knowledge Base (13 frame)
 
 | Màn | Node |
