@@ -20,7 +20,8 @@ const eventNames: Record<TicketEventType, string> = {
 function EventHistory({ id }: { id: string }) {
   const { data, error, retry } = useLoad(useCallback(() => ticketApi.listEvents(id), [id]));
   if (error) return <p role="alert">{error} <button onClick={retry}>Thử lại</button></p>;
-  if (!data) return <p>Đang tải lịch sử…</p>;
+  if (!data) return <p role="status">Đang tải lịch sử…</p>;
+  if (!data.length) return <p className="tk-history">Chưa có thay đổi nào.</p>;
   return <ol className="tk-history">{data.map(e => {
     const after = typeof e.newValue === 'object' && e.newValue ? e.newValue : {};
     return <li key={e.id}><strong>{eventNames[e.eventType]}</strong>
@@ -134,18 +135,10 @@ export function TicketDetail({ id, role, actorId, openAssignment, copilotSlot, o
               <div><span className="tk-kicker">Tiếp nhận</span>
                 <time dateTime={ticket.createdAt}>{formatTime(ticket.createdAt)}</time>
               </div>
-              <StatusStamp status={ticket.status} customer={customer} />
+              {customer && <StatusStamp status={ticket.status} customer />}
             </div>
+            {!customer && <StatusStamp status={ticket.status} />}
             {!customer && <ClassificationBadges ticket={ticket} />}
-            {recommendation && <div className="tk-slip-routing">
-              <span className="tk-recommendation">Gợi ý: {recommendation}</span>
-              {recommendedId && <button type="button" disabled={busy} aria-label={`Gán ngay cho ${recommendation}`} onClick={() => void change(
-                () => ticketApi.assignTicket(id, { assignedAgentId: recommendedId, version: ticket.version }),
-                'recommended-assignment',
-              )}>Gán ngay</button>}
-            </div>}
-            {quickAssigning && <p role="status">Đang phân công…</p>}
-            {error?.atRouting && <p role="alert">{error.message}</p>}
           </div>
         </header>
         {customer && <ol className="tk-progress" aria-label="Tiến trình yêu cầu">
@@ -160,8 +153,17 @@ export function TicketDetail({ id, role, actorId, openAssignment, copilotSlot, o
             onClick={() => change(() => ticketApi.claimTicket(id, { version: ticket.version })
               .then(async claimed => setData({ ...data, ticket: claimed, events: await ticketApi.listEvents(id).catch(() => []) })), 'claim')}>Nhận xử lý</button>}
           {role === 'AGENT' && ticket.status === 'OPEN' && <small>Nhận phiếu để trả lời khách hoặc dùng trợ lý AI.</small>}
-          {role === 'ADMIN' && writable && <button className={ticket.status === 'IN_PROGRESS' ? undefined : 'tk-primary'} disabled={busy} onClick={() => setDialog('assign')}>
-            {ticket.assignedAgentId ? 'Chuyển người phụ trách' : 'Phân công'}</button>}
+          {role === 'ADMIN' && writable && <div className="tk-slip-routing">
+            {recommendation && <span className="tk-recommendation">Gợi ý: {recommendation}</span>}
+            {recommendedId && <button type="button" className="tk-primary" disabled={busy} aria-label={`Gán ngay cho ${recommendation}`} onClick={() => void change(
+              () => ticketApi.assignTicket(id, { assignedAgentId: recommendedId, version: ticket.version }),
+              'recommended-assignment',
+            )}>{quickAssigning ? 'Đang gán…' : 'Gán ngay'}</button>}
+            <button className={recommendedId || ticket.status === 'IN_PROGRESS' ? undefined : 'tk-primary'} disabled={busy} onClick={() => setDialog('assign')}>
+              {ticket.assignedAgentId ? 'Chuyển người phụ trách' : 'Phân công'}</button>
+            {quickAssigning && <span className="sr-only" role="status">Đang phân công…</span>}
+            {error?.atRouting && <p role="alert">{error.message}</p>}
+          </div>}
           {assigned && ticket.status === 'IN_PROGRESS' && <>
             <button disabled={busy} onClick={() => transition('REQUEST_INFO')}>Yêu cầu thêm thông tin</button>
             <button className="tk-primary" disabled={busy} onClick={() => transition('RESOLVE')}>Đánh dấu đã giải quyết</button></>}

@@ -119,11 +119,11 @@ export function TicketList({ role, mine, revision, selected, onSelect }: Props) 
               <button className="tk-row" aria-current={selected === t.id}
               onClick={() => onSelect(t)}>
               <span className="tk-number">{t.ticketNumber}</span>
-              <strong>{t.subject}{!customer && <ClassificationBadges ticket={t} />}
+              <strong>{t.subject}
                 {recommendation && <span className="tk-recommendation">Gợi ý: {recommendation}</span>}
               </strong>
               <span className="tk-row-fields">
-                {!customer && <span className="tk-row-person"><span className="tk-kicker">Khách hàng</span>{t.requesterName || '—'}</span>}
+                {!customer && <span className="tk-row-person"><span className="tk-kicker">Khách hàng</span>{t.requesterName || '—'}<ClassificationBadges ticket={t} /></span>}
                 <span className="tk-row-time"><span className="tk-kicker">Cập nhật</span>
                   {!selected ? formatTime(t.updatedAt) : formatDay(t.updatedAt) === 'Hôm nay' ? formatClock(t.updatedAt) : formatDay(t.updatedAt)}</span>
                 {(customer || role === 'ADMIN') && <span className="tk-row-agent"><span className="tk-kicker">Người phụ trách</span>

@@ -3,6 +3,7 @@ import { capture, fail, longAgent, longCategory, longSubject, openLedger, payloa
 
 const row = (page: Page, id: string) => page.locator('.tk-row').filter({ hasText: `HD-000${id}` });
 const detail = (page: Page) => page.locator('.tk-slip');
+const routing = (page: Page) => page.locator('.tk-slip-routing');
 const quickAssign = `Gán ngay cho ${longAgent}`;
 const assignmentError = 'Hãy chọn nhân viên hỗ trợ đang hoạt động.';
 const assistant = (page: Page) => page.getByRole('dialog', { name: 'Trợ lý AI', exact: true });
@@ -155,17 +156,17 @@ for (const width of [390, 1366]) {
     await row(page, '1').click();
     await expect(detail(page)).toContainText(longCategory);
     await expect(detail(page)).toContainText('Ưu tiên cao');
-    await expect(detail(page)).toContainText(`Gợi ý: ${longAgent}`);
-    await expect(page.getByRole('button', { name: 'Phân công', exact: true })).toBeVisible();
+    await expect(routing(page)).toContainText(`Gợi ý: ${longAgent}`);
+    await expect(routing(page).getByRole('button', { name: 'Phân công', exact: true })).toBeVisible();
     await capture(page, 'staff-detail-routing', width);
-    const assign = detail(page).getByRole('button', { name: quickAssign, exact: true });
+    const assign = routing(page).getByRole('button', { name: quickAssign, exact: true });
     await expect(assign).toHaveText('Gán ngay');
     await assign.click();
     await expect(assign).toBeDisabled();
-    await expect(detail(page).getByRole('status')).toHaveText('Đang phân công…');
+    await expect(routing(page).getByRole('status')).toHaveText('Đang phân công…');
     await capture(page, 'staff-detail-assignment-loading', width);
     release();
-    await expect(detail(page).getByRole('alert')).toHaveText(assignmentError);
+    await expect(routing(page).getByRole('alert')).toHaveText(assignmentError);
     await capture(page, 'staff-detail-assignment-error', width);
     await assign.click();
     const dialog = page.getByRole('dialog', { name: 'Phiếu vừa được cập nhật' });
@@ -174,7 +175,7 @@ for (const width of [390, 1366]) {
     await dialog.getByRole('button', { name: 'Xem dữ liệu mới' }).click();
     await assign.click();
     await expect(detail(page)).toContainText('Đang xử lý');
-    await expect(detail(page)).not.toContainText('Gợi ý:');
+    await expect(routing(page)).not.toContainText('Gợi ý:');
     expect(fixture.calls.filter(call => call.url.pathname.endsWith('/assignment')).map(call => JSON.parse(call.body!)))
       .toEqual([{ assignedAgentId: 'agent', version: 7 }, { assignedAgentId: 'agent', version: 7 },
         { assignedAgentId: 'agent', version: 8 }]);
@@ -197,9 +198,16 @@ for (const width of [820, 1366, 1920]) {
     await expect(selected.getByText(longCategory)).toBeVisible();
     await expect(selected.getByText('Ưu tiên cao', { exact: true })).toBeVisible();
     await expect(selected.getByRole('button', { name: /^Gán ngay cho / })).toHaveCount(0);
-    await expect(detail(page).getByRole('button', { name: quickAssign })).toBeVisible();
+    await expect(routing(page).getByRole('button', { name: quickAssign })).toBeVisible();
     expect(await selected.evaluate(element => element.scrollWidth <= element.clientWidth)).toBe(true);
     await capture(page, 'staff-ledger-selected', width);
+    const search = selected.getByRole('searchbox');
+    await search.fill('HD-0001');
+    await selected.getByRole('button', { name: 'Thu gọn danh sách' }).click();
+    const rail = page.getByRole('button', { name: 'Mở danh sách' });
+    await expect(rail).toBeFocused();
+    await rail.press('Enter');
+    await expect(search).toHaveValue('HD-0001');
   });
 }
 
