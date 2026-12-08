@@ -44,8 +44,8 @@ public class LiveLLMProviderAdapter implements LLMChatProviderPort {
     public LiveLLMProviderAdapter(ObjectMapper mapper,
                                   @Value("${AI_PROVIDER_KEY:}") String providerKey,
                                   @Value("${app.ai.gemini-api-key:}") String geminiKey,
-                                  @Value("${AI_CHAT_URL:https://api.openai.com/v1/chat/completions}") URI endpoint,
-                                  @Value("${app.ai.llm-model:gpt-4o-mini}") String model,
+                                  @Value("${AI_CHAT_URL:https://generativelanguage.googleapis.com/v1beta/openai/chat/completions}") URI endpoint,
+                                  @Value("${app.ai.llm-model:gemini-3.5-flash-lite}") String model,
                                   @Value("${app.ai.provider-timeout:12s}") Duration timeout) {
         this(mapper, new ProviderJsonClient(mapper, requireKey(endpoint, providerKey, geminiKey), timeout),
                 endpoint, model);
