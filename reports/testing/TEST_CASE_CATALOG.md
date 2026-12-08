@@ -2,7 +2,7 @@
 
 Đây là kế hoạch **5 chức năng × 5 ca**, theo [mẫu kiểm thử](../references/template3-testing-requirements.md), chưa phải báo cáo kết quả. Gia Phúc điều phối T3-CASE-01; mỗi owner tự đặc tả và chạy phần mình. Report IDs RPT-* là dòng báo cáo, liên kết tới suite TC-* trong [SRS 14.2](../SRS-master.md), không đổi nghĩa các mã test hiện có.
 
-Owner cần điền đủ Context, Input Data, Expected Output và Test steps cụ thể trong [Template 3](../template3/03-test-cases.md), review trước 14/11. Actual/Result lấy từ chạy thật; trước đó là NOT RUN. Biên subject 5–150 và description 10–5000 lấy SRS 4.2; thay validation phải cập nhật expected. Với file giả mạo, cần chốt một mã HTTP cụ thể 400 hoặc 415 trong OpenAPI trước khi chạy, không chọn tùy ý khi chấm.
+Owner cần điền đủ Context, Input Data, Expected Output và Test steps cụ thể trong [Template 3](../template3/03-test-cases.md), review trước 14/11. Actual/Result lấy từ chạy thật; trước đó là NOT RUN. Biên subject 5–150 và description 10–5000 lấy SRS 4.2; thay validation phải cập nhật expected. Với file giả mạo, SCRUM-47 đã chốt **415 UNSUPPORTED_FILE_TYPE** ngày 07/12/2026; vượt 10 MiB giữ 413 FILE_TOO_LARGE, theo [hợp đồng API](../04-api-contract.md). OpenAPI hoàn chỉnh vẫn chưa được kiểm chứng.
 
 25 ca này không thay toàn bộ test quyền, concurrency, rollback, lease, send/discard của SRS. Dataset ≥30 câu RAG là phép đánh giá chất lượng AI riêng, không tự thay 5 chức năng × 5 ca.
 
@@ -50,7 +50,7 @@ Related UC UC-11; nguồn FR-KB-01..05.
 |---|---|---|---|---|---|
 | RPT-UPLOAD-01 | PDF text hợp lệ | Admin,PDFtextđúngtype≤10MiB | 202,jobtạo;sauworkerREADY/unpublished | TC-KB-01 | NOT RUN |
 | RPT-UPLOAD-02 | Quá dung lượng | File>10MiB | 413,không để file/job mồ côi | TC-KB-02 | NOT RUN |
-| RPT-UPLOAD-03 | Giả extension | Exe/khôngPDFđổiđuôi.pdf | Bị reject400/415theoOpenAPIđãchốt,không execute | TC-KB-02 | NOT RUN |
+| RPT-UPLOAD-03 | Giả extension | Exe/khôngPDFđổiđuôi.pdf | 415 UNSUPPORTED_FILE_TYPE, không execute | TC-KB-02 | NOT RUN |
 | RPT-UPLOAD-04 | PDF scan | AdminuploadPDFảnhkhôngtext | 202nếuhợp lệ;workerFAILED/UNSUPPORTED_SCANNED_PDF | TC-KB-03 | NOT RUN |
 | RPT-UPLOAD-05 | Agent upload | Agentkhông Admin gọi upload | 403,không tạo metadata/job | FR-KB-01/RBAC | NOT RUN |
 

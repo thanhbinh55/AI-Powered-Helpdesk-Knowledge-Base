@@ -211,13 +211,10 @@ test('polling stops after sixty reads and is cleaned up when leaving the screen'
   expect(state.errors).toEqual([]);
 });
 
-test('Knowledge content fits a mobile viewport after collapsing the existing navigation', async ({ page }, testInfo) => {
+test('Knowledge content fits a mobile viewport after navigating through the overlay menu', async ({ page }, testInfo) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await knowledgeFixture(page, 'AGENT', [documentFixture('published', { published: true })]);
-  const sidebar = page.locator('aside').first();
-  if (await sidebar.evaluate(element => element.getBoundingClientRect().width > 100)) {
-    await page.getByRole('button', { name: 'Thu gọn thanh chức năng', exact: true }).click();
-  }
+  await expect(page.getByRole('dialog', { name: 'Menu Clarune' })).toBeHidden();
   await page.getByRole('textbox', { name: 'Câu hỏi hoặc từ khóa' }).fill('tivi');
   await page.getByRole('button', { name: 'Tìm kiếm', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Đọc tài liệu', exact: true })).toBeVisible();

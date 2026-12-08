@@ -29,10 +29,11 @@ function EventHistory({ id }: { id: string }) {
 
 type Props = {
   id: string; role: UserRole; actorId?: string; openAssignment?: boolean;
-  onBack: () => void; onChange: () => void; onCreate?: () => void;
+  copilotSlot?: HTMLDivElement | null;
+  onBack: () => void; onChange: (claimed?: boolean) => void; onCreate?: () => void;
   onSend: (body: string, visibility: MessageVisibility, suggestionId?: string) => Promise<void>;
 };
-export function TicketDetail({ id, role, actorId, openAssignment, onBack, onChange, onCreate, onSend }: Props) {
+export function TicketDetail({ id, role, actorId, openAssignment, copilotSlot, onBack, onChange, onCreate, onSend }: Props) {
   const [revision, setRevision] = useState(0);
   const [history, setHistory] = useState(false);
   const [dialog, setDialog] = useState<'close' | 'assign' | 'conflict' | null>(openAssignment ? 'assign' : null);
@@ -40,7 +41,7 @@ export function TicketDetail({ id, role, actorId, openAssignment, onBack, onChan
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [draft, setDraft] = useState<ReplyDraft>({ PUBLIC: '', INTERNAL: '' });
-  const { data, error: loadError, retry } = useLoad(useCallback(async () => {
+  const { data, error: loadError, retry, setData } = useLoad(useCallback(async () => {
     const [ticket, messages] = await Promise.all([ticketApi.getTicket(id), ticketApi.listMessages(id)]);
     return { ticket, messages };
   }, [id, revision]));
@@ -55,8 +56,8 @@ export function TicketDetail({ id, role, actorId, openAssignment, onBack, onChan
     try {
       await action();
       setDialog(null);
-      setRevision(n => n + 1);
-      onChange();
+      if (!claiming) setRevision(n => n + 1);
+      onChange(claiming);
       return true;
     } catch (e) {
       if (e instanceof ApiClientError && e.status === 409 && ['TICKET_VERSION_CONFLICT', 'TICKET_ALREADY_CLAIMED'].includes(e.code)) {
@@ -86,7 +87,8 @@ export function TicketDetail({ id, role, actorId, openAssignment, onBack, onChan
           }>{s}</li>)}</ol>}
         {!customer && <div className="tk-actions">
           {role === 'AGENT' && ticket.status === 'OPEN' && <button className="tk-primary" disabled={busy}
-            onClick={() => change(() => ticketApi.claimTicket(id, { version: ticket.version }), true)}>Nhận xử lý</button>}
+            onClick={() => change(() => ticketApi.claimTicket(id, { version: ticket.version })
+              .then(claimed => setData({ ...data, ticket: claimed })), true)}>Nhận xử lý</button>}
           {role === 'ADMIN' && writable && <button disabled={busy} onClick={() => setDialog('assign')}>
             {ticket.assignedAgentId ? 'Chuyển người phụ trách' : 'Phân công'}</button>}
           {assigned && ticket.status === 'IN_PROGRESS' && <>
@@ -101,7 +103,7 @@ export function TicketDetail({ id, role, actorId, openAssignment, onBack, onChan
           {ticket.status === 'WAITING_CUSTOMER' && <p className="tk-notice">{customer
             ? 'Nhân viên đang chờ bạn bổ sung thông tin.' : 'Đang chờ khách hàng phản hồi.'}</p>}
           {(assigned || (customer && writable)) && <Composer id={id} ticketNumber={ticket.ticketNumber} staff={!customer} busy={busy} readOnly={!writable}
-            draft={draft} setDraft={setDraft}
+            draft={draft} setDraft={setDraft} copilotSlot={copilotSlot}
             onSend={(body, visibility, suggestionId) => change(() => onSend(body, visibility, suggestionId))} />}
           {role === 'AGENT' && ticket.status === 'OPEN' && <p>Nhận xử lý phiếu để trả lời hoặc ghi chú nội bộ.</p>}
           {ticket.status === 'RESOLVED' && <section className="tk-notice"><h3>Phiếu đã giải quyết · Chờ xác nhận</h3>

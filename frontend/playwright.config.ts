@@ -1,7 +1,7 @@
 import { defineConfig } from '@playwright/test';
 
 export default defineConfig({
-  testDir: './tests/knowledge',
+  testDir: './tests',
   testIgnore: process.env.KNOWLEDGE_REAL_API ? '**/knowledge.spec.ts' : '**/real-api.spec.ts',
   outputDir: process.env.KNOWLEDGE_REAL_API ? './test-results/real-api' : './test-results/fixtures',
   workers: 1,

@@ -1,5 +1,7 @@
 import { Dispatch, SetStateAction, useEffect, useId, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { AISuggestionCitationDto, MessageVisibility, TicketMessageDto, UserRole } from '../../types/api';
+import { stripCitationMarks } from './citationMarks';
 import { AISuggestionCard, CopilotView } from './components/AISuggestionCard';
 import { CitationModal } from './components/CitationModal';
 import { useCopilot } from './useCopilot';
@@ -22,11 +24,12 @@ export type ReplyDraft = { PUBLIC: string; INTERNAL: string; suggestionId?: stri
 
 type ComposerProps = {
   id: string; ticketNumber: string; staff: boolean; busy: boolean; readOnly: boolean;
+  copilotSlot?: HTMLDivElement | null;
   draft: ReplyDraft; setDraft: Dispatch<SetStateAction<ReplyDraft>>;
   onSend: (body: string, visibility: MessageVisibility, suggestionId?: string) => Promise<boolean>;
 };
 
-export function Composer({ id, ticketNumber, staff, busy, readOnly, draft, setDraft, onSend }: ComposerProps) {
+export function Composer({ id, ticketNumber, staff, busy, readOnly, copilotSlot, draft, setDraft, onSend }: ComposerProps) {
   const [visibility, setVisibility] = useState<MessageVisibility>('PUBLIC');
   const [view, setView] = useState<CopilotView>(null);
   const [pendingDiscard, setPendingDiscard] = useState<{ id: string; step: 'confirm' | 'error' } | null>(null);
@@ -54,10 +57,10 @@ export function Composer({ id, ticketNumber, staff, busy, readOnly, draft, setDr
 
   function insert() {
     if (current?.status !== 'GENERATED' || !current.suggestedText) return;
-    if (draft.PUBLIC.trim() && draft.PUBLIC !== current.suggestedText &&
+    const text = stripCitationMarks(current.suggestedText, current.citations);
+    if (draft.PUBLIC.trim() && draft.PUBLIC !== text &&
         !window.confirm('Thay nội dung đang soạn bằng gợi ý AI?')) return;
-    const { id: suggestionId, suggestedText } = current;
-    setDraft(previous => ({ ...previous, PUBLIC: suggestedText, suggestionId }));
+    setDraft(previous => ({ ...previous, PUBLIC: text, suggestionId: current.id }));
     closePanel(true);
   }
 
@@ -87,7 +90,7 @@ export function Composer({ id, ticketNumber, staff, busy, readOnly, draft, setDr
         onClick={() => { if (view) closePanel(); else { setView(readOnly ? 'history' : 'suggestion'); void copilot.loadHistory(); } }}>
         {readOnly ? 'Lịch sử gợi ý AI' : 'Trợ lý AI'}</button>}
     </div> : <h3>Trả lời nhân viên hỗ trợ</h3>}
-    {staff && !internal && <>
+    {staff && !internal && copilotSlot && createPortal(<>
       <AISuggestionCard id={panelId} ticketNumber={ticketNumber} isDesktop={desktop} view={view}
         current={current} history={copilot.history} historyStatus={copilot.historyStatus}
         isGenerating={copilot.isGenerating} generateError={copilot.generateError} discarding={copilot.discarding}
@@ -104,7 +107,7 @@ export function Composer({ id, ticketNumber, staff, busy, readOnly, draft, setDr
         onContinueManually={() => { setDraft(previous => ({ ...previous, suggestionId: undefined })); closePanel(true); }}
         onViewCitation={setCitation} />
       <CitationModal citation={citation} onClose={() => setCitation(null)} />
-    </>}
+    </>, copilotSlot)}
     {!readOnly && <form onSubmit={async e => {
       e.preventDefault();
       if (locked || !draft[visibility].trim()) return;

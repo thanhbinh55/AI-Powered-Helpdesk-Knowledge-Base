@@ -4,7 +4,7 @@ package vn.edu.hcmus.helpdesk.common.error;
  * Canonical Error Codes across all 4 modules & Workflow (Template 2 Sections 2.4 & 5.2).
  */
 public enum ErrorCode {
-    // 400 Bad Request / Validation
+    // Validation and Knowledge errors (400/413/415, or ingestion failureCode)
     VALIDATION_FAILED,
     MALFORMED_JSON,
     INVALID_REQUEST,

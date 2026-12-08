@@ -102,7 +102,31 @@ class KnowledgeUploadPostgresTest {
     }
 
     @Test
+    void sanitizedFilenamesUseDistinctServerKeysAndPreserveSourceBytes() throws Exception {
+        byte[] content = "# Policy\nTV warranty".getBytes(java.nio.charset.StandardCharsets.UTF_8);
+        var keys = new HashSet<String>();
+        for (String filename : List.of("../../po\r\nlicy.md", "C:\\fakepath\\policy.md", "po\u0085li\u009fcy.md")) {
+            var file = new MockMultipartFile("file", filename, "application/x-msdownload", content);
+            var response = mvc.perform(multipart("/api/v1/knowledge/documents").file(file).param("title", "TV warranty")
+                            .header("Authorization", admin))
+                    .andExpect(status().isAccepted()).andExpect(jsonPath("$.data.originalFilename").value("policy.md"))
+                    .andExpect(jsonPath("$.data.mimeType").value("text/markdown"))
+                    .andExpect(jsonPath("$.data.storageKey").doesNotExist()).andReturn().getResponse().getContentAsString();
+            UUID id = UUID.fromString(json.readTree(response).at("/data/id").asText());
+            String key = db.queryForObject("select storage_key from knowledge_documents where id=?", String.class, id);
+            assertThat(key).isEqualTo(UUID.fromString(key).toString());
+            assertThat(keys.add(key)).isTrue();
+            assertThat(Files.readAllBytes(STORAGE.resolve(key))).containsExactly(content);
+            assertThat(db.queryForObject("select count(*) from knowledge_ingestion_jobs where document_id=? and status='PENDING' and attempts=0", Integer.class, id)).isEqualTo(1);
+        }
+        try (var files = Files.list(STORAGE)) {
+            assertThat(files.map(path -> path.getFileName().toString()).toList()).containsExactlyInAnyOrderElementsOf(keys);
+        }
+    }
+
+    @Test
     void deniesForgedHeadersCustomerAndAgentUploads() throws Exception {
+        long initialJobs = db.queryForObject("select count(*) from knowledge_ingestion_jobs", Long.class);
         mvc.perform(multipart("/api/v1/knowledge/documents").file(file()).param("title", "Denied")
                         .header("X-Actor-Id", adminId).header("X-Actor-Role", "ADMIN"))
                 .andExpect(status().isUnauthorized());
@@ -112,6 +136,9 @@ class KnowledgeUploadPostgresTest {
         }
         db.update("update users set enabled=false where id=?", adminId);
         mvc.perform(get("/api/v1/knowledge/documents").header("Authorization", admin)).andExpect(status().isForbidden());
+        assertThat(db.queryForObject("select count(*) from knowledge_documents where uploaded_by=?", Integer.class, adminId)).isZero();
+        assertThat(db.queryForObject("select count(*) from knowledge_ingestion_jobs", Long.class)).isEqualTo(initialJobs);
+        try (var files = Files.list(STORAGE)) { assertThat(files.count()).isZero(); }
     }
 
     @Test

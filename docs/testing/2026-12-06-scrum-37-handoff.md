@@ -26,10 +26,12 @@ Phiên này dùng DB `clarune_test` cho integration test và `clarune_ui_smoke` 
 
 Mã TC giữ nguyên nghĩa trong SRS. **Actual cục bộ: PASS cho cả bảy dòng** trong lần Maven verify 128 test, không skip. Các phương thức dưới đây là bằng chứng triển khai, không đổi số test JUnit thành số test case SRS.
 
+Cập nhật SCRUM-47 ngày 07/12/2026: TC-KB-02 đổi expected lỗi định dạng từ 400 sang 415 theo xác nhận của người phụ trách; 413 giữ nguyên. Hai suite upload unit/HTTP được chạy lại đạt 8/8, và một ca UI nhận lỗi 415 đạt 1/1. Chi tiết ở [nhật ký SCRUM-47](../../ai-usage/mvp-template3/lam.md). Đây là kiểm thử tập trung cho thay đổi mới; số 128 phía trên vẫn là kết quả lịch sử SCRUM-37.
+
 | TC / FR | Kịch bản và actual đã xác nhận | Test làm bằng chứng |
 | --- | --- | --- |
 | TC-KB-01 / FR-KB-01..04 | PDF có chữ qua HTTP trả 202/PENDING, chưa embed; worker READY/unpublished, chunk 768 chiều, giữ trang 2 | `KnowledgeHttpPostgresTest.pdfTxtAndMarkdownReachReadyThroughHttpAndWorkerWithoutPublishing` |
-| TC-KB-02 / FR-KB-02 | File giả PDF trả 400 UNSUPPORTED_FILE_TYPE; 10 MiB + 1 byte trả 413 FILE_TOO_LARGE, không file/document mồ côi; đúng 10 MiB được tiếp nhận | `KnowledgeHttpPostgresTest.actualMultipartRejectsSpoofedAndOversizedFilesAndAcceptsTheExactLimit`; `KnowledgeUploadTest.detectsContentAndRejectsSpoofedOrOversizedFiles` |
+| TC-KB-02 / FR-KB-02 | File giả PDF trả 415 UNSUPPORTED_FILE_TYPE theo cập nhật SCRUM-47; 10 MiB + 1 byte trả 413 FILE_TOO_LARGE, không file/document mồ côi; đúng 10 MiB được tiếp nhận | `KnowledgeHttpPostgresTest.actualMultipartRejectsSpoofedAndOversizedFilesAndAcceptsTheExactLimit`; `KnowledgeUploadTest.detectsContentAndRejectsSpoofedOrOversizedFiles` |
 | TC-KB-03 / FR-KB-03,05,06 | PDF chỉ có ảnh trả 202, worker FAILED/UNSUPPORTED_SCANNED_PDF, không embed/chunk/publish | `KnowledgeHttpPostgresTest.imageOnlyPdfIsAcceptedThenFailsWithAnExplicitCodeWithoutEmbedding` |
 | TC-KB-04 / FR-KB-05 | Tối đa 3 attempts kể cả lần đầu; không chunk dở dang; retry cùng job giữ attempts, cạnh tranh chỉ một lần được xếp lại | `KnowledgeWorkerPostgresTest.transientFailureRetriesThreeTimesAndKeepsNoPartialChunks`; `KnowledgePublicationPostgresTest.retriesSameJobOnlyOnceAndPreservesItsBudget` |
 | TC-KB-05 / FR-KB-06..08 | Lọc quyền/READY/published/ngưỡng trước top-k; archive cập nhật đủ ba trường, search rỗng, chunk còn | `KnowledgePublicationPostgresTest.searchFiltersBeforeTopKAndEmbedsEachQueryOnlyOnce`; Playwright `real-api.spec.ts` |
@@ -58,7 +60,7 @@ Metadata gồm `id`, `title`, `originalFilename`, `mimeType`, `sizeBytes`, `stat
 
 Không trả storageKey, contentHash hay vector cho browser. Không có route tải binary gốc trong contract này; Agent đọc các đoạn đã công bố qua API chi tiết. Sổ chưa có aggregate chunkCount/attempts trên từng dòng, category hoặc bộ lọc server; UI không giả lập các dữ liệu đó. Frontend phân trang sổ 7 tài liệu và chi tiết 4 đoạn, mở trang `floor(chunkIndex/4)` cho nguồn tìm kiếm.
 
-Lỗi đã ánh xạ: 400 `UNSUPPORTED_FILE_TYPE`/`INVALID_REQUEST`/`VALIDATION_FAILED`, 401 thiếu JWT, 403 sai role/disabled, 404 nguồn không khả dụng, 409 `DOCUMENT_NOT_READY` hoặc `INGESTION_ATTEMPTS_EXHAUSTED`, 413 `FILE_TOO_LARGE`, lỗi provider theo envelope hiện có. Upload giới hạn 10 MiB = 10.485.760 byte; multipart request tối đa 12 MiB. Tệp đúng giới hạn upload còn phải qua giới hạn parser ở bước worker.
+Lỗi ánh xạ sau cập nhật SCRUM-47 ngày 07/12/2026: 415 `UNSUPPORTED_FILE_TYPE` cho extension/nội dung không được hỗ trợ, PDF giả/hỏng/mã hóa, văn bản sai UTF-8 hoặc chứa dữ liệu nhị phân; 400 `INVALID_REQUEST`/`VALIDATION_FAILED` cho validation khác (gồm thiếu/rỗng/tên tệp không hợp lệ); 401 thiếu JWT, 403 sai role/disabled, 404 nguồn không khả dụng, 409 `DOCUMENT_NOT_READY` hoặc `INGESTION_ATTEMPTS_EXHAUSTED`, 413 `FILE_TOO_LARGE`, lỗi provider theo envelope hiện có. Upload giới hạn 10 MiB = 10.485.760 byte; multipart request tối đa 12 MiB. Tệp đúng giới hạn upload còn phải qua giới hạn parser ở bước worker. Kết quả 128 test phía trên là lần nghiệm thu SCRUM-37 trước cập nhật này; kết quả kiểm tra thay đổi mới ghi trong nhật ký SCRUM-47.
 
 ## Hợp đồng KnowledgeRetriever cho Quý Phúc
 

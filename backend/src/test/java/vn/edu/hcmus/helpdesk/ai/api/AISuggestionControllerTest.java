@@ -25,6 +25,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import static vn.edu.hcmus.helpdesk.ai.infrastructure.LLMChatProviderPort.PROMPT_VERSION;
 
 /** MVP_CONTRACTS Section 8: {data} wrapper, error envelope and status codes on the Copilot routes. */
 @WebMvcTest(controllers = AISuggestionController.class, properties = "app.security.allow-dev-actor-headers=true")
@@ -79,7 +80,7 @@ class AISuggestionControllerTest {
         var citation = new AISuggestionDto.CitationDto(UUID.randomUUID(), UUID.randomUUID(), 1, 0.9,
                 "Chính sách bảo hành tivi", "Bảo hành 24 tháng.", 2);
         return new AISuggestionDto(UUID.randomUUID(), ticketId, agentId, AISuggestionStatus.GENERATED,
-                "Bảo hành 24 tháng [1].", "mock-llm-v1", "electronics-v2", 12, null, Instant.now(), null,
+                "Bảo hành 24 tháng [1].", "mock-llm-v1", PROMPT_VERSION, 12, null, Instant.now(), null,
                 List.of(citation));
     }
 }
