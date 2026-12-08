@@ -56,25 +56,23 @@ function QaHome({ query, onSearch, onOpen, onCreateTicket }: {
     {loading ? <p className="qa-state" role="status">Đang tải bài viết…</p>
       : error && query ? <LoadError error="Không thể tìm bài viết. Vui lòng thử lại." onRetry={reload} />
       : !data?.length && !query ? <p className="qa-state" role="status">Hiện chưa có bài viết để bắt đầu. Bạn có thể thử tìm kiếm.</p>
-      : <>
-        <section className="qa-results" aria-labelledby="qa-results-title">
-          <h2 id="qa-results-title">{query ? 'Kết quả tìm kiếm' : 'Bài viết để bắt đầu'}</h2>
-          {data?.length ? <ul className="qa-list">{data.map(article => <li key={article.documentId} className="qa-result">
-            {(article.helpfulCount != null || article.viewCount != null) && <div className="qa-counts">
-              {article.helpfulCount != null && <span><strong>{count(article.helpfulCount)}</strong> hữu ích</span>}
-              {article.viewCount != null && <span><strong>{count(article.viewCount)}</strong> lượt xem</span>}
-            </div>}
-            <div className="qa-result-body">
-              <h3><button className="qa-text-button" onClick={() => onOpen(article)}>{article.title}</button></h3>
-              {article.excerpt && <p className="qa-excerpt">{plainText(article.excerpt)}</p>}
-              <ArticleMeta article={article} onSearch={search}>
-                {article.updatedAt && <span>Cập nhật <time dateTime={article.updatedAt}>{formatTime(article.updatedAt)}</time></span>}
-              </ArticleMeta>
-            </div>
-          </li>)}</ul> : <p className="qa-state" role="status">Không tìm thấy bài viết phù hợp.</p>}
-        </section>
-        {onCreateTicket && <TicketPrompt label="Chưa thấy câu trả lời?" onCreate={() => onCreateTicket(query)} />}
-      </>}
+      : <section className="qa-results" aria-labelledby="qa-results-title">
+        <h2 id="qa-results-title">{query ? 'Kết quả tìm kiếm' : 'Bài viết để bắt đầu'}</h2>
+        {data?.length ? <ul className="qa-list">{data.map(article => <li key={article.documentId} className="qa-result">
+          {(article.helpfulCount != null || article.viewCount != null) && <div className="qa-counts">
+            {article.helpfulCount != null && <span><strong>{count(article.helpfulCount)}</strong> hữu ích</span>}
+            {article.viewCount != null && <span><strong>{count(article.viewCount)}</strong> lượt xem</span>}
+          </div>}
+          <div className="qa-result-body">
+            <h3><button className="qa-text-button" onClick={() => onOpen(article)}>{article.title}</button></h3>
+            {article.excerpt && <p className="qa-excerpt">{plainText(article.excerpt)}</p>}
+            <ArticleMeta article={article} onSearch={search}>
+              {article.updatedAt && <span>Cập nhật <time dateTime={article.updatedAt}>{formatTime(article.updatedAt)}</time></span>}
+            </ArticleMeta>
+          </div>
+        </li>)}</ul> : <p className="qa-state" role="status">Không tìm thấy bài viết phù hợp.</p>}
+      </section>}
+    {onCreateTicket && !loading && <TicketPrompt label="Chưa thấy câu trả lời?" onCreate={() => onCreateTicket(query)} />}
   </>;
 }
 

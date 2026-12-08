@@ -187,7 +187,7 @@ for (const width of [390, 1366]) {
     const neutral = page.getByText(/Hiện chưa có bài viết để bắt đầu/);
     await expect(neutral).toBeVisible();
     await expect(page.getByRole('alert')).toHaveCount(0);
-    await expect(page.getByRole('button', { name: 'Tạo yêu cầu hỗ trợ' })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Tạo yêu cầu hỗ trợ' })).toBeVisible();
     await capture(page, 'qa-home-no-data', width);
     homeFails = false;
     await page.reload();
@@ -195,6 +195,7 @@ for (const width of [390, 1366]) {
 
     await search(page, 'Tủ lạnh mất nguồn');
     await expect(page.getByRole('alert')).toContainText('Không thể tìm bài viết.');
+    await expect(page.getByRole('button', { name: 'Tạo yêu cầu hỗ trợ' })).toBeVisible();
     await capture(page, 'qa-search-error', width);
     searchFails = false;
     await page.getByRole('button', { name: 'Tải lại' }).click();
