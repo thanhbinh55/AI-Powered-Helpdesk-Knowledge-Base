@@ -10,9 +10,6 @@ export const isProcessing = (document: KnowledgeDocumentDto) =>
   document.status === 'UPLOADED' || document.status === 'PROCESSING';
 export const formatSize = (bytes: number) => bytes > 0 && bytes < 10_000 ? '< 0,01 MB'
   : `${new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 2 }).format(bytes / 1_000_000)} MB`;
-export const formatDate = (value: string) => new Intl.DateTimeFormat('vi-VN', {
-  dateStyle: 'short', timeStyle: 'short',
-}).format(new Date(value));
 const errorMessage = (error: unknown) => error instanceof Error ? error.message : 'Không thể kết nối. Vui lòng thử lại.';
 
 /** Cancels stale reads and polls pending ingestion serially for at most sixty reads per refresh. */

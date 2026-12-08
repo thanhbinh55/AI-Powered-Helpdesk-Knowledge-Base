@@ -1,7 +1,8 @@
 import { useCallback, useState } from 'react';
 import { plainText } from '../../lib/plainText';
+import { formatTime } from '../../lib/formatTime';
 import { knowledgeApi } from '../../services/knowledgeApi';
-import { ArchiveDialog, CHUNK_PAGE_SIZE, DocumentCard, FailureReason, formatDate, formatSize, isProcessing,
+import { ArchiveDialog, CHUNK_PAGE_SIZE, DocumentCard, FailureReason, formatSize, isProcessing,
   LoadError, Pagination, PollingNotice, ProcessingStatus, PublicationStatus, useKnowledgeAction, useKnowledgeResource } from './knowledgeView';
 
 /** K03/K06 rechecks visibility and displays indexed sections or the current ingestion failure. */
@@ -37,7 +38,7 @@ export function KnowledgeDocumentDetail({ id, initialPage, highlightedChunkId, i
     <dl className="kb-document-meta">
       <div><dt>TỆP</dt><dd>{document.originalFilename}</dd></div>
       <div><dt>DUNG LƯỢNG</dt><dd>{formatSize(document.sizeBytes)} · {document.chunkCount} đoạn</dd></div>
-      <div><dt>TẢI LÊN</dt><dd>{formatDate(document.createdAt)}</dd></div>
+      <div><dt>TẢI LÊN</dt><dd>{formatTime(document.createdAt)}</dd></div>
       <div><dt>XỬ LÝ</dt><dd><ProcessingStatus document={document} /></dd></div>
       <div><dt>CÔNG BỐ</dt><dd><PublicationStatus document={document} /></dd></div>
     </dl>
