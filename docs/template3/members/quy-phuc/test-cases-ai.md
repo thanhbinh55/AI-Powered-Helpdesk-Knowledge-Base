@@ -6,7 +6,8 @@ Kết quả: **7/7 ca Passed** trong lượt chạy ngày 08/12/2026. Năm ca `R
 
 - Code ứng dụng giống `main` tại `c368221`. Dữ liệu nạp bằng `infra/seed-electronics-demo.py`, với tài liệu mẫu của nhánh SCRUM-54.
 - PostgreSQL và pgvector, backend và frontend chạy ở máy, Google Chrome 158, màn hình 1440×900.
-- Claude Code viết script Playwright để thao tác trên giao diện, gọi API và đối chiếu cơ sở dữ liệu. Đây chưa phải lượt thử bằng tay.
+- Claude Code viết script Playwright để thao tác trên giao diện, gọi API và đối chiếu cơ sở dữ liệu. Kết quả và ảnh trong từng ca lấy từ lượt này.
+- Lê Quý Phúc thử lại bằng tay RPT-GENERATE-01 và RPT-REVIEW-01 ngày 08/12/2026 trên dữ liệu mới, phiếu HD-6F1EED: đều đạt. Gợi ý có sau 8,6 giây, trích đúng tài liệu; bản nháp được thêm câu "Bạn xem thử nhé ạ." rồi gửi thành đúng một tin, gợi ý thành `APPLIED`. Bước gửi lại cùng gợi ý và năm ca còn lại chỉ chạy bằng script.
 - Hai lượt trước không được tính: một lượt script bấm nhầm nút lịch sử, một lượt dữ liệu khôi phục thiếu cờ công bố. Cả hai là lỗi của script hoặc dữ liệu thử. Sau khi sửa, cả bảy ca được chạy lại.
 - Câu chữ do Gemini soạn có thể khác giữa các lượt, nên kết quả mong đợi kiểm tra trạng thái, nguồn và dữ liệu, không so nguyên văn.
 
