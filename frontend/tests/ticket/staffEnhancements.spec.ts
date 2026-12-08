@@ -25,7 +25,8 @@ for (const width of [390, 1366]) {
       if (attempt === 2) await fail(route, 500, 'INTERNAL_SERVER_ERROR');
       else await payload(route, {
         summary: attempt === 1 ? 'Khách báo tivi mất tiếng khi dùng HDMI.' : 'Kết quả muộn của phiếu trước.',
-        keyPoints: ['Lỗi xảy ra sau khi cập nhật phần mềm.', 'Khách đã thử đặt lại đầu ra âm thanh.'],
+        keyPoints: ['Lỗi xảy ra sau khi cập nhật phần mềm của tivi và đầu phát.', 'Khách đã thử đặt lại đầu ra âm thanh nhưng loa ngoài vẫn không có tiếng.',
+          'Tivi vẫn phát tiếng bình thường khi xem nội dung từ ứng dụng cài sẵn.'],
         nextAction: 'Hỏi khách về model tivi và đầu phát.',
       });
       return true;
@@ -34,6 +35,7 @@ for (const width of [390, 1366]) {
     await row(page, '1').click();
     await openAssistant(page);
     const panel = assistant(page);
+    expect(await panel.evaluate(element => element.matches(':modal'))).toBe(true);
     await expect(panel.getByRole('heading', { name: 'Tóm tắt hội thoại AI' })).toBeVisible();
     await capture(page, 'staff-summary-idle', width);
     await panel.getByRole('button', { name: 'Tạo tóm tắt', exact: true }).click();
@@ -43,13 +45,11 @@ for (const width of [390, 1366]) {
     release();
     const summary = panel.getByRole('region', { name: 'Nội dung tóm tắt' });
     await expect(summary).toContainText('Khách báo tivi mất tiếng khi dùng HDMI.');
-    await expect(summary.getByRole('listitem')).toHaveCount(2);
+    await expect(summary.getByRole('listitem')).toHaveCount(3);
     await expect(summary.getByRole('heading', { name: 'Bước tiếp theo' })).toBeVisible();
     await expect(summary).toContainText('Hỏi khách về model tivi và đầu phát.');
-    const heading = panel.getByRole('heading', { name: 'Tóm tắt hội thoại AI' });
     await expect(panel.getByRole('button', { name: 'Cập nhật tóm tắt' })).toBeVisible();
-    await page.evaluate(() => document.fonts.ready);
-    expect(await heading.evaluate(element => element.clientHeight <= parseFloat(getComputedStyle(element).lineHeight))).toBe(true);
+    expect(await summary.evaluate(element => element.scrollHeight <= element.clientHeight)).toBe(true);
     await capture(page, 'staff-summary-result', width);
 
     await panel.getByRole('button', { name: 'Cập nhật tóm tắt' }).click();

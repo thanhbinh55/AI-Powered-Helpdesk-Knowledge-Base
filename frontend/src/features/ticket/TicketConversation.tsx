@@ -87,7 +87,7 @@ export function Composer({ id, ticketNumber, staff, busy, readOnly, copilotSlot,
   const [view, setView] = useState<CopilotView>(() => staff && !readOnly && wide.matches && !panelDismissed ? 'suggestion' : null);
   const [pendingDiscard, setPendingDiscard] = useState<{ id: string; step: 'confirm' | 'error' } | null>(null);
   const [citation, setCitation] = useState<AISuggestionCitationDto | null>(null);
-  const [desktop, setDesktop] = useState(() => window.matchMedia('(min-width: 1280px)').matches);
+  const [desktop, setDesktop] = useState(() => wide.matches);
   const textarea = useRef<HTMLTextAreaElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   const panelId = useId();
@@ -96,10 +96,9 @@ export function Composer({ id, ticketNumber, staff, busy, readOnly, copilotSlot,
   const internal = visibility === 'INTERNAL';
   const locked = busy || copilot.discarding;
   useEffect(() => {
-    const media = window.matchMedia('(min-width: 1280px)');
-    const resize = () => setDesktop(media.matches);
-    media.addEventListener('change', resize);
-    return () => media.removeEventListener('change', resize);
+    const resize = () => setDesktop(wide.matches);
+    wide.addEventListener('change', resize);
+    return () => wide.removeEventListener('change', resize);
   }, []);
 
   // An already open panel still needs its history count; later openings load it on click.
@@ -140,7 +139,7 @@ export function Composer({ id, ticketNumber, staff, busy, readOnly, copilotSlot,
   return <section className={'tk-composer ' + (internal ? 'internal' : readOnly ? 'read-only' : '')}>
     {staff ? <div className="tk-actions">
       {!readOnly && <>
-        <button disabled={locked} aria-pressed={!internal} onClick={() => setVisibility('PUBLIC')}>Trả lời khách hàng</button>
+        <button disabled={locked} aria-pressed={!internal} onClick={() => setVisibility('PUBLIC')}>Trả lời khách</button>
         <button disabled={locked} aria-pressed={internal} onClick={() => { setVisibility('INTERNAL'); setView(null); setPendingDiscard(null); }}>Ghi chú nội bộ</button>
       </>}
       {!internal && <button className="tk-ai-trigger" ref={trigger} disabled={locked} aria-controls={panelId} aria-expanded={!!view}

@@ -131,7 +131,7 @@ export function AISuggestionCard({
               ) : historyStatus === 'error' ? (
                 <div className="copilot-frame copilot-error">
                   <p role="alert" className="flex items-center gap-1"><CircleAlert size={16} /> Chưa tải được lịch sử gợi ý.</p>
-                  <button type="button" className="copilot-link" onClick={onReloadHistory}>Thử lại</button>
+                  <button type="button" className="copilot-link" onClick={() => { titleRef.current?.focus(); onReloadHistory(); }}>Thử lại</button>
                 </div>
               ) : history.length === 0 ? (
                 <p className="copilot-frame copilot-muted">Chưa có lịch sử gợi ý.</p>
@@ -165,21 +165,21 @@ export function AISuggestionCard({
             <>
               {(!readOnly || summary.data) && (
                 <section className="copilot-frame copilot-result copilot-summary" aria-labelledby={`${titleId}-summary`}>
-                  <div className="flex items-center justify-between gap-1">
+                  <div className="copilot-summary-header">
                     <h3 id={`${titleId}-summary`} className="copilot-result-label font-semibold">Tóm tắt hội thoại AI</h3>
-                    {!readOnly && <button type="button" className="copilot-link shrink-0" disabled={!canGenerate || summary.loading || !!discardStep}
+                    {!readOnly && <button type="button" className="copilot-link" disabled={!canGenerate || summary.loading || !!discardStep}
                       onClick={() => void summary.generate()}>
                       {summary.error ? 'Thử lại' : summary.data ? 'Cập nhật tóm tắt' : 'Tạo tóm tắt'}
                     </button>}
                   </div>
                   {summary.loading && <p role="status">Đang tạo tóm tắt…</p>}
                   {summary.error && <p role="alert">Chưa tạo được tóm tắt. Vui lòng thử lại.</p>}
-                  {summary.data && <div tabIndex={0} className="copilot-summary-body" role="region" aria-label="Nội dung tóm tắt">
+                  {summary.data && <div className="copilot-summary-body" role="region" aria-label="Nội dung tóm tắt">
                     <p>{summary.data.summary}</p>
                     {summary.data.keyPoints?.length > 0 && <ul className="list-disc pl-4">
                       {summary.data.keyPoints.map((point, index) => <li key={index}>{point}</li>)}
                     </ul>}
-                    {summary.data.nextAction && <div><h4 className="font-semibold">Bước tiếp theo</h4><p>{summary.data.nextAction}</p></div>}
+                    {summary.data.nextAction && <div className="copilot-summary-next"><h4 className="font-semibold">Bước tiếp theo</h4><p>{summary.data.nextAction}</p></div>}
                   </div>}
                 </section>
               )}
