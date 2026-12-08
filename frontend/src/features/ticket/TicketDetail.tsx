@@ -1,7 +1,7 @@
 import { useCallback, useState } from 'react';
 import { ApiClientError } from '../../lib/apiClient';
 import { ticketApi } from '../../services/ticketApi';
-import { MessageVisibility, TicketAction, TicketEventType, UserRole } from '../../types/api';
+import { MessageVisibility, TicketAction, TicketBackendStatus, TicketDto, TicketEventType, UserRole } from '../../types/api';
 import { AssignDialog, TicketDialog } from './TicketDialog';
 import { StatusStamp } from './TicketList';
 import { Composer, ReplyDraft, Thread } from './TicketConversation';
@@ -25,6 +25,25 @@ function EventHistory({ id }: { id: string }) {
       )}
       <small>{formatTime(e.createdAt)} · {e.actorName || e.actorId || 'Hệ thống'}</small></li>;
   })}</ol>;
+}
+
+const nextStep: Record<TicketBackendStatus, string> = {
+  OPEN: 'Yêu cầu đã được ghi nhận và đang chờ nhân viên nhận xử lý. Bạn có thể bổ sung thông tin ngay trong hội thoại.',
+  IN_PROGRESS: 'Nhân viên đang xử lý yêu cầu và sẽ trả lời trong hội thoại này.',
+  WAITING_CUSTOMER: 'Nhân viên cần thêm thông tin. Hãy trả lời trong hội thoại để phiếu được xử lý tiếp.',
+  RESOLVED: 'Nhân viên đã đánh dấu giải quyết xong. Hãy xác nhận đóng, hoặc mở lại nếu vấn đề vẫn còn.',
+  CLOSED: 'Phiếu đã kết thúc. Nếu cần hỗ trợ thêm, hãy tạo yêu cầu mới.',
+};
+
+function CustomerAside({ ticket }: { ticket: TicketDto }) {
+  return <aside className="tk-aside">
+    <section className="tk-next"><h2>Bước tiếp theo</h2><p>{nextStep[ticket.status]}</p></section>
+    <section className="tk-info"><h2>Thông tin yêu cầu</h2><dl>
+      <div><dt className="tk-kicker">Mã yêu cầu</dt><dd>{ticket.ticketNumber}</dd></div>
+      <div><dt className="tk-kicker">Gửi lúc</dt><dd>{formatTime(ticket.createdAt)}</dd></div>
+      <div><dt className="tk-kicker">Cập nhật</dt><dd>{formatTime(ticket.updatedAt)}</dd></div>
+    </dl></section>
+  </aside>;
 }
 
 type Props = {
@@ -75,7 +94,7 @@ export function TicketDetail({ id, role, actorId, openAssignment, copilotSlot, o
   function transition(action: TicketAction) {
     if (ticket) void change(() => ticketApi.transitionTicket(id, { action, version: ticket.version }));
   }
-  return <article className="tk-detail">
+  return <><article className="tk-detail">
     <button className="tk-back" onClick={onBack}>← Về danh sách</button>
     {loadError ? <p role="alert">{loadError} <button onClick={retry}>Thử lại</button></p>
       : !data || !ticket ? <p role="status">Đang tải phiếu…</p> : <>
@@ -93,7 +112,7 @@ export function TicketDetail({ id, role, actorId, openAssignment, copilotSlot, o
               <div><span className="tk-kicker">Tiếp nhận</span>
                 <time dateTime={ticket.createdAt}>{formatTime(ticket.createdAt)}</time>
               </div>
-              <StatusStamp status={ticket.status} />
+              <StatusStamp status={ticket.status} customer={customer} />
             </div>
           </div>
         </header>
@@ -144,5 +163,5 @@ export function TicketDetail({ id, role, actorId, openAssignment, copilotSlot, o
       <footer><button className="tk-primary" onClick={() => { setDialog(null); if (claimConflict || loadError) onBack(); }}>
         {claimConflict ? 'Về hàng đợi' : 'Xem dữ liệu mới'}</button></footer>
     </TicketDialog>}
-  </article>;
+  </article>{customer && ticket && <CustomerAside ticket={ticket} />}</>;
 }
