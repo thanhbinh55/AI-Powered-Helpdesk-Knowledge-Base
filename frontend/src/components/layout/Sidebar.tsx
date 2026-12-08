@@ -62,9 +62,7 @@ function Rail({ user, currentTab, onSelectTab, openTicketCount, assignedTicketCo
             </span>
             <span className="shell-card-fields">
               <span><span className="shell-label">Vai trò</span>{role}</span>
-              <span className="truncate" title={admin ? undefined : user.email}>
-                <span className="shell-label">{admin ? 'Phạm vi' : 'Email'}</span>{admin ? 'Tất cả' : user.email}
-              </span>
+              <span><span className="shell-label">Hồ sơ</span>Xem</span>
             </span>
           </span>
         </button>

@@ -58,6 +58,16 @@ export const AdminUserView: React.FC<AdminUserViewProps> = ({
   };
 
   useEffect(() => {
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape' || submitting) return;
+      setShowCreateModal(false);
+      setConfirmTarget(null);
+    };
+    document.addEventListener('keydown', closeOnEscape);
+    return () => document.removeEventListener('keydown', closeOnEscape);
+  }, [submitting]);
+
+  useEffect(() => {
     fetchLiveAgents();
   }, [isLiveAuth, statusFilter]);
 
@@ -206,7 +216,7 @@ export const AdminUserView: React.FC<AdminUserViewProps> = ({
       </div>
 
       {/* Filter Tabs */}
-      <div className="border-b border-[#d5ddf0] flex items-center gap-2">
+      <div className="border-b border-[#d5ddf0] flex items-center gap-2 overflow-x-auto whitespace-nowrap">
         {(
           [
             { key: 'ALL', label: `Tất cả${statusFilter === 'ALL' ? ` (${counts.all})` : ''}` },
@@ -240,7 +250,7 @@ export const AdminUserView: React.FC<AdminUserViewProps> = ({
           value={searchTerm}
           onChange={(e) => setSearchTerm(e.target.value)}
           placeholder="Tìm theo tên hoặc email"
-          className="w-full h-[40px] pl-10 pr-4 bg-white border border-[#7585b2] rounded-[6px] text-[13px] text-[#161a24] focus:outline-none focus:ring-2 focus:ring-[#1d3fa8]/20 focus:border-[#1d3fa8]"
+          className="w-full h-[40px] pl-10 pr-4 bg-white border border-[#7585b2] rounded-[6px] text-[13px] text-[#161a24] focus:outline-none focus:border-[#1d3fa8]"
         />
       </div>
 
@@ -337,7 +347,7 @@ export const AdminUserView: React.FC<AdminUserViewProps> = ({
                         currentlyEnabled: agent.enabled,
                       })
                     }
-                    className={`text-[13px] font-semibold underline transition ${
+                    className={`text-[13px] font-semibold transition ${
                       agent.enabled
                         ? 'text-[#4f5a73] hover:text-[#c8102e]'
                         : 'text-[#1d3fa8] hover:text-[#16338a]'
@@ -354,7 +364,7 @@ export const AdminUserView: React.FC<AdminUserViewProps> = ({
 
       {/* Modal D02-Thêm: Tạo nhân viên hỗ trợ */}
       {showCreateModal && (
-        <div className="fixed inset-0 bg-[#161a24]/50 backdrop-blur-xs flex items-center justify-center z-50 p-4">
+        <div className="fixed inset-0 !m-0 bg-[#161a24]/50 backdrop-blur-xs flex items-center justify-center z-50 p-4">
           <div className="bg-[#fff9ec] border border-[#d5ddf0] rounded-[8px] max-w-md w-full p-6 space-y-4 shadow-xl">
             <div className="flex items-center justify-between border-b border-[#d5ddf0] pb-3">
               <div>
@@ -388,7 +398,7 @@ export const AdminUserView: React.FC<AdminUserViewProps> = ({
                   value={newName}
                   onChange={(e) => setNewName(e.target.value)}
                   placeholder="Ví dụ: Trần Quốc Bảo"
-                  className="w-full h-[42px] px-3 bg-white border border-[#7585b2] rounded-[6px] text-[14px] placeholder:text-[#5c6882]"
+                  className="w-full h-[42px] px-3 bg-white border border-[#7585b2] rounded-[6px] text-[14px] placeholder:text-[#5c6882] focus:outline-none focus:border-[#1d3fa8]"
                 />
               </div>
 
@@ -399,7 +409,7 @@ export const AdminUserView: React.FC<AdminUserViewProps> = ({
                   value={newEmail}
                   onChange={(e) => setNewEmail(e.target.value)}
                   placeholder="bao.tran@clarune.vn"
-                  className="w-full h-[42px] px-3 bg-white border border-[#7585b2] rounded-[6px] text-[14px] placeholder:text-[#5c6882]"
+                  className="w-full h-[42px] px-3 bg-white border border-[#7585b2] rounded-[6px] text-[14px] placeholder:text-[#5c6882] focus:outline-none focus:border-[#1d3fa8]"
                 />
               </div>
 
@@ -412,7 +422,7 @@ export const AdminUserView: React.FC<AdminUserViewProps> = ({
                   value={newPassword}
                   onChange={(e) => setNewPassword(e.target.value)}
                   placeholder="Tối thiểu 8 ký tự, gồm chữ và số"
-                  className="w-full h-[42px] px-3 bg-white border border-[#7585b2] rounded-[6px] text-[14px] placeholder:text-[#5c6882]"
+                  className="w-full h-[42px] px-3 bg-white border border-[#7585b2] rounded-[6px] text-[14px] placeholder:text-[#5c6882] focus:outline-none focus:border-[#1d3fa8]"
                 />
                 <p className="text-[12px] text-[#4f5a73]">
                   Ít nhất 8 ký tự, bao gồm cả chữ cái và chữ số.
@@ -443,7 +453,7 @@ export const AdminUserView: React.FC<AdminUserViewProps> = ({
 
       {/* Modal D02-Vô hiệu hóa / Kích hoạt lại */}
       {confirmTarget && (
-        <div className="fixed inset-0 bg-[#161a24]/50 backdrop-blur-xs flex items-center justify-center z-50 p-4">
+        <div className="fixed inset-0 !m-0 bg-[#161a24]/50 backdrop-blur-xs flex items-center justify-center z-50 p-4">
           <div className="bg-[#fff9ec] border border-[#d5ddf0] rounded-[8px] max-w-md w-full p-6 space-y-4 shadow-xl">
             <h3 className="font-clarune-condensed font-bold text-[24px] text-[#161a24]">
               {confirmTarget.currentlyEnabled

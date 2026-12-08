@@ -72,6 +72,16 @@ class TicketPostgresTest {
     }
 
     @Test
+    void ticketsCarryTheNamesOfBothPeople() {
+        assertThat(service.getTicket(customer, id).assignedAgentName()).isNull();
+        service.claimTicket(agent, id, 0);
+        assertThat(service.listTickets(agent, null, "me", null, 0, 20).data()).singleElement().satisfies(t -> {
+            assertThat(t.requesterName()).isEqualTo("CUSTOMER");
+            assertThat(t.assignedAgentName()).isEqualTo("AGENT");
+        });
+    }
+
+    @Test
     void assignmentAndTransitionsRejectConcurrentVersions() throws Exception {
         String assignment = "{\"assignedAgentId\":\"%s\",\"version\":0}";
         race(command(admin, patch(path("/assignment")), assignment.formatted(agent.userId())),

@@ -78,7 +78,7 @@ export const RegisterView: React.FC<RegisterViewProps> = ({
       <div className="relative w-full max-w-[960px] my-4">
         <div
           aria-hidden
-          className="hidden md:block absolute inset-0 bg-[#fff4db] rounded-[8px] shadow-[0_2px_4px_rgba(22,26,36,0.08),0_24px_56px_rgba(22,26,36,0.48)] rotate-[0.8deg] translate-y-1.5"
+          className="hidden md:block absolute inset-0 bg-[#fff4db] rounded-[8px] shadow-[0_2px_4px_rgba(22,26,36,0.08),0_24px_56px_rgba(22,26,36,0.48)] rotate-[0.8deg] translate-y-6"
         >
           <span className="absolute right-6 bottom-1 font-clarune-condensed font-semibold text-[11px] tracking-[0.72px] text-[#8a5a00]">
             LIÊN 3 · KHÁCH GIỮ
@@ -87,7 +87,7 @@ export const RegisterView: React.FC<RegisterViewProps> = ({
 
         <div
           aria-hidden
-          className="hidden md:block absolute inset-0 bg-[#fce9ec] rounded-[8px] shadow-[0_2px_4px_rgba(22,26,36,0.08),0_24px_56px_rgba(22,26,36,0.48)] -rotate-[0.8deg] translate-y-1"
+          className="hidden md:block absolute inset-0 bg-[#fce9ec] rounded-[8px] shadow-[0_2px_4px_rgba(22,26,36,0.08),0_24px_56px_rgba(22,26,36,0.48)] -rotate-[0.8deg] translate-y-5"
         >
           <span className="absolute left-7 bottom-1 font-clarune-condensed font-semibold text-[11px] tracking-[0.72px] text-[#9e1028]">
             LIÊN 2 · LƯU NỘI BỘ
@@ -189,7 +189,7 @@ export const RegisterView: React.FC<RegisterViewProps> = ({
                   value={fullName}
                   onChange={(e) => setFullName(e.target.value)}
                   placeholder="Khách hàng mẫu"
-                  className="w-full h-[42px] px-3 bg-white border border-[#7585b2] rounded-[6px] text-[14px] text-[#161a24] placeholder:text-[#5c6882] focus:outline-none focus:ring-2 focus:ring-[#1d3fa8]/20 focus:border-[#1d3fa8]"
+                  className="w-full h-[42px] px-3 bg-white border border-[#7585b2] rounded-[6px] text-[14px] text-[#161a24] placeholder:text-[#5c6882] focus:outline-none focus:border-[#1d3fa8]"
                 />
               </div>
 
@@ -205,7 +205,7 @@ export const RegisterView: React.FC<RegisterViewProps> = ({
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder="khachhang.mau@vidu.vn"
-                  className="w-full h-[42px] px-3 bg-white border border-[#7585b2] rounded-[6px] text-[14px] text-[#161a24] placeholder:text-[#5c6882] focus:outline-none focus:ring-2 focus:ring-[#1d3fa8]/20 focus:border-[#1d3fa8]"
+                  className="w-full h-[42px] px-3 bg-white border border-[#7585b2] rounded-[6px] text-[14px] text-[#161a24] placeholder:text-[#5c6882] focus:outline-none focus:border-[#1d3fa8]"
                 />
               </div>
 
@@ -223,7 +223,7 @@ export const RegisterView: React.FC<RegisterViewProps> = ({
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
                     placeholder="Tối thiểu 8 ký tự"
-                    className="w-full h-[42px] pl-3 pr-10 bg-white border border-[#7585b2] rounded-[6px] text-[14px] text-[#161a24] placeholder:text-[#5c6882] focus:outline-none focus:ring-2 focus:ring-[#1d3fa8]/20 focus:border-[#1d3fa8]"
+                    className="w-full h-[42px] pl-3 pr-10 bg-white border border-[#7585b2] rounded-[6px] text-[14px] text-[#161a24] placeholder:text-[#5c6882] focus:outline-none focus:border-[#1d3fa8]"
                   />
                   <button
                     type="button"
@@ -251,7 +251,7 @@ export const RegisterView: React.FC<RegisterViewProps> = ({
                   value={confirmPassword}
                   onChange={(e) => setConfirmPassword(e.target.value)}
                   placeholder="Nhập lại mật khẩu"
-                  className="w-full h-[42px] px-3 bg-white border border-[#7585b2] rounded-[6px] text-[14px] text-[#161a24] placeholder:text-[#5c6882] focus:outline-none focus:ring-2 focus:ring-[#1d3fa8]/20 focus:border-[#1d3fa8]"
+                  className="w-full h-[42px] px-3 bg-white border border-[#7585b2] rounded-[6px] text-[14px] text-[#161a24] placeholder:text-[#5c6882] focus:outline-none focus:border-[#1d3fa8]"
                 />
               </div>
 
@@ -270,7 +270,7 @@ export const RegisterView: React.FC<RegisterViewProps> = ({
               <button
                 type="button"
                 onClick={onNavigateLogin}
-                className="font-semibold text-[#1d3fa8] underline hover:text-[#16338a]"
+                className="font-semibold text-[#1d3fa8] hover:text-[#16338a]"
               >
                 Đăng nhập
               </button>
@@ -279,7 +279,7 @@ export const RegisterView: React.FC<RegisterViewProps> = ({
         </div>
       </div>
 
-      <p className="text-[13px] text-[#c9d4f5] text-center mt-4">
+      <p className="text-[13px] text-[#c9d4f5] text-center mt-4 md:mt-14">
         Dành cho khách hàng và nhân viên chăm sóc khách hàng của chuỗi điện máy Clarune
       </p>
     </div>

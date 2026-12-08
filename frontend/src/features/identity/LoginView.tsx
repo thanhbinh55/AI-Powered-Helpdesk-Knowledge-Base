@@ -6,7 +6,7 @@ import { UserProfileDto } from '../../types/api';
 interface LoginViewProps {
   onLoginSuccess: (user: UserProfileDto) => void;
   onNavigateRegister: () => void;
-  registeredNotice?: string | null;
+  registeredEmail?: string;
 }
 
 const BARCODE_WIDTHS = [3, 1, 2, 1, 4, 1, 2, 1, 1, 3, 1, 2, 4, 1, 2, 1, 3, 1, 2, 1, 1, 3, 2, 1];
@@ -17,9 +17,9 @@ const BARCODE_WIDTHS = [3, 1, 2, 1, 4, 1, 2, 1, 1, 3, 1, 2, 4, 1, 2, 1, 3, 1, 2,
 export const LoginView: React.FC<LoginViewProps> = ({
   onLoginSuccess,
   onNavigateRegister,
-  registeredNotice,
+  registeredEmail = '',
 }) => {
-  const [email, setEmail] = useState('');
+  const [email, setEmail] = useState(registeredEmail);
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -51,7 +51,7 @@ export const LoginView: React.FC<LoginViewProps> = ({
           setErrorMsg(err.message);
         }
       } else {
-        setErrorMsg('Không thể kết nối đến máy chủ. Hãy kiểm tra Backend hoặc dùng Chế độ Demo.');
+        setErrorMsg('Không thể kết nối đến máy chủ. Vui lòng thử lại sau.');
       }
     } finally {
       setLoading(false);
@@ -74,7 +74,7 @@ export const LoginView: React.FC<LoginViewProps> = ({
         {/* Liên 3 · vàng */}
         <div
           aria-hidden
-          className="hidden md:block absolute inset-0 bg-[#fff4db] rounded-[8px] shadow-[0_2px_4px_rgba(22,26,36,0.08),0_24px_56px_rgba(22,26,36,0.48)] rotate-[0.8deg] translate-y-1.5"
+          className="hidden md:block absolute inset-0 bg-[#fff4db] rounded-[8px] shadow-[0_2px_4px_rgba(22,26,36,0.08),0_24px_56px_rgba(22,26,36,0.48)] rotate-[0.8deg] translate-y-6"
         >
           <span className="absolute right-6 bottom-1 font-clarune-condensed font-semibold text-[11px] tracking-[0.72px] text-[#8a5a00]">
             LIÊN 3 · KHÁCH GIỮ
@@ -84,7 +84,7 @@ export const LoginView: React.FC<LoginViewProps> = ({
         {/* Liên 2 · hồng */}
         <div
           aria-hidden
-          className="hidden md:block absolute inset-0 bg-[#fce9ec] rounded-[8px] shadow-[0_2px_4px_rgba(22,26,36,0.08),0_24px_56px_rgba(22,26,36,0.48)] -rotate-[0.8deg] translate-y-1"
+          className="hidden md:block absolute inset-0 bg-[#fce9ec] rounded-[8px] shadow-[0_2px_4px_rgba(22,26,36,0.08),0_24px_56px_rgba(22,26,36,0.48)] -rotate-[0.8deg] translate-y-5"
         >
           <span className="absolute left-7 bottom-1 font-clarune-condensed font-semibold text-[11px] tracking-[0.72px] text-[#9e1028]">
             LIÊN 2 · LƯU NỘI BỘ
@@ -170,9 +170,9 @@ export const LoginView: React.FC<LoginViewProps> = ({
               Dùng email và mật khẩu đã đăng ký.
             </p>
 
-            {registeredNotice && (
+            {registeredEmail && (
               <div className="mb-4 p-3 rounded-[6px] bg-emerald-50 border border-emerald-200 text-emerald-800 text-[13px]">
-                {registeredNotice}
+                Tạo tài khoản thành công cho {registeredEmail}. Nhập mật khẩu để đăng nhập.
               </div>
             )}
 
@@ -196,7 +196,7 @@ export const LoginView: React.FC<LoginViewProps> = ({
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder="khachhang.mau@vidu.vn"
-                  className="w-full h-[44px] px-3 bg-white border border-[#7585b2] rounded-[6px] text-[14px] text-[#161a24] placeholder:text-[#5c6882] focus:outline-none focus:ring-2 focus:ring-[#1d3fa8]/20 focus:border-[#1d3fa8]"
+                  className="w-full h-[44px] px-3 bg-white border border-[#7585b2] rounded-[6px] text-[14px] text-[#161a24] placeholder:text-[#5c6882] focus:outline-none focus:border-[#1d3fa8]"
                 />
               </div>
 
@@ -212,8 +212,8 @@ export const LoginView: React.FC<LoginViewProps> = ({
                     required
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
-                    placeholder="••••••••••"
-                    className="w-full h-[44px] pl-3 pr-10 bg-white border border-[#7585b2] rounded-[6px] text-[14px] text-[#161a24] placeholder:text-[#5c6882] focus:outline-none focus:ring-2 focus:ring-[#1d3fa8]/20 focus:border-[#1d3fa8]"
+                    placeholder="Nhập mật khẩu"
+                    className="w-full h-[44px] pl-3 pr-10 bg-white border border-[#7585b2] rounded-[6px] text-[14px] text-[#161a24] placeholder:text-[#5c6882] focus:outline-none focus:border-[#1d3fa8]"
                   />
                   <button
                     type="button"
@@ -241,7 +241,7 @@ export const LoginView: React.FC<LoginViewProps> = ({
               <button
                 type="button"
                 onClick={onNavigateRegister}
-                className="font-semibold text-[#1d3fa8] underline hover:text-[#16338a]"
+                className="font-semibold text-[#1d3fa8] hover:text-[#16338a]"
               >
                 Đăng ký
               </button>
@@ -250,7 +250,7 @@ export const LoginView: React.FC<LoginViewProps> = ({
         </div>
       </div>
 
-      <p className="text-[13px] text-[#c9d4f5] text-center mt-4">
+      <p className="text-[13px] text-[#c9d4f5] text-center mt-4 md:mt-14">
         Dành cho khách hàng và nhân viên chăm sóc khách hàng của chuỗi điện máy Clarune
       </p>
     </div>

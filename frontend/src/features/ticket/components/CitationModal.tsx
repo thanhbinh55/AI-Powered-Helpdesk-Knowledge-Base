@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef } from 'react';
+import { plainText } from '../../../lib/plainText';
 import { X } from 'lucide-react';
 import type { AISuggestionCitationDto } from '../../../types/api';
 import './copilot.css';
@@ -42,7 +43,7 @@ export function CitationModal({ citation, onClose }: CitationModalProps) {
           <h3 className="break-words font-semibold">{citation.documentTitle}</h3>
           {citation.pageNumber != null && <p className="copilot-muted text-sm">Trang {citation.pageNumber}</p>}
           <blockquote className="copilot-frame copilot-result whitespace-pre-wrap [overflow-wrap:anywhere]">
-            {citation.excerpt}
+            {plainText(citation.excerpt)}
           </blockquote>
         </div>
       )}

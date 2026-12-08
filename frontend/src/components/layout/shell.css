@@ -192,7 +192,7 @@
   font-weight: 650;
 }
 
-.shell-rail-button[data-ticket][aria-current='page'] { background: var(--bg-surface); }
+.shell:has(.with-detail) .shell-rail-button[data-ticket][aria-current='page'] { background: var(--bg-surface); }
 
 .shell-count {
   margin-left: auto;
@@ -281,6 +281,11 @@
 .shell-staff-card[aria-current='page'] .shell-card-fields { color: var(--text-primary); }
 .shell-rail .shell-profile-icon { display: none; }
 
+@media (max-width: 767px) {
+  .shell-customer-name { display: none; }
+  .shell-customer-bar > button { margin-inline-start: auto; }
+}
+
 @media (min-width: 768px) {
   .shell-staff { --shell-top: 0px; flex-direction: row; }
   .shell-desktop-rail { display: block; flex: 0 0 220px; }
@@ -310,4 +315,9 @@
 @media (min-width: 1280px) {
   .shell-rail-nav { gap: 4px; }
   .shell-rail-button { min-height: 40px; }
+}
+
+/* Lines up with the 1360px customer content below. */
+@media (min-width: 1440px) {
+  .shell-customer-bar { padding-inline: calc((100% - 1360px) / 2); }
 }

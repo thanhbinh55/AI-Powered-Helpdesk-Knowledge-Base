@@ -222,3 +222,17 @@ test('Knowledge content fits a mobile viewport after navigating through the over
   expect(overflows).toBe(false);
   await page.screenshot({ path: testInfo.outputPath('mobile.png') });
 });
+
+test('browser Back, Forward and reload stay inside the app', async ({ page }) => {
+  const state = await knowledgeFixture(page);
+  const title = state.documents[0].title;
+  const detail = page.getByRole('heading', { level: 1, name: title, exact: true });
+  await page.locator('.kb-ledger').getByRole('button', { name: title, exact: true }).click();
+  await expect(detail).toBeVisible();
+  await page.reload();
+  await expect(detail).toBeVisible();
+  await page.goBack();
+  await expect(page.getByRole('heading', { level: 1, name: 'Quản lý tài liệu' })).toBeVisible();
+  await page.goForward();
+  await expect(detail).toBeVisible();
+});

@@ -1,3 +1,4 @@
+import { PanelLeftClose } from 'lucide-react';
 import { TicketList } from './TicketList';
 import { currentStaff, StaffTicketSelection, useLoad } from './ticketView';
 import './tickets.css';
@@ -13,12 +14,15 @@ interface TicketQueueProps {
 
 export function TicketQueue({ mine, selectedId, revision, onSelect, isCollapsed, onToggleCollapse }: TicketQueueProps) {
   const { data: actor, error, retry } = useLoad(currentStaff);
+  const [title, hint] = actor?.role === 'ADMIN'
+    ? ['Tất cả phiếu', 'Theo dõi mọi phiếu, phân công và chuyển giao cho nhân viên.']
+    : mine ? ['Phiếu của tôi', 'Các phiếu bạn đang phụ trách.']
+    : ['Phiếu chưa nhận', 'Phiếu mới chưa có người phụ trách. Mở phiếu để nhận xử lý.'];
   if (isCollapsed) return <button className="tk-rail-toggle" onClick={onToggleCollapse}>Mở danh sách</button>;
   return <main className={'tk tk-queue ' + (selectedId ? 'with-detail' : '')}>
     <header className="tk-heading">
-      <div><span className="tk-kicker">{actor?.role === 'ADMIN' ? 'Quản trị yêu cầu' : 'Không gian nhân viên'}</span>
-        <h1>{actor?.role === 'ADMIN' ? 'Tất cả yêu cầu' : mine ? 'Yêu cầu tôi phụ trách' : 'Hàng đợi chưa nhận'}</h1></div>
-      {selectedId && <button onClick={onToggleCollapse} aria-label="Thu gọn danh sách">‹</button>}
+      <div><h1>{title}</h1>{!selectedId && <p>{hint}</p>}</div>
+      {selectedId && <button onClick={onToggleCollapse} className="tk-quiet" aria-label="Thu gọn danh sách" title="Thu gọn danh sách"><PanelLeftClose size={18} /></button>}
     </header>
     {error ? <p role="alert">{error} <button onClick={retry}>Thử lại</button></p>
       : actor ? <TicketList role={actor.role} mine={mine && actor.role === 'AGENT'} selected={selectedId} revision={revision}

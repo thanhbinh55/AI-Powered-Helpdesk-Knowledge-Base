@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { UserProfileDto } from './types/api';
+import { useHistoryState } from './lib/useHistoryState';
 import { aiWorkflowApi } from './services/aiWorkflowApi';
 import { identityApi } from './services/identityApi';
 import { ticketApi } from './services/ticketApi';
@@ -7,24 +8,42 @@ import { StaffTicketSelection, useLoad } from './features/ticket/ticketView';
 import { Navbar, Sidebar, NavTab } from './components/layout';
 import { TicketQueue, TicketWorkspace } from './features/ticket';
 import { KnowledgeBaseView } from './features/knowledge';
-import { CustomerPortal } from './features/customer';
+import { CustomerPortal, PortalView } from './features/customer';
 import { AdminUserView } from './features/admin';
 import { LoginView, RegisterView, ProfileView } from './features/identity';
 import './components/layout/shell.css';
 
-type AuthScreen = 'LOGIN' | 'REGISTER' | 'WORKSPACE';
+type AuthScreen = 'RESTORING' | 'LOGIN' | 'REGISTER' | 'WORKSPACE';
+
+type Navigation = {
+  /** A history entry left by another account is ignored. */
+  userId?: string;
+  tab: NavTab;
+  profile: boolean;
+  selection: StaffTicketSelection | null;
+  portal: PortalView;
+};
+
+const startAt = (user: UserProfileDto | null): Navigation => ({
+  userId: user?.id,
+  tab: user?.role === 'ADMIN' ? 'ADMIN_USERS' : 'QUEUE',
+  profile: false,
+  selection: null,
+  portal: { screen: 'list' },
+});
 
 export function App() {
-  const [authScreen, setAuthScreen] = useState<AuthScreen>('LOGIN');
+  const [authScreen, setAuthScreen] = useState<AuthScreen>('RESTORING');
   const [authUser, setAuthUser] = useState<UserProfileDto | null>(null);
-  const [registeredNotice, setRegisteredNotice] = useState<string | null>(null);
-  const [showProfile, setShowProfile] = useState(false);
+  const [registeredEmail, setRegisteredEmail] = useState('');
 
-  const [activeTab, setActiveTab] = useState<NavTab>('QUEUE');
+  const [stored, navigate] = useHistoryState<Navigation | null>('app', null, true);
+  const nav = stored && stored.userId === authUser?.id ? stored : startAt(authUser);
+  const { tab: activeTab, profile: showProfile, selection } = nav;
+  const go = (change: Partial<Navigation>, replace = false) => navigate({ ...nav, ...change }, replace);
   const [isQueueCollapsed, setIsQueueCollapsed] = useState(false);
-  const [selection, setSelection] = useState<(StaffTicketSelection & { opened: number }) | null>(null);
+  const [opening, setOpening] = useState({ count: 0, assign: false });
   const [ticketRevision, setTicketRevision] = useState(0);
-  const [customerPortalVisit, setCustomerPortalVisit] = useState(0);
   const collapseQueue = useCallback(() => setIsQueueCollapsed(true), []);
 
   // Silent session restore on F5/reload using HttpOnly Refresh Cookie
@@ -36,11 +55,13 @@ export function App() {
         if (mounted && res?.user) {
           setAuthUser(res.user);
           setAuthScreen('WORKSPACE');
-          setActiveTab(res.user.role === 'ADMIN' ? 'ADMIN_USERS' : 'QUEUE');
+        } else if (mounted) {
+          setAuthScreen('LOGIN');
         }
       })
       .catch(() => {
-        // No active refresh cookie; stay on Login screen
+        // No active refresh cookie
+        if (mounted) setAuthScreen('LOGIN');
       });
     return () => {
       mounted = false;
@@ -51,33 +72,24 @@ export function App() {
 
   const handleLoginSuccess = (user: UserProfileDto) => {
     setAuthUser(user);
-    setShowProfile(false);
-    setRegisteredNotice(null);
-    setSelection(null);
+    setRegisteredEmail('');
+    navigate(startAt(user), true);
     setIsQueueCollapsed(false);
     setAuthScreen('WORKSPACE');
-    setActiveTab(user.role === 'ADMIN' ? 'ADMIN_USERS' : 'QUEUE');
   };
 
   const handleLogout = async () => {
     await identityApi.logout().catch(() => undefined);
     setAuthUser(null);
-    setShowProfile(false);
-    setSelection(null);
+    navigate(null, true);
     setIsQueueCollapsed(false);
     setAuthScreen('LOGIN');
   };
 
   const handleSelectTab = (newTab: NavTab) => {
-    setShowProfile(false);
-    if (showProfile && newTab === activeTab) return;
-    if (newTab === activeTab && isQueueCollapsed) {
-      setIsQueueCollapsed(false);
-      return;
-    }
-    setActiveTab(newTab);
+    if (newTab !== activeTab) go({ tab: newTab, profile: false, selection: null });
+    else if (showProfile) return go({ profile: false });
     setIsQueueCollapsed(false);
-    if (newTab !== activeTab) setSelection(null);
   };
 
   const handleSendMessage = async (
@@ -104,18 +116,21 @@ export function App() {
         role === 'AGENT' ? ticketApi.listTickets({ assignedTo: 'me', size: 1 }) : undefined,
       ]);
       return { open: open.page.totalElements, assigned: assigned?.page.totalElements };
-    }, [role, activeTab, ticketRevision])
+    }, [role, activeTab, ticketRevision]),
+    true
   );
+
+  if (authScreen === 'RESTORING') return <div className="min-h-screen bg-[#1d3fa8]" role="status" aria-label="Đang mở Clarune" />;
 
   if (authScreen === 'LOGIN') {
     return (
       <LoginView
         onLoginSuccess={handleLoginSuccess}
         onNavigateRegister={() => {
-          setRegisteredNotice(null);
+          setRegisteredEmail('');
           setAuthScreen('REGISTER');
         }}
-        registeredNotice={registeredNotice}
+        registeredEmail={registeredEmail}
       />
     );
   }
@@ -124,7 +139,7 @@ export function App() {
     return (
       <RegisterView
         onRegisterSuccess={(email) => {
-          setRegisteredNotice(`Tạo tài khoản thành công cho ${email}. Vui lòng đăng nhập.`);
+          setRegisteredEmail(email);
           setAuthScreen('LOGIN');
         }}
         onNavigateLogin={() => setAuthScreen('LOGIN')}
@@ -141,11 +156,8 @@ export function App() {
         <Navbar
           user={authUser}
           showProfile={showProfile}
-          onOpenRequests={() => {
-            if (!showProfile) setCustomerPortalVisit((visit) => visit + 1);
-            setShowProfile(false);
-          }}
-          onOpenProfile={() => setShowProfile(true)}
+          onOpenRequests={() => go(showProfile ? { profile: false } : { portal: { screen: 'list' } })}
+          onOpenProfile={() => showProfile || go({ profile: true })}
           onLogout={handleLogout}
         />
       ) : (
@@ -155,14 +167,17 @@ export function App() {
           onSelectTab={handleSelectTab}
           openTicketCount={counts.data?.open ?? 0}
           assignedTicketCount={counts.data?.assigned ?? 0}
-          onOpenProfile={() => setShowProfile(true)}
+          onOpenProfile={() => showProfile || go({ profile: true })}
           onLogout={handleLogout}
         />
       )}
 
       <div className="shell-content" hidden={showProfile} key={authUser.id}>
         {customer ? (
-          <CustomerPortal key={customerPortalVisit} onSendMessage={handleSendMessage} />
+          <CustomerPortal
+            view={nav.portal}
+            onNavigate={(portal, replace) => go({ portal }, replace)}
+            onSendMessage={handleSendMessage} />
         ) : (
           <>
             {(activeTab === 'QUEUE' || activeTab === 'MY_TICKETS') && (
@@ -172,27 +187,28 @@ export function App() {
                   mine={activeTab === 'MY_TICKETS'}
                   selectedId={selection?.id}
                   revision={ticketRevision}
-                  onSelect={(ticket) =>
-                    setSelection((previous) => ({ ...ticket, opened: (previous?.opened ?? 0) + 1 }))
-                  }
+                  onSelect={({ openAssignment, ...ticket }) => {
+                    setOpening(({ count }) => ({ count: count + 1, assign: !!openAssignment }));
+                    go({ selection: ticket }, ticket.id === selection?.id);
+                  }}
                   isCollapsed={isQueueCollapsed}
                   onToggleCollapse={() => setIsQueueCollapsed((value) => !value)}
                 />
                 {selection && (
                   <TicketWorkspace
-                    key={selection.opened}
-                    selection={selection}
+                    key={selection.id + opening.count}
+                    selection={{ ...selection, openAssignment: opening.assign }}
                     onCollapseQueue={collapseQueue}
                     onSendMessage={handleSendMessage}
                     onChange={(claimed) => {
                       if (claimed) {
-                        setActiveTab('MY_TICKETS');
+                        go({ tab: 'MY_TICKETS' }, true);
                         setIsQueueCollapsed(false);
                       }
                       setTicketRevision((value) => value + 1);
                     }}
                     onBack={() => {
-                      setSelection(null);
+                      go({ selection: null });
                       setIsQueueCollapsed(false);
                     }}
                   />
@@ -225,8 +241,7 @@ export function App() {
           <ProfileView
             user={authUser}
             onUserUpdated={setAuthUser}
-            onLogout={handleLogout}
-            onBack={() => setShowProfile(false)}
+            onBack={() => go({ profile: false })}
           />
         </div>
       )}

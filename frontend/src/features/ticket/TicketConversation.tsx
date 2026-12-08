@@ -1,24 +1,76 @@
-import { Dispatch, SetStateAction, useEffect, useId, useRef, useState } from 'react';
+import { Dispatch, Fragment, SetStateAction, useEffect, useId, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { AISuggestionCitationDto, MessageVisibility, TicketMessageDto, UserRole } from '../../types/api';
+import { AISuggestionCitationDto, MessageVisibility, TicketEventDto, TicketMessageDto, UserRole } from '../../types/api';
 import { stripCitationMarks } from './citationMarks';
 import { AISuggestionCard, CopilotView } from './components/AISuggestionCard';
 import { CitationModal } from './components/CitationModal';
 import { useCopilot } from './useCopilot';
-import { formatTime } from './ticketView';
+import { formatClock, formatDay } from '../../lib/formatTime';
+import { StatusStamp } from './TicketList';
+import { eventStatus } from './ticketView';
 
-export function Thread({ messages, role, actorId }: { messages: TicketMessageDto[]; role: UserRole; actorId: string }) {
-  return <ol className="tk-thread" aria-label="Hội thoại">{messages.map(m => {
+function eventText(event: TicketEventDto, actorId: string) {
+  const actor = event.actorId === actorId ? 'Bạn' : event.actorName || 'Hệ thống';
+  const agent = typeof event.newValue === 'object' && event.newValue?.assignedAgentName;
+  if (event.eventType === 'CLAIMED') return `${actor} nhận xử lý phiếu`;
+  if (event.eventType === 'STATUS_CHANGED') {
+    const reopened = typeof event.oldValue === 'object' && event.oldValue?.status === 'RESOLVED';
+    return actor + {
+      OPEN: ' chuyển về phiếu mới', IN_PROGRESS: reopened ? ' mở lại phiếu' : ' đã trả lời, phiếu được xử lý tiếp',
+      WAITING_CUSTOMER: ' yêu cầu thêm thông tin', RESOLVED: ' đánh dấu đã giải quyết', CLOSED: ' đóng phiếu',
+    }[eventStatus(event) ?? 'OPEN'];
+  }
+  return `${actor} giao phiếu cho ${agent || 'nhân viên khác'}`;
+}
+
+type ThreadProps = { messages: TicketMessageDto[]; events: TicketEventDto[]; role: UserRole; actorId: string };
+
+export function Thread({ messages, events, role, actorId }: ThreadProps) {
+  const list = useRef<HTMLOListElement>(null);
+  const atEnd = useRef(true);
+  // The staff thread scrolls on its own: show the newest message, also when a growing reply box shrinks the thread.
+  useEffect(() => {
+    const thread = list.current;
+    if (!thread) return;
+    const toEnd = () => { thread.scrollTop = thread.scrollHeight; };
+    // Do not pull someone reading older messages down when the other side replies.
+    if (atEnd.current || messages[messages.length - 1]?.authorId === actorId) toEnd();
+    const resize = new ResizeObserver(() => { if (atEnd.current) toEnd(); });
+    resize.observe(thread);
+    return () => resize.disconnect();
+  }, [messages.length]);
+  const entries = [
+    ...messages.filter(m => role !== 'CUSTOMER' || m.visibility !== 'INTERNAL').map(message => ({ at: message.createdAt, message, event: undefined })),
+    ...events.filter(e => ['CLAIMED', 'ASSIGNED', 'REASSIGNED', 'STATUS_CHANGED'].includes(e.eventType))
+      .map(event => ({ at: event.createdAt, event, message: undefined })),
+  ].sort((a, b) => Date.parse(a.at) - Date.parse(b.at));
+  return <ol ref={list} className="tk-thread" aria-label="Hội thoại" onScroll={({ currentTarget: t }) => {
+    atEnd.current = t.scrollHeight - t.scrollTop - t.clientHeight < 8;
+  }}>{entries.map(({ at, message: m, event }, index) => {
+    const previous = entries[index - 1];
+    const newDay = !previous || formatDay(previous.at) !== formatDay(at);
+    const day = newDay && <li className="tk-day tk-kicker">{formatDay(at)}</li>;
+    if (event) {
+      const status = eventStatus(event);
+      return <Fragment key={event.id}>{day}<li className="tk-event">
+        {status && event.eventType !== 'REASSIGNED' && <StatusStamp status={status} />}<small>{formatClock(at)} · {eventText(event, actorId)}</small></li></Fragment>;
+    }
     const own = m.authorId === actorId;
     const note = m.visibility === 'INTERNAL';
     const author = own ? 'Bạn' : m.authorName || (m.authorRole === 'CUSTOMER' ? 'Khách hàng' : 'Nhân viên hỗ trợ');
-    if (note && role === 'CUSTOMER') return null;
-    return <li key={m.id} className={[(own ? 'own' : ''), note ? 'note' : m.authorRole.toLowerCase()].join(' ')}>
-      <small>{note && 'Ghi chú nội bộ · '}{author} · {formatTime(m.createdAt)}</small>
-      <p>{m.body}</p>
-    </li>;
+    // A run of messages from one person reads as a block: only the first repeats the name.
+    const follows = !newDay && previous.message?.authorId === m.authorId && previous.message.visibility === m.visibility;
+    return <Fragment key={m.id}>{day}
+      <li className={['tk-message', own && 'own', follows && 'follows', note ? 'note' : m.authorRole.toLowerCase()].filter(Boolean).join(' ')}>
+        <small><span className={follows ? 'sr-only' : undefined}>{note && 'Ghi chú nội bộ · '}{author} · </span>{formatClock(at)}</small>
+        <p>{m.body.trim()}</p>
+      </li></Fragment>;
   })}</ol>;
 }
+
+// The AI panel starts open on wide screens, until the agent closes it.
+let panelDismissed = false;
+const wide = window.matchMedia('(min-width: 1440px)');
 
 export type ReplyDraft = { PUBLIC: string; INTERNAL: string; suggestionId?: string };
 
@@ -31,7 +83,7 @@ type ComposerProps = {
 
 export function Composer({ id, ticketNumber, staff, busy, readOnly, copilotSlot, draft, setDraft, onSend }: ComposerProps) {
   const [visibility, setVisibility] = useState<MessageVisibility>('PUBLIC');
-  const [view, setView] = useState<CopilotView>(null);
+  const [view, setView] = useState<CopilotView>(() => staff && !readOnly && wide.matches && !panelDismissed ? 'suggestion' : null);
   const [pendingDiscard, setPendingDiscard] = useState<{ id: string; step: 'confirm' | 'error' } | null>(null);
   const [citation, setCitation] = useState<AISuggestionCitationDto | null>(null);
   const [desktop, setDesktop] = useState(() => window.matchMedia('(min-width: 1280px)').matches);
@@ -49,6 +101,9 @@ export function Composer({ id, ticketNumber, staff, busy, readOnly, copilotSlot,
     return () => media.removeEventListener('change', resize);
   }, []);
 
+  // An already open panel still needs its history count; later openings load it on click.
+  useEffect(() => { if (view) void copilot.loadHistory(); }, [copilot.loadHistory]);
+
   function closePanel(focusComposer = false) {
     setPendingDiscard(null);
     setView(null);
@@ -61,7 +116,8 @@ export function Composer({ id, ticketNumber, staff, busy, readOnly, copilotSlot,
     if (draft.PUBLIC.trim() && draft.PUBLIC !== text &&
         !window.confirm('Thay nội dung đang soạn bằng gợi ý AI?')) return;
     setDraft(previous => ({ ...previous, PUBLIC: text, suggestionId: current.id }));
-    closePanel(true);
+    if (wide.matches) requestAnimationFrame(() => textarea.current?.focus());
+    else closePanel(true);
   }
 
   function detach(suggestionId: string) {
@@ -80,21 +136,21 @@ export function Composer({ id, ticketNumber, staff, busy, readOnly, copilotSlot,
     }
   }
 
-  return <section className={'tk-composer ' + (internal ? 'internal' : '')}>
+  return <section className={'tk-composer ' + (internal ? 'internal' : readOnly ? 'read-only' : '')}>
     {staff ? <div className="tk-actions">
       {!readOnly && <>
         <button disabled={locked} aria-pressed={!internal} onClick={() => setVisibility('PUBLIC')}>Trả lời khách hàng</button>
         <button disabled={locked} aria-pressed={internal} onClick={() => { setVisibility('INTERNAL'); setView(null); setPendingDiscard(null); }}>Ghi chú nội bộ</button>
       </>}
-      {!internal && <button ref={trigger} disabled={locked} aria-controls={panelId} aria-expanded={!!view}
-        onClick={() => { if (view) closePanel(); else { setView(readOnly ? 'history' : 'suggestion'); void copilot.loadHistory(); } }}>
+      {!internal && <button className="tk-ai-trigger" ref={trigger} disabled={locked} aria-controls={panelId} aria-expanded={!!view}
+        onClick={() => { panelDismissed = !!view; if (view) closePanel(); else { setView(readOnly ? 'history' : 'suggestion'); void copilot.loadHistory(); } }}>
         {readOnly ? 'Lịch sử gợi ý AI' : 'Trợ lý AI'}</button>}
     </div> : <h3>Trả lời nhân viên hỗ trợ</h3>}
     {staff && !internal && copilotSlot && createPortal(<>
       <AISuggestionCard id={panelId} ticketNumber={ticketNumber} isDesktop={desktop} view={view}
         current={current} history={copilot.history} historyStatus={copilot.historyStatus}
         isGenerating={copilot.isGenerating} generateError={copilot.generateError} discarding={copilot.discarding}
-        canGenerate={!readOnly && !busy} discardStep={pendingDiscard?.step ?? null} onClose={() => closePanel()}
+        canGenerate={!readOnly && !busy} discardStep={pendingDiscard?.step ?? null} onClose={() => { panelDismissed = true; closePanel(); }}
         onToggleHistory={() => {
           setPendingDiscard(null);
           if (view === 'history') setView('suggestion');
@@ -122,7 +178,7 @@ export function Composer({ id, ticketNumber, staff, busy, readOnly, copilotSlot,
           const value = e.target.value;
           setDraft(previous => ({ ...previous, [visibility]: value, suggestionId: internal || value.trim() ? previous.suggestionId : undefined }));
         }} />
-      <footer><small>{internal ? 'Chỉ nhân viên phụ trách và quản trị viên xem được.' : 'Tin nhắn công khai trong phiếu.'}</small>
+      <footer><small>{internal ? 'Chỉ nhân viên phụ trách và quản trị viên xem được.' : staff ? 'Khách hàng xem được tin nhắn này.' : `Tin nhắn được lưu vào phiếu ${ticketNumber}.`}</small>
         <button className="tk-primary" disabled={locked || !draft[visibility].trim()}>{internal ? 'Lưu ghi chú' : 'Gửi phản hồi'}</button>
       </footer>
     </form>}

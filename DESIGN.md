@@ -106,7 +106,7 @@ Mỗi yêu cầu là một **phiếu tiếp nhận bảo hành**: có cuống gh
   - Mọi biến có tên CSS (`var(--…)`).
 - **Text style** `v3 / …`: Display/Số phiếu, Display/Tên thẻ, Display/Hero, Heading H1/H2, Body Md/Sm/Strong, Caption, Label/Ô, Label/Số, Stamp, Button, Nav.
 - **Component:**
-  - `v3 / Button` có 6 kiểu: Primary, Secondary, Tonal, Ghost, Disabled, Danger (nền `stamp/default`, chữ `text/on-carbon`). Ghost có chữ gạch chân để phân biệt với nhãn in sẵn (gạch chân đặt trên chữ của từng instance, không truyền từ component chính).
+  - `v3 / Button` có 6 kiểu: Primary, Secondary, Tonal, Ghost, Disabled, Danger (nền `stamp/default`, chữ `text/on-carbon`). Trong code, nút dạng chữ không gạch chân, phân biệt bằng màu và chữ đậm (08/12/2026); bản Figma vẫn còn gạch chân ở Ghost.
   - `v3 / Tab`.
   - `v3 / Dấu mộc` có 9 biến thể: 5 trạng thái ticket, 2 tình trạng tài liệu, 2 trạng thái tài khoản.
   - `v3 / Thẻ phiếu` (dòng hàng đợi, có dấu trạng thái).
@@ -148,7 +148,7 @@ Kết quả rà ui-ux-pro-max cho các màn Agent và Admin mới. Áp dụng ch
 
 - **Viền ô nhập:** dùng token `border/input` (Light #7585B2, Dark #66769E), tương phản tối thiểu 3:1 với mọi nền. `border/default` và `border/strong` chỉ dành cho đường kẻ, thẻ và đường xé, không dùng làm viền khung nhập.
 - **Vùng chạm:** collection `Clarune v3 / Dimension` có mode **Cảm ứng**, trong đó `size/control/md` = 44px (mode Mặc định là 40px). Đặt mode Cảm ứng cho frame tablet và mobile (A09, A10, A12, D03 tablet, D03 mobile). Tab và mục rail ở frame cảm ứng cao 44px; khoảng cách giữa hai vùng chạm tối thiểu 8px.
-- **Trạng thái focus:** mọi điều khiển nhận focus bàn phím hiện vòng 2px `focus/ring`, cách viền 2px, không đổi màu nền hay chữ. Mẫu ở frame `v3 · Trạng thái focus (mẫu)` trên page Components. Khi code, thứ tự Tab theo thứ tự đọc; panel nổi không được che điều khiển đang focus.
+- **Trạng thái focus:** mọi điều khiển nhận focus bàn phím hiện vòng 2px `focus/ring`, cách viền 2px, không đổi màu nền hay chữ. Riêng ô nhập chỉ đổi màu viền, không có vòng ngoài (08/12/2026). Mẫu ở frame `v3 · Trạng thái focus (mẫu)` trên page Components. Khi code, thứ tự Tab theo thứ tự đọc; panel nổi không được che điều khiển đang focus.
 - **Panel AI nổi (A09 tablet, A12 mobile):** có lớp mờ `overlay/scrim` phía sau, nút đóng (X) cao 44px, đóng bằng Esc và chạm vào lớp mờ. Khi mở, focus chuyển vào panel và bị giữ trong đó; khi đóng, focus trả về nút "Trợ lý AI".
 - **Nhãn truy cập cho điều khiển chỉ có icon:** rail thu gọn dùng nhãn "Phiếu tiếp nhận", "Kho chính sách", "Khách hàng", "Nhân viên", "Thống kê", "Đăng xuất"; nút X ở panel AI là "Đóng trợ lý AI"; mục đang chọn ghi `aria-current="page"`.
 - **Trạng thái đang tải:** vùng chờ có `aria-busy="true"` và một dòng chữ "Đang tải…" trong vùng `aria-live="polite"`. Thông báo lỗi dùng `role="alert"`, thông báo thành công dùng `role="status"`.
