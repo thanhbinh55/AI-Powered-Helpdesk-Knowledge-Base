@@ -76,8 +76,8 @@ def main():
     admin_token = login(ADMIN_EMAIL, ADMIN_PASSWORD)
 
     for full_name, email in [
-        ("Nguyễn Văn An (Agent 1)", "agent1@clarune.vn"),
-        ("Trần Thị Bình (Agent 2)", "agent2@clarune.vn"),
+        ("Nguyễn Văn An", "agent1@clarune.vn"),
+        ("Trần Thị Bình", "agent2@clarune.vn"),
     ]:
         code, _ = http_json(
             "POST",
@@ -89,8 +89,8 @@ def main():
 
     customer_tokens = []
     for full_name, email in [
-        ("Lê Minh Khách (Customer 1)", "customer1@clarune.vn"),
-        ("Phạm Thu Hà (Customer 2)", "customer2@clarune.vn"),
+        ("Lê Minh Khách", "customer1@clarune.vn"),
+        ("Phạm Thu Hà", "customer2@clarune.vn"),
     ]:
         code, _ = http_json(
             "POST",
