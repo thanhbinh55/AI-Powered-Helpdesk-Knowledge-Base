@@ -2,11 +2,13 @@ import { useCallback, useState } from 'react';
 import { Search } from 'lucide-react';
 import { ticketApi } from '../../services/ticketApi';
 import { TicketBackendStatus, TicketDto, UserRole } from '../../types/api';
-import { activeAgents, formatTime, statusName, useLoad } from './ticketView';
+import { activeAgents, formatTime, statusLabel, statusName, useLoad } from './ticketView';
 
-export function StatusStamp({ status }: { status: TicketBackendStatus }) {
-  return <span className={'tk-stamp status-' + status}>{statusName[status]}</span>;
+export function StatusStamp({ status, customer }: { status: TicketBackendStatus; customer?: boolean }) {
+  return <span className={'tk-stamp status-' + status}>{statusLabel(status, customer)}</span>;
 }
+
+const statuses = Object.keys(statusName) as TicketBackendStatus[];
 
 type Props = {
   role: UserRole;
@@ -18,7 +20,7 @@ type Props = {
 
 function AgentFilter({ onChange }: { onChange: (id: string) => void }) {
   const agents = useLoad(activeAgents);
-  return <label>Người phụ trách
+  return <label><span className="sr-only">Người phụ trách</span>
     <select defaultValue="" onChange={e => onChange(e.target.value)}>
       <option value="">Tất cả nhân viên</option>
       {agents.data?.map(a => <option key={a.id} value={a.id}>{a.fullName}</option>)}
@@ -32,6 +34,7 @@ export function TicketList({ role, mine, revision, selected, onSelect }: Props) 
   const [status, setStatus] = useState<TicketBackendStatus | ''>('');
   const [agent, setAgent] = useState('');
   const [page, setPage] = useState(0);
+  const customer = role === 'CUSTOMER';
   const openQueue = role === 'AGENT' && !mine;
   const load = useCallback(() => ticketApi.listTickets({
     q, page, size: 12, status: openQueue ? 'OPEN' : status || undefined,
@@ -39,16 +42,22 @@ export function TicketList({ role, mine, revision, selected, onSelect }: Props) 
   }), [q, page, status, openQueue, mine, agent, revision]);
   const { data, error, retry } = useLoad(load);
 
+  const filterStatus = (value: typeof status) => { setStatus(value); setPage(0); };
+
   return <section className="tk-list">
+    {!openQueue && !selected && <nav className="tk-tabs tk-status-tabs" aria-label="Lọc theo trạng thái">
+      {(['', ...statuses] as const).map(s => <button key={s} aria-pressed={status === s} onClick={() => filterStatus(s)}>
+        {s ? statusLabel(s, customer) : 'Tất cả'}</button>)}
+    </nav>}
     <div className="tk-filters">
       <label className="tk-search"><Search size={16} aria-hidden="true" />
         <input aria-label="Tìm yêu cầu" placeholder="Tìm theo mã hoặc tiêu đề" type="search" value={q}
           onChange={e => { setQ(e.target.value); setPage(0); }} />
       </label>
-      {!openQueue && <label>Trạng thái
-        <select value={status} onChange={e => { setStatus(e.target.value as typeof status); setPage(0); }}>
+      {!openQueue && selected && <label><span className="sr-only">Trạng thái</span>
+        <select value={status} onChange={e => filterStatus(e.target.value as typeof status)}>
           <option value="">Tất cả trạng thái</option>
-          {Object.entries(statusName).map(([key, text]) => <option key={key} value={key}>{text}</option>)}
+          {statuses.map(s => <option key={s} value={s}>{statusName[s]}</option>)}
         </select>
       </label>}
       {role === 'ADMIN' && <AgentFilter onChange={value => { setAgent(value); setPage(0); }} />}
@@ -64,20 +73,22 @@ export function TicketList({ role, mine, revision, selected, onSelect }: Props) 
             onClick={() => onSelect(t)}>
             <span className="tk-number">{t.ticketNumber}</span>
             <strong>{t.subject}</strong>
-            <span className="tk-row-meta"><StatusStamp status={t.status} />
-              <small>{formatTime(t.updatedAt)}</small></span>
+            <span className="tk-row-meta"><StatusStamp status={t.status} customer={customer} />
+              <small><span className="tk-row-label">Cập nhật </span>{formatTime(t.updatedAt)}</small></span>
+            {customer && t.status === 'WAITING_CUSTOMER' &&
+              <span className="tk-row-alert">Nhân viên cần bạn bổ sung thông tin để tiếp tục xử lý.<b>Trả lời</b></span>}
             </button>
             {role === 'ADMIN' && t.status !== 'RESOLVED' && t.status !== 'CLOSED' &&
               <button className="tk-assign" aria-label={'Phân công ' + t.ticketNumber}
                 onClick={() => onSelect(t, true)}>{t.assignedAgentId ? 'Chuyển giao' : 'Phân công'}</button>}
           </div>)}
-          {!data.data.length && <p>Không có yêu cầu phù hợp.</p>}
+          {!data.data.length && <p className="tk-empty">{q || status || agent ? 'Không có phiếu phù hợp với bộ lọc.' : 'Chưa có phiếu nào.'}</p>}
         </div>
-        <nav className="tk-paging" aria-label="Phân trang yêu cầu">
+        {data.page.totalPages > 1 && <nav className="tk-paging" aria-label="Phân trang yêu cầu">
           <button disabled={!page} onClick={() => setPage(page - 1)}>Trước</button>
           <span>Trang {page + 1} / {Math.max(1, data.page.totalPages)}</span>
           <button disabled={page + 1 >= data.page.totalPages} onClick={() => setPage(page + 1)}>Sau</button>
-        </nav>
+        </nav>}
       </>}
   </section>;
 }

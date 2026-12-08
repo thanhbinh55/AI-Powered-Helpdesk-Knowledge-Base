@@ -8,6 +8,9 @@ export const statusName: Record<TicketBackendStatus, string> = {
   RESOLVED: 'Đã giải quyết', CLOSED: 'Đã đóng',
 };
 
+export const statusLabel = (status: TicketBackendStatus, customer = false) =>
+  customer && status === 'WAITING_CUSTOMER' ? 'Cần bạn trả lời' : statusName[status];
+
 export const formatTime = (value: string) =>
   new Intl.DateTimeFormat('vi-VN', { dateStyle: 'short', timeStyle: 'short' }).format(new Date(value));
 

@@ -29,7 +29,7 @@ export function Thread({ messages, role, actorId }: { messages: TicketMessageDto
     if (note && role === 'CUSTOMER') return null;
     return <li key={m.id} className={[(own ? 'own' : ''), note ? 'note' : m.authorRole.toLowerCase()].join(' ')}>
       <small>{note && 'Ghi chú nội bộ · '}{author} · {formatTime(m.createdAt)}</small>
-      <p>{m.body}</p>
+      <p>{m.body.trim()}</p>
     </li>;
   })}</ol>;
 }

@@ -192,7 +192,7 @@
   font-weight: 650;
 }
 
-.shell-rail-button[data-ticket][aria-current='page'] { background: var(--bg-surface); }
+.shell:has(.with-detail) .shell-rail-button[data-ticket][aria-current='page'] { background: var(--bg-surface); }
 
 .shell-count {
   margin-left: auto;
@@ -280,6 +280,11 @@
 .shell-staff-card[aria-current='page'] .shell-label { color: var(--ink-form); }
 .shell-staff-card[aria-current='page'] .shell-card-fields { color: var(--text-primary); }
 .shell-rail .shell-profile-icon { display: none; }
+
+@media (max-width: 767px) {
+  .shell-customer-name { display: none; }
+  .shell-customer-bar > button { margin-inline-start: auto; }
+}
 
 @media (min-width: 768px) {
   .shell-staff { --shell-top: 0px; flex-direction: row; }
