@@ -189,7 +189,7 @@ export const RegisterView: React.FC<RegisterViewProps> = ({
                   value={fullName}
                   onChange={(e) => setFullName(e.target.value)}
                   placeholder="Khách hàng mẫu"
-                  className="w-full h-[42px] px-3 bg-white border border-[#7585b2] rounded-[6px] text-[14px] text-[#161a24] placeholder:text-[#5c6882] focus:outline-none focus:ring-2 focus:ring-[#1d3fa8]/20 focus:border-[#1d3fa8]"
+                  className="w-full h-[42px] px-3 bg-white border border-[#7585b2] rounded-[6px] text-[14px] text-[#161a24] placeholder:text-[#5c6882] focus:outline-none focus:border-[#1d3fa8]"
                 />
               </div>
 
@@ -205,7 +205,7 @@ export const RegisterView: React.FC<RegisterViewProps> = ({
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder="khachhang.mau@vidu.vn"
-                  className="w-full h-[42px] px-3 bg-white border border-[#7585b2] rounded-[6px] text-[14px] text-[#161a24] placeholder:text-[#5c6882] focus:outline-none focus:ring-2 focus:ring-[#1d3fa8]/20 focus:border-[#1d3fa8]"
+                  className="w-full h-[42px] px-3 bg-white border border-[#7585b2] rounded-[6px] text-[14px] text-[#161a24] placeholder:text-[#5c6882] focus:outline-none focus:border-[#1d3fa8]"
                 />
               </div>
 
@@ -223,7 +223,7 @@ export const RegisterView: React.FC<RegisterViewProps> = ({
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
                     placeholder="Tối thiểu 8 ký tự"
-                    className="w-full h-[42px] pl-3 pr-10 bg-white border border-[#7585b2] rounded-[6px] text-[14px] text-[#161a24] placeholder:text-[#5c6882] focus:outline-none focus:ring-2 focus:ring-[#1d3fa8]/20 focus:border-[#1d3fa8]"
+                    className="w-full h-[42px] pl-3 pr-10 bg-white border border-[#7585b2] rounded-[6px] text-[14px] text-[#161a24] placeholder:text-[#5c6882] focus:outline-none focus:border-[#1d3fa8]"
                   />
                   <button
                     type="button"
@@ -251,7 +251,7 @@ export const RegisterView: React.FC<RegisterViewProps> = ({
                   value={confirmPassword}
                   onChange={(e) => setConfirmPassword(e.target.value)}
                   placeholder="Nhập lại mật khẩu"
-                  className="w-full h-[42px] px-3 bg-white border border-[#7585b2] rounded-[6px] text-[14px] text-[#161a24] placeholder:text-[#5c6882] focus:outline-none focus:ring-2 focus:ring-[#1d3fa8]/20 focus:border-[#1d3fa8]"
+                  className="w-full h-[42px] px-3 bg-white border border-[#7585b2] rounded-[6px] text-[14px] text-[#161a24] placeholder:text-[#5c6882] focus:outline-none focus:border-[#1d3fa8]"
                 />
               </div>
 
@@ -270,7 +270,7 @@ export const RegisterView: React.FC<RegisterViewProps> = ({
               <button
                 type="button"
                 onClick={onNavigateLogin}
-                className="font-semibold text-[#1d3fa8] underline hover:text-[#16338a]"
+                className="font-semibold text-[#1d3fa8] hover:text-[#16338a]"
               >
                 Đăng nhập
               </button>

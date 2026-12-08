@@ -240,7 +240,7 @@ export const AdminUserView: React.FC<AdminUserViewProps> = ({
           value={searchTerm}
           onChange={(e) => setSearchTerm(e.target.value)}
           placeholder="Tìm theo tên hoặc email"
-          className="w-full h-[40px] pl-10 pr-4 bg-white border border-[#7585b2] rounded-[6px] text-[13px] text-[#161a24] focus:outline-none focus:ring-2 focus:ring-[#1d3fa8]/20 focus:border-[#1d3fa8]"
+          className="w-full h-[40px] pl-10 pr-4 bg-white border border-[#7585b2] rounded-[6px] text-[13px] text-[#161a24] focus:outline-none focus:border-[#1d3fa8]"
         />
       </div>
 
@@ -337,7 +337,7 @@ export const AdminUserView: React.FC<AdminUserViewProps> = ({
                         currentlyEnabled: agent.enabled,
                       })
                     }
-                    className={`text-[13px] font-semibold underline transition ${
+                    className={`text-[13px] font-semibold transition ${
                       agent.enabled
                         ? 'text-[#4f5a73] hover:text-[#c8102e]'
                         : 'text-[#1d3fa8] hover:text-[#16338a]'
@@ -388,7 +388,7 @@ export const AdminUserView: React.FC<AdminUserViewProps> = ({
                   value={newName}
                   onChange={(e) => setNewName(e.target.value)}
                   placeholder="Ví dụ: Trần Quốc Bảo"
-                  className="w-full h-[42px] px-3 bg-white border border-[#7585b2] rounded-[6px] text-[14px] placeholder:text-[#5c6882]"
+                  className="w-full h-[42px] px-3 bg-white border border-[#7585b2] rounded-[6px] text-[14px] placeholder:text-[#5c6882] focus:outline-none focus:border-[#1d3fa8]"
                 />
               </div>
 
@@ -399,7 +399,7 @@ export const AdminUserView: React.FC<AdminUserViewProps> = ({
                   value={newEmail}
                   onChange={(e) => setNewEmail(e.target.value)}
                   placeholder="bao.tran@clarune.vn"
-                  className="w-full h-[42px] px-3 bg-white border border-[#7585b2] rounded-[6px] text-[14px] placeholder:text-[#5c6882]"
+                  className="w-full h-[42px] px-3 bg-white border border-[#7585b2] rounded-[6px] text-[14px] placeholder:text-[#5c6882] focus:outline-none focus:border-[#1d3fa8]"
                 />
               </div>
 
@@ -412,7 +412,7 @@ export const AdminUserView: React.FC<AdminUserViewProps> = ({
                   value={newPassword}
                   onChange={(e) => setNewPassword(e.target.value)}
                   placeholder="Tối thiểu 8 ký tự, gồm chữ và số"
-                  className="w-full h-[42px] px-3 bg-white border border-[#7585b2] rounded-[6px] text-[14px] placeholder:text-[#5c6882]"
+                  className="w-full h-[42px] px-3 bg-white border border-[#7585b2] rounded-[6px] text-[14px] placeholder:text-[#5c6882] focus:outline-none focus:border-[#1d3fa8]"
                 />
                 <p className="text-[12px] text-[#4f5a73]">
                   Ít nhất 8 ký tự, bao gồm cả chữ cái và chữ số.

@@ -247,7 +247,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                     required
                     value={fullName}
                     onChange={(e) => setFullName(e.target.value)}
-                    className="w-full h-[44px] px-3 bg-white border border-[#7585b2] rounded-[6px] text-[14px] text-[#161a24] focus:outline-none focus:ring-2 focus:ring-[#1d3fa8]/20 focus:border-[#1d3fa8]"
+                    className="w-full h-[44px] px-3 bg-white border border-[#7585b2] rounded-[6px] text-[14px] text-[#161a24] focus:outline-none focus:border-[#1d3fa8]"
                   />
                 </div>
 
@@ -318,7 +318,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                   value={currentPassword}
                   onChange={(e) => setCurrentPassword(e.target.value)}
                   placeholder="••••••••••"
-                  className="w-full h-[44px] px-3 bg-white border border-[#7585b2] rounded-[6px] text-[14px] text-[#161a24] focus:outline-none focus:ring-2 focus:ring-[#1d3fa8]/20 focus:border-[#1d3fa8]"
+                  className="w-full h-[44px] px-3 bg-white border border-[#7585b2] rounded-[6px] text-[14px] text-[#161a24] focus:outline-none focus:border-[#1d3fa8]"
                 />
               </div>
 
@@ -335,7 +335,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                     value={newPassword}
                     onChange={(e) => setNewPassword(e.target.value)}
                     placeholder="Tối thiểu 8 ký tự"
-                    className="w-full h-[44px] px-3 bg-white border border-[#7585b2] rounded-[6px] text-[14px] text-[#161a24] focus:outline-none focus:ring-2 focus:ring-[#1d3fa8]/20 focus:border-[#1d3fa8]"
+                    className="w-full h-[44px] px-3 bg-white border border-[#7585b2] rounded-[6px] text-[14px] text-[#161a24] focus:outline-none focus:border-[#1d3fa8]"
                   />
                 </div>
 
@@ -350,7 +350,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                     value={confirmPassword}
                     onChange={(e) => setConfirmPassword(e.target.value)}
                     placeholder="Nhập lại mật khẩu mới"
-                    className="w-full h-[44px] px-3 bg-white border border-[#7585b2] rounded-[6px] text-[14px] text-[#161a24] focus:outline-none focus:ring-2 focus:ring-[#1d3fa8]/20 focus:border-[#1d3fa8]"
+                    className="w-full h-[44px] px-3 bg-white border border-[#7585b2] rounded-[6px] text-[14px] text-[#161a24] focus:outline-none focus:border-[#1d3fa8]"
                   />
                 </div>
               </div>

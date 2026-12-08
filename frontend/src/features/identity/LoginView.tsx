@@ -196,7 +196,7 @@ export const LoginView: React.FC<LoginViewProps> = ({
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder="khachhang.mau@vidu.vn"
-                  className="w-full h-[44px] px-3 bg-white border border-[#7585b2] rounded-[6px] text-[14px] text-[#161a24] placeholder:text-[#5c6882] focus:outline-none focus:ring-2 focus:ring-[#1d3fa8]/20 focus:border-[#1d3fa8]"
+                  className="w-full h-[44px] px-3 bg-white border border-[#7585b2] rounded-[6px] text-[14px] text-[#161a24] placeholder:text-[#5c6882] focus:outline-none focus:border-[#1d3fa8]"
                 />
               </div>
 
@@ -213,7 +213,7 @@ export const LoginView: React.FC<LoginViewProps> = ({
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
                     placeholder="••••••••••"
-                    className="w-full h-[44px] pl-3 pr-10 bg-white border border-[#7585b2] rounded-[6px] text-[14px] text-[#161a24] placeholder:text-[#5c6882] focus:outline-none focus:ring-2 focus:ring-[#1d3fa8]/20 focus:border-[#1d3fa8]"
+                    className="w-full h-[44px] pl-3 pr-10 bg-white border border-[#7585b2] rounded-[6px] text-[14px] text-[#161a24] placeholder:text-[#5c6882] focus:outline-none focus:border-[#1d3fa8]"
                   />
                   <button
                     type="button"
@@ -241,7 +241,7 @@ export const LoginView: React.FC<LoginViewProps> = ({
               <button
                 type="button"
                 onClick={onNavigateRegister}
-                className="font-semibold text-[#1d3fa8] underline hover:text-[#16338a]"
+                className="font-semibold text-[#1d3fa8] hover:text-[#16338a]"
               >
                 Đăng ký
               </button>
