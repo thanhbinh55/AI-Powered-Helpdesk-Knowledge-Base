@@ -22,6 +22,7 @@ export type ReplyDraft = { PUBLIC: string; INTERNAL: string; suggestionId?: stri
 
 type ComposerProps = {
   id: string; ticketNumber: string; staff: boolean; busy: boolean; readOnly: boolean;
+  copilotSlot?: HTMLDivElement | null;
   draft: ReplyDraft; setDraft: Dispatch<SetStateAction<ReplyDraft>>;
   onSend: (body: string, visibility: MessageVisibility, suggestionId?: string) => Promise<boolean>;
 };

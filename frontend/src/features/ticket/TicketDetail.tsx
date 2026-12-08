@@ -27,10 +27,11 @@ function EventHistory({ id }: { id: string }) {
 
 type Props = {
   id: string; role: UserRole; actorId?: string; openAssignment?: boolean;
+  copilotSlot?: HTMLDivElement | null;
   onBack: () => void; onChange: () => void; onCreate?: () => void;
   onSend: (body: string, visibility: MessageVisibility, suggestionId?: string) => Promise<void>;
 };
-export function TicketDetail({ id, role, actorId, openAssignment, onBack, onChange, onCreate, onSend }: Props) {
+export function TicketDetail({ id, role, actorId, openAssignment, copilotSlot, onBack, onChange, onCreate, onSend }: Props) {
   const [revision, setRevision] = useState(0);
   const [history, setHistory] = useState(false);
   const [dialog, setDialog] = useState<'close' | 'assign' | 'conflict' | null>(openAssignment ? 'assign' : null);
@@ -99,7 +100,7 @@ export function TicketDetail({ id, role, actorId, openAssignment, onBack, onChan
           {ticket.status === 'WAITING_CUSTOMER' && <p className="tk-notice">{customer
             ? 'Nhân viên đang chờ bạn bổ sung thông tin.' : 'Đang chờ khách hàng phản hồi.'}</p>}
           {(assigned || (customer && writable)) && <Composer id={id} ticketNumber={ticket.ticketNumber} staff={!customer} busy={busy} readOnly={!writable}
-            draft={draft} setDraft={setDraft}
+            draft={draft} setDraft={setDraft} copilotSlot={copilotSlot}
             onSend={(body, visibility, suggestionId) => change(() => onSend(body, visibility, suggestionId))} />}
           {role === 'AGENT' && ticket.status === 'OPEN' && <p>Nhận xử lý phiếu để trả lời hoặc ghi chú nội bộ.</p>}
           {ticket.status === 'RESOLVED' && <section className="tk-notice"><h3>Phiếu đã giải quyết · Chờ xác nhận</h3>
