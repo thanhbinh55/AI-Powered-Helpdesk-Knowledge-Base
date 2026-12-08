@@ -1,5 +1,6 @@
 import { Dispatch, SetStateAction, useEffect, useId, useRef, useState } from 'react';
 import { AISuggestionCitationDto, MessageVisibility, TicketMessageDto, UserRole } from '../../types/api';
+import { stripCitationMarks } from './citationMarks';
 import { AISuggestionCard, CopilotView } from './components/AISuggestionCard';
 import { CitationModal } from './components/CitationModal';
 import { useCopilot } from './useCopilot';
@@ -54,10 +55,10 @@ export function Composer({ id, ticketNumber, staff, busy, readOnly, draft, setDr
 
   function insert() {
     if (current?.status !== 'GENERATED' || !current.suggestedText) return;
-    if (draft.PUBLIC.trim() && draft.PUBLIC !== current.suggestedText &&
+    const text = stripCitationMarks(current.suggestedText, current.citations);
+    if (draft.PUBLIC.trim() && draft.PUBLIC !== text &&
         !window.confirm('Thay nội dung đang soạn bằng gợi ý AI?')) return;
-    const { id: suggestionId, suggestedText } = current;
-    setDraft(previous => ({ ...previous, PUBLIC: suggestedText, suggestionId }));
+    setDraft(previous => ({ ...previous, PUBLIC: text, suggestionId: current.id }));
     closePanel(true);
   }
 
