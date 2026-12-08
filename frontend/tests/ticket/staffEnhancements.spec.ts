@@ -1,0 +1,209 @@
+import { expect, Page, test } from '@playwright/test';
+import { capture, fail, longAgent, longCategory, longSubject, openLedger, payload, ticketFixture, ticketRoutes } from './fixture';
+
+const row = (page: Page, id: string) => page.locator('.tk-row').filter({ hasText: `HD-000${id}` });
+const detail = (page: Page) => page.locator('.tk-slip');
+const quickAssign = `Gán ${longAgent}`;
+const assistant = (page: Page) => page.getByRole('dialog', { name: 'Trợ lý AI', exact: true });
+
+async function openAssistant(page: Page) {
+  if (!(await assistant(page).isVisible())) await page.getByRole('button', { name: 'Trợ lý AI', exact: true }).click();
+}
+
+for (const width of [390, 1366]) {
+  test(`AI summary survives closing and history, retains text on error, and stays with its ticket at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    const fixture = await ticketRoutes(page, 'ADMIN');
+    let attempts = 0;
+    let release = () => {};
+    let gate = new Promise<void>(resolve => { release = resolve; });
+    fixture.handle = async (route, url) => {
+      if (!url.pathname.endsWith('/ai-summary')) return false;
+      const attempt = ++attempts;
+      if (attempt !== 2) await gate;
+      if (attempt === 2) await fail(route, 500, 'INTERNAL_SERVER_ERROR');
+      else await payload(route, {
+        summary: attempt === 1 ? 'Khách báo tivi mất tiếng khi dùng HDMI.' : 'Kết quả muộn của phiếu trước.',
+        keyPoints: ['Lỗi xảy ra sau khi cập nhật phần mềm.', 'Khách đã thử đặt lại đầu ra âm thanh.'],
+        nextAction: 'Hỏi khách về model tivi và đầu phát.',
+      });
+      return true;
+    };
+    await openLedger(page);
+    await row(page, '1').click();
+    await openAssistant(page);
+    const panel = assistant(page);
+    await expect(panel.getByRole('heading', { name: 'Tóm tắt hội thoại AI' })).toBeVisible();
+    await capture(page, 'staff-summary-idle', width);
+    await panel.getByRole('button', { name: 'Tạo tóm tắt', exact: true }).click();
+    await expect(panel.getByRole('status')).toContainText('Đang tạo tóm tắt');
+    await expect(panel.getByRole('button', { name: 'Tạo tóm tắt', exact: true })).toBeDisabled();
+    await capture(page, 'staff-summary-loading', width);
+    release();
+    const summary = panel.getByRole('region', { name: 'Nội dung tóm tắt' });
+    await expect(summary).toContainText('Khách báo tivi mất tiếng khi dùng HDMI.');
+    await expect(summary.getByRole('listitem')).toHaveCount(2);
+    await expect(summary.getByRole('heading', { name: 'Bước tiếp theo' })).toBeVisible();
+    await expect(summary).toContainText('Hỏi khách về model tivi và đầu phát.');
+    await capture(page, 'staff-summary-result', width);
+
+    await panel.getByRole('button', { name: 'Cập nhật tóm tắt' }).click();
+    await expect(panel.getByRole('alert')).toContainText('Chưa tạo được tóm tắt.');
+    await expect(summary).toContainText('Khách báo tivi mất tiếng khi dùng HDMI.');
+    await capture(page, 'staff-summary-refresh-error', width);
+    await panel.getByRole('button', { name: /^Lịch sử/ }).click();
+    await expect(page.getByRole('dialog', { name: 'Lịch sử gợi ý AI' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Tóm tắt hội thoại AI' })).toHaveCount(0);
+    await capture(page, 'staff-summary-hidden-in-history', width);
+    await page.getByRole('button', { name: 'Quay lại trợ lý' }).click();
+    await panel.getByRole('button', { name: 'Đóng trợ lý AI' }).click();
+    await page.getByRole('button', { name: 'Lịch sử yêu cầu' }).click();
+    await page.getByRole('button', { name: 'Hội thoại', exact: true }).click();
+    await openAssistant(page);
+    await expect(summary).toContainText('Khách báo tivi mất tiếng khi dùng HDMI.');
+
+    gate = new Promise<void>(resolve => { release = resolve; });
+    await panel.getByRole('button', { name: 'Thử lại', exact: true }).click();
+    await expect.poll(() => attempts).toBe(3);
+    await panel.getByRole('button', { name: 'Đóng trợ lý AI' }).click();
+    await page.getByRole('button', { name: 'Về danh sách' }).click();
+    await row(page, '2').click();
+    await openAssistant(page);
+    const response = page.waitForResponse(response => response.url().endsWith('/1/ai-summary'));
+    release();
+    await response;
+    await expect(assistant(page).getByRole('button', { name: 'Tạo tóm tắt', exact: true })).toBeEnabled();
+    await expect(assistant(page).getByRole('region', { name: 'Nội dung tóm tắt' })).toHaveCount(0);
+  });
+
+  test(`quick assignment reloads the list, sends the current version, and handles conflicts at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    const fixture = await ticketRoutes(page, 'ADMIN');
+    let attempt = 0;
+    let release = () => {};
+    const gate = new Promise<void>(resolve => { release = resolve; });
+    fixture.handle = async (route, url) => {
+      if (!url.pathname.endsWith('/assignment')) return false;
+      if (++attempt === 1) {
+        await gate;
+        await fail(route, 500, 'INTERNAL_SERVER_ERROR');
+        return true;
+      }
+      if (attempt !== 2) return false;
+      fixture.tickets[0].version++;
+      await fail(route, 409, 'TICKET_VERSION_CONFLICT');
+      return true;
+    };
+    const assignments = () => fixture.calls.filter(call => call.url.pathname.endsWith('/assignment'))
+      .map(call => ({ method: call.method, body: JSON.parse(call.body!) }));
+    await openLedger(page);
+    const queue = page.locator('.tk-queue');
+    await expect(row(page, '1')).toContainText('Ưu tiên cao');
+    await expect(row(page, '1')).toContainText(`Gợi ý: ${longAgent}`);
+    await expect(row(page, '2')).not.toContainText('Ưu tiên');
+    await expect(queue.getByRole('button', { name: 'Phân công HD-0001' })).toBeVisible();
+    await capture(page, 'staff-ledger-classification', width);
+    await queue.getByRole('button', { name: quickAssign }).click();
+    await expect(queue.getByRole('button', { name: 'Đang gán…' })).toBeDisabled();
+    await capture(page, 'staff-ledger-assignment-loading', width);
+    release();
+    await expect(queue.getByRole('alert')).toContainText('Chưa phân công được phiếu.');
+    await capture(page, 'staff-ledger-assignment-error', width);
+    await queue.getByRole('button', { name: quickAssign }).click();
+    await expect(queue.getByRole('alert')).toContainText('Phiếu vừa được cập nhật.');
+    await expect(queue.getByRole('button', { name: quickAssign })).toBeEnabled();
+    await capture(page, 'staff-ledger-assignment-conflict', width);
+    await queue.getByRole('button', { name: quickAssign }).click();
+    await expect(row(page, '1')).toContainText('Đang xử lý');
+    await expect(queue.getByRole('button', { name: quickAssign })).toHaveCount(0);
+    await expect(detail(page)).toHaveCount(0);
+    expect(assignments()).toEqual([
+      { method: 'PATCH', body: { assignedAgentId: 'agent', version: 7 } },
+      { method: 'PATCH', body: { assignedAgentId: 'agent', version: 7 } },
+      { method: 'PATCH', body: { assignedAgentId: 'agent', version: 8 } },
+    ]);
+    await capture(page, 'staff-ledger-assigned', width);
+  });
+
+  test(`detail quick assignment uses the conflict dialog and refreshed version at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    const fixture = await ticketRoutes(page, 'ADMIN');
+    let attempt = 0;
+    let release = () => {};
+    const gate = new Promise<void>(resolve => { release = resolve; });
+    fixture.handle = async (route, url) => {
+      if (!url.pathname.endsWith('/assignment')) return false;
+      if (++attempt === 1) {
+        await gate;
+        await fail(route, 500, 'INTERNAL_SERVER_ERROR');
+        return true;
+      }
+      if (attempt !== 2) return false;
+      fixture.tickets[0].version++;
+      await fail(route, 409, 'TICKET_VERSION_CONFLICT');
+      return true;
+    };
+    await openLedger(page);
+    await row(page, '1').click();
+    await expect(detail(page)).toContainText(longCategory);
+    await expect(detail(page)).toContainText('Ưu tiên cao');
+    await expect(detail(page)).toContainText(`Gợi ý: ${longAgent}`);
+    await expect(page.getByRole('button', { name: 'Phân công', exact: true })).toBeVisible();
+    await capture(page, 'staff-detail-routing', width);
+    const assign = detail(page).getByRole('button', { name: quickAssign });
+    await assign.click();
+    await expect(assign).toBeDisabled();
+    await expect(detail(page).getByRole('status')).toHaveText('Đang phân công…');
+    await capture(page, 'staff-detail-assignment-loading', width);
+    release();
+    await expect(detail(page).getByRole('alert')).toContainText('Chưa phân công được phiếu.');
+    await capture(page, 'staff-detail-assignment-error', width);
+    await assign.click();
+    const dialog = page.getByRole('dialog', { name: 'Phiếu vừa được cập nhật' });
+    await expect(dialog).toBeVisible();
+    await capture(page, 'staff-detail-assignment-conflict', width);
+    await dialog.getByRole('button', { name: 'Xem dữ liệu mới' }).click();
+    await assign.click();
+    await expect(detail(page)).toContainText('Đang xử lý');
+    await expect(detail(page)).not.toContainText('Gợi ý:');
+    expect(fixture.calls.filter(call => call.url.pathname.endsWith('/assignment')).map(call => JSON.parse(call.body!)))
+      .toEqual([{ assignedAgentId: 'agent', version: 7 }, { assignedAgentId: 'agent', version: 7 },
+        { assignedAgentId: 'agent', version: 8 }]);
+    await capture(page, 'staff-detail-assigned', width);
+  });
+}
+
+for (const width of [820, 1366, 1920]) {
+  test(`long subject, category and recommended name fit the ledger and selected column at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await ticketRoutes(page, 'ADMIN');
+    await openLedger(page);
+    await expect(row(page, '1')).toContainText(longSubject);
+    await capture(page, 'staff-ledger-layout', width);
+    await row(page, '1').click();
+    const selected = page.locator('.tk-queue.with-detail');
+    if (!(await selected.isVisible())) await page.getByRole('button', { name: 'Mở danh sách' }).click();
+    await expect(selected.getByText(`Gợi ý: ${longAgent}`)).toBeVisible();
+    await expect(selected.getByText(longCategory)).toBeVisible();
+    await expect(selected.getByRole('button', { name: quickAssign })).toBeVisible();
+    expect(await selected.evaluate(element => element.scrollWidth <= element.clientWidth)).toBe(true);
+    await capture(page, 'staff-ledger-selected', width);
+  });
+}
+
+test('agents see category and priority labels, with no recommendation or assignment', async ({ page }) => {
+  await ticketRoutes(page, 'AGENT', [
+    ticketFixture('1', { priority: 'LOW', recommendedAgentId: 'agent', recommendedAgentName: longAgent }),
+    ticketFixture('2', { category: 'Kết nối' }),
+    ticketFixture('3'),
+  ]);
+  await page.goto('/');
+  await expect(row(page, '1')).toContainText('Ưu tiên thấp');
+  await expect(row(page, '2')).toContainText('Ưu tiên thường');
+  await expect(row(page, '2')).toContainText('Kết nối');
+  await expect(row(page, '3')).not.toContainText('Ưu tiên');
+  await expect(page.getByText(/Gợi ý:/)).toHaveCount(0);
+  await row(page, '1').click();
+  await expect(detail(page)).toContainText('Ưu tiên thấp');
+  await expect(page.getByRole('button', { name: /^Gán / })).toHaveCount(0);
+});

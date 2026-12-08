@@ -1,0 +1,125 @@
+import { expect, test } from '@playwright/test';
+import { capture, fail, payload, ticketRoutes } from './fixture';
+
+for (const width of [390, 1366]) {
+  test(`customer suggestions debounce and support feedback and ticket creation at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await page.clock.install();
+    const fixture = await ticketRoutes(page, 'CUSTOMER');
+    let feedbackAttempts = 0;
+    let release = () => {};
+    const feedbackGate = new Promise<void>(resolve => { release = resolve; });
+    fixture.handle = async (route, url) => {
+      if (url.pathname.endsWith('/public-search')) {
+        if (url.searchParams.get('q') === 'TV mất nguồn') await fail(route, 500, 'INTERNAL_SERVER_ERROR');
+        else await payload(route, [
+          { documentId: 'hdmi', title: 'Khắc phục lỗi âm thanh HDMI', excerpt: '# Kiểm tra **dây cáp** trước khi khởi động lại.',
+            category: 'Âm thanh và hình ảnh' },
+          { documentId: 'settings', title: 'Cài đặt đầu ra âm thanh', excerpt: 'Chọn đúng thiết bị trong phần cài đặt.' },
+          { documentId: 'warranty', title: 'Kiểm tra bảo hành', excerpt: 'Chuẩn bị số sê-ri thiết bị.' },
+          { documentId: 'extra', title: 'Bài viết thứ tư', excerpt: 'Nằm ngoài giới hạn hiển thị.' },
+        ]);
+        return true;
+      }
+      if (url.pathname.endsWith('/hdmi/feedback')) {
+        if (++feedbackAttempts === 1) await fail(route, 404, 'RESOURCE_NOT_FOUND');
+        else {
+          await feedbackGate;
+          await route.fulfill({ status: 204 });
+        }
+        return true;
+      }
+      return false;
+    };
+    const searchCalls = () => fixture.calls.filter(call => call.url.pathname.endsWith('/public-search'));
+    await page.goto('/');
+    const row = page.locator('.tk-row').filter({ hasText: 'HD-0001' });
+    await expect(row).toBeVisible();
+    await expect(row).not.toContainText(/Ưu tiên|Gợi ý:/);
+    await row.click();
+    await expect(page.locator('.tk-slip')).toBeVisible();
+    await expect(page.getByText('Ưu tiên cao', { exact: true })).toHaveCount(0);
+    await expect(page.getByText(/Gợi ý:/)).toHaveCount(0);
+    await expect(page.getByRole('button', { name: /^Gán / })).toHaveCount(0);
+    await capture(page, 'customer-classification-hidden', width);
+    await page.getByRole('button', { name: 'Về danh sách' }).click();
+    await page.getByRole('button', { name: 'Tạo yêu cầu mới' }).click();
+
+    const subject = page.getByLabel('Tiêu đề', { exact: true });
+    await subject.fill('  TV  ');
+    await page.clock.runFor(600);
+    expect(searchCalls()).toHaveLength(0);
+    for (const value of ['TV mất', 'TV mất tiếng', ' TV mất tiếng HDMI ']) {
+      await subject.fill(value);
+      await page.clock.runFor(100);
+    }
+    expect(searchCalls()).toHaveLength(0);
+    await page.clock.runFor(500);
+    await expect(page.getByRole('heading', { name: 'Có thể bạn cần' })).toBeVisible();
+    expect(searchCalls().map(call => [...call.url.searchParams])).toEqual([[['q', 'TV mất tiếng HDMI'], ['limit', '3']]]);
+    await expect(page.getByRole('status')).toContainText('Có 3 bài viết');
+    await expect(page.getByRole('button', { name: 'Bài viết thứ tư' })).toHaveCount(0);
+    expect(await subject.evaluate(input => document.activeElement === input)).toBe(true);
+    await capture(page, 'customer-article-suggestions', width);
+
+    const article = page.getByRole('button', { name: 'Khắc phục lỗi âm thanh HDMI' });
+    await article.click();
+    await expect(article).toHaveAttribute('aria-expanded', 'true');
+    await expect(page.getByText('Kiểm tra dây cáp trước khi khởi động lại.')).toBeVisible();
+    await expect(page.getByText('Âm thanh và hình ảnh')).toBeVisible();
+    await capture(page, 'customer-article-expanded', width);
+    const helpful = page.getByRole('button', { name: 'Hữu ích', exact: true });
+    await helpful.click();
+    await expect(page.getByRole('alert')).toContainText('Chưa gửi được đánh giá.');
+    await capture(page, 'customer-article-feedback-error', width);
+    await helpful.click();
+    await expect(page.getByText('Đang gửi đánh giá…')).toBeVisible();
+    await capture(page, 'customer-article-feedback-loading', width);
+    release();
+    await expect(helpful).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.getByRole('status').filter({ hasText: 'Cảm ơn' })).toBeVisible();
+    expect(fixture.calls.filter(call => call.url.pathname.endsWith('/hdmi/feedback')).map(call => JSON.parse(call.body!)))
+      .toEqual([{ helpful: true }, { helpful: true }]);
+    await capture(page, 'customer-article-feedback-sent', width);
+
+    const failure = page.waitForResponse(response => new URL(response.url()).searchParams.get('q') === 'TV mất nguồn');
+    await subject.fill('TV mất nguồn');
+    await page.clock.runFor(550);
+    expect((await failure).status()).toBe(500);
+    await expect(page.getByRole('heading', { name: 'Có thể bạn cần' })).toHaveCount(0);
+    await page.getByLabel('Mô tả vấn đề').fill('Thiết bị không lên nguồn dù đã kiểm tra dây điện.');
+    await capture(page, 'customer-article-search-unavailable', width);
+    await page.getByRole('button', { name: 'Gửi yêu cầu' }).click();
+    await expect(page.getByRole('heading', { name: 'TV mất nguồn' })).toBeVisible();
+    const creation = fixture.calls.filter(call => call.method === 'POST' && call.url.pathname === '/api/v1/tickets');
+    expect(creation.map(call => JSON.parse(call.body!))).toEqual([
+      { subject: 'TV mất nguồn', description: 'Thiết bị không lên nguồn dù đã kiểm tra dây điện.' },
+    ]);
+  });
+}
+
+test('customer suggestions abort an older search and ignore its result', async ({ page }) => {
+  const fixture = await ticketRoutes(page, 'CUSTOMER', []);
+  let release = () => {};
+  const gate = new Promise<void>(resolve => { release = resolve; });
+  fixture.handle = async (route, url) => {
+    if (!url.pathname.endsWith('/public-search')) return false;
+    const older = url.searchParams.get('q') === 'Lỗi âm thanh';
+    if (older) await gate;
+    await payload(route, [{
+      documentId: older ? 'old' : 'new', title: older ? 'Bài viết cũ' : 'Bài viết đúng chủ đề', excerpt: 'Nội dung.',
+    }]).catch(() => undefined);
+    return true;
+  };
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Tạo yêu cầu mới' }).click();
+  const subject = page.getByLabel('Tiêu đề', { exact: true });
+  await subject.fill('Lỗi âm thanh');
+  await expect.poll(() => fixture.calls.some(call => call.url.searchParams.get('q') === 'Lỗi âm thanh')).toBe(true);
+  const aborted = page.waitForEvent('requestfailed', { predicate: request => new URL(request.url()).searchParams.get('q') === 'Lỗi âm thanh' });
+  await subject.fill('Lỗi màn hình');
+  await aborted;
+  release();
+  await expect(page.getByRole('button', { name: 'Bài viết đúng chủ đề' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Bài viết cũ' })).toHaveCount(0);
+});
