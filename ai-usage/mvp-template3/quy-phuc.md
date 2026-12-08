@@ -161,19 +161,23 @@
 
 - **Thời gian:** 08/12/2026
 - **Tác giả:** Lê Quý Phúc
-- **Công cụ/Model:** Claude Code (Claude Opus 5.5) chốt types và services, chia việc, xem lại code và kiểm tra; hai phiên Codex chạy qua Orca viết giao diện và test
-- **Prompt (đã khử dữ liệu nhạy cảm):** nội dung thẻ SCRUM-67, "làm nè"; "làm đi"; "ủa nhớ giao việc cho codex nữa".
+- **Công cụ/Model:** Claude Code (Claude Opus 5.5) chốt types và services, chia việc, xem lại code và kiểm tra; bốn phiên Codex chạy qua Orca viết giao diện và test
+- **Prompt (đã khử dữ liệu nhạy cảm):** nội dung thẻ SCRUM-67, "làm nè"; "làm đi"; "ủa nhớ giao việc cho codex nữa"; "cái lịch sử phiên bản, lượt xem, đánh giá, ... tôi nghĩ nên làm kiểu tính năng khác như stackoverflow ấy"; "tôi nghĩ nên được tách ra làm 2 phần: phần ticket riêng và phần diễn đàn chung"; "nhưng trong kho tri thức chỉ có admin và agent xem chứ nhiêu"; "brainstorm làm sao để match được đi"; "viết lại flow mới thành atifact cho team hiểu"; "scrum-67 giờ phải làm lại theo hướng mới đề xuất kia kìa".
 - **Nội dung AI tạo:**
   - Cảnh báo khóa tài khoản; gợi ý bài viết khi khách tạo yêu cầu; tóm tắt hội thoại AI; nhãn phân loại, ưu tiên và nút gán nhân viên được gợi ý.
-  - Trang soạn và sửa bài Markdown có xem trước (thêm thư viện `react-markdown`); lọc theo danh mục và thẻ; tô từ khóa trong kết quả tìm; lịch sử phiên bản, lượt xem và đánh giá bài viết.
-  - 29 test giao diện mới dùng API giả lập.
+  - Trang soạn và sửa bài Markdown có xem trước (thêm thư viện `react-markdown`); lọc theo danh mục và thẻ; tô từ khóa trong kết quả tìm; lịch sử phiên bản.
+  - Khu Hỏi đáp cho mọi người dùng đã đăng nhập: tìm bài, đọc bài, đánh giá, tạo yêu cầu hỗ trợ với tiêu đề điền sẵn.
+  - Nút "Soạn bài từ phiếu này" cho quản trị viên ở phiếu đã giải quyết hoặc đã đóng. Kho chính sách chỉ còn xem số liệu, có so sánh từng dòng giữa hai phiên bản.
+  - Test giao diện dùng API giả lập cho các phần trên và một trang mô tả luồng mới gửi nhóm.
 - **Nội dung tự quyết định, kiểm chứng & hiệu chỉnh:**
   - Lê Quý Phúc giao phạm vi theo thẻ Jira và yêu cầu chia việc cho Codex.
+  - Lê Quý Phúc đề xuất tách phiếu riêng và khu dùng chung, và chỉ ra khách không xem được kho nên đặt đánh giá ở đó không hợp lý. Từ đó lượt xem và đánh giá chuyển sang Hỏi đáp. Hỏi đáp chưa có trong SRS, cần nhóm trưởng duyệt.
   - Thẻ không kèm định nghĩa DTO và backend V6, V7, V8 chưa có trên GitHub, nên một số tên trường do AI đặt và cần nhóm xác nhận.
   - Claude xem lại bản đầu và trả về sửa: link trong phần xem trước làm mất bài đang soạn, danh mục để trống vẫn lưu được, lỗi gán nhân viên không nêu lý do, tên nhân viên lặp hai lần.
-  - AI chạy trong phiên: build thành công, 43/43 test giao diện đạt; 18 điểm kiểm tra với backend hiện tại đều đạt. Khi backend chưa có API mới, chỗ liên quan báo lỗi hoặc tự ẩn, các màn khác vẫn dùng được.
+  - Ở phần Hỏi đáp, Claude tự sửa: bản nháp từ phiếu bị xóa nhầm chữ, rời trang soạn bằng menu hoặc nút Back làm mất bài, khách không có nút tạo yêu cầu khi tìm kiếm lỗi.
+  - AI chạy trong phiên: build thành công, 71/71 test giao diện đạt; 18 điểm kiểm tra với backend hiện tại đều đạt. Khi backend chưa có API mới, chỗ liên quan báo lỗi hoặc tự ẩn, các màn khác vẫn dùng được.
   - Chạy nối với backend V6, V7, V8: NOT RUN.
-- **Minh chứng/Commit:** `d87e505`..`9b73ec8`.
+- **Minh chứng/Commit:** `d87e505`..`fd9db4e`.
 
 ## Phiên 9 — Mở PR và chia nhỏ commit (`SCRUM-38`)
 
