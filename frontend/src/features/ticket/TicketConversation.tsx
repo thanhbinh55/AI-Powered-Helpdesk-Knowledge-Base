@@ -8,7 +8,21 @@ import { useCopilot } from './useCopilot';
 import { formatTime } from './ticketView';
 
 export function Thread({ messages, role, actorId }: { messages: TicketMessageDto[]; role: UserRole; actorId: string }) {
-  return <ol className="tk-thread" aria-label="Hội thoại">{messages.map(m => {
+  const list = useRef<HTMLOListElement>(null);
+  const atEnd = useRef(true);
+  // The staff thread scrolls on its own: show the newest message, also when a growing reply box shrinks the thread.
+  useEffect(() => {
+    const thread = list.current;
+    if (!thread) return;
+    const toEnd = () => { thread.scrollTop = thread.scrollHeight; };
+    toEnd();
+    const resize = new ResizeObserver(() => { if (atEnd.current) toEnd(); });
+    resize.observe(thread);
+    return () => resize.disconnect();
+  }, [messages.length]);
+  return <ol ref={list} className="tk-thread" aria-label="Hội thoại" onScroll={({ currentTarget: t }) => {
+    atEnd.current = t.scrollHeight - t.scrollTop - t.clientHeight < 8;
+  }}>{messages.map(m => {
     const own = m.authorId === actorId;
     const note = m.visibility === 'INTERNAL';
     const author = own ? 'Bạn' : m.authorName || (m.authorRole === 'CUSTOMER' ? 'Khách hàng' : 'Nhân viên hỗ trợ');
