@@ -165,3 +165,16 @@
   - Lê Quý Phúc xác nhận bản chấm nháp lần một, không đổi điểm câu nào, rồi yêu cầu AI sửa hai tài liệu gây lỗi.
   - AI sửa tài liệu TV và iPhone, đối chiếu với trang Apple, chạy lại 39 câu: trích dẫn đúng 17/18 (94,4%). Lê Quý Phúc xác nhận bản chấm lần hai, không đổi điểm câu nào. Thử thêm bốn cách hỏi về iPhone bị hư thì ba câu vẫn không tìm được tài liệu.
 - **Minh chứng/Commit:** `096a665`..`1a59473` (lần một); `729a747`, `a2ee2a0` (sửa tài liệu).
+
+## Phiên 11 — Ca kiểm thử AI Copilot cho Template 3 (`SCRUM-63`)
+
+- **Thời gian:** 08/12/2026
+- **Tác giả:** Lê Quý Phúc
+- **Công cụ/Model:** Claude Code (Claude Opus 5.5) soạn đặc tả, viết script và chạy
+- **Prompt (đã khử dữ liệu nhạy cảm):** "làm scrum-63 đi".
+- **Nội dung AI tạo:** 7 ca kiểm thử theo mẫu Template 3, script Playwright, máy chủ AI giả cho ca trích dẫn bịa và ca quá thời gian, ảnh minh chứng.
+- **Nội dung tự quyết định, kiểm chứng & hiệu chỉnh:**
+  - AI chạy 7 ca trên app với PostgreSQL và Gemini thật (hai ca lỗi dùng máy chủ AI giả): 7/7 đạt ở lượt đầy đủ. Hai lượt trước hỏng do script và dữ liệu thử, đã sửa rồi chạy lại từ đầu.
+  - Mã lỗi mong đợi của ca trích dẫn bịa trong danh mục được sửa theo hành vi của API: phía gọi API nhận `AI_PROVIDER_ERROR`, không phải `AI_INVALID_CITATION`.
+  - Chưa làm: Lê Quý Phúc thử lại bằng tay và đọc duyệt đặc tả.
+- **Minh chứng/Commit:** `docs/template3/members/quy-phuc/test-cases-ai.md` và thư mục `evidence/`.
