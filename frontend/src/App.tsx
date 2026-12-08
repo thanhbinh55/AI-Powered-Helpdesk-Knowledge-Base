@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useState } from 'react';
-import { User } from './types';
 import { UserProfileDto } from './types/api';
 import { aiWorkflowApi } from './services/aiWorkflowApi';
 import { identityApi } from './services/identityApi';
@@ -25,6 +24,7 @@ export function App() {
   const [isQueueCollapsed, setIsQueueCollapsed] = useState(false);
   const [selection, setSelection] = useState<(StaffTicketSelection & { opened: number }) | null>(null);
   const [ticketRevision, setTicketRevision] = useState(0);
+  const [customerPortalVisit, setCustomerPortalVisit] = useState(0);
   const collapseQueue = useCallback(() => setIsQueueCollapsed(true), []);
 
   // Silent session restore on F5/reload using HttpOnly Refresh Cookie
@@ -133,20 +133,18 @@ export function App() {
 
   if (!authUser) return null;
   const customer = authUser.role === 'CUSTOMER';
-  const activeDisplayUser: User = {
-    id: authUser.id,
-    name: authUser.fullName,
-    email: authUser.email,
-    role: authUser.role,
-    active: authUser.enabled,
-  };
 
   return (
     <div className={customer ? 'shell' : 'shell shell-staff'}>
       {customer ? (
         <Navbar
-          currentUser={activeDisplayUser}
-          onOpenProfile={() => setShowProfile((prev) => !prev)}
+          user={authUser}
+          showProfile={showProfile}
+          onOpenRequests={() => {
+            if (!showProfile) setCustomerPortalVisit((visit) => visit + 1);
+            setShowProfile(false);
+          }}
+          onOpenProfile={() => setShowProfile(true)}
           onLogout={handleLogout}
         />
       ) : (
@@ -167,7 +165,7 @@ export function App() {
             <ProfileView user={authUser} onUserUpdated={setAuthUser} onLogout={handleLogout} />
           </div>
         ) : customer ? (
-          <CustomerPortal onSendMessage={handleSendMessage} />
+          <CustomerPortal key={customerPortalVisit} onSendMessage={handleSendMessage} />
         ) : (
           <>
             {(activeTab === 'QUEUE' || activeTab === 'MY_TICKETS') && (

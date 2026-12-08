@@ -49,6 +49,48 @@
   line-height: 1.2;
 }
 
+.shell-customer-bar {
+  position: relative;
+}
+
+.shell-customer-bar::after {
+  content: '';
+  position: absolute;
+  inset: auto 0 0;
+  height: 7px;
+  background: radial-gradient(circle at 50% 100%, var(--bg-canvas) 4px, #b3bad0 5px, rgb(22 26 36 / 40%) 6px, transparent 7px)
+    0 0 / 36px 7px repeat-x;
+  pointer-events: none;
+}
+
+.shell-customer-bar nav {
+  display: flex;
+  flex: none;
+  gap: 8px;
+}
+
+.shell-customer-bar button {
+  flex: none;
+  min-width: 44px;
+  min-height: 44px;
+  color: var(--nav-fg-muted);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.shell-customer-bar button[aria-current='page'],
+.shell-customer-bar button:hover {
+  color: var(--nav-fg);
+  font-weight: 650;
+}
+
+.shell-customer-name {
+  margin-inline-start: auto;
+  min-width: 0;
+  font-size: 12px;
+  font-weight: 650;
+}
+
 .shell-staff-bar { justify-content: space-between; }
 
 .shell :is(.shell-bar, .shell-rail) button:focus-visible {
@@ -241,6 +283,9 @@
   .shell-staff { --shell-top: 0px; flex-direction: row; }
   .shell-desktop-rail { display: block; flex: 0 0 220px; }
   .shell-staff-bar { display: none; }
+  .shell-customer-bar { padding: 0 40px; gap: 32px; }
+  .shell-customer-bar nav { gap: 32px; }
+  .shell-customer-bar button, .shell-customer-name { font-size: 14px; }
 }
 
 @media (768px <= width < 1280px) {
