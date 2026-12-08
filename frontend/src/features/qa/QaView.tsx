@@ -37,59 +37,60 @@ function QaHome({ query, onSearch, onOpen, onCreateTicket }: {
     else if (error) reload();
   };
   return <>
-    <header className="qa-search">
+    <header className="tk-hero qa-hero">
+      <span className="tk-kicker">Hướng dẫn từ Clarune</span>
       <h1>Hỏi đáp</h1>
-      <p>Tìm hướng dẫn về sản phẩm, bảo hành và đổi trả.</p>
-      <form onSubmit={event => { event.preventDefault(); search(draft); }}>
-        <label htmlFor="qa-query">Tìm bài viết</label>
-        <div className="qa-search-controls">
+      <form role="search" onSubmit={event => { event.preventDefault(); search(draft); }}>
+        <label htmlFor="qa-query" className="sr-only">Tìm bài viết</label>
+        <div className="tk-search"><Search size={18} aria-hidden="true" />
           <input id="qa-query" type="search" value={draft} onChange={event => setDraft(event.target.value)}
-            placeholder="Ví dụ: đổi trả TV" />
-          <button className="qa-primary" type="submit"><Search size={17} aria-hidden="true" />Tìm kiếm</button>
-        </div>
+            placeholder="Ví dụ: TV mất tiếng" /></div>
+        <button type="submit">Tìm kiếm</button>
       </form>
-      <div className="qa-categories" aria-label="Tìm theo danh mục" role="group">
-        {KNOWLEDGE_CATEGORIES.filter(category => category !== 'Khác').map(category =>
-          <button key={category} type="button" aria-pressed={query === category} onClick={() => search(category)}>{category}</button>)}
-      </div>
+      <span className="perforated-edge" aria-hidden="true" />
     </header>
-    {loading ? <p className="qa-state" role="status">Đang tải bài viết…</p>
-      : error && query ? <LoadError error="Không thể tìm bài viết. Vui lòng thử lại." onRetry={reload} />
-      : !data?.length && !query ? <p className="qa-state" role="status">Hiện chưa có bài viết để bắt đầu. Bạn có thể thử tìm kiếm.</p>
-      : <section className="qa-results" aria-labelledby="qa-results-title">
-        <h2 id="qa-results-title">{query ? 'Kết quả tìm kiếm' : 'Bài viết để bắt đầu'}</h2>
-        {data?.length ? <ul className="qa-list">{data.map(article => <li key={article.documentId} className="qa-result">
-          {(article.helpfulCount != null || article.viewCount != null) && <div className="qa-counts">
-            {article.helpfulCount != null && <span><strong>{count(article.helpfulCount)}</strong> hữu ích</span>}
-            {article.viewCount != null && <span><strong>{count(article.viewCount)}</strong> lượt xem</span>}
-          </div>}
-          <div className="qa-result-body">
-            <h3><button className="qa-text-button" onClick={() => onOpen(article)}>{article.title}</button></h3>
-            {article.excerpt && <p className="qa-excerpt">{plainText(article.excerpt)}</p>}
-            <ArticleMeta article={article} onSearch={search}>
-              {article.updatedAt && <span>Cập nhật <time dateTime={article.updatedAt}>{formatTime(article.updatedAt)}</time></span>}
-            </ArticleMeta>
-          </div>
-        </li>)}</ul> : <p className="qa-state" role="status">Không tìm thấy bài viết phù hợp.</p>}
-      </section>}
-    {onCreateTicket && !loading && <TicketPrompt label="Chưa thấy câu trả lời?" onCreate={() => onCreateTicket(query)} />}
+    <div className={onCreateTicket && 'tk-columns'}>
+      <div>
+        <div className="tk-tabs tk-status-tabs" aria-label="Tìm theo danh mục" role="group">
+          <button type="button" aria-pressed={!query} onClick={() => search('')}>Tất cả</button>
+          {KNOWLEDGE_CATEGORIES.filter(category => category !== 'Khác').map(category =>
+            <button key={category} type="button" aria-pressed={query === category} onClick={() => search(category)}>{category}</button>)}
+        </div>
+        {loading ? <p className="qa-state" role="status">Đang tải bài viết…</p>
+          : error && query ? <LoadError error="Không thể tìm bài viết. Vui lòng thử lại." onRetry={reload} />
+          : !data?.length ? <p className="qa-state qa-empty" role="status">{query ? 'Không tìm thấy bài viết phù hợp.'
+            : 'Hiện chưa có bài viết để bắt đầu. Bạn có thể thử tìm kiếm.'}</p>
+          : <section aria-labelledby="qa-results-title">
+            <h2 id="qa-results-title" className="tk-kicker">{query ? 'Kết quả tìm kiếm' : 'Bài viết để bắt đầu'}</h2>
+            <ul>{data.map(article => <li key={article.documentId} className="qa-card">
+              <span className="qa-stub tk-perforation">{article.category || 'Khác'}</span>
+              <div className="qa-card-body">
+                <h3><button className="qa-title" onClick={() => onOpen(article)}>{article.title}</button></h3>
+                {article.excerpt && <p>{plainText(article.excerpt)}</p>}
+                <Tags tags={article.tags} onSearch={search} />
+              </div>
+              {(article.helpfulCount != null || article.viewCount != null) && <div className="qa-counts">
+                {article.helpfulCount != null && <span><strong>{count(article.helpfulCount)}</strong> hữu ích</span>}
+                {article.viewCount != null && <span><strong>{count(article.viewCount)}</strong> lượt xem</span>}
+              </div>}
+            </li>)}</ul>
+          </section>}
+      </div>
+      {onCreateTicket && !loading && <TicketPrompt label="Chưa thấy câu trả lời?" onCreate={() => onCreateTicket(query)} />}
+    </div>
   </>;
 }
 
-function ArticleMeta({ article, onSearch, children }: {
-  article: Pick<PublicArticleDto, 'category' | 'tags'>; onSearch: (query: string) => void; children?: React.ReactNode;
-}) {
-  if (!article.category && !article.tags?.length && !children) return null;
-  return <div className="qa-meta">
-    {article.category && <span className="qa-category">{article.category}</span>}
-    {article.tags?.map(tag => <button key={tag} className="qa-tag" onClick={() => onSearch(tag)}>{tag}</button>)}
-    {children}
-  </div>;
+function Tags({ tags, onSearch }: { tags?: string[] | null; onSearch: (query: string) => void }) {
+  return tags?.length ? <div className="qa-tags">
+    {tags.map(tag => <button key={tag} onClick={() => onSearch(tag)}>{tag}</button>)}
+  </div> : null;
 }
 
 function TicketPrompt({ label, onCreate }: { label: string; onCreate: () => void }) {
-  return <footer className="qa-support"><strong>{label}</strong>
-    <button className="qa-primary" onClick={onCreate}>Tạo yêu cầu hỗ trợ</button></footer>;
+  return <aside className="tk-aside"><section className="tk-note"><h2>{label}</h2>
+    <p>Gửi yêu cầu để nhân viên trả lời riêng cho bạn.</p>
+    <button className="tk-primary" onClick={onCreate}>Tạo yêu cầu hỗ trợ</button></section></aside>;
 }
 
 function QaArticle({ article, query, onSearch, onCreateTicket }: {
@@ -109,34 +110,36 @@ function QaArticle({ article, query, onSearch, onCreateTicket }: {
   const excerpt = plainText(article.excerpt ?? '').trim();
   const content = data?.content;
   return <>
-    <button className="qa-text-button qa-back" onClick={() => window.history.back()}>
+    <button className="tk-back" onClick={() => window.history.back()}>
       <ArrowLeft size={16} aria-hidden="true" />Quay lại Hỏi đáp
     </button>
-    <article className="qa-sheet">
-      <header>
-        <h1>{title}</h1>
-        {(updatedAt || views != null) && <p className="qa-meta">
-          {updatedAt && <span>Cập nhật <time dateTime={updatedAt}>{formatTime(updatedAt)}</time></span>}
-          {views != null && <span>Đã xem {count(views)} lần</span>}
-        </p>}
-      </header>
-      {loading ? <p className="qa-state" role="status">Đang tải bài viết…</p>
-        : content == null && !excerpt ? <LoadError error="Không thể mở bài viết. Vui lòng thử lại." onRetry={reload} />
-        : <div className="qa-article-body">
-          <ArticleVotes id={documentId} initial={{
-            helpfulCount: data?.helpfulCount ?? article.helpfulCount,
-            notHelpfulCount: data?.notHelpfulCount ?? article.notHelpfulCount,
-            myVote: data?.myVote === undefined ? article.myVote : data.myVote,
-          }} />
-          <div className="qa-reading">
-            {content == null ? <><p className="qa-excerpt-notice">Hiện chỉ xem được đoạn trích.</p><p>{excerpt}</p></>
-              : <div className="kb-markdown"><KnowledgeMarkdown>{content}</KnowledgeMarkdown></div>}
-            <ArticleMeta article={{ category: data?.category === undefined ? article.category : data.category,
-              tags: data?.tags ?? article.tags }} onSearch={onSearch} />
-          </div>
-        </div>}
-    </article>
-    {onCreateTicket && !loading && <TicketPrompt label="Vẫn chưa được?" onCreate={() => onCreateTicket(query || title)} />}
+    <div className={onCreateTicket && 'tk-columns'}>
+      <article className="tk-sheet qa-sheet">
+        <header>
+          <span className="tk-kicker">{data?.category || article.category || 'Khác'}</span>
+          <h1>{title}</h1>
+          {(updatedAt || views != null) && <p>
+            {updatedAt && <span>Cập nhật <time dateTime={updatedAt}>{formatTime(updatedAt)}</time></span>}
+            {views != null && <span>Đã xem {count(views)} lần</span>}
+          </p>}
+        </header>
+        {loading ? <p className="qa-state" role="status">Đang tải bài viết…</p>
+          : content == null && !excerpt ? <LoadError error="Không thể mở bài viết. Vui lòng thử lại." onRetry={reload} />
+          : <div className="qa-article-body">
+            <ArticleVotes id={documentId} initial={{
+              helpfulCount: data?.helpfulCount ?? article.helpfulCount,
+              notHelpfulCount: data?.notHelpfulCount ?? article.notHelpfulCount,
+              myVote: data?.myVote === undefined ? article.myVote : data.myVote,
+            }} />
+            <div className="qa-reading">
+              {content == null ? <><p className="qa-excerpt-notice">Hiện chỉ xem được đoạn trích.</p><p>{excerpt}</p></>
+                : <div className="kb-markdown"><KnowledgeMarkdown>{content}</KnowledgeMarkdown></div>}
+              <Tags tags={data?.tags ?? article.tags} onSearch={onSearch} />
+            </div>
+          </div>}
+      </article>
+      {onCreateTicket && !loading && <TicketPrompt label="Vẫn chưa được?" onCreate={() => onCreateTicket(query || title)} />}
+    </div>
   </>;
 }
 
@@ -145,16 +148,14 @@ function ArticleVotes({ id, initial }: { id: string; initial: KnowledgeVotesDto 
   const action = useKnowledgeAction();
   const rate = (helpful: boolean) => action.run(signal => knowledgeApi.sendFeedback(id, helpful, signal),
     totals => setVotes({ ...totals, myVote: totals?.myVote === undefined ? helpful : totals.myVote }));
-  return <div className="qa-votes" role="group" aria-labelledby="qa-vote-label">
-    <span id="qa-vote-label">Bài viết có hữu ích?</span>
-    <div className="qa-vote-controls">
+  return <div className="qa-votes" role="group" aria-label="Bài viết có hữu ích?">
+    <span aria-hidden="true">Hữu ích?</span>
       <button aria-label="Hữu ích" aria-pressed={votes.myVote === true} disabled={action.busy}
         onClick={() => votes.myVote !== true && rate(true)}><ArrowUp size={19} aria-hidden="true" /></button>
       {votes.helpfulCount != null && votes.notHelpfulCount != null &&
         <output aria-label="Điểm hữu ích">{count(votes.helpfulCount - votes.notHelpfulCount)}</output>}
       <button aria-label="Không hữu ích" aria-pressed={votes.myVote === false} disabled={action.busy}
         onClick={() => votes.myVote !== false && rate(false)}><ArrowDown size={19} aria-hidden="true" /></button>
-    </div>
     {action.busy && <p role="status">Đang gửi đánh giá…</p>}
     {action.error && <p className="qa-vote-error" role="alert">Không thể gửi đánh giá. Vui lòng thử lại.</p>}
   </div>;

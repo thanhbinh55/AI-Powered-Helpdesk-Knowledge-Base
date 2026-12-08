@@ -80,7 +80,7 @@ Cập nhật 19/11/2026. File Figma **SE**, các page `Redesign v3 / …`. Quy t
 
 ## Hỏi đáp
 
-Chưa có frame Figma. Cả ba vai trò dùng chung màn tìm kiếm và đọc bài đã công bố. Danh sách dùng màu teal của cổng khách, trang đọc dùng mặt giấy kem và có cột đánh giá bên trái. Từ kết quả hoặc bài viết, khách có thể mở phiếu hỗ trợ với tiêu đề điền sẵn.
+Chưa có frame Figma. Cả ba vai trò dùng chung màn tìm kiếm và đọc bài đã công bố. Danh sách là các thẻ có cuống teal ghi danh mục như thẻ yêu cầu của cổng khách, trang đọc dùng mặt giấy kem và có cột đánh giá bên trái. Từ kết quả hoặc bài viết, khách có thể mở phiếu hỗ trợ với tiêu đề điền sẵn.
 
 ## Knowledge Base (13 frame)
 
