@@ -143,11 +143,11 @@ function PrepareNote() {
 }
 
 const stampGuide: [TicketBackendStatus, string][] = [
-  ['OPEN', 'Đã ghi nhận, chờ nhân viên nhận.'],
-  ['IN_PROGRESS', 'Nhân viên đã nhận và đang xử lý.'],
-  ['WAITING_CUSTOMER', 'Nhân viên cần thêm thông tin từ bạn.'],
-  ['RESOLVED', 'Đã xử lý xong, chờ bạn xác nhận.'],
-  ['CLOSED', 'Yêu cầu đã kết thúc.'],
+  ['OPEN', 'Chờ nhân viên nhận'],
+  ['IN_PROGRESS', 'Nhân viên đang xử lý'],
+  ['WAITING_CUSTOMER', 'Cần thêm thông tin'],
+  ['RESOLVED', 'Chờ bạn xác nhận'],
+  ['CLOSED', 'Yêu cầu đã kết thúc'],
 ];
 
 function CustomerList({ name, revision, open, create }: { name?: string; revision: number; open: (id: string) => void; create: () => void }) {

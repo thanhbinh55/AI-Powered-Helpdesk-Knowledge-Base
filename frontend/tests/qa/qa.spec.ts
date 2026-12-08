@@ -264,7 +264,7 @@ test('opening an article starts at the top and returning restores the results li
     return true;
   };
   await openQa(page);
-  const pane = page.locator('main.qa');
+  const pane = page.locator('.shell');
   const result = page.getByRole('button', { name: articles[14].title, exact: true });
   const scroll = () => pane.evaluate(element => element.scrollTop);
   await result.scrollIntoViewIfNeeded();

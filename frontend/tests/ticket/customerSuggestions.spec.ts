@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { capture, fail, payload, ticketRoutes } from './fixture';
+import { capture, fail, payload, ticketFixture, ticketRoutes } from './fixture';
 
 for (const width of [390, 1366]) {
   test(`customer suggestions debounce and support feedback and ticket creation at ${width}px`, async ({ page }) => {
@@ -224,3 +224,25 @@ for (const width of [390, 820, 1366, 1920]) {
     expect(JSON.parse(creation!.body!)).toEqual({ subject, description: typedDescription });
   });
 }
+
+test('customer pages scroll as one, start at the top and stay still when the content fits', async ({ page }) => {
+  await page.setViewportSize({ width: 1366, height: 650 });
+  const fixture = await ticketRoutes(page, 'CUSTOMER', [ticketFixture('1')]);
+  await page.goto('/');
+  const shell = page.locator('.shell');
+  const row = page.locator('.tk-row').filter({ hasText: 'HD-0001' });
+  await expect(row).toBeVisible();
+  expect(await shell.evaluate(element => element.scrollHeight - element.clientHeight)).toBe(0);
+
+  fixture.tickets = Array.from({ length: 12 }, (_, index) => ticketFixture(`${index + 1}`));
+  await page.reload();
+  const last = page.locator('.tk-row').last();
+  await last.scrollIntoViewIfNeeded();
+  expect(await shell.evaluate(element => element.scrollTop)).toBeGreaterThan(0);
+  const left = (selector: string) => page.locator(selector).evaluate(element => element.getBoundingClientRect().left);
+  expect(await left('.tk-hero h1')).toBeCloseTo(await left('.shell-brand'), 0);
+  await expect(page.getByRole('navigation', { name: 'Cổng khách hàng' })).toBeInViewport();
+  await last.click();
+  await expect(page.locator('.tk-slip')).toBeVisible();
+  expect(await shell.evaluate(element => element.scrollTop)).toBe(0);
+});

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { ArticleDraft, UserProfileDto } from './types/api';
 import { useHistoryState } from './lib/useHistoryState';
 import { aiWorkflowApi } from './services/aiWorkflowApi';
@@ -44,6 +44,12 @@ export function App() {
   const nav = stored && stored.userId === authUser?.id ? stored : startAt(authUser);
   const { tab: activeTab, profile: showProfile, selection } = nav;
   const go = (change: Partial<Navigation>, replace = false) => navigate({ ...nav, ...change }, replace);
+  const shell = useRef<HTMLDivElement>(null);
+  const customerScreen = JSON.stringify([showProfile, activeTab, nav.portal]);
+  // Customer screens share one scroller; Hỏi đáp restores its own position.
+  useLayoutEffect(() => {
+    if (showProfile || activeTab !== 'QA') shell.current?.scrollTo(0, 0);
+  }, [customerScreen]);
   const [isQueueCollapsed, setIsQueueCollapsed] = useState(false);
   const [opening, setOpening] = useState({ count: 0, assign: false });
   const [ticketRevision, setTicketRevision] = useState(0);
@@ -155,7 +161,7 @@ export function App() {
   const customer = authUser.role === 'CUSTOMER';
 
   return (
-    <div className={customer ? 'shell' : 'shell shell-staff'}>
+    <div ref={shell} className={customer ? 'shell' : 'shell shell-staff'}>
       {customer ? (
         <Navbar
           user={authUser}

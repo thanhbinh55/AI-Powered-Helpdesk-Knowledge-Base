@@ -31,7 +31,7 @@
 .tk-queue .tk-heading button { min-width: 44px; }
 .with-detail .tk-filters { margin: 8px 0 12px; }
 .with-detail .tk-filters select { padding-inline: 6px; }
-.tk-customer { --gutter: clamp(16px, 2.8vw, 40px); padding: var(--gutter); container-type: inline-size; overflow-x: hidden; }
+.tk-customer { --gutter: clamp(16px, 2.8vw, 40px); padding: var(--gutter) var(--gutter) 20px; container-type: inline-size; overflow-x: hidden; }
 .tk-container { max-width: 1360px; margin: auto; }
 .tk-columns { display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px; align-items: start; }
 .tk-aside { display: grid; gap: 20px; align-content: start; }
@@ -42,7 +42,7 @@
 .tk-info { border: 1px solid var(--rule); border-radius: 8px; background: var(--bg-surface); }
 .tk-info h2 { padding: 14px 16px; }
 .tk-info dl > div { display: grid; grid-template-columns: 96px 1fr; align-items: center; gap: 12px; padding: 10px 16px; border-top: 1px solid var(--rule); }
-.tk-guide dl > div { grid-template-columns: 138px 1fr; border: 0; padding-block: 6px; }
+.tk-guide dl > div { grid-template-columns: 138px 1fr; border: 0; padding-block: 4px; }
 .tk-guide dl { padding-bottom: 10px; }
 .tk-note {
   position: relative; margin-top: 8px; padding: 20px 18px 16px; border-radius: 4px; background: var(--bg-surface);
@@ -146,7 +146,7 @@
 .tk-sheet h1 { margin: 4px 0 20px; }
 .tk-sheet label { margin-bottom: 16px; }
 .tk-sheet input, .tk-sheet textarea, .tk-filters select { margin-top: 6px; }
-.tk .tk-sheet textarea { min-height: 180px; }
+.tk .tk-sheet textarea { min-height: clamp(120px, 22dvh, 180px); }
 .tk-sheet footer { display: flex; }
 :is(.tk-sheet, .tk-dialog) footer { justify-content: flex-end; gap: 8px; }
 .tk-sheet footer, .tk-composer footer, .tk-dialog footer { border-top: 1px dashed #a99b87; padding-top: 12px; margin-top: 12px; }
@@ -437,7 +437,7 @@
 }
 
 @media (min-width: 768px) and (min-height: 560px), (min-height: 800px) {
-  .tk-customer:has(.tk-detail) { padding-block: 16px 20px; }
+  .shell .tk-customer:has(.tk-detail) { height: calc(100dvh - var(--shell-top)); padding-block: 16px 20px; }
   .tk-container:has(> .tk-detail) { height: 100%; }
   :is(.tk-workspace, .tk-customer) .tk-detail { display: flex; flex-direction: column; align-items: stretch; height: 100%; }
   :is(.tk-workspace, .tk-customer) .tk-detail > * { flex-shrink: 0; }

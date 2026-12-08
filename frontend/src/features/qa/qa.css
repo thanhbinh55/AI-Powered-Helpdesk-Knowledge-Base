@@ -88,7 +88,7 @@
 .qa-vote-error { color: var(--stamp-default); }
 
 @media (min-width: 1024px) {
-  .qa .tk-aside { position: sticky; top: 16px; }
+  .qa .tk-aside { position: sticky; top: calc(var(--shell-top) + 16px); }
 }
 @media (max-width: 767px) {
   .qa-hero form { gap: 8px; }

@@ -51,9 +51,11 @@
   line-height: 1.2;
 }
 
-.shell-customer-bar {
-  position: relative;
-}
+/* Customers scroll the whole page, so the bar and the blue banner below it stay one block. */
+.shell:not(.shell-staff) { overflow: hidden auto; }
+.shell:not(.shell-staff) .shell-content { flex: 1 0 auto; overflow: visible; }
+.shell:not(.shell-staff) .shell-content > * { height: auto; overflow: clip visible; }
+.shell-customer-bar { position: sticky; top: 0; }
 
 .shell:not(.shell-staff) .tk-customer:has(> .tk-container > .tk-back, > .tk-container > .tk-detail > .tk-back) {
   padding-top: 16px;

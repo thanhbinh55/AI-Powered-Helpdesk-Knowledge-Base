@@ -16,13 +16,15 @@ const count = (value: number) => value.toLocaleString('vi-VN');
 export function QaView({ onCreateTicket }: { onCreateTicket?: CreateTicket }) {
   const [{ query, article, scrollTop = 0 }, navigate] = useHistoryState<View>('qa', { query: '' });
   const pane = useRef<HTMLElement>(null);
-  useLayoutEffect(() => { pane.current?.scrollTo(0, 0); }, [article, query]);
+  // Staff scroll this pane; customers scroll the whole page.
+  const scroller = useCallback(() => pane.current?.closest('.shell:not(.shell-staff)') ?? pane.current, []);
+  useLayoutEffect(() => { scroller()?.scrollTo(0, 0); }, [article, query, scroller]);
   const restoreListScroll = useCallback((results: HTMLElement | null) => {
-    if (results) pane.current?.scrollTo(0, scrollTop);
-  }, [scrollTop]);
+    if (results) scroller()?.scrollTo(0, scrollTop);
+  }, [scrollTop, scroller]);
   const search = (next: string) => navigate({ query: next });
   const open = (article: PublicArticleDto) => {
-    navigate({ query, scrollTop: pane.current?.scrollTop }, true);
+    navigate({ query, scrollTop: scroller()?.scrollTop }, true);
     navigate({ query, article });
   };
   return <main ref={pane} className="tk tk-customer qa" aria-label="Hỏi đáp" data-ui>
