@@ -4,6 +4,7 @@ import {
   KnowledgeDocumentDto,
   KnowledgeDocumentDetailDto,
   KnowledgeVersionDto,
+  KnowledgeVotesDto,
   PageResponse,
   PublicArticleDto,
   RetrievedChunkDto,
@@ -85,12 +86,12 @@ export const knowledgeApi = {
     return apiClient.get<KnowledgeVersionDto[]>(`/api/v1/knowledge/documents/${documentId}/versions`, { signal });
   },
 
-  /** SCRUM-67: "Bài viết có hữu ích?" from staff or from a customer reading a suggested article. */
-  async sendFeedback(documentId: string, helpful: boolean, signal?: AbortSignal): Promise<void> {
-    await apiClient.post<unknown>(`/api/v1/knowledge/documents/${documentId}/feedback`, { helpful }, { signal });
+  /** SCRUM-67: "Bài viết có hữu ích?" from any reader. Resolves to undefined when the server sends no totals (204). */
+  async sendFeedback(documentId: string, helpful: boolean, signal?: AbortSignal): Promise<KnowledgeVotesDto | undefined> {
+    return apiClient.post<KnowledgeVotesDto | undefined>(`/api/v1/knowledge/documents/${documentId}/feedback`, { helpful }, { signal });
   },
 
-  /** SCRUM-67: Published articles suggested to a customer while they type the ticket subject. */
+  /** SCRUM-67: Published web articles for Hỏi đáp and ticket suggestions; an empty query lists the articles to start from. */
   async searchPublic(query: string, limit = 3, signal?: AbortSignal): Promise<PublicArticleDto[]> {
     const params = new URLSearchParams({ q: query, limit: String(limit) });
     return apiClient.get<PublicArticleDto[]>(`/api/v1/knowledge/public-search?${params.toString()}`, { signal });

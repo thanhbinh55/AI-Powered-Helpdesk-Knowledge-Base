@@ -275,6 +275,9 @@ export interface KnowledgeArticleRequest {
   tags: string[];
 }
 
+/** What a ticket pre-fills in the article editor. */
+export type ArticleDraft = Pick<KnowledgeArticleRequest, 'title' | 'content'>;
+
 export interface KnowledgeVersionDto {
   versionNumber: number;
   title: string;
@@ -283,15 +286,25 @@ export interface KnowledgeVersionDto {
   createdAt: string;
 }
 
-/** A published article a customer may read before sending a ticket. */
-export interface PublicArticleDto {
+/** Reader votes on a published article; `myVote` is the current user's own choice. */
+export interface KnowledgeVotesDto {
+  helpfulCount?: number;
+  notHelpfulCount?: number;
+  myVote?: boolean | null;
+}
+
+/** A published web article listed in Hỏi đáp and suggested while a customer writes a ticket. */
+export interface PublicArticleDto extends KnowledgeVotesDto {
   documentId: string;
   title: string;
   excerpt: string;
   category?: string | null;
+  tags?: string[];
+  viewCount?: number;
+  updatedAt?: string;
 }
 
-export interface KnowledgeDocumentDetailDto extends KnowledgeDocumentDto {
+export interface KnowledgeDocumentDetailDto extends KnowledgeDocumentDto, KnowledgeVotesDto {
   /** Markdown source of an article written on the web; null for uploaded files. */
   content?: string | null;
   chunks: KnowledgeChunkDto[];
