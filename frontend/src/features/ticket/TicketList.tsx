@@ -2,7 +2,8 @@ import { useCallback, useState } from 'react';
 import { Search } from 'lucide-react';
 import { ticketApi } from '../../services/ticketApi';
 import { TicketBackendStatus, TicketDto, UserRole } from '../../types/api';
-import { activeAgents, formatTime, statusLabel, statusName, useLoad } from './ticketView';
+import { formatClock, formatDay, formatTime } from '../../lib/formatTime';
+import { activeAgents, statusLabel, statusName, useLoad } from './ticketView';
 
 export function StatusStamp({ status, customer }: { status: TicketBackendStatus; customer?: boolean }) {
   return <span className={'tk-stamp status-' + status}>{statusLabel(status, customer)}</span>;
@@ -70,13 +71,21 @@ export function TicketList({ role, mine, revision, selected, onSelect }: Props) 
         <div className={'tk-register ' + (role === 'ADMIN' ? 'tk-ledger' : '')}>
           <header className="tk-kicker">{role === 'ADMIN' ? 'Sổ tiếp nhận · Clarune' : 'Danh sách yêu cầu'}
             <span>{data.page.totalElements} phiếu</span></header>
+          {role === 'ADMIN' && !selected && data.data.length > 0 && <div className="tk-ledger-columns tk-kicker" aria-hidden="true">
+            <span>Số phiếu</span><span>Yêu cầu · Khách hàng</span><span>Cập nhật</span><span>Người phụ trách</span><span>Trạng thái</span></div>}
           {data.data.map(t => <div key={t.id} className={role === 'ADMIN' ? 'tk-admin-row' : undefined}>
             <button className="tk-row" aria-current={selected === t.id}
             onClick={() => onSelect(t)}>
             <span className="tk-number">{t.ticketNumber}</span>
             <strong>{t.subject}</strong>
-            <span className="tk-row-meta"><StatusStamp status={t.status} customer={customer} />
-              <small><span className="tk-row-label">Cập nhật </span>{formatTime(t.updatedAt)}</small></span>
+            <span className="tk-row-fields">
+              {!customer && <span className="tk-row-person"><span className="tk-kicker">Khách hàng</span>{t.requesterName || '—'}</span>}
+              <span className="tk-row-time"><span className="tk-kicker">Cập nhật</span>
+                {!selected ? formatTime(t.updatedAt) : formatDay(t.updatedAt) === 'Hôm nay' ? formatClock(t.updatedAt) : formatDay(t.updatedAt)}</span>
+              {(customer || role === 'ADMIN') && <span className="tk-row-agent"><span className="tk-kicker">Người phụ trách</span>
+                {t.assignedAgentName || (customer ? 'Chờ nhân viên nhận' : 'Chưa phân công')}</span>}
+            </span>
+            <StatusStamp status={t.status} customer={customer} />
             {customer && t.status === 'WAITING_CUSTOMER' &&
               <span className="tk-row-alert">Nhân viên cần bạn bổ sung thông tin để tiếp tục xử lý.<b>Trả lời</b></span>}
             </button>

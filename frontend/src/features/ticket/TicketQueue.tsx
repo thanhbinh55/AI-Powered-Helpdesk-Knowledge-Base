@@ -1,3 +1,4 @@
+import { PanelLeftClose } from 'lucide-react';
 import { TicketList } from './TicketList';
 import { currentStaff, StaffTicketSelection, useLoad } from './ticketView';
 import './tickets.css';
@@ -21,7 +22,7 @@ export function TicketQueue({ mine, selectedId, revision, onSelect, isCollapsed,
   return <main className={'tk tk-queue ' + (selectedId ? 'with-detail' : '')}>
     <header className="tk-heading">
       <div><h1>{title}</h1>{!selectedId && <p>{hint}</p>}</div>
-      {selectedId && <button onClick={onToggleCollapse} aria-label="Thu gọn danh sách">‹</button>}
+      {selectedId && <button onClick={onToggleCollapse} className="tk-quiet" aria-label="Thu gọn danh sách" title="Thu gọn danh sách"><PanelLeftClose size={18} /></button>}
     </header>
     {error ? <p role="alert">{error} <button onClick={retry}>Thử lại</button></p>
       : actor ? <TicketList role={actor.role} mine={mine && actor.role === 'AGENT'} selected={selectedId} revision={revision}

@@ -150,12 +150,6 @@ export type TicketEventType =
   | 'STATUS_CHANGED'
   | 'PRIORITY_CHANGED'; // PRIORITY_CHANGED is P1 (PLANNED)
 
-export interface TicketActorSummary {
-  id: string;
-  fullName: string;
-  email: string;
-}
-
 export interface TicketDto {
   id: string;
   ticketNumber: string;
@@ -164,9 +158,9 @@ export interface TicketDto {
   priority: TicketBackendPriority;
   version: number;
   requesterId: string;
-  requester?: TicketActorSummary;
+  requesterName?: string | null;
   assignedAgentId: string | null;
-  assignedAgent?: TicketActorSummary | null;
+  assignedAgentName?: string | null;
   createdAt: string;
   updatedAt: string;
   resolvedAt?: string | null;

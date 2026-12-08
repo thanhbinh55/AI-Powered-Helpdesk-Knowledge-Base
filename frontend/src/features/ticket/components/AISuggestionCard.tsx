@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef } from 'react';
 import { ArrowLeft, CircleAlert, Paperclip, X } from 'lucide-react';
+import { formatTime } from '../../../lib/formatTime';
 import type { AISuggestionCitationDto, AISuggestionDto, AISuggestionStatus } from '../../../types/api';
 import type { HistoryStatus } from '../useCopilot';
 import './copilot.css';
@@ -60,8 +61,11 @@ export function AISuggestionCard({
     return () => dialog.close();
   }, [isDesktop, isOpen]);
 
+  // A panel that is open from the start must not take the focus.
+  const shownView = useRef(view);
   useEffect(() => {
-    if (view) titleRef.current?.focus();
+    if (view && view !== shownView.current) titleRef.current?.focus();
+    shownView.current = view;
   }, [view]);
 
   useEffect(() => {
@@ -142,7 +146,7 @@ export function AISuggestionCard({
                           {statusLabels[record.status]}
                         </span>
                         <span className="copilot-muted block text-[13px]">
-                          {new Date(record.createdAt).toLocaleString('vi-VN', { dateStyle: 'short', timeStyle: 'short' })}
+                          {formatTime(record.createdAt)}
                         </span>
                         <span className="block text-[13px]">
                           {record.suggestedText != null ? `${record.citations.length} nguồn`

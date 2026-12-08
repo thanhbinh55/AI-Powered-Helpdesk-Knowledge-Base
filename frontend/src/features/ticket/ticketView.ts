@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { getAccessToken, getDevActorHeader } from '../../lib/apiClient';
 import { identityApi } from '../../services/identityApi';
-import { TicketBackendStatus, UserRole } from '../../types/api';
+import { TicketBackendStatus, TicketEventDto, UserRole } from '../../types/api';
 
 export const statusName: Record<TicketBackendStatus, string> = {
   OPEN: 'Mới', IN_PROGRESS: 'Đang xử lý', WAITING_CUSTOMER: 'Chờ khách',
@@ -11,8 +11,10 @@ export const statusName: Record<TicketBackendStatus, string> = {
 export const statusLabel = (status: TicketBackendStatus, customer = false) =>
   customer && status === 'WAITING_CUSTOMER' ? 'Cần bạn trả lời' : statusName[status];
 
-export const formatTime = (value: string) =>
-  new Intl.DateTimeFormat('vi-VN', { dateStyle: 'short', timeStyle: 'short' }).format(new Date(value));
+export function eventStatus({ newValue }: TicketEventDto) {
+  const status = typeof newValue === 'object' && newValue ? newValue.status : undefined;
+  return typeof status === 'string' && status in statusName ? status as TicketBackendStatus : undefined;
+}
 
 export function errorText(error: unknown) {
   return error instanceof Error ? error.message : 'Không thể kết nối. Vui lòng thử lại.';
@@ -21,7 +23,8 @@ export function errorText(error: unknown) {
 export async function currentActor() {
   const devActor = import.meta.env.DEV && !getAccessToken() && getDevActorHeader();
   const actor = devActor || await identityApi.getMyProfile();
-  return { role: actor.role, id: 'userId' in actor ? actor.userId : actor.id };
+  return { role: actor.role, id: 'userId' in actor ? actor.userId : actor.id,
+    fullName: 'fullName' in actor ? actor.fullName : undefined };
 }
 
 export async function currentStaff() {
