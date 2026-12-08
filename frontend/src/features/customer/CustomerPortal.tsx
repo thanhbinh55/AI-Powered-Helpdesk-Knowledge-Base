@@ -1,9 +1,10 @@
-import { useCallback, useEffect, useId, useState } from 'react';
+import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { ArrowLeft, ChevronDown, Plus } from 'lucide-react';
 import { plainText } from '../../lib/plainText';
 import { knowledgeApi } from '../../services/knowledgeApi';
 import { ticketApi } from '../../services/ticketApi';
-import { PublicArticleDto, TicketBackendStatus } from '../../types/api';
+import { KnowledgeDocumentDetailDto, PublicArticleDto, TicketBackendStatus } from '../../types/api';
+import { KnowledgeMarkdown } from '../knowledge/knowledgeView';
 import { TicketDetail } from '../ticket/TicketDetail';
 import { StatusStamp, TicketList } from '../ticket/TicketList';
 import { currentActor, errorText, useLoad } from '../ticket/ticketView';
@@ -17,30 +18,39 @@ interface CustomerPortalProps {
   onSendMessage: (ticketId: string, content: string) => Promise<void>;
 }
 
-function ArticleSuggestion({ article }: { article: PublicArticleDto }) {
+function ArticleSuggestion({ article, document, read }: {
+  article: PublicArticleDto; document?: KnowledgeDocumentDetailDto | null; read: (id: string) => void;
+}) {
   const contentId = useId();
   const [expanded, setExpanded] = useState(false);
   const [feedback, setFeedback] = useState<'idle' | 'sending' | 'sent' | 'error'>('idle');
+  const helpful = feedback === 'sent' || (document?.myVote ?? article.myVote) === true;
 
   return <li>
     <button className="tk-article-title" type="button" aria-expanded={expanded} aria-controls={contentId}
-      onClick={() => setExpanded(value => !value)}>
+      onClick={() => {
+        if (!expanded) read(article.documentId);
+        setExpanded(!expanded);
+      }}>
       {article.title}<ChevronDown size={16} aria-hidden="true" />
     </button>
     <div id={contentId} hidden={!expanded} className="tk-article-excerpt">
       {article.category?.trim() && <small>{article.category}</small>}
-      <p>{plainText(article.excerpt)}</p>
-      <button className="tk-article-helpful" type="button" aria-pressed={feedback === 'sent'}
-        aria-disabled={feedback === 'sending' || feedback === 'sent'}
+      {document?.content?.trim() ? <div className="tk-article-markdown" role="region" aria-label={article.title} tabIndex={0}>
+        <KnowledgeMarkdown>{document.content}</KnowledgeMarkdown>
+      </div> : <p>{plainText(article.excerpt)}</p>}
+      {document === undefined && expanded && <small role="status" className="sr-only">Đang tải bài viết…</small>}
+      <button className="tk-article-helpful" type="button" aria-pressed={helpful}
+        aria-disabled={feedback === 'sending' || helpful}
         onClick={async () => {
-          if (feedback === 'sending' || feedback === 'sent') return;
+          if (feedback === 'sending' || helpful) return;
           setFeedback('sending');
           try { await knowledgeApi.sendFeedback(article.documentId, true); setFeedback('sent'); }
           catch { setFeedback('error'); }
         }}>Hữu ích</button>
       {feedback === 'sending' && <small role="status">Đang gửi đánh giá…</small>}
       {feedback === 'sent' && <small role="status">Cảm ơn bạn đã đánh giá.</small>}
-      {feedback === 'error' && <p role="alert">Chưa gửi được đánh giá. Vui lòng thử lại.</p>}
+      {feedback === 'error' && !helpful && <p role="alert">Chưa gửi được đánh giá. Vui lòng thử lại.</p>}
     </div>
   </li>;
 }
@@ -51,8 +61,25 @@ function CreateTicket({ initialSubject = '', onCreated, onBack }: { initialSubje
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [suggestions, setSuggestions] = useState<{ query: string; articles: PublicArticleDto[] }>();
+  const [documents, setDocuments] = useState(new Map<string, KnowledgeDocumentDetailDto | null>());
+  const articleRequests = useRef(new Map<string, AbortController>());
+  const descriptionField = useRef<HTMLTextAreaElement>(null);
   const query = subject.trim();
   const articles = suggestions?.query === query ? suggestions.articles : [];
+  useEffect(() => {
+    if (initialSubject.trim()) descriptionField.current?.focus();
+  }, [initialSubject]);
+  useEffect(() => {
+    const requests = articleRequests.current;
+    return () => { requests.forEach(request => request.abort()); requests.clear(); };
+  }, []);
+  async function readArticle(id: string) {
+    if (articleRequests.current.has(id)) return;
+    const request = new AbortController();
+    articleRequests.current.set(id, request);
+    const document = await knowledgeApi.getDocument(id, 0, 1, request.signal).catch(() => null);
+    if (!request.signal.aborted) setDocuments(previous => new Map(previous).set(id, document));
+  }
   useEffect(() => {
     setSuggestions(undefined);
     if (query.length < 5) return;
@@ -84,9 +111,10 @@ function CreateTicket({ initialSubject = '', onCreated, onBack }: { initialSubje
       <div className="sr-only" role="status">{articles.length > 0 ? `Có ${articles.length} bài viết có thể hữu ích.` : ''}</div>
       {articles.length > 0 && <section className="tk-article-suggestions">
         <h2>Có thể bạn cần</h2>
-        <ul>{articles.map(article => <ArticleSuggestion key={article.documentId} article={article} />)}</ul>
+        <ul>{articles.map(article => <ArticleSuggestion key={article.documentId} article={article}
+          document={documents.get(article.documentId)} read={readArticle} />)}</ul>
       </section>}
-      <label>Mô tả vấn đề<textarea required minLength={10} maxLength={5000} value={description} disabled={busy}
+      <label>Mô tả vấn đề<textarea ref={descriptionField} required minLength={10} maxLength={5000} value={description} disabled={busy}
         onChange={e => setDescription(e.target.value)} aria-describedby="tk-description-tip" /></label>
       <small id="tk-description-tip">Tiêu đề từ 5 đến 150 ký tự, mô tả từ 10 đến 5.000 ký tự. Không gửi mật khẩu hoặc mã xác thực.</small>
       {error && <p role="alert">{error}</p>}
