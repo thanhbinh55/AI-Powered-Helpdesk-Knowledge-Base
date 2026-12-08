@@ -72,16 +72,15 @@ public class LiveLLMProviderAdapter implements LLMChatProviderPort {
     @Override
     public Draft generateDraft(Input input, Duration remaining) {
         try {
-            var sources = new ArrayList<Map<String, Object>>(input.sources().size());
+            var sources = new ArrayList<PromptSource>(input.sources().size());
             for (var source : input.sources()) {
-                sources.add(Map.of("n", sources.size() + 1, "title", source.documentTitle(),
-                        "excerpt", source.content()));
+                sources.add(new PromptSource(source.content(), source.documentTitle(), sources.size() + 1));
             }
+            var userMessage = new UserMessage(sources, input.messages(), input.subject());
             var payload = Map.of("model", model, "max_completion_tokens", 1200,
                     "response_format", Map.of("type", "json_object"), "messages", List.of(
                             Map.of("role", "system", "content", SYSTEM_PROMPT),
-                            Map.of("role", "user", "content", mapper.writeValueAsString(Map.of(
-                                    "subject", input.subject(), "messages", input.messages(), "sources", sources)))));
+                            Map.of("role", "user", "content", mapper.writeValueAsString(userMessage))));
             JsonNode choice = client.post(endpoint, payload, remaining).path("choices").path(0);
             JsonNode content = choice.path("message").path("content");
             if (!"stop".equals(choice.path("finish_reason").asText()) || !content.isTextual()) {
@@ -132,5 +131,11 @@ public class LiveLLMProviderAdapter implements LLMChatProviderPort {
             throw new IllegalArgumentException("Set " + variable + " when AI_MODE=live");
         }
         return key;
+    }
+
+    private record PromptSource(String excerpt, String title, int n) {
+    }
+
+    private record UserMessage(List<PromptSource> sources, List<String> messages, String subject) {
     }
 }

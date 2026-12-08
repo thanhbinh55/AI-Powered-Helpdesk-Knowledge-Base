@@ -82,7 +82,15 @@ class LiveLLMProviderAdapterTest {
         String userMessage = request.at("/messages/1/content").asText();
         assertThat(userMessage).contains(input.subject())
                 .doesNotContain(source.chunkId().toString(), secondSource.chunkId().toString());
-        assertThat(mapper.readTree(userMessage).path("sources")).isEqualTo(mapper.valueToTree(List.of(
+        var userPayload = mapper.readTree(userMessage);
+        assertThat(userPayload.properties()).extracting(Map.Entry::getKey)
+                .containsExactly("sources", "messages", "subject");
+        var serializedSources = userPayload.path("sources");
+        for (var serializedSource : serializedSources) {
+            assertThat(serializedSource.properties()).extracting(Map.Entry::getKey)
+                    .containsExactly("excerpt", "title", "n");
+        }
+        assertThat(serializedSources).isEqualTo(mapper.valueToTree(List.of(
                 Map.of("n", 1, "title", source.documentTitle(), "excerpt", source.content()),
                 Map.of("n", 2, "title", secondSource.documentTitle(), "excerpt", secondSource.content()))));
     }
