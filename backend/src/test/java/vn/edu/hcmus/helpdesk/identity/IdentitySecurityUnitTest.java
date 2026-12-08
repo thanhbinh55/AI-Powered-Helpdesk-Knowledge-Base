@@ -202,6 +202,55 @@ class IdentitySecurityUnitTest {
                 });
     }
 
+    @Test
+    void lockoutTriggersAfterFiveFailedAttemptsAndResetsAfterUnlock() {
+        String validPass = "Pass-" + UUID.randomUUID();
+        String wrongPass = "Wrong-" + UUID.randomUUID();
+        User customer = User.createCustomer(
+                "lock@example.com", passwordEncoder.encode(validPass), "Lock User", Instant.now());
+
+        when(userRepository.findByEmailIgnoreCase("lock@example.com")).thenReturn(Optional.of(customer));
+        when(userRepository.save(any(User.class))).thenAnswer(inv -> inv.getArgument(0));
+        when(authSessionRepository.save(any(AuthSession.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        for (int i = 1; i <= 4; i++) {
+            AppException ex = catchAppException(() ->
+                    authService.login(new LoginRequest("lock@example.com", wrongPass)));
+            assertThat(ex.getHttpStatus().value()).isEqualTo(401);
+            assertThat(ex.getErrorCode()).isEqualTo(ErrorCode.INVALID_CREDENTIALS);
+        }
+
+        AppException lockedEx = catchAppException(() ->
+                authService.login(new LoginRequest("lock@example.com", wrongPass)));
+        assertThat(lockedEx.getHttpStatus().value()).isEqualTo(423);
+        assertThat(lockedEx.getErrorCode()).isEqualTo(ErrorCode.ACCOUNT_LOCKED);
+        assertThat(lockedEx.getDetails()).containsKey("lockedUntil");
+
+        AppException stillLockedEx = catchAppException(() ->
+                authService.login(new LoginRequest("lock@example.com", validPass)));
+        assertThat(stillLockedEx.getHttpStatus().value()).isEqualTo(423);
+
+        customer.resetLoginLockout(Instant.now());
+        var issued = authService.login(new LoginRequest("lock@example.com", validPass));
+        assertThat(issued.body().accessToken()).isNotBlank();
+        assertThat(customer.getFailedLoginAttempts()).isZero();
+        assertThat(customer.getLockedUntil()).isNull();
+    }
+
+    @Test
+    void findLeastLoadedEnabledAgentMapsRepositoryResult() {
+        UUID agentId = UUID.randomUUID();
+        when(userRepository.findLeastLoadedEnabledAgent())
+                .thenReturn(java.util.List.<Object[]>of(new Object[]{agentId, "Agent Ranh", 2L}));
+
+        var candidate = userService.findLeastLoadedEnabledAgent();
+
+        assertThat(candidate).isPresent();
+        assertThat(candidate.get().id()).isEqualTo(agentId);
+        assertThat(candidate.get().fullName()).isEqualTo("Agent Ranh");
+        assertThat(candidate.get().openTicketCount()).isEqualTo(2L);
+    }
+
     private AppException catchAppException(Runnable action) {
         try {
             action.run();

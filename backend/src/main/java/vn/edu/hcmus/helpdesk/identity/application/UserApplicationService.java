@@ -27,6 +27,7 @@ import java.time.Instant;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 
 /**
@@ -58,6 +59,27 @@ public class UserApplicationService implements UserPrincipalPort {
         }
 
         return new ActorPrincipal(user.getId(), user.getEmail(), user.getRole(), user.isEnabled());
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Optional<AgentCandidate> findLeastLoadedEnabledAgent() {
+        List<Object[]> rows = userRepository.findLeastLoadedEnabledAgent();
+        if (rows == null || rows.isEmpty()) {
+            return Optional.empty();
+        }
+        Object[] row = rows.get(0);
+        UUID id = row[0] instanceof UUID uuid ? uuid : UUID.fromString(row[0].toString());
+        String fullName = row[1] != null ? row[1].toString() : "";
+        long openCount = row[2] instanceof Number num ? num.longValue() : 0L;
+        return Optional.of(new AgentCandidate(id, fullName, openCount));
+    }
+
+    @Transactional
+    public UserProfileDto unlockUser(UUID userId) {
+        User user = findUserOrThrow(userId);
+        user.resetLoginLockout(Instant.now());
+        return UserProfileDto.from(userRepository.save(user));
     }
 
     @Transactional(readOnly = true)
