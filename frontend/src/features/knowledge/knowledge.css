@@ -53,7 +53,7 @@
 .kb-side-panel h2 { font-weight: 600; padding: 16px; border-bottom: 1px solid var(--border-default); }
 .kb-side-panel > p, .kb-side-panel > button { display: block; padding: 12px 16px; width: 100%; font-size: 12px; text-align: left; }
 .kb-side-panel > button { border: 0; border-bottom: 1px solid var(--border-default); border-radius: 0; color: var(--text-primary); font-weight: 400; }
-.kb-note { position: relative; margin-top: 32px; background: #fff2cb; padding: 20px 16px; border-radius: 6px; box-shadow: 0 12px 28px #161a2426; transform: rotate(-1deg); font-size: 12px; }
+.kb-note { position: relative; margin-top: 12px; background: #fff2cb; padding: 20px 16px; border-radius: 6px; box-shadow: 0 12px 28px #161a2426; transform: rotate(-1deg); font-size: 12px; }
 .kb-note::before { content: ''; position: absolute; width: 64px; height: 18px; background: var(--border-default); top: -8px; left: 35%; transform: rotate(4deg); }
 .kb-note h2 { font-size: 16px; color: #825400; font-weight: 600; margin-bottom: 6px; }
 .kb-ledger { border: 1px solid var(--border-default); border-radius: 6px; background: white; overflow: hidden; }
@@ -92,6 +92,7 @@
 .kb-section-title { font-weight: 600; font-size: 16px; margin: 12px 0 2px; }
 .kb-upload-layout { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 32px; align-items: start; }
 .kb-upload-paper { position: relative; padding: 24px; border: 1px solid var(--border-default); border-radius: 8px; background: white; box-shadow: 0 12px 28px #161a2426; }
+.kb-side-panel + .kb-note { margin-top: 32px; }
 .kb-upload-paper::after { content: 'LIÊN 2 · LƯU NỘI BỘ'; position: absolute; z-index: -1; inset: 14px -6px -24px 6px; padding: 0 24px 2px; border: 1px solid #d999aa; border-radius: 6px; background: var(--internal-bg); color: var(--internal-fg); text-align: right; display: flex; align-items: end; justify-content: end; font: 600 12px/1.5 'Encode Sans Condensed', sans-serif; }
 .kb-upload-layout { isolation: isolate; }
 .kb-form-heading { padding-bottom: 12px; border-bottom: 1px dashed var(--border-strong); margin-bottom: 20px; }
@@ -125,4 +126,4 @@
 .kb-dialog footer { display: flex; justify-content: flex-end; gap: 8px; margin-top: 24px; }
 .kb-view button:disabled:hover, .kb-dialog button:disabled:hover { background: #eef0f4; color: #68738b; }
 @media (max-width: 1100px) { .kb-search-layout, .kb-upload-layout { grid-template-columns: minmax(0, 1fr); } .kb-search-layout > aside { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; } .kb-note { margin-top: 0; } }
-@media (max-width: 650px) { .kb-view { padding: 16px 12px 32px; } .kb-heading h1 { font-size: 28px; } .kb-heading-actions { flex-direction: column; } .kb-search-form { flex-wrap: wrap; } .kb-search-input { flex-basis: 100%; } .kb-search-layout > aside { display: block; } .kb-note { margin-top: 24px; } .kb-stub { flex-basis: 64px; padding: 16px 8px; } .kb-stub strong { font-size: 28px; } .kb-card-body { padding: 14px 12px; } .kb-card-face { flex-wrap: wrap; } .kb-document-card .kb-card-body { flex-basis: calc(100% - 64px); } .kb-page-number { margin: 0 12px 10px auto; } .kb-pagination { flex-direction: column; align-items: flex-start; padding: 14px 8px; } .kb-ledger table { min-width: 760px; } .kb-upload-paper { padding: 18px; } .kb-document-meta { gap: 18px; padding: 16px; } }
+@media (max-width: 650px) { .kb-view { padding: 16px 12px 32px; } .kb-heading h1 { font-size: 28px; } .kb-heading-actions { flex-direction: column; } .kb-search-form { flex-wrap: wrap; } .kb-search-input { flex-basis: 100%; } .kb-search-layout > aside { display: block; } .kb-note { margin-top: 24px; } .kb-stub { flex-basis: 64px; padding: 16px 8px; } .kb-stub strong { font-size: 28px; } .kb-card-body { padding: 14px 12px; } .kb-card-face { flex-wrap: wrap; } .kb-document-card .kb-card-body { flex-basis: calc(100% - 64px); } .kb-page-number { margin: 0 12px 10px auto; } .kb-pagination { flex-direction: column; align-items: flex-start; padding: 14px 8px; } .kb-ledger thead { display: none; } .kb-ledger tbody tr { display: grid; grid-template-columns: 48px auto 1fr; align-items: center; border-bottom: 1px solid var(--border-default); } .kb-ledger tbody td { padding: 0 12px 12px; border: 0; } .kb-ledger tbody td:first-child { grid-row: span 3; align-self: stretch; padding-top: 12px; } .kb-ledger tbody td:nth-child(2) { grid-column: 2 / -1; padding-top: 12px; } .kb-ledger tbody td:nth-child(6) { justify-self: end; } .kb-upload-paper { padding: 18px; } .kb-document-meta { gap: 18px; padding: 16px; } }

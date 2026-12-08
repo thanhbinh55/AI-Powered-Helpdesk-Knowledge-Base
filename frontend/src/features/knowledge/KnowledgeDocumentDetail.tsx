@@ -1,4 +1,5 @@
 import { useCallback, useState } from 'react';
+import { plainText } from '../../lib/plainText';
 import { knowledgeApi } from '../../services/knowledgeApi';
 import { ArchiveDialog, CHUNK_PAGE_SIZE, DocumentCard, FailureReason, formatDate, formatSize, isProcessing,
   LoadError, Pagination, PollingNotice, ProcessingStatus, PublicationStatus, useKnowledgeAction, useKnowledgeResource } from './knowledgeView';
@@ -60,7 +61,7 @@ export function KnowledgeDocumentDetail({ id, initialPage, highlightedChunkId, i
       <p className="kb-caption">Nội dung nguồn theo từng đoạn, kèm số trang nếu có.</p>
       <div className="kb-cards">{document.chunks.map(chunk => <DocumentCard key={chunk.id} number={chunk.chunkIndex + 1}
         pageNumber={chunk.pageNumber} highlighted={chunk.id === highlightedChunkId}>
-        <p className="kb-excerpt">{chunk.content}</p>
+        <p className="kb-excerpt">{plainText(chunk.content)}</p>
       </DocumentCard>)}</div>
       {!document.chunks.length && <p className="kb-empty">Chưa có đoạn văn bản.</p>}
       <Pagination page={document.chunkPage} onChange={setPage} unit="đoạn" />

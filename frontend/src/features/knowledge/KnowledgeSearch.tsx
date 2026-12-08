@@ -1,5 +1,6 @@
 import { FormEvent, useCallback, useState } from 'react';
 import { Search } from 'lucide-react';
+import { plainText } from '../../lib/plainText';
 import { knowledgeApi } from '../../services/knowledgeApi';
 import { DocumentCard, LoadError, useKnowledgeResource } from './knowledgeView';
 
@@ -40,14 +41,13 @@ export function KnowledgeSearch({ query, onSearch, onOpen }: {
         : <><p className="kb-caption" role="status">{data.length} đoạn phù hợp trong {documents.length} tài liệu</p>
           <div className="kb-cards">{data.map(chunk => <DocumentCard key={chunk.chunkId} number={chunk.chunkIndex + 1} pageNumber={chunk.pageNumber}>
             <h2>{chunk.documentTitle}</h2><p className="kb-caption">Đã công bố · Độ phù hợp {Math.round(chunk.similarityScore * 100)}%</p>
-            <p className="kb-excerpt"><Highlight text={chunk.excerpt} query={query} /></p>
+            <p className="kb-excerpt"><Highlight text={plainText(chunk.excerpt)} query={query} /></p>
             <button className="kb-link" onClick={() => onOpen(chunk.documentId, chunk.chunkIndex, chunk.chunkId)}>Đọc tài liệu</button>
           </DocumentCard>)}</div></>}
     </div>
-    <aside><div className="kb-side-panel"><h2>Tài liệu trong kết quả</h2>
-      {documents.length ? documents.map(document => <button key={document.documentId}
-        onClick={() => onOpen(document.documentId, document.chunkIndex, document.chunkId)}>{document.documentTitle}</button>)
-        : <p>Các tài liệu phù hợp sẽ xuất hiện sau khi tìm kiếm.</p>}</div>
+    <aside>{documents.length > 0 && <div className="kb-side-panel"><h2>Tài liệu trong kết quả</h2>
+      {documents.map(document => <button key={document.documentId}
+        onClick={() => onOpen(document.documentId, document.chunkIndex, document.chunkId)}>{document.documentTitle}</button>)}</div>}
       <div className="kb-note"><h2>Lưu ý phiên bản</h2><p>Tài liệu đã lưu trữ không xuất hiện trong kết quả và gợi ý AI mới.
         Các trích dẫn trong lịch sử vẫn được giữ lại.</p></div>
     </aside>

@@ -28,10 +28,10 @@ export function KnowledgeBaseView({ role }: { role: UserRole }) {
   const navigate = (target: Screen) => { setNotice(''); setScreen(target); };
 
   return <section className="kb-view" aria-label="Kho chính sách">
-    <nav className="kb-nav" aria-label="Điều hướng kho chính sách">
+    {isAdmin && <nav className="kb-nav" aria-label="Điều hướng kho chính sách">
       <button aria-current={screen === 'SEARCH' ? 'page' : undefined} onClick={() => navigate('SEARCH')}>Tìm kiếm chính sách</button>
-      {isAdmin && <button aria-current={screen === 'LEDGER' ? 'page' : undefined} onClick={() => navigate('LEDGER')}>Quản lý tài liệu</button>}
-    </nav>
+      <button aria-current={screen === 'LEDGER' ? 'page' : undefined} onClick={() => navigate('LEDGER')}>Quản lý tài liệu</button>
+    </nav>}
     {(screen === 'UPLOAD' || screen === 'DETAIL') && <button className="kb-link kb-back" onClick={() => navigate(screen === 'UPLOAD' ? 'LEDGER' : origin)}>
       <ArrowLeft size={16} /> {origin === 'SEARCH' && screen === 'DETAIL' ? 'Quay lại tìm kiếm' : 'Quản lý tài liệu'}
     </button>}
