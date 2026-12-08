@@ -38,6 +38,6 @@ export function TicketWorkspace({ selection, onCollapseQueue, onSendMessage, onC
       <TicketDetail {...selection} copilotSlot={copilotSlot} onChange={onChange} onBack={onBack}
         onSend={(body, visibility, suggestionId) => onSendMessage(selection.id, body, visibility === 'INTERNAL', suggestionId)} />
     </section>
-    <div ref={setCopilotSlot} className="h-[calc(100dvh-3.5rem)] shrink-0" />
+    <div ref={setCopilotSlot} className="h-[calc(100dvh-var(--shell-top))] shrink-0" />
   </>;
 }
