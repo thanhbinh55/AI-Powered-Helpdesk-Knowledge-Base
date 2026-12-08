@@ -55,7 +55,8 @@ export function KnowledgeLedger({ onOpen, onUpload, onCompose }: {
           <td className="kb-row-number">{String(page * DOCUMENT_PAGE_SIZE + index + 1).padStart(2, '0')}</td>
           <td><button className="kb-document-title" onClick={() => onOpen(document.id)}>{document.title}</button>
             <p className="kb-caption"><span className="kb-file-label">{document.originalFilename.split('.').pop()?.toUpperCase()}</span>{' '}
-              {formatSize(document.sizeBytes)}{document.chunkCount != null && ` · ${document.chunkCount} đoạn`}</p>
+              {formatSize(document.sizeBytes)}{document.chunkCount != null && ` · ${document.chunkCount} đoạn`}
+              {document.viewCount != null && ` · ${document.viewCount.toLocaleString('vi-VN')} lượt xem`}</p>
             {(document.category || !!document.tags?.length) && <div className="kb-taxonomy">
               {document.category && <span>{document.category}</span>}
               {document.tags?.map(value => <button type="button" className="kb-tag" key={value} data-kb-tag

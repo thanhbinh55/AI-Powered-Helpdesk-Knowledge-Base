@@ -185,11 +185,14 @@ summary.kb-version-label { cursor: pointer; }
 summary.kb-version-label:focus-visible { outline: 2px solid var(--carbon-default); outline-offset: 3px; }
 .kb-version-label .kb-caption { display: block; }
 .kb-versions .kb-markdown { padding: 0 0 16px; }
-.kb-feedback { margin: 16px 0; }
-.kb-feedback h2 { font-weight: 600; margin-inline-end: 4px; }
-.kb-feedback > p { margin-top: 6px; }
-.kb-view .kb-feedback button { color: var(--text-secondary); }
-.kb-view .kb-feedback button[aria-pressed=true] { color: var(--text-secondary); background: var(--bg-subtle); border-color: var(--text-secondary); }
+.kb-view .kb-version-toggle { margin-bottom: 10px; }
+.kb-diff { margin-bottom: 16px; border: 1px solid var(--border-default); border-radius: 4px; }
+.kb-diff li { display: flex; min-width: 0; gap: 8px; padding: 2px 8px; white-space: pre-wrap; }
+.kb-diff code { font-size: inherit; overflow-wrap: anywhere; }
+.kb-diff-added { background: color-mix(in srgb, var(--status-success-fg) 12%, var(--bg-surface)); }
+.kb-diff-removed { background: color-mix(in srgb, var(--stamp-default) 12%, var(--bg-surface)); }
+.kb-diff-gap, .kb-diff-same { color: var(--text-secondary); }
+.kb-diff-empty { padding-bottom: 16px; }
 
 @media (max-width: 900px) {
   .kb-editor-switch { display: flex; margin: 16px 0 0; }

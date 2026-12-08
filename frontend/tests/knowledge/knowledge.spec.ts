@@ -406,39 +406,23 @@ test('K06 loads versions lazily, recovers from errors and expands Markdown in ne
   await expect(panel.getByRole('link', { name: 'Điều khoản' })).toHaveAttribute('target', '_blank');
 });
 
-test('K06 sends one feedback request per choice, allows changes and retries failure', async ({ page }) => {
-  const state = await knowledgeFixture(page, 'ADMIN', [documentFixture('article', { content: 'Hướng dẫn', published: true })]);
-  let release!: () => void;
-  const blocked = new Promise<void>(resolve => { release = resolve; });
-  state.handle = async (route, url) => {
-    if (!url.pathname.endsWith('/feedback')) return false;
-    await blocked;
-    await route.fulfill({ status: 500, body: '' });
-    return true;
-  };
+test('K04 and K06 show article views and K06 keeps evaluation read-only', async ({ page }) => {
+  const state = await knowledgeFixture(page, 'ADMIN', [documentFixture('article', {
+    content: 'Hướng dẫn', published: true, viewCount: 38, helpfulCount: 12, notHelpfulCount: 2,
+    category: 'TV', tags: ['HDMI', 'Âm thanh'],
+  })]);
+  await expect(page.locator('.kb-ledger').getByText(/· 38 lượt xem/)).toBeVisible();
   await page.getByRole('button', { name: 'Chính sách bảo hành tivi' }).click();
-  const yes = page.getByRole('button', { name: 'Có', exact: true });
-  const no = page.getByRole('button', { name: 'Không', exact: true });
-  await expect(yes).toBeVisible();
-  const detailReads = () => state.calls.filter(call => call.url.pathname.endsWith('/documents/article')).length;
-  const readsBeforeFeedback = detailReads();
-  await yes.dblclick();
-  await expect(no).toBeDisabled();
-  release();
-  await expect(page.getByRole('alert')).toContainText('Vui lòng thử lại');
-  state.handle = null;
-  await yes.click();
-  await expect(yes).toHaveAttribute('aria-pressed', 'true');
-  await expect(page.getByText('Cảm ơn bạn đã đánh giá.')).toBeVisible();
-  await no.click();
-  await expect(no).toHaveAttribute('aria-pressed', 'true');
-  await expect(yes).toHaveAttribute('aria-pressed', 'false');
-  expect(state.calls.filter(call => call.url.pathname.endsWith('/feedback')).map(call => JSON.parse(call.body)))
-    .toEqual([{ helpful: true }, { helpful: true }, { helpful: false }]);
-  expect(detailReads()).toBe(readsBeforeFeedback);
-  await page.getByRole('button', { name: 'Trang sau', exact: true }).click();
-  await expect(no).toHaveAttribute('aria-pressed', 'true');
-  expect(detailReads()).toBe(readsBeforeFeedback + 1);
+  const meta = page.locator('.kb-document-meta');
+  await expect(meta.getByText('LƯỢT XEM')).toBeVisible();
+  await expect(meta.getByText('38', { exact: true })).toBeVisible();
+  await expect(meta.getByText('HỮU ÍCH', { exact: true })).toBeVisible();
+  await expect(meta.getByText('12 / 14 lượt')).toBeVisible();
+  await expect(meta.getByText('TV', { exact: true })).toBeVisible();
+  await expect(meta.getByText('HDMI', { exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Bài viết có hữu ích?' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Có', exact: true })).toHaveCount(0);
+  expect(state.calls.some(call => call.url.pathname.endsWith('/feedback'))).toBe(false);
 });
 
 test('legacy published document exposes its indexed sections without article labels', async ({ page }) => {

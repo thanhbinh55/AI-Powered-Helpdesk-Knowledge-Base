@@ -3,6 +3,7 @@ import { plainText } from '../../lib/plainText';
 import { formatTime } from '../../lib/formatTime';
 import { knowledgeApi } from '../../services/knowledgeApi';
 import { KnowledgeVersionDto } from '../../types/api';
+import { diffLines } from './diffLines';
 import { ArchiveDialog, CHUNK_PAGE_SIZE, DocumentCard, FailureReason, formatSize, isProcessing, KnowledgeMarkdown,
   LoadError, Pagination, PollingNotice, ProcessingStatus, PublicationStatus, useKnowledgeAction, useKnowledgeResource } from './knowledgeView';
 
@@ -15,14 +16,12 @@ export function KnowledgeDocumentDetail({ id, initialPage, highlightedChunkId, i
   const [notice, setNotice] = useState('');
   const [tab, setTab] = useState<'content' | 'versions'>('content');
   const [versionsOpened, setVersionsOpened] = useState(false);
-  const [choice, setChoice] = useState<boolean>();
   const load = useCallback((signal: AbortSignal) => knowledgeApi.getDocument(id, page, CHUNK_PAGE_SIZE, signal), [id, page]);
   const { data: document, error, loading, pollingStopped, reload } = useKnowledgeResource(load, isProcessing);
   const loadVersions = useCallback((signal: AbortSignal) => versionsOpened
     ? knowledgeApi.listVersions(id, signal) : Promise.resolve([]), [id, versionsOpened]);
   const versions = useKnowledgeResource(loadVersions);
   const action = useKnowledgeAction();
-  const feedback = useKnowledgeAction();
   const completed = (message: string) => { setNotice(message); setConfirmArchive(false); reload(); };
   if (loading) return <p role="status">Đang tải tài liệu…</p>;
   if (error) return <LoadError error={error} onRetry={reload} />;
@@ -58,6 +57,12 @@ export function KnowledgeDocumentDetail({ id, initialPage, highlightedChunkId, i
       <div><dt>XỬ LÝ</dt><dd><ProcessingStatus document={document} /></dd></div>
       <div><dt>CÔNG BỐ</dt><dd><PublicationStatus document={document} /></dd></div>
       {document.viewCount != null && <div><dt>LƯỢT XEM</dt><dd>{document.viewCount.toLocaleString('vi-VN')}</dd></div>}
+      {document.helpfulCount != null && document.notHelpfulCount != null && <div><dt>HỮU ÍCH</dt>
+        <dd>{document.helpfulCount.toLocaleString('vi-VN')} / {(document.helpfulCount + document.notHelpfulCount).toLocaleString('vi-VN')} lượt</dd></div>}
+      {document.category && <div><dt>DANH MỤC</dt><dd>{document.category}</dd></div>}
+      {!!document.tags?.length && <div><dt>THẺ</dt><dd className="kb-taxonomy">
+        {document.tags.map(tag => <span className="kb-tag" key={tag}>{tag}</span>)}
+      </dd></div>}
     </dl>
     {supportsArticles && <div className="kb-nav kb-detail-tabs" role="tablist" aria-label="Chi tiết tài liệu"
       onKeyDown={event => {
@@ -76,16 +81,6 @@ export function KnowledgeDocumentDetail({ id, initialPage, highlightedChunkId, i
     <div id="kb-panel-content" role={supportsArticles ? 'tabpanel' : undefined} aria-labelledby={supportsArticles ? 'kb-tab-content' : undefined}
       hidden={supportsArticles && tab !== 'content'}>
       {document.content != null && <article className="kb-markdown kb-article-content"><KnowledgeMarkdown>{document.content}</KnowledgeMarkdown></article>}
-      {supportsArticles && document.published && <section className="kb-feedback" aria-labelledby="kb-feedback-title">
-        <div className="kb-actions"><h2 id="kb-feedback-title">Bài viết có hữu ích?</h2>
-          {[true, false].map(helpful => <button key={String(helpful)} aria-pressed={choice === helpful}
-            disabled={feedback.busy || (choice === helpful && !feedback.error)}
-            onClick={() => feedback.run(signal => knowledgeApi.sendFeedback(id, helpful, signal), () => setChoice(helpful))}>
-            {helpful ? 'Có' : 'Không'}</button>)}</div>
-        {feedback.busy && <p className="kb-caption" role="status">Đang gửi đánh giá…</p>}
-        {feedback.error && <p className="kb-error" role="alert">{feedback.error}</p>}
-        {!feedback.busy && !feedback.error && choice !== undefined && <p className="kb-caption" role="status">Cảm ơn bạn đã đánh giá.</p>}
-      </section>}
       {(pending || document.status === 'FAILED') && <div className="kb-progress-panel">
         <h2 className="kb-label">TIẾN TRÌNH XỬ LÝ</h2>
         <ol className="kb-progress"><li className="kb-done">Đã tải lên</li>
@@ -125,12 +120,41 @@ export function KnowledgeDocumentDetail({ id, initialPage, highlightedChunkId, i
 }
 
 function ArticleVersions({ versions }: { versions: KnowledgeVersionDto[] }) {
-  return <ol className="kb-versions">{[...versions].sort((a, b) => b.versionNumber - a.versionNumber).map(version => {
+  const ordered = [...versions].sort((a, b) => b.versionNumber - a.versionNumber);
+  return <ol className="kb-versions">{ordered.map((version, index) => {
     const label = <><strong>Phiên bản {version.versionNumber} · {version.title}</strong>
       <span className="kb-caption">{version.createdByName && `${version.createdByName} · `}
         <time dateTime={version.createdAt}>{formatTime(version.createdAt)}</time></span></>;
+    const older = ordered.slice(index + 1).find(item => item.content != null)?.content;
     return <li key={version.versionNumber}>{version.content == null ? <div className="kb-version-label">{label}</div>
-      : <details><summary className="kb-version-label">{label}</summary>
-        <div className="kb-markdown"><KnowledgeMarkdown>{version.content}</KnowledgeMarkdown></div></details>}</li>;
+      : <ArticleVersion label={label} content={version.content} older={older} />}</li>;
   })}</ol>;
+}
+
+function ArticleVersion({ label, content, older }: { label: JSX.Element; content: string; older?: string | null }) {
+  const [open, setOpen] = useState(false);
+  const [showFull, setShowFull] = useState(false);
+  return <details onToggle={event => setOpen(event.currentTarget.open)}>
+    <summary className="kb-version-label">{label}</summary>
+    {open && <>
+      {older != null && <button className="kb-version-toggle" onClick={() => setShowFull(value => !value)}>
+        {showFull ? 'Xem thay đổi' : 'Xem toàn văn'}
+      </button>}
+      {older != null && !showFull ? <VersionChanges older={older} content={content} />
+        : <div className="kb-markdown"><KnowledgeMarkdown>{content}</KnowledgeMarkdown></div>}
+    </>}
+  </details>;
+}
+
+function VersionChanges({ older, content }: { older: string; content: string }) {
+  const lines = diffLines(older, content);
+  return lines.length ? <ol className="kb-diff" aria-label="Thay đổi so với phiên bản trước">
+    {lines.map((line, index) => <li key={index} className={`kb-diff-${line.kind}`}>
+      {line.kind === 'gap' ? <span aria-label="Đã thu gọn các dòng không đổi">…</span> : <>
+        <span aria-hidden="true">{line.kind === 'added' ? '+' : line.kind === 'removed' ? '−' : ' '}</span>
+        {line.kind !== 'same' && <span className="sr-only">{line.kind === 'added' ? 'Thêm: ' : 'Xóa: '}</span>}
+        <code>{line.text}</code>
+      </>}
+    </li>)}
+  </ol> : <p className="kb-caption kb-diff-empty">Nội dung giống phiên bản trước.</p>;
 }
