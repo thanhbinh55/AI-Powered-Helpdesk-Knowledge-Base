@@ -1,5 +1,6 @@
 import { useCallback, useRef, useState } from 'react';
 import { ArrowLeft, CircleCheck, Circle, Clock } from 'lucide-react';
+import { useKnowledgeAction } from '../knowledge/knowledgeView';
 import { ApiClientError } from '../../lib/apiClient';
 import { ticketApi } from '../../services/ticketApi';
 import { ArticleDraft, MessageVisibility, TicketAction, TicketBackendStatus, TicketDto, TicketEventType, UserRole } from '../../types/api';
@@ -9,6 +10,7 @@ import { Composer, ReplyDraft, Thread } from './TicketConversation';
 import { formatTime } from '../../lib/formatTime';
 import { errorText, recommendedAgent, statusName, useLoad } from './ticketView';
 import { useTicketSummary } from './useCopilot';
+import { buildArticleDraft } from './articleDraft';
 
 const eventNames: Record<TicketEventType, string> = {
   TICKET_CREATED: 'Tạo yêu cầu', CLAIMED: 'Nhận xử lý', ASSIGNED: 'Phân công',
@@ -56,7 +58,7 @@ type Props = {
   onComposeArticle?: (draft: ArticleDraft) => void;
   onSend: (body: string, visibility: MessageVisibility, suggestionId?: string) => Promise<void>;
 };
-export function TicketDetail({ id, role, actorId, openAssignment, copilotSlot, onBack, onChange, onCreate, onSend }: Props) {
+export function TicketDetail({ id, role, actorId, openAssignment, copilotSlot, onBack, onChange, onCreate, onComposeArticle, onSend }: Props) {
   const [revision, setRevision] = useState(0);
   const [history, setHistory] = useState(false);
   const [dialog, setDialog] = useState<'close' | 'assign' | 'conflict' | null>(openAssignment ? 'assign' : null);
@@ -66,6 +68,8 @@ export function TicketDetail({ id, role, actorId, openAssignment, copilotSlot, o
   const [busy, setBusy] = useState(false);
   const changing = useRef(false);
   const summary = useTicketSummary(id);
+  const compose = useKnowledgeAction();
+  const composeButton = useRef<HTMLButtonElement>(null);
   const [draft, setDraft] = useState<ReplyDraft>({ PUBLIC: '', INTERNAL: '' });
   const { data, error: loadError, retry, setData } = useLoad(useCallback(async () => {
     const [ticket, messages] = await Promise.all([ticketApi.getTicket(id), ticketApi.listMessages(id)]);
@@ -161,6 +165,14 @@ export function TicketDetail({ id, role, actorId, openAssignment, copilotSlot, o
           {assigned && ticket.status === 'IN_PROGRESS' && <>
             <button disabled={busy} onClick={() => transition('REQUEST_INFO')}>Yêu cầu thêm thông tin</button>
             <button className="tk-primary" disabled={busy} onClick={() => transition('RESOLVE')}>Đánh dấu đã giải quyết</button></>}
+          {role === 'ADMIN' && !writable && onComposeArticle && <>
+            <button type="button" ref={composeButton} className="tk-primary" disabled={compose.busy} aria-describedby="tk-compose-hint"
+              onClick={() => void compose.run(async () => buildArticleDraft(ticket, data.messages, summary.data ?? await summary.generate(true)), draft => {
+                if (composeButton.current && !composeButton.current.closest('[hidden]')) onComposeArticle(draft);
+              })}>{compose.busy ? 'Đang tạo bản nháp…' : 'Soạn bài từ phiếu này'}</button>
+            <small id="tk-compose-hint">Bài viết dành cho mọi khách hàng. Không đưa dữ liệu cá nhân vào bài.</small>
+            {compose.busy && <span className="sr-only" role="status">Đang tạo bản nháp…</span>}
+          </>}
         </div>}
         {assigned && !customer && <nav className="tk-tabs" aria-label="Chi tiết phiếu">
           <button aria-pressed={!history} onClick={() => setHistory(false)}>Hội thoại</button>

@@ -168,7 +168,7 @@ export function AISuggestionCard({
                   <div className="flex items-center justify-between gap-1">
                     <h3 id={`${titleId}-summary`} className="copilot-result-label font-semibold">Tóm tắt hội thoại AI</h3>
                     {!readOnly && <button type="button" className="copilot-link shrink-0" disabled={!canGenerate || summary.loading || !!discardStep}
-                      onClick={summary.generate}>
+                      onClick={() => void summary.generate()}>
                       {summary.error ? 'Thử lại' : summary.data ? 'Cập nhật tóm tắt' : 'Tạo tóm tắt'}
                     </button>}
                   </div>
