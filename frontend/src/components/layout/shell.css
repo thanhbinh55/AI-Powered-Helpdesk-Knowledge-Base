@@ -132,8 +132,10 @@
   max-height: none;
   margin: 0;
   background: var(--nav-bg);
+  --slide-from: -100% 0;
 }
 
+.shell-menu[open] { animation: slide-in .22s ease-out; }
 .shell-menu::backdrop { background: rgb(22 26 36 / 48%); }
 
 .shell-rail {
