@@ -50,7 +50,6 @@ function QaHome({ query, onSearch, onOpen, onCreateTicket, restoreListScroll }: 
   };
   return <>
     <header className="tk-hero qa-hero">
-      <span className="tk-kicker">Hướng dẫn từ Clarune</span>
       <h1>Hỏi đáp</h1>
       <form role="search" onSubmit={event => { event.preventDefault(); search(draft); }}>
         <label htmlFor="qa-query" className="sr-only">Tìm bài viết</label>

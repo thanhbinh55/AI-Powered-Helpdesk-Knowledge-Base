@@ -233,6 +233,7 @@ test('customer pages scroll as one, start at the top and stay still when the con
   const row = page.locator('.tk-row').filter({ hasText: 'HD-0001' });
   await expect(row).toBeVisible();
   expect(await shell.evaluate(element => element.scrollHeight - element.clientHeight)).toBe(0);
+  expect(await page.locator('.tk-hero').evaluate(hero => hero.getBoundingClientRect().bottom)).toBeLessThan(140);
 
   fixture.tickets = Array.from({ length: 12 }, (_, index) => ticketFixture(`${index + 1}`));
   await page.reload();

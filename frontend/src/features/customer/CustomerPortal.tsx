@@ -157,12 +157,11 @@ function CustomerList({ name, revision, open, create }: { name?: string; revisio
   ]), [revision]), true);
   const [waiting, active] = counts.data?.map(result => result.page.totalElements) ?? [];
   return <><header className="tk-hero">
-    <div><span className="tk-kicker">Sổ bảo hành của bạn</span><h1>{name ? `Xin chào, ${name.trim().split(/\s+/).pop()}` : 'Yêu cầu của tôi'}</h1>
-      <div className="tk-counters">
-        {!!waiting && <span className="waiting">{waiting} yêu cầu cần bạn trả lời</span>}
-        {!!active && <span>{active} yêu cầu đang xử lý</span>}
-        {waiting === 0 && active === 0 && <p>Theo dõi tiến độ và trao đổi với nhân viên ngay trong từng phiếu.</p>}</div></div>
-    <button className="tk-blank" onClick={create}><small>Phiếu trống</small><span><Plus size={18} aria-hidden="true" />Tạo yêu cầu mới</span></button>
+    <h1>{name ? `Xin chào, ${name.trim().split(/\s+/).pop()}` : 'Yêu cầu của tôi'}</h1>
+    {!!(waiting || active) && <div className="tk-counters">
+      {!!waiting && <span className="waiting">{waiting} yêu cầu cần bạn trả lời</span>}
+      {!!active && <span>{active} yêu cầu đang xử lý</span>}</div>}
+    <button className="tk-blank" onClick={create}><Plus size={18} aria-hidden="true" />Tạo yêu cầu mới</button>
     <span className="perforated-edge" aria-hidden="true" />
   </header><div className="tk-columns"><TicketList role="CUSTOMER" revision={revision} onSelect={t => open(t.id)} />
     <aside className="tk-aside"><PrepareNote />

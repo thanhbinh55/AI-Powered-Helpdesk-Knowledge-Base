@@ -127,19 +127,17 @@
 .tk-heading { align-items: flex-start; margin-bottom: 20px; }
 .tk-hero {
   --bleed: calc(var(--gutter) + max(0px, (100cqw - 1360px) / 2));
-  color: white; background: var(--ink); position: relative; padding: 20px var(--bleed) 32px;
+  color: white; background: var(--ink); position: relative; padding: 8px var(--bleed) 24px;
   margin: calc(-1 * var(--gutter)) calc(-1 * var(--bleed)) 24px;
 }
-.tk-hero h1, .tk-hero .tk-kicker { color: white; }
-.tk-hero h1 { margin: 4px 0 10px; }
+/* One row, so the blue band stays as low as on the profile page. */
+.tk .tk-hero h1 { color: white; font-size: 28px; }
 .tk-counters, .tk-actions, .tk-tabs, .tk-paging, .tk-filters { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .tk-counters span { padding: 2px 8px; border: 2px solid currentColor; border-radius: 4px; font: 700 13px/1.5 var(--condensed); letter-spacing: .03em; text-transform: uppercase; }
 .tk-counters .waiting { color: var(--status-warning-fg); background: var(--status-warning-bg); }
-.tk-counters p { color: var(--nav-fg-muted); font-size: 14px; }
-.tk button.tk-blank { padding: 12px 22px; background: var(--paper); box-shadow: 3px 4px #bbb6ac; transform: rotate(-1deg); text-align: left; }
+.tk button.tk-blank { min-height: 44px; margin-left: auto; padding: 8px 18px; background: var(--paper); box-shadow: 3px 4px #bbb6ac; transform: rotate(-1deg); text-align: left; }
 .tk button.tk-blank:hover { box-shadow: 4px 6px 4px rgb(22 26 36 / 34%); transform: none; }
-.tk-blank small { display: block; text-transform: uppercase; }
-.tk-blank span, .tk .tk-back { display: inline-flex; align-items: center; gap: 6px; }
+.tk-blank, .tk .tk-back { display: inline-flex; align-items: center; gap: 6px; }
 .tk-sheet, .tk-register, .tk-dialog {
   background: var(--paper); border: 1px solid #d6cdbd; border-radius: 6px; box-shadow: 0 3px 10px #151b2410;
 }
@@ -400,7 +398,9 @@
   .tk-progress { padding: 10px 4px; gap: 0; }
   .tk-progress li, .tk-progress li:last-child { position: relative; flex: 1; flex-direction: column; gap: 3px; font-size: 11px; }
   .tk-progress li:not(:last-child)::after { position: absolute; top: 8px; left: calc(50% + 13px); width: calc(100% - 26px); min-width: 0; }
-  .tk-blank { width: 100%; }
+  .tk .tk-hero h1 { font-size: 24px; }
+  .tk button.tk-blank { padding-inline: 12px; }
+  .tk-hero .tk-counters { order: 1; flex-basis: 100%; }
 }
 @media (min-width: 768px) and (max-width: 1023px) {
   .tk-queue:not(.with-detail) .tk-ledger .tk-row { grid-template-columns: 136px minmax(0, 1fr) 112px; }

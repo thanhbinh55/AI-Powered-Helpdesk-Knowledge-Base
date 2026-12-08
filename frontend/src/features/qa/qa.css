@@ -1,15 +1,15 @@
-.qa .qa-hero { display: block; padding-bottom: 38px; }
-.qa-hero form { display: flex; margin-top: 14px; gap: 10px; max-width: 46rem; }
+.qa .qa-hero { justify-content: flex-start; gap: 8px 32px; }
+.qa-hero h1 { flex: none; }
+.qa-hero form { display: flex; flex: 0 1 46rem; gap: 10px; }
 .qa-hero .tk-search { position: relative; flex: 1; min-width: 0; }
-.qa-hero .tk-search svg { top: 15px; left: 14px; }
-.qa .qa-hero input { min-height: 48px; padding-left: 42px; border-color: transparent; font-size: 16px; }
+.qa-hero .tk-search svg { top: 13px; left: 14px; }
+.qa .qa-hero input { min-height: 44px; padding-left: 42px; border-color: transparent; font-size: 16px; }
 .qa .qa-hero button { flex: none; padding-inline: 22px; background: var(--paper); border-color: transparent; }
 .qa .qa-hero button:hover:enabled { background: #fff; }
 /* Staff screens already have the blue side menu, so the band stays light there. */
 .shell-staff .qa .qa-hero { margin-block: 0 8px; padding-block: 0 12px; background: none; }
 .shell-staff .qa-hero .perforated-edge { display: none; }
-.shell-staff .qa-hero h1 { color: var(--text-primary); }
-.shell-staff .qa-hero .tk-kicker { color: var(--ink-form); }
+.shell-staff .qa .qa-hero h1 { color: var(--text-primary); font-size: clamp(28px, 3vw, 36px); }
 .shell-staff .qa .qa-hero input { border-color: var(--border-input); }
 .shell-staff .qa .qa-hero button { background: var(--ink); color: white; }
 .shell-staff .qa .qa-hero button:hover:enabled { background: var(--carbon-hover); }
@@ -93,7 +93,7 @@
   .qa .tk-aside { position: sticky; top: calc(var(--shell-top) + 16px); }
 }
 @media (max-width: 767px) {
-  .qa-hero form { gap: 8px; }
+  .qa-hero form { flex: 1 0 100%; gap: 8px; }
   .qa .qa-hero button { padding-inline: 14px; }
   .qa-list > li { padding: 16px; }
   .qa-counts { flex-basis: 100%; margin: 2px 0 0; }

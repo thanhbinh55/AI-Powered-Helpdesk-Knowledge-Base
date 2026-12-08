@@ -135,7 +135,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                 <ArrowLeft className="w-5 h-5" />
               </button>
             )}
-            <h1 className={`font-clarune-condensed font-bold text-[28px] sm:text-[36px] leading-tight ${staff ? 'text-[#161a24]' : ''}`}>
+            <h1 className={`font-clarune-condensed font-bold leading-tight ${staff ? 'text-[28px] sm:text-[36px] text-[#161a24]' : 'text-2xl md:text-[28px]'}`}>
               Hồ sơ của tôi
             </h1>
           </div>
