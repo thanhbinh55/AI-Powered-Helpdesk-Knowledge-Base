@@ -222,6 +222,9 @@ test('agents see category and priority labels, with no recommendation or assignm
   await expect(row(page, '2')).toContainText('Ưu tiên thường');
   await expect(row(page, '2')).toContainText('Kết nối');
   await expect(row(page, '3')).not.toContainText('Ưu tiên');
+  await expect(row(page, '2').locator('.tk-classification')).toContainText('Phân loại');
+  await expect(row(page, '2').locator('.tk-row-person')).not.toContainText('Kết nối');
+  await expect(row(page, '3').getByText('Phân loại', { exact: true })).toHaveCount(0);
   await expect(page.getByText(/Gợi ý:/)).toHaveCount(0);
   await row(page, '1').click();
   await expect(detail(page)).toContainText('Ưu tiên thấp');

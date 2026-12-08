@@ -10,13 +10,14 @@ export function StatusStamp({ status, customer }: { status: TicketBackendStatus;
   return <span className={'tk-stamp status-' + status}>{statusLabel(status, customer)}</span>;
 }
 
-export function ClassificationBadges({ ticket }: { ticket: TicketDto }) {
+export function ClassificationBadges({ ticket, labelled }: { ticket: TicketDto; labelled?: boolean }) {
   const category = ticket.category?.trim();
   const label = ticket.priority === 'HIGH' ? 'Ưu tiên cao' : ticket.priority === 'LOW' ? 'Ưu tiên thấp'
     : ticket.priority === 'NORMAL' && category ? 'Ưu tiên thường' : '';
   if (!category && !label) return null;
   return <span className="tk-classification">
-    {category && <span>{category}</span>}
+    {labelled && <span className="tk-kicker">Phân loại</span>}
+    {category && <span title={category}>{category}</span>}
     {label && <span data-priority={ticket.priority}>{label}</span>}
   </span>;
 }
@@ -51,6 +52,7 @@ export function TicketList({ role, mine, revision, selected, onSelect }: Props) 
   const [assignError, setAssignError] = useState('');
   const assignment = useRef(false);
   const customer = role === 'CUSTOMER';
+  const agentList = role === 'AGENT' && !selected;
   const openQueue = role === 'AGENT' && !mine;
   const load = useCallback(() => ticketApi.listTickets({
     q, page, size: 12, status: openQueue ? 'OPEN' : status || undefined,
@@ -122,10 +124,12 @@ export function TicketList({ role, mine, revision, selected, onSelect }: Props) 
               <strong>{t.subject}
                 {recommendation && <span className="tk-recommendation">Gợi ý: {recommendation}</span>}
               </strong>
-              <span className="tk-row-fields">
-                {!customer && <span className="tk-row-person"><span className="tk-kicker">Khách hàng</span>{t.requesterName || '—'}<ClassificationBadges ticket={t} /></span>}
+              <span className={'tk-row-fields' + (agentList ? ' tk-agent-fields' : '')}>
+                {!customer && <span className="tk-row-person"><span className="tk-kicker">Khách hàng</span>{t.requesterName || '—'}
+                  {!agentList && <ClassificationBadges ticket={t} />}</span>}
                 <span className="tk-row-time"><span className="tk-kicker">Cập nhật</span>
                   {!selected ? formatTime(t.updatedAt) : formatDay(t.updatedAt) === 'Hôm nay' ? formatClock(t.updatedAt) : formatDay(t.updatedAt)}</span>
+                {agentList && <ClassificationBadges ticket={t} labelled />}
                 {(customer || role === 'ADMIN') && <span className="tk-row-agent"><span className="tk-kicker">Người phụ trách</span>
                   {t.assignedAgentName || (customer ? 'Chờ nhân viên nhận' : 'Chưa phân công')}</span>}
               </span>
