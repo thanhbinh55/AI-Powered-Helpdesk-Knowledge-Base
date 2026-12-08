@@ -114,7 +114,7 @@ export function TicketList({ role, mine, revision, selected, onSelect }: Props) 
       : !data ? <p role="status">Đang tải danh sách…</p>
       : <>
         <div className={'tk-register ' + (role === 'ADMIN' ? 'tk-ledger' : '')} aria-busy={!loaded}>
-          <header className="tk-kicker">{role === 'ADMIN' ? 'Sổ tiếp nhận · Clarune' : 'Danh sách yêu cầu'}
+          <header className="tk-kicker">Danh sách yêu cầu
             <span>{data.page.totalElements} phiếu</span></header>
           {role === 'ADMIN' && !selected && data.data.length > 0 && <div className="tk-ledger-columns tk-kicker" aria-hidden="true">
             <span>Số phiếu</span><span>Yêu cầu · Khách hàng</span><span>Cập nhật</span><span>Người phụ trách</span><span>Trạng thái</span></div>}
@@ -146,7 +146,7 @@ export function TicketList({ role, mine, revision, selected, onSelect }: Props) 
                 {quickAssign && <button type="button" className="tk-assign tk-assign-recommended" disabled={!!assigning || !loaded}
                   aria-label={`Gán ngay cho ${recommendation}`}
                   onClick={() => void assignRecommended(t)}>{assigning === t.id ? 'Đang gán…' : 'Gán ngay'}</button>}
-                {manualAssign && <button type="button" className="tk-assign" aria-label={'Phân công ' + t.ticketNumber}
+                {manualAssign && <button type="button" className={t.assignedAgentId ? 'tk-assign tk-transfer' : 'tk-assign'} aria-label={'Phân công ' + t.ticketNumber}
                   disabled={assigning === t.id} onClick={() => onSelect(t, true)}>{t.assignedAgentId ? 'Chuyển giao' : 'Phân công'}</button>}
               </div>}
             </div>;
