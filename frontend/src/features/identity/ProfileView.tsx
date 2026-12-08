@@ -303,7 +303,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                   required
                   value={currentPassword}
                   onChange={(e) => setCurrentPassword(e.target.value)}
-                  placeholder="••••••••••"
+                  placeholder="Nhập mật khẩu hiện tại"
                   className="w-full h-[44px] px-3 bg-white border border-[#7585b2] rounded-[6px] text-[14px] text-[#161a24] focus:outline-none focus:border-[#1d3fa8]"
                 />
               </div>

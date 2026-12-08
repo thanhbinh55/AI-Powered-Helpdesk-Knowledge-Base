@@ -6,7 +6,11 @@ import { StatusStamp, TicketList } from '../ticket/TicketList';
 import { currentActor, errorText, useLoad } from '../ticket/ticketView';
 import '../ticket/tickets.css';
 
+export type PortalView = { screen: 'list' | 'create' } | { screen: 'detail'; id: string };
+
 interface CustomerPortalProps {
+  view: PortalView;
+  onNavigate: (view: PortalView, replace?: boolean) => void;
   onSendMessage: (ticketId: string, content: string) => Promise<void>;
 }
 
@@ -64,7 +68,7 @@ function CustomerList({ revision, open, create }: { revision: number; open: (id:
   const counts = useLoad(useCallback(() => Promise.all([
     ticketApi.listTickets({ status: 'WAITING_CUSTOMER', size: 1 }),
     ticketApi.listTickets({ status: 'IN_PROGRESS', size: 1 }),
-  ]), [revision]));
+  ]), [revision]), true);
   return <><header className="tk-hero">
     <div><span className="tk-kicker">Sổ bảo hành của bạn</span><h1>Yêu cầu của tôi</h1>
       {counts.data && <div className="tk-counters"><span>{counts.data[0].page.totalElements} cần bạn trả lời</span>
@@ -78,20 +82,19 @@ function CustomerList({ revision, open, create }: { revision: number; open: (id:
     </aside></div></>;
 }
 
-export function CustomerPortal({ onSendMessage }: CustomerPortalProps) {
+export function CustomerPortal({ view, onNavigate, onSendMessage }: CustomerPortalProps) {
   const actor = useLoad(currentActor);
-  const [view, setView] = useState<'list' | 'create' | 'detail'>('list');
-  const [id, setId] = useState('');
   const [revision, setRevision] = useState(0);
-  function open(ticketId: string) { setId(ticketId); setView('detail'); }
+  const list = () => onNavigate({ screen: 'list' });
+  const create = () => onNavigate({ screen: 'create' });
   if (actor.error) return <main className="tk tk-customer"><p role="alert">{actor.error} <button onClick={actor.retry}>Thử lại</button></p></main>;
   if (!actor.data) return <main className="tk tk-customer">Đang tải cổng khách hàng…</main>;
   if (actor.data.role !== 'CUSTOMER') return <main className="tk tk-customer">Cổng này dành cho tài khoản khách hàng.</main>;
   return <main className="tk tk-customer"><div className="tk-container">
-    {view === 'list' && <CustomerList revision={revision} open={open} create={() => setView('create')} />}
-    {view === 'create' && <CreateTicket onCreated={open} onBack={() => setView('list')} />}
-    {view === 'detail' && <TicketDetail key={id} id={id} role="CUSTOMER" actorId={actor.data.id} onBack={() => setView('list')}
-      onSend={body => onSendMessage(id, body)}
-      onChange={() => setRevision(n => n + 1)} onCreate={() => setView('create')} />}
+    {view.screen === 'list' && <CustomerList revision={revision} open={id => onNavigate({ screen: 'detail', id })} create={create} />}
+    {view.screen === 'create' && <CreateTicket onCreated={id => onNavigate({ screen: 'detail', id }, true)} onBack={list} />}
+    {view.screen === 'detail' && <TicketDetail key={view.id} id={view.id} role="CUSTOMER" actorId={actor.data.id} onBack={list}
+      onSend={body => onSendMessage(view.id, body)}
+      onChange={() => setRevision(n => n + 1)} onCreate={create} />}
   </div></main>;
 }

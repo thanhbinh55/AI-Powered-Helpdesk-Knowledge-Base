@@ -6,7 +6,7 @@ import { UserProfileDto } from '../../types/api';
 interface LoginViewProps {
   onLoginSuccess: (user: UserProfileDto) => void;
   onNavigateRegister: () => void;
-  registeredNotice?: string | null;
+  registeredEmail?: string;
 }
 
 const BARCODE_WIDTHS = [3, 1, 2, 1, 4, 1, 2, 1, 1, 3, 1, 2, 4, 1, 2, 1, 3, 1, 2, 1, 1, 3, 2, 1];
@@ -17,9 +17,9 @@ const BARCODE_WIDTHS = [3, 1, 2, 1, 4, 1, 2, 1, 1, 3, 1, 2, 4, 1, 2, 1, 3, 1, 2,
 export const LoginView: React.FC<LoginViewProps> = ({
   onLoginSuccess,
   onNavigateRegister,
-  registeredNotice,
+  registeredEmail = '',
 }) => {
-  const [email, setEmail] = useState('');
+  const [email, setEmail] = useState(registeredEmail);
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -51,7 +51,7 @@ export const LoginView: React.FC<LoginViewProps> = ({
           setErrorMsg(err.message);
         }
       } else {
-        setErrorMsg('Không thể kết nối đến máy chủ. Hãy kiểm tra Backend hoặc dùng Chế độ Demo.');
+        setErrorMsg('Không thể kết nối đến máy chủ. Vui lòng thử lại sau.');
       }
     } finally {
       setLoading(false);
@@ -170,9 +170,9 @@ export const LoginView: React.FC<LoginViewProps> = ({
               Dùng email và mật khẩu đã đăng ký.
             </p>
 
-            {registeredNotice && (
+            {registeredEmail && (
               <div className="mb-4 p-3 rounded-[6px] bg-emerald-50 border border-emerald-200 text-emerald-800 text-[13px]">
-                {registeredNotice}
+                Tạo tài khoản thành công cho {registeredEmail}. Nhập mật khẩu để đăng nhập.
               </div>
             )}
 
@@ -212,7 +212,7 @@ export const LoginView: React.FC<LoginViewProps> = ({
                     required
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
-                    placeholder="••••••••••"
+                    placeholder="Nhập mật khẩu"
                     className="w-full h-[44px] pl-3 pr-10 bg-white border border-[#7585b2] rounded-[6px] text-[14px] text-[#161a24] placeholder:text-[#5c6882] focus:outline-none focus:border-[#1d3fa8]"
                   />
                   <button
