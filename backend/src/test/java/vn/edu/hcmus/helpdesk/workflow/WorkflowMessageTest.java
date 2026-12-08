@@ -23,7 +23,7 @@ import static org.mockito.Mockito.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
-@WebMvcTest(WorkflowController.class)
+@WebMvcTest(controllers = WorkflowController.class, properties = "app.security.allow-dev-actor-headers=true")
 @Import(ApplySuggestionWorkflowService.class)
 class WorkflowMessageTest {
     @Autowired MockMvc mvc;

@@ -1,6 +1,7 @@
 package vn.edu.hcmus.helpdesk.common.security;
 
 import jakarta.servlet.http.HttpServletRequest;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.MethodParameter;
 import org.springframework.lang.NonNull;
 import org.springframework.lang.Nullable;
@@ -32,6 +33,14 @@ public class CurrentActorArgumentResolver implements HandlerMethodArgumentResolv
     public static final String HEADER_ACTOR_ROLE = "X-Actor-Role";
     public static final String HEADER_ACTOR_ENABLED = "X-Actor-Enabled";
 
+    private final boolean allowDevActorHeaders;
+
+    public CurrentActorArgumentResolver(
+            @Value("${app.security.allow-dev-actor-headers:false}") boolean allowDevActorHeaders
+    ) {
+        this.allowDevActorHeaders = allowDevActorHeaders;
+    }
+
     @Override
     public boolean supportsParameter(MethodParameter parameter) {
         return ActorPrincipal.class.isAssignableFrom(parameter.getParameterType());
@@ -47,7 +56,7 @@ public class CurrentActorArgumentResolver implements HandlerMethodArgumentResolv
     ) {
         HttpServletRequest request = webRequest.getNativeRequest(HttpServletRequest.class);
         Optional<ActorPrincipal> resolved = ActorContext.get(request)
-                .or(() -> extractFromDevHeaders(request));
+                .or(() -> allowDevActorHeaders ? extractFromDevHeaders(request) : Optional.empty());
 
         if (resolved.isPresent()) {
             ActorPrincipal actor = resolved.get();

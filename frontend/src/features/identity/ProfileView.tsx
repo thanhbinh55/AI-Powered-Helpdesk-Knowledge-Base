@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { AlertCircle, CheckCircle2, Loader2, LogOut } from 'lucide-react';
+import { AlertCircle, ArrowLeft, CheckCircle2, Loader2, LogOut } from 'lucide-react';
 import { ApiClientError, identityApi } from '../../services';
 import { UserProfileDto } from '../../types/api';
 
@@ -7,6 +7,7 @@ interface ProfileViewProps {
   user: UserProfileDto;
   onUserUpdated: (updated: UserProfileDto) => void;
   onLogout: () => void;
+  onBack?: () => void;
   isDemoMode?: boolean;
 }
 
@@ -25,6 +26,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
   user,
   onUserUpdated,
   onLogout,
+  onBack,
   isDemoMode = false,
 }) => {
   const [fullName, setFullName] = useState(user.fullName);
@@ -108,6 +110,16 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
       <div className="bg-[#1d3fa8] px-6 sm:px-10 pt-6 pb-12 text-white relative overflow-hidden">
         <div className="max-w-6xl mx-auto flex flex-col sm:flex-row sm:items-end justify-between gap-4">
           <div>
+            {onBack && (
+              <button
+                type="button"
+                onClick={onBack}
+                className="inline-flex items-center gap-1.5 mb-2 text-[13px] font-semibold text-[#e8eeff] hover:text-white transition"
+              >
+                <ArrowLeft className="w-4 h-4" />
+                <span>Quay lại danh sách</span>
+              </button>
+            )}
             <p className="font-clarune-condensed font-semibold text-[12px] tracking-[0.72px] text-[#c9d4f5]">
               TÀI KHOẢN CLARUNE
             </p>

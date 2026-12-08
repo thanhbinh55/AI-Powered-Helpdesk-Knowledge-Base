@@ -20,7 +20,9 @@ function EventHistory({ id }: { id: string }) {
     const after = typeof e.newValue === 'object' && e.newValue ? e.newValue : {};
     return <li key={e.id}><strong>{eventNames[e.eventType]}</strong>
       {typeof after.status === 'string' && after.status in statusName && ' · ' + statusName[after.status as keyof typeof statusName]}
-      {typeof after.assignedAgentId === 'string' && <small>Người phụ trách · {after.assignedAgentId}</small>}
+      {(typeof after.assignedAgentName === 'string' || typeof after.assignedAgentId === 'string') && (
+        <small>Người phụ trách · {typeof after.assignedAgentName === 'string' ? after.assignedAgentName : String(after.assignedAgentId)}</small>
+      )}
       <small>{formatTime(e.createdAt)} · {e.actorName || e.actorId || 'Hệ thống'}</small></li>;
   })}</ol>;
 }

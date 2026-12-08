@@ -222,7 +222,12 @@ export function App() {
       </div>
       {showProfile && (
         <div className="shell-content shell-fitted-view">
-          <ProfileView user={authUser} onUserUpdated={setAuthUser} onLogout={handleLogout} />
+          <ProfileView
+            user={authUser}
+            onUserUpdated={setAuthUser}
+            onLogout={handleLogout}
+            onBack={() => setShowProfile(false)}
+          />
         </div>
       )}
     </div>
