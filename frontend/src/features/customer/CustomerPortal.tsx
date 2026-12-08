@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
-import { ArrowLeft, ChevronDown, Plus } from 'lucide-react';
+import { ArrowLeft, ChevronDown, Plus, ThumbsUp } from 'lucide-react';
 import { plainText } from '../../lib/plainText';
 import { knowledgeApi } from '../../services/knowledgeApi';
 import { ticketApi } from '../../services/ticketApi';
@@ -9,6 +9,7 @@ import { TicketDetail } from '../ticket/TicketDetail';
 import { StatusStamp, TicketList } from '../ticket/TicketList';
 import { currentActor, errorText, useLoad } from '../ticket/ticketView';
 import '../ticket/tickets.css';
+import '../qa/qa.css';
 
 export type PortalView = { screen: 'list' } | { screen: 'create'; subject?: string } | { screen: 'detail'; id: string };
 
@@ -25,6 +26,7 @@ function ArticleSuggestion({ article, document, read }: {
   const [expanded, setExpanded] = useState(false);
   const [feedback, setFeedback] = useState<'idle' | 'sending' | 'sent' | 'error'>('idle');
   const helpful = feedback === 'sent' || (document?.myVote ?? article.myVote) === true;
+  const category = document?.category?.trim() || article.category?.trim();
 
   return <li>
     <button className="tk-article-title" type="button" aria-expanded={expanded} aria-controls={contentId}
@@ -34,20 +36,23 @@ function ArticleSuggestion({ article, document, read }: {
       }}>
       {article.title}<ChevronDown size={16} aria-hidden="true" />
     </button>
-    <div id={contentId} hidden={!expanded} className="tk-article-excerpt">
-      {article.category?.trim() && <small>{article.category}</small>}
-      {document?.content?.trim() ? <div className="tk-article-markdown" role="region" aria-label={article.title} tabIndex={0}>
+    <div id={contentId} hidden={!expanded} className="tk-article-excerpt qa-reading">
+      {category && <span className="qa-category">{category}</span>}
+      {document?.content?.trim() ? <div className="kb-markdown tk-article-markdown" role="region" aria-label={article.title} tabIndex={0}>
         <KnowledgeMarkdown>{document.content}</KnowledgeMarkdown>
       </div> : <p>{plainText(article.excerpt)}</p>}
       {document === undefined && expanded && <small role="status" className="sr-only">Đang tải bài viết…</small>}
-      <button className="tk-article-helpful" type="button" aria-pressed={helpful}
-        aria-disabled={feedback === 'sending' || helpful}
-        onClick={async () => {
-          if (feedback === 'sending' || helpful) return;
-          setFeedback('sending');
-          try { await knowledgeApi.sendFeedback(article.documentId, true); setFeedback('sent'); }
-          catch { setFeedback('error'); }
-        }}>Hữu ích</button>
+      <div className="tk-article-feedback" role="group" aria-label="Bài viết có hữu ích?">
+        <span aria-hidden="true">Bài viết có hữu ích?</span>
+        <button className="tk-article-helpful" type="button" aria-pressed={helpful}
+          aria-disabled={feedback === 'sending' || helpful}
+          onClick={async () => {
+            if (feedback === 'sending' || helpful) return;
+            setFeedback('sending');
+            try { await knowledgeApi.sendFeedback(article.documentId, true); setFeedback('sent'); }
+            catch { setFeedback('error'); }
+          }}><ThumbsUp size={16} aria-hidden="true" />Hữu ích</button>
+      </div>
       {feedback === 'sending' && <small role="status">Đang gửi đánh giá…</small>}
       {feedback === 'sent' && <small role="status">Cảm ơn bạn đã đánh giá.</small>}
       {feedback === 'error' && !helpful && <p role="alert">Chưa gửi được đánh giá. Vui lòng thử lại.</p>}
