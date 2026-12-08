@@ -147,7 +147,11 @@ export function ArchiveDialog({ document, busy, error, onClose, onConfirm }: {
 export function DocumentCard({ number, children, pageNumber, highlighted = false }: {
   number: number; children: ReactNode; pageNumber?: number | null; highlighted?: boolean;
 }) {
-  return <article className={`kb-document-card${highlighted ? ' kb-highlighted' : ''}`}>
+  const card = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (highlighted) card.current?.scrollIntoView({ block: 'nearest' });
+  }, [highlighted]);
+  return <article ref={card} className={`kb-document-card${highlighted ? ' kb-highlighted' : ''}`}>
     <div className="kb-card-face">
       <div className="kb-stub"><span>ĐOẠN</span><strong>{String(number).padStart(2, '0')}</strong></div>
       <div className="kb-card-body">{children}</div>
