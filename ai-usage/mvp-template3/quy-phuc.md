@@ -162,7 +162,7 @@
 - **Thời gian:** 08/12/2026
 - **Tác giả:** Lê Quý Phúc
 - **Công cụ/Model:** Claude Code (Claude Opus 5.5) chốt types và services, chia việc, xem lại code và kiểm tra; bảy phiên Codex chạy qua Orca: bốn phiên viết giao diện và test, ba phiên rà lại UI/UX
-- **Prompt (đã khử dữ liệu nhạy cảm):** nội dung thẻ SCRUM-67, "làm nè"; "làm đi"; "ủa nhớ giao việc cho codex nữa"; "cái lịch sử phiên bản, lượt xem, đánh giá, ... tôi nghĩ nên làm kiểu tính năng khác như stackoverflow ấy"; "tôi nghĩ nên được tách ra làm 2 phần: phần ticket riêng và phần diễn đàn chung"; "nhưng trong kho tri thức chỉ có admin và agent xem chứ nhiêu"; "brainstorm làm sao để match được đi"; "viết lại flow mới thành atifact cho team hiểu"; "scrum-67 giờ phải làm lại theo hướng mới đề xuất kia kìa"; ảnh trang Hỏi đáp kèm "phần này chưa đẹp"; "bài viết không đẹp", "cuống phiếu không đẹp"; "tiếp tục rà UI/UX"; "phân cho codex rà luôn"; ảnh trang phiếu kèm "sao scroll được vòng ngoài rồi nè"; ảnh thanh mở danh sách kèm "mở danh sách này cũng nên làm lại"; ảnh ô chọn trạng thái kèm "cả cái giao diện của các list drop down này nữa".
+- **Prompt (đã khử dữ liệu nhạy cảm):** nội dung thẻ SCRUM-67, "làm nè"; "làm đi"; "ủa nhớ giao việc cho codex nữa"; "cái lịch sử phiên bản, lượt xem, đánh giá, ... tôi nghĩ nên làm kiểu tính năng khác như stackoverflow ấy"; "tôi nghĩ nên được tách ra làm 2 phần: phần ticket riêng và phần diễn đàn chung"; "nhưng trong kho tri thức chỉ có admin và agent xem chứ nhiêu"; "brainstorm làm sao để match được đi"; "viết lại flow mới thành atifact cho team hiểu"; "scrum-67 giờ phải làm lại theo hướng mới đề xuất kia kìa"; ảnh trang Hỏi đáp kèm "phần này chưa đẹp"; "bài viết không đẹp", "cuống phiếu không đẹp"; "tiếp tục rà UI/UX"; "phân cho codex rà luôn"; ảnh trang phiếu kèm "sao scroll được vòng ngoài rồi nè"; ảnh thanh mở danh sách kèm "mở danh sách này cũng nên làm lại"; ảnh ô chọn trạng thái kèm "cả cái giao diện của các list drop down này nữa"; ảnh trang hồ sơ kèm "sao agent mà lại có cái ghi chú bảo mật kiểu này".
 - **Nội dung AI tạo:**
   - Cảnh báo khóa tài khoản; gợi ý bài viết khi khách tạo yêu cầu; tóm tắt hội thoại AI; nhãn phân loại, ưu tiên và nút gán nhân viên được gợi ý.
   - Trang soạn và sửa bài Markdown có xem trước (thêm thư viện `react-markdown`); lọc theo danh mục và thẻ; tô từ khóa trong kết quả tìm; lịch sử phiên bản.
@@ -179,9 +179,10 @@
   - Lê Quý Phúc yêu cầu rà tiếp và chia cho Codex. Ba phiên Codex rà phía khách, phía nhân viên và kho chính sách cùng trang quản lý nhân viên. Các lỗi đã sửa gồm bảng Markdown hiện thành ký tự thô (thêm thư viện `remark-gfm`), tóm tắt AI bị che phần "Bước tiếp theo", hộp thoại chưa giữ tiêu điểm bàn phím.
   - Claude trả về sửa: trợ lý AI che mất phiếu ở màn hình 1366 px, phân loại trong danh sách bị ngắt dòng giữa chữ. Claude tự sửa khi gộp: chữ dạng `<email>` biến mất khỏi bài, khung đọc bài bỏ trống nửa phải, cột danh sách phiếu lệch ở 820 px.
   - Lê Quý Phúc phát hiện cả trang bị cuộn khi hội thoại dài ở cửa sổ thấp; Claude sửa và thêm test. Lê Quý Phúc cũng yêu cầu làm lại thanh mở danh sách; Claude đổi thành dải mảnh có biểu tượng, và tạo kiểu chung cho các danh sách thả xuống theo góp ý tiếp theo.
+  - Lê Quý Phúc phát hiện hồ sơ nhân viên dùng ghi chú bảo mật viết cho khách; Claude đối chiếu Figma I04 và sửa ghi chú, đầu trang, tên tờ hồ sơ.
   - AI chạy trong phiên: build thành công, 73/73 test giao diện đạt; 18 điểm kiểm tra với backend hiện tại đều đạt. Khi backend chưa có API mới, chỗ liên quan báo lỗi hoặc tự ẩn, các màn khác vẫn dùng được.
   - Chạy nối với backend V6, V7, V8: NOT RUN.
-- **Minh chứng/Commit:** `d87e505`..`5752633`.
+- **Minh chứng/Commit:** `d87e505`..`e73fe49`.
 
 ## Phiên 9 — Mở PR và chia nhỏ commit (`SCRUM-38`)
 
