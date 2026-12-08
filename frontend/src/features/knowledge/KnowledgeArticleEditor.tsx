@@ -4,9 +4,18 @@ import { knowledgeApi } from '../../services/knowledgeApi';
 import { ArticleDraft, KNOWLEDGE_CATEGORIES, KnowledgeDocumentDto, KnowledgeDocumentDetailDto } from '../../types/api';
 import { CHUNK_PAGE_SIZE, isProcessing, KnowledgeMarkdown, LoadError, MAX_TITLE_LENGTH, useKnowledgeAction, useKnowledgeResource } from './knowledgeView';
 
-type EditorProps = { onCancel: () => void; onSaved: (document: KnowledgeDocumentDto) => void };
+export type UnsavedArticle = { title: string; category: string; tags: string; content: string };
 
-export function KnowledgeArticleEditor({ id, draft, onCancel, onSaved }: EditorProps & { id?: string; draft?: ArticleDraft }) {
+type EditorProps = {
+  draft?: ArticleDraft;
+  unsaved?: UnsavedArticle;
+  onType: (unsaved: UnsavedArticle) => void;
+  onCancel: () => void;
+  onSaved: (document: KnowledgeDocumentDto) => void;
+};
+
+export function KnowledgeArticleEditor({ id, ...props }: EditorProps & { id?: string }) {
+  const { onCancel } = props;
   const load = useCallback((signal: AbortSignal) => id
     ? knowledgeApi.getDocument(id, 0, CHUNK_PAGE_SIZE, signal) : Promise.resolve(null), [id]);
   const { data, loading, error, reload } = useKnowledgeResource(load);
@@ -17,18 +26,18 @@ export function KnowledgeArticleEditor({ id, draft, onCancel, onSaved }: EditorP
         : <p className="kb-alert" role="alert">Bài viết hiện không thể chỉnh sửa.</p>}
     </>;
   }
-  return <ArticleForm article={id ? data : null} draft={id ? undefined : draft} onCancel={onCancel} onSaved={onSaved} />;
+  return <ArticleForm article={id ? data : null} {...props} />;
 }
 
-function ArticleForm({ article, draft, onCancel, onSaved }: EditorProps & { article?: KnowledgeDocumentDetailDto | null; draft?: ArticleDraft }) {
+function ArticleForm({ article, draft, unsaved, onType, onCancel, onSaved }: EditorProps & { article?: KnowledgeDocumentDetailDto | null }) {
   const initialTitle = article?.title ?? '';
   const initialCategory = article?.category ?? '';
   const initialTags = article?.tags?.join(', ') ?? '';
   const initialContent = article?.content ?? '';
-  const [title, setTitle] = useState(draft?.title.slice(0, MAX_TITLE_LENGTH) ?? initialTitle);
-  const [category, setCategory] = useState(initialCategory);
-  const [tags, setTags] = useState(initialTags);
-  const [content, setContent] = useState(draft?.content ?? initialContent);
+  const [title, setTitle] = useState(unsaved?.title ?? draft?.title.slice(0, MAX_TITLE_LENGTH) ?? initialTitle);
+  const [category, setCategory] = useState(unsaved?.category ?? initialCategory);
+  const [tags, setTags] = useState(unsaved?.tags ?? initialTags);
+  const [content, setContent] = useState(unsaved?.content ?? draft?.content ?? initialContent);
   const [preview, setPreview] = useState(false);
   const discard = useRef<HTMLDialogElement>(null);
   const action = useKnowledgeAction();
@@ -43,6 +52,14 @@ function ArticleForm({ article, draft, onCancel, onSaved }: EditorProps & { arti
     window.addEventListener('beforeunload', warn);
     return () => window.removeEventListener('beforeunload', warn);
   }, [dirty]);
+  const save = useRef(onType);
+  save.current = onType;
+  // Back, Forward and the side menu leave without asking, so the typed text stays in this screen's history entry.
+  useEffect(() => {
+    if (!dirty) return;
+    const timer = setTimeout(() => save.current({ title, category, tags, content }), 300);
+    return () => clearTimeout(timer);
+  }, [dirty, title, category, tags, content]);
   const cancel = () => {
     if (dirty) discard.current?.showModal();
     else onCancel();

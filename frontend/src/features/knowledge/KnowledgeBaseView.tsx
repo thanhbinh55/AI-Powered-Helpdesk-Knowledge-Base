@@ -5,14 +5,15 @@ import { ArticleDraft, UserRole } from '../../types/api';
 import { KnowledgeSearch } from './KnowledgeSearch';
 import { KnowledgeLedger } from './KnowledgeLedger';
 import { KnowledgeUpload } from './KnowledgeUpload';
-import { KnowledgeArticleEditor } from './KnowledgeArticleEditor';
+import { KnowledgeArticleEditor, UnsavedArticle } from './KnowledgeArticleEditor';
 import { KnowledgeDocumentDetail } from './KnowledgeDocumentDetail';
 import { CHUNK_PAGE_SIZE } from './knowledgeView';
 import './knowledge.css';
 
 type Screen = 'SEARCH' | 'LEDGER' | 'UPLOAD' | 'EDITOR' | 'DETAIL';
 
-type View = { screen: Screen; origin: Screen; query: string; editorId?: string; draft?: ArticleDraft; selection: { id: string; page: number; chunkId: string } };
+type View = { screen: Screen; origin: Screen; query: string; editorId?: string; draft?: ArticleDraft; unsaved?: UnsavedArticle;
+  selection: { id: string; page: number; chunkId: string } };
 
 /** Routes Knowledge screens using the authenticated role; each screen reads the server's current state. */
 export function KnowledgeBaseView({ role, draft }: { role: UserRole; draft?: ArticleDraft }) {
@@ -28,7 +29,7 @@ export function KnowledgeBaseView({ role, draft }: { role: UserRole; draft?: Art
   /** Opens the actual section page and rechecks source availability through the detail API. */
   const openDocument = (id: string, chunkIndex = 0, chunkId = '') => {
     const fromForm = screen === 'UPLOAD' || screen === 'EDITOR';
-    setView({ ...view, screen: 'DETAIL', editorId: undefined, draft: undefined,
+    setView({ ...view, screen: 'DETAIL', editorId: undefined, draft: undefined, unsaved: undefined,
       origin: screen === 'EDITOR' && view.editorId ? origin : fromForm ? 'LEDGER' : screen,
       selection: { id, page: Math.floor(chunkIndex / CHUNK_PAGE_SIZE), chunkId } }, fromForm);
   };
@@ -51,6 +52,7 @@ export function KnowledgeBaseView({ role, draft }: { role: UserRole; draft?: Art
       openDocument(document.id);
     }} />}
     {screen === 'EDITOR' && isAdmin && <KnowledgeArticleEditor key={view.editorId ?? 'new'} id={view.editorId} draft={view.draft}
+      unsaved={view.unsaved} onType={unsaved => setView({ ...view, unsaved }, true)}
       onCancel={() => window.history.back()} onSaved={document => {
         setNotice(view.editorId ? 'Đã lưu thay đổi.' : 'Đã lưu bài viết.');
         openDocument(document.id);

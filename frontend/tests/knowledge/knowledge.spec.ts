@@ -310,6 +310,31 @@ test('article save failure keeps the draft and both editor exit controls confirm
   await expect(page.getByRole('heading', { name: 'Quản lý tài liệu' })).toBeVisible();
 });
 
+test('leaving the editor through the menu or browser history keeps the typed article', async ({ page }) => {
+  await knowledgeFixture(page);
+  await page.getByRole('button', { name: 'Soạn bài mới' }).click();
+  const title = page.getByLabel('Tiêu đề', { exact: true });
+  await title.fill('Tiêu đề đang soạn');
+  await page.getByLabel('Danh mục', { exact: true }).selectOption('Bảo hành');
+  await page.getByLabel('Thẻ', { exact: true }).fill('tivi');
+  await page.getByLabel('Nội dung Markdown', { exact: true }).fill('Nội dung đang soạn');
+  await expect.poll(() => page.evaluate(() => window.history.state.knowledge.unsaved?.content)).toBe('Nội dung đang soạn');
+  const kept = async () => {
+    await expect(title).toHaveValue('Tiêu đề đang soạn');
+    await expect(page.getByLabel('Danh mục', { exact: true })).toHaveValue('Bảo hành');
+    await expect(page.getByLabel('Thẻ', { exact: true })).toHaveValue('tivi');
+    await expect(page.getByLabel('Nội dung Markdown', { exact: true })).toHaveValue('Nội dung đang soạn');
+  };
+  await page.goBack();
+  await expect(page.getByRole('heading', { name: 'Quản lý tài liệu' })).toBeVisible();
+  await page.goForward();
+  await kept();
+  await page.getByRole('button', { name: 'Nhân viên', exact: true }).click();
+  await expect(title).toHaveCount(0);
+  await page.goBack();
+  await kept();
+});
+
 test('K06 loads its article anew for editing and saves the next version', async ({ page }) => {
   const state = await knowledgeFixture(page, 'ADMIN', [documentFixture('article', { content: '# Bản gốc', category: 'Đổi trả', tags: ['TV'] })]);
   await page.getByRole('button', { name: 'Chính sách bảo hành tivi' }).click();
