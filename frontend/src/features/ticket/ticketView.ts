@@ -42,7 +42,12 @@ export function useLoad<T>(load: () => Promise<T>) {
     return () => { current = false; };
   }, [load, attempt]);
   const active = result?.load === load && result.attempt === attempt ? result : undefined;
-  return { data: active?.data, error: active?.error, retry: () => setAttempt(n => n + 1) };
+  return {
+    data: active?.data,
+    error: active?.error,
+    retry: () => setAttempt(n => n + 1),
+    setData: (data: T) => setResult({ load, attempt, data }),
+  };
 }
 
 export async function activeAgents() {
