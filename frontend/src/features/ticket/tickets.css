@@ -68,6 +68,14 @@
   background: var(--bg-subtle); color: var(--muted); border-color: var(--rule); cursor: not-allowed;
 }
 .tk button.tk-back { background: transparent; border: 0; padding-inline: 10px; margin: 0 0 4px -10px; }
+.tk-article-suggestions { border: 1px solid var(--rule); border-radius: 6px; padding: 8px 12px; margin-bottom: 12px; background: var(--bg-surface); }
+.tk .tk-article-suggestions h2 { margin: 0; font-size: 14px; color: var(--text-primary); }
+.tk-article-suggestions li + li { border-top: 1px solid var(--rule); }
+.tk button:is(.tk-article-title, .tk-article-helpful) { background: transparent; border: 0; padding: 4px 0; text-decoration: none; }
+.tk button.tk-article-title { width: 100%; text-align: left; }
+.tk button.tk-article-helpful { color: var(--muted); margin-right: 12px; }
+.tk button.tk-article-helpful[aria-pressed=true] { font-weight: 700; }
+.tk-article-excerpt { padding-bottom: 4px; }
 .tk button.tk-quiet { display: grid; place-items: center; padding: 0; border: 0; background: none; color: var(--muted); }
 .tk button.tk-back:hover:enabled { background: var(--bg-subtle); }
 .tk label, .tk legend { display: block; font-size: 13px; font-weight: 600; color: #704f37; }
@@ -223,12 +231,13 @@
 .tk-detail > .tk-actions { margin: 12px 0 4px; }
 .tk-actions:empty { display: none; }
 .tk-tabs { border-bottom: 1px solid var(--rule); }
-.tk button[aria-pressed] {
+.tk :where(.tk-tabs, .tk-composer) button[aria-pressed] {
   padding: 7px 4px; background: transparent; color: var(--muted);
   border: 0; border-bottom: 2px solid transparent; border-radius: 0;
 }
-.tk button[aria-pressed]:hover:enabled { background: var(--bg-subtle); border-bottom-color: var(--border-strong); }
-.tk button[aria-pressed=true], .tk button[aria-pressed=true]:hover:enabled {
+.tk :where(.tk-tabs, .tk-composer) button[aria-pressed]:hover:enabled { background: var(--bg-subtle); border-bottom-color: var(--border-strong); }
+.tk :where(.tk-tabs, .tk-composer) button[aria-pressed=true],
+.tk :where(.tk-tabs, .tk-composer) button[aria-pressed=true]:hover:enabled {
   color: var(--ink); border-bottom-color: var(--ink);
 }
 .tk button.tk-ai-trigger {

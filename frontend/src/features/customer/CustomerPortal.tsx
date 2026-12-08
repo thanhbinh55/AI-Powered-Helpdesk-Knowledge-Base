@@ -1,7 +1,9 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useId, useState } from 'react';
 import { ArrowLeft, Plus } from 'lucide-react';
+import { plainText } from '../../lib/plainText';
+import { knowledgeApi } from '../../services/knowledgeApi';
 import { ticketApi } from '../../services/ticketApi';
-import { TicketBackendStatus } from '../../types/api';
+import { PublicArticleDto, TicketBackendStatus } from '../../types/api';
 import { TicketDetail } from '../ticket/TicketDetail';
 import { StatusStamp, TicketList } from '../ticket/TicketList';
 import { currentActor, errorText, useLoad } from '../ticket/ticketView';
@@ -15,11 +17,54 @@ interface CustomerPortalProps {
   onSendMessage: (ticketId: string, content: string) => Promise<void>;
 }
 
+function ArticleSuggestion({ article }: { article: PublicArticleDto }) {
+  const contentId = useId();
+  const [expanded, setExpanded] = useState(false);
+  const [feedback, setFeedback] = useState<'idle' | 'sending' | 'sent' | 'error'>('idle');
+
+  return <li>
+    <button className="tk-article-title" type="button" aria-expanded={expanded} aria-controls={contentId}
+      onClick={() => setExpanded(value => !value)}>{article.title}</button>
+    <div id={contentId} hidden={!expanded} className="tk-article-excerpt">
+      {article.category?.trim() && <small>{article.category}</small>}
+      <p>{plainText(article.excerpt)}</p>
+      <button className="tk-article-helpful" type="button" aria-pressed={feedback === 'sent'}
+        aria-disabled={feedback === 'sending' || feedback === 'sent'}
+        onClick={async () => {
+          if (feedback === 'sending' || feedback === 'sent') return;
+          setFeedback('sending');
+          try { await knowledgeApi.sendFeedback(article.documentId, true); setFeedback('sent'); }
+          catch { setFeedback('error'); }
+        }}>Hữu ích</button>
+      {feedback === 'sending' && <small role="status">Đang gửi đánh giá…</small>}
+      {feedback === 'sent' && <small role="status">Cảm ơn bạn đã đánh giá.</small>}
+      {feedback === 'error' && <p role="alert">Chưa gửi được đánh giá. Vui lòng thử lại.</p>}
+    </div>
+  </li>;
+}
+
 function CreateTicket({ onCreated, onBack }: { onCreated: (id: string) => void; onBack: () => void }) {
   const [subject, setSubject] = useState('');
   const [description, setDescription] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [suggestions, setSuggestions] = useState<{ query: string; articles: PublicArticleDto[] }>();
+  const query = subject.trim();
+  const articles = suggestions?.query === query ? suggestions.articles : [];
+  useEffect(() => {
+    setSuggestions(undefined);
+    if (query.length < 5) return;
+    const request = new AbortController();
+    const timer = window.setTimeout(async () => {
+      try {
+        const results = await knowledgeApi.searchPublic(query, 3, request.signal);
+        if (!request.signal.aborted) setSuggestions({ query, articles: results.slice(0, 3) });
+      } catch {
+        // Search is optional while filling in the request.
+      }
+    }, 500);
+    return () => { window.clearTimeout(timer); request.abort(); };
+  }, [query]);
   return <>
     <button className="tk-back" onClick={onBack} disabled={busy}><ArrowLeft size={16} aria-hidden="true" />Về danh sách</button>
     <div className="tk-columns"><form className="tk-sheet" onSubmit={async e => {
@@ -34,6 +79,11 @@ function CreateTicket({ onCreated, onBack }: { onCreated: (id: string) => void; 
       <span className="tk-kicker">Phiếu yêu cầu bảo hành · Liên 1</span><h1>Tạo yêu cầu</h1>
       <label>Tiêu đề<input required minLength={5} maxLength={150} value={subject} disabled={busy}
         onChange={e => setSubject(e.target.value)} placeholder="Ví dụ: TV mất tiếng khi kết nối HDMI" /></label>
+      <div className="sr-only" role="status">{articles.length > 0 ? `Có ${articles.length} bài viết có thể hữu ích.` : ''}</div>
+      {articles.length > 0 && <section className="tk-article-suggestions">
+        <h2>Có thể bạn cần</h2>
+        <ul>{articles.map(article => <ArticleSuggestion key={article.documentId} article={article} />)}</ul>
+      </section>}
       <label>Mô tả vấn đề<textarea required minLength={10} maxLength={5000} value={description} disabled={busy}
         onChange={e => setDescription(e.target.value)} aria-describedby="tk-description-tip" /></label>
       <small id="tk-description-tip">Tiêu đề từ 5 đến 150 ký tự, mô tả từ 10 đến 5.000 ký tự. Không gửi mật khẩu hoặc mã xác thực.</small>
