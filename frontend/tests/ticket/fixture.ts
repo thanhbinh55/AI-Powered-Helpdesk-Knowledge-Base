@@ -13,8 +13,8 @@ export function ticketFixture(id: string, changes: Partial<TicketDto> = {}): Tic
 }
 
 export const payload = (route: Route, data: unknown, status = 200) => route.fulfill({ status, json: { data } });
-export const fail = (route: Route, status: number, code: string) => route.fulfill({
-  status, json: { error: { code, message: 'Lỗi kiểm thử' } },
+export const fail = (route: Route, status: number, code: string, message = 'Lỗi kiểm thử') => route.fulfill({
+  status, json: { error: { code, message } },
 });
 
 export async function ticketRoutes(page: Page, role: UserRole, tickets = [

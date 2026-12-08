@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useId, useState } from 'react';
-import { ArrowLeft, Plus } from 'lucide-react';
+import { ArrowLeft, ChevronDown, Plus } from 'lucide-react';
 import { plainText } from '../../lib/plainText';
 import { knowledgeApi } from '../../services/knowledgeApi';
 import { ticketApi } from '../../services/ticketApi';
@@ -24,7 +24,9 @@ function ArticleSuggestion({ article }: { article: PublicArticleDto }) {
 
   return <li>
     <button className="tk-article-title" type="button" aria-expanded={expanded} aria-controls={contentId}
-      onClick={() => setExpanded(value => !value)}>{article.title}</button>
+      onClick={() => setExpanded(value => !value)}>
+      {article.title}<ChevronDown size={16} aria-hidden="true" />
+    </button>
     <div id={contentId} hidden={!expanded} className="tk-article-excerpt">
       {article.category?.trim() && <small>{article.category}</small>}
       <p>{plainText(article.excerpt)}</p>

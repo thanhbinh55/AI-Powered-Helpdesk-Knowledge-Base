@@ -63,8 +63,12 @@ for (const width of [390, 1366]) {
     await capture(page, 'customer-article-suggestions', width);
 
     const article = page.getByRole('button', { name: 'Khắc phục lỗi âm thanh HDMI' });
+    await expect(article).toHaveAttribute('aria-expanded', 'false');
+    const chevron = article.locator('.lucide-chevron-down');
+    await expect(chevron).toBeVisible();
     await article.click();
     await expect(article).toHaveAttribute('aria-expanded', 'true');
+    await expect(chevron).toHaveCSS('rotate', '180deg');
     await expect(page.getByText('Kiểm tra dây cáp trước khi khởi động lại.')).toBeVisible();
     await expect(page.getByText('Âm thanh và hình ảnh')).toBeVisible();
     await capture(page, 'customer-article-expanded', width);

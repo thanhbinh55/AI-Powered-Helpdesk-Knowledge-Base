@@ -3,7 +3,8 @@ import { capture, fail, longAgent, longCategory, longSubject, openLedger, payloa
 
 const row = (page: Page, id: string) => page.locator('.tk-row').filter({ hasText: `HD-000${id}` });
 const detail = (page: Page) => page.locator('.tk-slip');
-const quickAssign = `Gán ${longAgent}`;
+const quickAssign = `Gán ngay cho ${longAgent}`;
+const assignmentError = 'Hãy chọn nhân viên hỗ trợ đang hoạt động.';
 const assistant = (page: Page) => page.getByRole('dialog', { name: 'Trợ lý AI', exact: true });
 
 async function openAssistant(page: Page) {
@@ -45,6 +46,10 @@ for (const width of [390, 1366]) {
     await expect(summary.getByRole('listitem')).toHaveCount(2);
     await expect(summary.getByRole('heading', { name: 'Bước tiếp theo' })).toBeVisible();
     await expect(summary).toContainText('Hỏi khách về model tivi và đầu phát.');
+    const heading = panel.getByRole('heading', { name: 'Tóm tắt hội thoại AI' });
+    await expect(panel.getByRole('button', { name: 'Cập nhật tóm tắt' })).toBeVisible();
+    await page.evaluate(() => document.fonts.ready);
+    expect(await heading.evaluate(element => element.clientHeight <= parseFloat(getComputedStyle(element).lineHeight))).toBe(true);
     await capture(page, 'staff-summary-result', width);
 
     await panel.getByRole('button', { name: 'Cập nhật tóm tắt' }).click();
@@ -86,7 +91,7 @@ for (const width of [390, 1366]) {
       if (!url.pathname.endsWith('/assignment')) return false;
       if (++attempt === 1) {
         await gate;
-        await fail(route, 500, 'INTERNAL_SERVER_ERROR');
+        await fail(route, 400, 'VALIDATION_FAILED', assignmentError);
         return true;
       }
       if (attempt !== 2) return false;
@@ -103,11 +108,14 @@ for (const width of [390, 1366]) {
     await expect(row(page, '2')).not.toContainText('Ưu tiên');
     await expect(queue.getByRole('button', { name: 'Phân công HD-0001' })).toBeVisible();
     await capture(page, 'staff-ledger-classification', width);
-    await queue.getByRole('button', { name: quickAssign }).click();
-    await expect(queue.getByRole('button', { name: 'Đang gán…' })).toBeDisabled();
+    const assign = queue.getByRole('button', { name: quickAssign, exact: true });
+    await expect(assign).toHaveText('Gán ngay');
+    await assign.click();
+    await expect(assign).toBeDisabled();
+    await expect(assign).toHaveText('Đang gán…');
     await capture(page, 'staff-ledger-assignment-loading', width);
     release();
-    await expect(queue.getByRole('alert')).toContainText('Chưa phân công được phiếu.');
+    await expect(queue.getByRole('alert')).toHaveText(assignmentError);
     await capture(page, 'staff-ledger-assignment-error', width);
     await queue.getByRole('button', { name: quickAssign }).click();
     await expect(queue.getByRole('alert')).toContainText('Phiếu vừa được cập nhật.');
@@ -135,7 +143,7 @@ for (const width of [390, 1366]) {
       if (!url.pathname.endsWith('/assignment')) return false;
       if (++attempt === 1) {
         await gate;
-        await fail(route, 500, 'INTERNAL_SERVER_ERROR');
+        await fail(route, 400, 'VALIDATION_FAILED', assignmentError);
         return true;
       }
       if (attempt !== 2) return false;
@@ -150,13 +158,14 @@ for (const width of [390, 1366]) {
     await expect(detail(page)).toContainText(`Gợi ý: ${longAgent}`);
     await expect(page.getByRole('button', { name: 'Phân công', exact: true })).toBeVisible();
     await capture(page, 'staff-detail-routing', width);
-    const assign = detail(page).getByRole('button', { name: quickAssign });
+    const assign = detail(page).getByRole('button', { name: quickAssign, exact: true });
+    await expect(assign).toHaveText('Gán ngay');
     await assign.click();
     await expect(assign).toBeDisabled();
     await expect(detail(page).getByRole('status')).toHaveText('Đang phân công…');
     await capture(page, 'staff-detail-assignment-loading', width);
     release();
-    await expect(detail(page).getByRole('alert')).toContainText('Chưa phân công được phiếu.');
+    await expect(detail(page).getByRole('alert')).toHaveText(assignmentError);
     await capture(page, 'staff-detail-assignment-error', width);
     await assign.click();
     const dialog = page.getByRole('dialog', { name: 'Phiếu vừa được cập nhật' });
@@ -174,18 +183,21 @@ for (const width of [390, 1366]) {
 }
 
 for (const width of [820, 1366, 1920]) {
-  test(`long subject, category and recommended name fit the ledger and selected column at ${width}px`, async ({ page }) => {
+  test(`selected ledger column keeps classification and leaves assignment to the detail at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
     await ticketRoutes(page, 'ADMIN');
     await openLedger(page);
     await expect(row(page, '1')).toContainText(longSubject);
+    await expect(row(page, '1')).toContainText(`Gợi ý: ${longAgent}`);
     await capture(page, 'staff-ledger-layout', width);
     await row(page, '1').click();
     const selected = page.locator('.tk-queue.with-detail');
     if (!(await selected.isVisible())) await page.getByRole('button', { name: 'Mở danh sách' }).click();
-    await expect(selected.getByText(`Gợi ý: ${longAgent}`)).toBeVisible();
+    await expect(selected.getByText(/Gợi ý:/)).toHaveCount(0);
     await expect(selected.getByText(longCategory)).toBeVisible();
-    await expect(selected.getByRole('button', { name: quickAssign })).toBeVisible();
+    await expect(selected.getByText('Ưu tiên cao', { exact: true })).toBeVisible();
+    await expect(selected.getByRole('button', { name: /^Gán ngay cho / })).toHaveCount(0);
+    await expect(detail(page).getByRole('button', { name: quickAssign })).toBeVisible();
     expect(await selected.evaluate(element => element.scrollWidth <= element.clientWidth)).toBe(true);
     await capture(page, 'staff-ledger-selected', width);
   });

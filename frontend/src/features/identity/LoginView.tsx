@@ -2,7 +2,7 @@ import React, { useRef, useState } from 'react';
 import { Eye, EyeOff, AlertCircle, Loader2 } from 'lucide-react';
 import { ApiClientError, identityApi } from '../../services';
 import { UserProfileDto } from '../../types/api';
-import { formatTime } from '../../lib/formatTime';
+import { formatClock } from '../../lib/formatTime';
 
 interface LoginViewProps {
   onLoginSuccess: (user: UserProfileDto) => void;
@@ -55,7 +55,7 @@ export const LoginView: React.FC<LoginViewProps> = ({
           const minutes = Math.ceil((timestamp - Date.now()) / 60_000);
           setLockMessage(typeof until !== 'string' || !Number.isFinite(timestamp)
             ? 'Vui lòng thử lại sau ít phút.'
-            : minutes > 0 ? `Mở khóa lúc ${formatTime(until)} (còn ${minutes} phút).`
+            : minutes > 0 ? `Mở khóa lúc ${formatClock(until)} (còn ${minutes} phút).`
               : 'Bạn có thể thử đăng nhập lại ngay.');
         } else if (err.code === 'ACCOUNT_DISABLED') {
           setErrorMsg('Tài khoản đã bị vô hiệu hóa. Vui lòng liên hệ Quản trị viên.');

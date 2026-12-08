@@ -100,10 +100,7 @@ export function TicketDetail({ id, role, actorId, openAssignment, copilotSlot, o
         setRevision(n => n + 1);
         onChange();
       } else {
-        setError({
-          message: quickAssignment ? 'Chưa phân công được phiếu. Vui lòng thử lại.' : errorText(e),
-          atRouting: quickAssignment,
-        });
+        setError({ message: errorText(e), atRouting: quickAssignment });
       }
       return false;
     } finally { changing.current = false; setBusy(false); setQuickAssigning(false); }
@@ -137,10 +134,10 @@ export function TicketDetail({ id, role, actorId, openAssignment, copilotSlot, o
             {!customer && <ClassificationBadges ticket={ticket} />}
             {recommendation && <div className="tk-slip-routing">
               <span className="tk-recommendation">Gợi ý: {recommendation}</span>
-              {recommendedId && <button type="button" disabled={busy} onClick={() => void change(
+              {recommendedId && <button type="button" disabled={busy} aria-label={`Gán ngay cho ${recommendation}`} onClick={() => void change(
                 () => ticketApi.assignTicket(id, { assignedAgentId: recommendedId, version: ticket.version }),
                 'recommended-assignment',
-              )}>Gán {recommendation}</button>}
+              )}>Gán ngay</button>}
             </div>}
             {quickAssigning && <p role="status">Đang phân công…</p>}
             {error?.atRouting && <p role="alert">{error.message}</p>}

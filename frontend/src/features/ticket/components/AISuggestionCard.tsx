@@ -165,9 +165,9 @@ export function AISuggestionCard({
             <>
               {(!readOnly || summary.data) && (
                 <section className="copilot-frame copilot-result copilot-summary" aria-labelledby={`${titleId}-summary`}>
-                  <div className="flex flex-wrap items-center justify-between gap-x-2">
-                    <h3 id={`${titleId}-summary`} className="copilot-link font-semibold">Tóm tắt hội thoại AI</h3>
-                    {!readOnly && <button type="button" className="copilot-link" disabled={!canGenerate || summary.loading || !!discardStep}
+                  <div className="flex items-center justify-between gap-1">
+                    <h3 id={`${titleId}-summary`} className="copilot-result-label font-semibold">Tóm tắt hội thoại AI</h3>
+                    {!readOnly && <button type="button" className="copilot-link shrink-0" disabled={!canGenerate || summary.loading || !!discardStep}
                       onClick={summary.generate}>
                       {summary.error ? 'Thử lại' : summary.data ? 'Cập nhật tóm tắt' : 'Tạo tóm tắt'}
                     </button>}
@@ -184,7 +184,7 @@ export function AISuggestionCard({
                 </section>
               )}
               <section className={`copilot-frame copilot-result ${failed && !isGenerating ? 'copilot-error' : ''}`}>
-                <div className="flex items-start justify-between gap-2">
+                <div className="flex items-center justify-between gap-2">
                   <h3 className="copilot-result-label flex items-center gap-1 font-semibold" aria-live="polite">
                     {failed && !isGenerating && <CircleAlert size={16} />}
                     {resultLabel}

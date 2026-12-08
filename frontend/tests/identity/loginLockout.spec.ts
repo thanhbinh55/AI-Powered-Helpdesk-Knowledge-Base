@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { formatTime } from '../../src/lib/formatTime';
+import { formatClock } from '../../src/lib/formatTime';
 import { capture } from '../ticket/fixture';
 
 for (const width of [390, 1366]) {
@@ -25,7 +25,7 @@ for (const width of [390, 1366]) {
       await submit.click();
       await expect(alert).toContainText('Tài khoản đang tạm khóa');
       await expect(alert).toContainText('nhập sai mật khẩu quá nhiều lần');
-      await expect(alert).toContainText(state === 'future' ? `${formatTime(lockedUntil!)} (còn 7 phút)`
+      await expect(alert).toContainText(state === 'future' ? `Mở khóa lúc ${formatClock(lockedUntil!)} (còn 7 phút).`
         : state === 'past' ? 'Bạn có thể thử đăng nhập lại ngay.' : 'Vui lòng thử lại sau ít phút.');
       await capture(page, `login-lockout-${state}`, width);
 
