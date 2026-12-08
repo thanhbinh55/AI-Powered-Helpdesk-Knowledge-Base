@@ -76,6 +76,21 @@ class LiveLLMProviderAdapterTest {
         var payload = ArgumentCaptor.forClass(Object.class);
         verify(client).post(eq(ENDPOINT), payload.capture(), eq(REMAINING));
         var request = mapper.valueToTree(payload.getValue());
+        assertThat(request.path("response_format")).isEqualTo(mapper.readTree("""
+                {
+                  "type": "json_schema",
+                  "json_schema": {
+                    "name": "reply",
+                    "strict": true,
+                    "schema": {
+                      "type": "object",
+                      "properties": {"answer": {"type": ["string", "null"]}},
+                      "required": ["answer"],
+                      "additionalProperties": false
+                    }
+                  }
+                }
+                """));
         assertThat(request.has("tools")).isFalse();
         assertThat(request.at("/messages/0/content").asText()).isEqualTo(LiveLLMProviderAdapter.SYSTEM_PROMPT)
                 .doesNotContain(input.subject(), source.content());

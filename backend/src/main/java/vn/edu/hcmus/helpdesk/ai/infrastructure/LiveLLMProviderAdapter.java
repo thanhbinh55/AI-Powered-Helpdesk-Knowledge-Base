@@ -39,6 +39,13 @@ public class LiveLLMProviderAdapter implements LLMChatProviderPort {
             and do not copy bracketed numbers from the source text.
             Keep the answer under 3000 characters. Never include secrets or personal data.
             """;
+    private static final Map<String, Object> RESPONSE_FORMAT = Map.of(
+            "type", "json_schema",
+            "json_schema", Map.of("name", "reply", "strict", true, "schema", Map.of(
+                    "type", "object",
+                    "properties", Map.of("answer", Map.of("type", List.of("string", "null"))),
+                    "required", List.of("answer"),
+                    "additionalProperties", false)));
     private static final Pattern CITATION_MARK = Pattern.compile("\\[([^\\[\\]]*)\\]|[\\[\\]]");
 
     private final ObjectMapper mapper;
@@ -81,7 +88,7 @@ public class LiveLLMProviderAdapter implements LLMChatProviderPort {
             }
             var userMessage = new UserMessage(sources, input.messages(), input.subject());
             var payload = Map.of("model", model, "max_completion_tokens", 1200,
-                    "response_format", Map.of("type", "json_object"), "messages", List.of(
+                    "response_format", RESPONSE_FORMAT, "messages", List.of(
                             Map.of("role", "system", "content", SYSTEM_PROMPT),
                             Map.of("role", "user", "content", mapper.writeValueAsString(userMessage))));
             JsonNode choice = client.post(endpoint, payload, remaining).path("choices").path(0);
