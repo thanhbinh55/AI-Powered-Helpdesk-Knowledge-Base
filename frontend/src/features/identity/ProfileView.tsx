@@ -112,10 +112,10 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
               <button
                 type="button"
                 onClick={onBack}
-                className="inline-flex items-center gap-1.5 mb-2 text-[13px] font-semibold text-[#e8eeff] hover:text-white transition"
+                className="inline-flex min-h-11 items-center gap-1.5 mb-2 text-[13px] font-semibold text-[#e8eeff] hover:text-white transition"
               >
                 <ArrowLeft className="w-4 h-4" />
-                <span>Quay lại danh sách</span>
+                <span>Quay lại</span>
               </button>
             )}
             <p className="font-clarune-condensed font-semibold text-[12px] tracking-[0.72px] text-[#c9d4f5]">
@@ -144,10 +144,10 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
               <p className="font-clarune-condensed font-semibold text-[12px] tracking-[0.72px] text-[#7a5c45]">
                 {roleStyle.card}
               </p>
-              <p className={`font-clarune-condensed font-bold text-[30px] leading-[36px] mt-1 ${roleStyle.fg}`}>
+              <p className={`font-clarune-condensed font-bold text-[30px] leading-[36px] mt-1 [overflow-wrap:anywhere] ${roleStyle.fg}`}>
                 {user.fullName}
               </p>
-              <p className="text-[13px] text-[#4f5a73] mt-0.5">{user.email}</p>
+              <p className="text-[13px] text-[#4f5a73] mt-0.5 [overflow-wrap:anywhere]">{user.email}</p>
             </div>
 
             <div className="p-6 space-y-4">
@@ -207,6 +207,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
 
               {profileMsg && (
                 <div
+                  role={profileMsg.type === 'ok' ? 'status' : 'alert'}
                   className={`p-3 rounded-[6px] text-[13px] flex items-center gap-2 ${
                     profileMsg.type === 'ok'
                       ? 'bg-emerald-50 border border-emerald-200 text-emerald-800'
@@ -233,7 +234,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                     required
                     value={fullName}
                     onChange={(e) => setFullName(e.target.value)}
-                    className="w-full h-[44px] px-3 bg-white border border-[#7585b2] rounded-[6px] text-[14px] text-[#161a24] focus:outline-none focus:border-[#1d3fa8]"
+                    className="w-full h-[44px] px-3 bg-white border border-[#7585b2] rounded-[6px] text-base sm:text-[14px] text-[#161a24] focus:outline-none focus:border-[#1d3fa8]"
                   />
                 </div>
 
@@ -246,7 +247,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                     type="email"
                     disabled
                     value={user.email}
-                    className="w-full h-[44px] px-3 bg-[#eef2fb] border border-[#d5ddf0] rounded-[6px] text-[14px] text-[#4f5a73] cursor-not-allowed"
+                    className="w-full h-[44px] px-3 bg-[#eef2fb] border border-[#d5ddf0] rounded-[6px] text-base sm:text-[14px] text-[#4f5a73] cursor-not-allowed"
                   />
                   <p className="text-[12px] text-[#4f5a73]">
                     Email dùng để đăng nhập, không thay đổi được.
@@ -258,7 +259,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                 <button
                   type="submit"
                   disabled={savingProfile}
-                  className="h-[40px] px-5 bg-[#1d3fa8] hover:bg-[#16338a] disabled:opacity-60 text-white font-semibold text-[14px] rounded-[6px] transition flex items-center gap-2"
+                  className="min-h-11 px-5 bg-[#1d3fa8] hover:bg-[#16338a] disabled:opacity-60 text-white font-semibold text-[14px] rounded-[6px] transition flex items-center gap-2"
                 >
                   {savingProfile && <Loader2 className="w-4 h-4 animate-spin" />}
                   <span>Lưu thay đổi</span>
@@ -278,6 +279,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
 
               {passwordMsg && (
                 <div
+                  role={passwordMsg.type === 'ok' ? 'status' : 'alert'}
                   className={`p-3 rounded-[6px] text-[13px] flex items-center gap-2 ${
                     passwordMsg.type === 'ok'
                       ? 'bg-emerald-50 border border-emerald-200 text-emerald-800'
@@ -304,7 +306,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                   value={currentPassword}
                   onChange={(e) => setCurrentPassword(e.target.value)}
                   placeholder="Nhập mật khẩu hiện tại"
-                  className="w-full h-[44px] px-3 bg-white border border-[#7585b2] rounded-[6px] text-[14px] text-[#161a24] focus:outline-none focus:border-[#1d3fa8]"
+                  className="w-full h-[44px] px-3 bg-white border border-[#7585b2] rounded-[6px] text-base sm:text-[14px] text-[#161a24] focus:outline-none focus:border-[#1d3fa8]"
                 />
               </div>
 
@@ -321,7 +323,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                     value={newPassword}
                     onChange={(e) => setNewPassword(e.target.value)}
                     placeholder="Tối thiểu 8 ký tự"
-                    className="w-full h-[44px] px-3 bg-white border border-[#7585b2] rounded-[6px] text-[14px] text-[#161a24] focus:outline-none focus:border-[#1d3fa8]"
+                    className="w-full h-[44px] px-3 bg-white border border-[#7585b2] rounded-[6px] text-base sm:text-[14px] text-[#161a24] focus:outline-none focus:border-[#1d3fa8]"
                   />
                 </div>
 
@@ -336,7 +338,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                     value={confirmPassword}
                     onChange={(e) => setConfirmPassword(e.target.value)}
                     placeholder="Nhập lại mật khẩu mới"
-                    className="w-full h-[44px] px-3 bg-white border border-[#7585b2] rounded-[6px] text-[14px] text-[#161a24] focus:outline-none focus:border-[#1d3fa8]"
+                    className="w-full h-[44px] px-3 bg-white border border-[#7585b2] rounded-[6px] text-base sm:text-[14px] text-[#161a24] focus:outline-none focus:border-[#1d3fa8]"
                   />
                 </div>
               </div>
@@ -345,7 +347,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                 <button
                   type="submit"
                   disabled={savingPassword}
-                  className="h-[40px] px-5 bg-[#1d3fa8] hover:bg-[#16338a] disabled:opacity-60 text-white font-semibold text-[14px] rounded-[6px] transition flex items-center gap-2"
+                  className="min-h-11 px-5 bg-[#1d3fa8] hover:bg-[#16338a] disabled:opacity-60 text-white font-semibold text-[14px] rounded-[6px] transition flex items-center gap-2"
                 >
                   {savingPassword && <Loader2 className="w-4 h-4 animate-spin" />}
                   <span>Đổi mật khẩu</span>

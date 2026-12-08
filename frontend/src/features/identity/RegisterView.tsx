@@ -171,8 +171,8 @@ export const RegisterView: React.FC<RegisterViewProps> = ({
             </p>
 
             {errorMsg && (
-              <div className="mb-3 p-3 rounded-[6px] bg-[#fce9ec] border border-[#f5c2ca] text-[#9e1028] text-[13px] flex items-start gap-2">
-                <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+              <div role="alert" className="mb-3 p-3 rounded-[6px] bg-[#fce9ec] border border-[#f5c2ca] text-[#9e1028] text-[13px] flex items-start gap-2">
+                <AlertCircle aria-hidden="true" className="w-4 h-4 shrink-0 mt-0.5" />
                 <span>{errorMsg}</span>
               </div>
             )}
@@ -189,7 +189,7 @@ export const RegisterView: React.FC<RegisterViewProps> = ({
                   value={fullName}
                   onChange={(e) => setFullName(e.target.value)}
                   placeholder="Khách hàng mẫu"
-                  className="w-full h-[42px] px-3 bg-white border border-[#7585b2] rounded-[6px] text-[14px] text-[#161a24] placeholder:text-[#5c6882] focus:outline-none focus:border-[#1d3fa8]"
+                  className="w-full h-11 px-3 bg-white border border-[#7585b2] rounded-[6px] text-base sm:text-[14px] text-[#161a24] placeholder:text-[#5c6882] focus:outline-none focus:border-[#1d3fa8]"
                 />
               </div>
 
@@ -205,7 +205,7 @@ export const RegisterView: React.FC<RegisterViewProps> = ({
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder="khachhang.mau@vidu.vn"
-                  className="w-full h-[42px] px-3 bg-white border border-[#7585b2] rounded-[6px] text-[14px] text-[#161a24] placeholder:text-[#5c6882] focus:outline-none focus:border-[#1d3fa8]"
+                  className="w-full h-11 px-3 bg-white border border-[#7585b2] rounded-[6px] text-base sm:text-[14px] text-[#161a24] placeholder:text-[#5c6882] focus:outline-none focus:border-[#1d3fa8]"
                 />
               </div>
 
@@ -223,13 +223,13 @@ export const RegisterView: React.FC<RegisterViewProps> = ({
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
                     placeholder="Tối thiểu 8 ký tự"
-                    className="w-full h-[42px] pl-3 pr-10 bg-white border border-[#7585b2] rounded-[6px] text-[14px] text-[#161a24] placeholder:text-[#5c6882] focus:outline-none focus:border-[#1d3fa8]"
+                    className="w-full h-11 pl-3 pr-11 bg-white border border-[#7585b2] rounded-[6px] text-base sm:text-base sm:text-[14px] text-[#161a24] placeholder:text-[#5c6882] focus:outline-none focus:border-[#1d3fa8]"
                   />
                   <button
                     type="button"
                     onClick={() => setShowPassword((prev) => !prev)}
                     aria-label={showPassword ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
-                    className="absolute right-3 top-1/2 -translate-y-1/2 text-[#4f5a73] hover:text-[#161a24]"
+                    className="absolute right-0 top-0 grid h-11 w-11 place-items-center rounded-[6px] text-[#4f5a73] hover:text-[#161a24]"
                   >
                     {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                   </button>
@@ -251,17 +251,17 @@ export const RegisterView: React.FC<RegisterViewProps> = ({
                   value={confirmPassword}
                   onChange={(e) => setConfirmPassword(e.target.value)}
                   placeholder="Nhập lại mật khẩu"
-                  className="w-full h-[42px] px-3 bg-white border border-[#7585b2] rounded-[6px] text-[14px] text-[#161a24] placeholder:text-[#5c6882] focus:outline-none focus:border-[#1d3fa8]"
+                  className="w-full h-11 px-3 bg-white border border-[#7585b2] rounded-[6px] text-base sm:text-[14px] text-[#161a24] placeholder:text-[#5c6882] focus:outline-none focus:border-[#1d3fa8]"
                 />
               </div>
 
               <button
                 type="submit"
                 disabled={loading}
-                className="w-full h-[42px] bg-[#1d3fa8] hover:bg-[#16338a] disabled:opacity-60 text-white font-semibold text-[14px] rounded-[6px] transition flex items-center justify-center gap-2 mt-1"
+                className="w-full h-11 bg-[#1d3fa8] hover:bg-[#16338a] disabled:opacity-60 text-white font-semibold text-[14px] rounded-[6px] transition flex items-center justify-center gap-2 mt-1"
               >
                 {loading && <Loader2 className="w-4 h-4 animate-spin" />}
-                <span>{loading ? 'Đang tạo tài khoản...' : 'Tạo tài khoản'}</span>
+                <span role={loading ? 'status' : undefined}>{loading ? 'Đang tạo tài khoản…' : 'Tạo tài khoản'}</span>
               </button>
             </form>
 
@@ -270,7 +270,7 @@ export const RegisterView: React.FC<RegisterViewProps> = ({
               <button
                 type="button"
                 onClick={onNavigateLogin}
-                className="font-semibold text-[#1d3fa8] hover:text-[#16338a]"
+                className="min-h-11 font-semibold text-[#1d3fa8] hover:text-[#16338a]"
               >
                 Đăng nhập
               </button>

@@ -55,7 +55,7 @@ export const LoginView: React.FC<LoginViewProps> = ({
           const minutes = Math.ceil((timestamp - Date.now()) / 60_000);
           setLockMessage(typeof until !== 'string' || !Number.isFinite(timestamp)
             ? 'Vui lòng thử lại sau ít phút.'
-            : minutes > 0 ? `Mở khóa lúc ${formatClock(until)} (còn ${minutes} phút).`
+            : minutes > 0 ? `Mở khóa lúc ${formatClock(until)} (còn\u00a0${minutes}\u00a0phút).`
               : 'Bạn có thể thử đăng nhập lại ngay.');
         } else if (err.code === 'ACCOUNT_DISABLED') {
           setErrorMsg('Tài khoản đã bị vô hiệu hóa. Vui lòng liên hệ Quản trị viên.');
@@ -202,7 +202,8 @@ export const LoginView: React.FC<LoginViewProps> = ({
                 <AlertCircle aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0" />
                 <div>
                   <p className="font-semibold">Tài khoản đang tạm khóa</p>
-                  <p>Bạn đã nhập sai mật khẩu quá nhiều lần. {lockMessage}</p>
+                  <p>Bạn đã nhập sai mật khẩu quá nhiều lần.</p>
+                  <p className="mt-1">{lockMessage}</p>
                 </div>
               </div>
             )}
@@ -220,7 +221,7 @@ export const LoginView: React.FC<LoginViewProps> = ({
                   value={email}
                   onChange={(e) => { emailRevision.current++; setEmail(e.target.value); setLockMessage(''); }}
                   placeholder="khachhang.mau@vidu.vn"
-                  className="w-full h-[44px] px-3 bg-white border border-[#7585b2] rounded-[6px] text-[14px] text-[#161a24] placeholder:text-[#5c6882] focus:outline-none focus:border-[#1d3fa8]"
+                  className="w-full h-[44px] px-3 bg-white border border-[#7585b2] rounded-[6px] text-base sm:text-[14px] text-[#161a24] placeholder:text-[#5c6882] focus:outline-none focus:border-[#1d3fa8]"
                 />
               </div>
 
@@ -237,7 +238,7 @@ export const LoginView: React.FC<LoginViewProps> = ({
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
                     placeholder="Nhập mật khẩu"
-                    className="w-full h-[44px] pl-3 pr-11 bg-white border border-[#7585b2] rounded-[6px] text-[14px] text-[#161a24] placeholder:text-[#5c6882] focus:outline-none focus:border-[#1d3fa8]"
+                    className="w-full h-[44px] pl-3 pr-11 bg-white border border-[#7585b2] rounded-[6px] text-base sm:text-[14px] text-[#161a24] placeholder:text-[#5c6882] focus:outline-none focus:border-[#1d3fa8]"
                   />
                   <button
                     type="button"
