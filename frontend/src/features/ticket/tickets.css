@@ -259,7 +259,7 @@
   .tk-workspace .tk-detail > * { flex-shrink: 0; }
   .tk-workspace .tk-back { align-self: flex-start; }
   .tk-workspace :is(.tk-thread, .tk-history) {
-    flex: 1 1 88px; min-height: 88px; overflow: auto; overscroll-behavior: contain;
+    flex: 1 1 88px; min-height: 88px; overflow: auto; overflow-anchor: none; overscroll-behavior: contain;
   }
   .tk-workspace .tk-composer textarea { max-height: min(220px, 26dvh); }
 }
