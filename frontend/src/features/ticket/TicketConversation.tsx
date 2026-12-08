@@ -4,7 +4,7 @@ import { AISuggestionCitationDto, MessageVisibility, TicketEventDto, TicketMessa
 import { stripCitationMarks } from './citationMarks';
 import { AISuggestionCard, CopilotView } from './components/AISuggestionCard';
 import { CitationModal } from './components/CitationModal';
-import { useCopilot } from './useCopilot';
+import { useCopilot, type useTicketSummary } from './useCopilot';
 import { formatClock, formatDay } from '../../lib/formatTime';
 import { StatusStamp } from './TicketList';
 import { eventStatus } from './ticketView';
@@ -77,11 +77,12 @@ export type ReplyDraft = { PUBLIC: string; INTERNAL: string; suggestionId?: stri
 type ComposerProps = {
   id: string; ticketNumber: string; staff: boolean; busy: boolean; readOnly: boolean;
   copilotSlot?: HTMLDivElement | null;
+  summary: ReturnType<typeof useTicketSummary>;
   draft: ReplyDraft; setDraft: Dispatch<SetStateAction<ReplyDraft>>;
   onSend: (body: string, visibility: MessageVisibility, suggestionId?: string) => Promise<boolean>;
 };
 
-export function Composer({ id, ticketNumber, staff, busy, readOnly, copilotSlot, draft, setDraft, onSend }: ComposerProps) {
+export function Composer({ id, ticketNumber, staff, busy, readOnly, copilotSlot, summary, draft, setDraft, onSend }: ComposerProps) {
   const [visibility, setVisibility] = useState<MessageVisibility>('PUBLIC');
   const [view, setView] = useState<CopilotView>(() => staff && !readOnly && wide.matches && !panelDismissed ? 'suggestion' : null);
   const [pendingDiscard, setPendingDiscard] = useState<{ id: string; step: 'confirm' | 'error' } | null>(null);
@@ -143,14 +144,14 @@ export function Composer({ id, ticketNumber, staff, busy, readOnly, copilotSlot,
         <button disabled={locked} aria-pressed={internal} onClick={() => { setVisibility('INTERNAL'); setView(null); setPendingDiscard(null); }}>Ghi chú nội bộ</button>
       </>}
       {!internal && <button className="tk-ai-trigger" ref={trigger} disabled={locked} aria-controls={panelId} aria-expanded={!!view}
-        onClick={() => { panelDismissed = !!view; if (view) closePanel(); else { setView(readOnly ? 'history' : 'suggestion'); void copilot.loadHistory(); } }}>
-        {readOnly ? 'Lịch sử gợi ý AI' : 'Trợ lý AI'}</button>}
+        onClick={() => { panelDismissed = !!view; if (view) closePanel(); else { setView(readOnly && !summary.data ? 'history' : 'suggestion'); void copilot.loadHistory(); } }}>
+        {readOnly && !summary.data ? 'Lịch sử gợi ý AI' : 'Trợ lý AI'}</button>}
     </div> : <h3>Trả lời nhân viên hỗ trợ</h3>}
     {staff && !internal && copilotSlot && createPortal(<>
       <AISuggestionCard id={panelId} ticketNumber={ticketNumber} isDesktop={desktop} view={view}
-        current={current} history={copilot.history} historyStatus={copilot.historyStatus}
+        current={current} history={copilot.history} historyStatus={copilot.historyStatus} summary={summary}
         isGenerating={copilot.isGenerating} generateError={copilot.generateError} discarding={copilot.discarding}
-        canGenerate={!readOnly && !busy} discardStep={pendingDiscard?.step ?? null} onClose={() => { panelDismissed = true; closePanel(); }}
+        canGenerate={!readOnly && !busy} readOnly={readOnly} discardStep={pendingDiscard?.step ?? null} onClose={() => { panelDismissed = true; closePanel(); }}
         onToggleHistory={() => {
           setPendingDiscard(null);
           if (view === 'history') setView('suggestion');

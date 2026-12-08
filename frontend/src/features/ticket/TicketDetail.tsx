@@ -1,13 +1,14 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { ArrowLeft, CircleCheck, Circle, Clock } from 'lucide-react';
 import { ApiClientError } from '../../lib/apiClient';
 import { ticketApi } from '../../services/ticketApi';
 import { MessageVisibility, TicketAction, TicketBackendStatus, TicketDto, TicketEventType, UserRole } from '../../types/api';
 import { AssignDialog, TicketDialog } from './TicketDialog';
-import { StatusStamp } from './TicketList';
+import { ClassificationBadges, StatusStamp } from './TicketList';
 import { Composer, ReplyDraft, Thread } from './TicketConversation';
 import { formatTime } from '../../lib/formatTime';
-import { errorText, statusName, useLoad } from './ticketView';
+import { errorText, recommendedAgent, statusName, useLoad } from './ticketView';
+import { useTicketSummary } from './useCopilot';
 
 const eventNames: Record<TicketEventType, string> = {
   TICKET_CREATED: 'Tạo yêu cầu', CLAIMED: 'Nhận xử lý', ASSIGNED: 'Phân công',
@@ -59,8 +60,11 @@ export function TicketDetail({ id, role, actorId, openAssignment, copilotSlot, o
   const [history, setHistory] = useState(false);
   const [dialog, setDialog] = useState<'close' | 'assign' | 'conflict' | null>(openAssignment ? 'assign' : null);
   const [claimConflict, setClaimConflict] = useState(false);
-  const [error, setError] = useState('');
+  const [error, setError] = useState<{ message: string; atRouting: boolean }>();
+  const [quickAssigning, setQuickAssigning] = useState(false);
   const [busy, setBusy] = useState(false);
+  const changing = useRef(false);
+  const summary = useTicketSummary(id);
   const [draft, setDraft] = useState<ReplyDraft>({ PUBLIC: '', INTERNAL: '' });
   const { data, error: loadError, retry, setData } = useLoad(useCallback(async () => {
     const [ticket, messages] = await Promise.all([ticketApi.getTicket(id), ticketApi.listMessages(id)]);
@@ -71,12 +75,18 @@ export function TicketDetail({ id, role, actorId, openAssignment, copilotSlot, o
   }, [id, revision, role, actorId]), true);
   const ticket = data?.ticket;
   const customer = role === 'CUSTOMER';
+  const recommendation = ticket && recommendedAgent(ticket, role);
+  const recommendedId = recommendation && ticket?.recommendedAgentId;
   const assigned = !!ticket && (role === 'ADMIN' || ticket.assignedAgentId === actorId);
   const writable = ticket && ticket.status !== 'RESOLVED' && ticket.status !== 'CLOSED';
-  async function change(action: () => Promise<unknown>, claiming = false) {
-    if (busy) return false;
+  async function change(action: () => Promise<unknown>, mode?: 'claim' | 'recommended-assignment') {
+    if (changing.current) return false;
+    const claiming = mode === 'claim';
+    const quickAssignment = mode === 'recommended-assignment';
+    changing.current = true;
     setBusy(true);
-    setError('');
+    setQuickAssigning(quickAssignment);
+    setError(undefined);
     try {
       await action();
       setDialog(null);
@@ -90,10 +100,13 @@ export function TicketDetail({ id, role, actorId, openAssignment, copilotSlot, o
         setRevision(n => n + 1);
         onChange();
       } else {
-        setError(errorText(e));
+        setError({
+          message: quickAssignment ? 'Chưa phân công được phiếu. Vui lòng thử lại.' : errorText(e),
+          atRouting: quickAssignment,
+        });
       }
       return false;
-    } finally { setBusy(false); }
+    } finally { changing.current = false; setBusy(false); setQuickAssigning(false); }
   }
   function transition(action: TicketAction) {
     if (ticket) void change(() => ticketApi.transitionTicket(id, { action, version: ticket.version }));
@@ -121,6 +134,16 @@ export function TicketDetail({ id, role, actorId, openAssignment, copilotSlot, o
               </div>
               <StatusStamp status={ticket.status} customer={customer} />
             </div>
+            {!customer && <ClassificationBadges ticket={ticket} />}
+            {recommendation && <div className="tk-slip-routing">
+              <span className="tk-recommendation">Gợi ý: {recommendation}</span>
+              {recommendedId && <button type="button" disabled={busy} onClick={() => void change(
+                () => ticketApi.assignTicket(id, { assignedAgentId: recommendedId, version: ticket.version }),
+                'recommended-assignment',
+              )}>Gán {recommendation}</button>}
+            </div>}
+            {quickAssigning && <p role="status">Đang phân công…</p>}
+            {error?.atRouting && <p role="alert">{error.message}</p>}
           </div>
         </header>
         {customer && <ol className="tk-progress" aria-label="Tiến trình yêu cầu">
@@ -133,7 +156,7 @@ export function TicketDetail({ id, role, actorId, openAssignment, copilotSlot, o
         {!customer && <div className="tk-actions">
           {role === 'AGENT' && ticket.status === 'OPEN' && <button className="tk-primary" disabled={busy}
             onClick={() => change(() => ticketApi.claimTicket(id, { version: ticket.version })
-              .then(async claimed => setData({ ...data, ticket: claimed, events: await ticketApi.listEvents(id).catch(() => []) })), true)}>Nhận xử lý</button>}
+              .then(async claimed => setData({ ...data, ticket: claimed, events: await ticketApi.listEvents(id).catch(() => []) })), 'claim')}>Nhận xử lý</button>}
           {role === 'AGENT' && ticket.status === 'OPEN' && <small>Nhận phiếu để trả lời khách hoặc dùng trợ lý AI.</small>}
           {role === 'ADMIN' && writable && <button className={ticket.status === 'IN_PROGRESS' ? undefined : 'tk-primary'} disabled={busy} onClick={() => setDialog('assign')}>
             {ticket.assignedAgentId ? 'Chuyển người phụ trách' : 'Phân công'}</button>}
@@ -148,7 +171,7 @@ export function TicketDetail({ id, role, actorId, openAssignment, copilotSlot, o
           <Thread messages={data.messages} events={data.events} role={role} actorId={actorId || ticket.requesterId} />
           {ticket.status === 'WAITING_CUSTOMER' && <p className="tk-notice">{customer
             ? 'Nhân viên đang chờ bạn bổ sung thông tin.' : 'Đang chờ khách hàng phản hồi.'}</p>}
-          {(assigned || (customer && writable)) && <Composer id={id} ticketNumber={ticket.ticketNumber} staff={!customer} busy={busy} readOnly={!writable}
+          {(assigned || (customer && writable)) && <Composer id={id} ticketNumber={ticket.ticketNumber} staff={!customer} busy={busy} readOnly={!writable} summary={summary}
             draft={draft} setDraft={setDraft} copilotSlot={copilotSlot}
             onSend={(body, visibility, suggestionId) => change(() => onSend(body, visibility, suggestionId))} />}
           {ticket.status === 'RESOLVED' && <section className="tk-notice"><h3>Phiếu đã giải quyết · Chờ xác nhận</h3>
@@ -160,13 +183,13 @@ export function TicketDetail({ id, role, actorId, openAssignment, copilotSlot, o
             {customer && <button onClick={onCreate}>Tạo yêu cầu mới</button>}</section>}
         </>}
       </>}
-    {error && dialog !== 'assign' && <p role="alert">{error}</p>}
+    {error && !error.atRouting && dialog !== 'assign' && <p role="alert">{error.message}</p>}
     {dialog === 'close' && <TicketDialog title="Xác nhận đóng yêu cầu?" onClose={() => setDialog(null)}>
       <p>Hội thoại sẽ chuyển sang chế độ chỉ đọc.</p><footer>
         <button disabled={busy} onClick={() => setDialog(null)}>Quay lại</button>
         <button className="tk-primary" disabled={busy} onClick={() => transition('CLOSE')}>Đồng ý đóng</button></footer>
     </TicketDialog>}
-    {dialog === 'assign' && ticket && <AssignDialog ticket={ticket} busy={busy} error={error} onClose={() => setDialog(null)}
+    {dialog === 'assign' && ticket && <AssignDialog ticket={ticket} busy={busy} error={error?.atRouting ? '' : error?.message ?? ''} onClose={() => setDialog(null)}
       onAssign={assignedAgentId => change(() => ticketApi.assignTicket(id, { assignedAgentId, version: ticket.version }))} />}
     {dialog === 'conflict' && <TicketDialog title={claimConflict ? 'Yêu cầu đã có nhân viên khác tiếp nhận' : 'Phiếu vừa được cập nhật'}
       onClose={() => { setDialog(null); if (claimConflict) onBack(); }}>

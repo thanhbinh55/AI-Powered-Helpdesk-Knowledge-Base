@@ -1,9 +1,32 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ApiClientError } from '../../lib/apiClient';
 import { aiWorkflowApi } from '../../services/aiWorkflowApi';
-import type { AISuggestionDto } from '../../types/api';
+import type { AISuggestionDto, TicketSummaryDto } from '../../types/api';
 
 export type HistoryStatus = 'idle' | 'loading' | 'error' | 'ready';
+
+export function useTicketSummary(ticketId: string) {
+  const [state, setState] = useState<{ id: string; data?: TicketSummaryDto; loading?: boolean; error?: boolean }>();
+  const pending = useRef<{ id: string } | null>(null);
+  const current = state?.id === ticketId ? state : undefined;
+
+  const generate = async () => {
+    if (pending.current?.id === ticketId) return;
+    const request = { id: ticketId };
+    pending.current = request;
+    setState({ id: ticketId, data: current?.data, loading: true });
+    try {
+      const data = await aiWorkflowApi.summarizeTicket(ticketId);
+      if (pending.current === request) setState({ id: ticketId, data });
+    } catch {
+      if (pending.current === request) setState({ id: ticketId, data: current?.data, error: true });
+    } finally {
+      if (pending.current === request) pending.current = null;
+    }
+  };
+
+  return { ...current, generate };
+}
 
 /** Copilot state for one ticket: history, the attempt on screen, generate (A05) and discard. */
 export function useCopilot(ticketId: string) {

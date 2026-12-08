@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { getAccessToken, getDevActorHeader } from '../../lib/apiClient';
 import { identityApi } from '../../services/identityApi';
-import { TicketBackendStatus, TicketEventDto, UserRole } from '../../types/api';
+import { TicketBackendStatus, TicketDto, TicketEventDto, UserRole } from '../../types/api';
 
 export const statusName: Record<TicketBackendStatus, string> = {
   OPEN: 'Mới', IN_PROGRESS: 'Đang xử lý', WAITING_CUSTOMER: 'Chờ khách',
@@ -10,6 +10,9 @@ export const statusName: Record<TicketBackendStatus, string> = {
 
 export const statusLabel = (status: TicketBackendStatus, customer = false) =>
   customer && status === 'WAITING_CUSTOMER' ? 'Cần bạn trả lời' : statusName[status];
+
+export const recommendedAgent = (ticket: TicketDto, role: UserRole) =>
+  role === 'ADMIN' && ticket.status === 'OPEN' && !ticket.assignedAgentId ? ticket.recommendedAgentName?.trim() : undefined;
 
 export function eventStatus({ newValue }: TicketEventDto) {
   const status = typeof newValue === 'object' && newValue ? newValue.status : undefined;
