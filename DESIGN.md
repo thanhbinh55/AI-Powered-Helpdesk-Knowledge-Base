@@ -131,6 +131,8 @@ Mẫu: frame "A03-Đóng dấu v3 · Motion · Đã giải quyết" (trang Agent
 
 ### Tư duy thiết kế áp cho mọi màn v3 (17/11/2026)
 
+**Nhãn số liên (09/12/2026):** bản code bỏ mọi chữ "LIÊN 1", "LIÊN 2 · LƯU NỘI BỘ", "LIÊN 3 · KHÁCH GIỮ" theo góp ý của Lê Quý Phúc, chỉ giữ tên phiếu và tờ giấy màu lót phía sau. Các mô tả và khung Figma v3 còn chữ này là bản cũ.
+
 **Quy ước màu liên:** liên trắng là bản gốc (LIÊN 1), liên hồng `internal/bg` là liên lưu nội bộ (ghi chú nội bộ, hồ sơ lưu), liên vàng `status/warning/bg` là liên khách giữ. Màn của khách chỉ dùng liên trắng và liên vàng; không để khách thấy liên hồng ngoài vai trò "lưu hồ sơ" ở hồ sơ cá nhân.
 
 **Nguyên tắc gốc:** làm mọi thứ thật chi tiết. Không có chi tiết nào thừa (mỗi chi tiết phải nói đúng một sự thật của nghiệp vụ hoặc giúp người dùng làm việc), cũng không có chỗ nào thiếu (không để khoảng trống vô nghĩa, không để trạng thái hay thông tin cần thiết bị bỏ qua). Phải đủ sáng tạo nhưng nằm trong concept chung "phiếu bảo hành liên giấy than". Không làm hời hợt dẫn đến thiết kế đơn điệu, nhàm chán, tẻ nhạt hay quá đơn giản. Trước khi coi một màn là xong, rà lại từng vùng: vùng nào trống, vùng nào phẳng, chi tiết nào không có lý do tồn tại.
