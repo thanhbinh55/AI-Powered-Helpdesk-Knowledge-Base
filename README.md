@@ -142,7 +142,34 @@ cp .env.example .env
 # Điền thông tin DB, JWT secret, AI provider mode (mock/live) hoặc Jira API token (không commit .env)
 ```
 
-### 4.3. Bộ công cụ tự động hóa (DevOps Scripts)
+### 4.3. Chạy ứng dụng (Backend & Frontend)
+Mở 2 terminal tại thư mục gốc dự án:
+
+**1. Chạy Backend (`http://localhost:8080`, dùng DB trong `.env`):**
+```bash
+set -a && source .env && set +a
+cd backend && ./mvnw spring-boot:run
+```
+*(Trên macOS Homebrew Java 21, thêm `JAVA_HOME="/opt/homebrew/opt/openjdk@21/libexec/openjdk.jdk/Contents/Home"` trước `./mvnw`).*
+
+**2. Chạy Frontend (`http://localhost:5173`):**
+```bash
+cd frontend && npm install && npm run dev -- --port 5173
+```
+
+**3. (Tùy chọn) Chạy với Docker Postgres cục bộ & Seed dữ liệu mẫu Đồ điện tử:**
+```bash
+# Dựng Postgres 16 + pgvector tại cổng 5432
+docker compose -f infra/docker-compose.yml up -d
+
+# Chạy Backend nối vào Docker Postgres (Flyway V1–V5 tự tạo bảng)
+cd backend && DB_URL=jdbc:postgresql://localhost:5432/helpdesk_db DB_USERNAME=helpdesk_user DB_PASSWORD=your_secure_db_password_here JWT_SECRET=<JWT_SECRET_MIN_256_BITS> ./mvnw spring-boot:run
+
+# Nạp tài khoản mẫu, 20 tài liệu Đồ điện tử & ticket mẫu (khi Backend đang chạy)
+ADMIN_BOOTSTRAP_PASSWORD="<ADMIN_PASSWORD>" DEMO_USER_PASSWORD="<DEMO_PASSWORD>" python3 infra/seed-electronics-demo.py
+```
+
+### 4.4. Bộ công cụ tự động hóa (DevOps Scripts)
 - **Render báo cáo HTML/PDF:** `./scripts/render_reports.sh` hoặc `python3 scripts/render_reports.py` (xuất ra `reports/rendered/*.html`).
 - **Tổng hợp đóng góp Git:** `python3 scripts/git_contributions.py` (đọc `members.csv` và `git log`).
 - **Kiểm tra & đóng gói nộp bài:** `python3 scripts/package_submission.py --group-id Group04` (hoặc `python3 scripts/package_template1.py` đối với cấu trúc gói Template 1).
