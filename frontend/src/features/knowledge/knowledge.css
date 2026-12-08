@@ -185,6 +185,11 @@ summary.kb-version-label { cursor: pointer; }
 summary.kb-version-label:focus-visible { outline: 2px solid var(--carbon-default); outline-offset: 3px; }
 .kb-version-label .kb-caption { display: block; }
 .kb-versions .kb-markdown { padding: 0 0 16px; }
+.kb-feedback { margin: 16px 0; }
+.kb-feedback h2 { font-weight: 600; margin-inline-end: 4px; }
+.kb-feedback > p { margin-top: 6px; }
+.kb-view .kb-feedback button { color: var(--text-secondary); }
+.kb-view .kb-feedback button[aria-pressed=true] { color: var(--text-secondary); background: var(--bg-subtle); border-color: var(--text-secondary); }
 
 @media (max-width: 900px) {
   .kb-editor-switch { display: flex; margin: 16px 0 0; }

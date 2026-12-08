@@ -15,12 +15,14 @@ export function KnowledgeDocumentDetail({ id, initialPage, highlightedChunkId, i
   const [notice, setNotice] = useState('');
   const [tab, setTab] = useState<'content' | 'versions'>('content');
   const [versionsOpened, setVersionsOpened] = useState(false);
+  const [choice, setChoice] = useState<boolean>();
   const load = useCallback((signal: AbortSignal) => knowledgeApi.getDocument(id, page, CHUNK_PAGE_SIZE, signal), [id, page]);
   const { data: document, error, loading, pollingStopped, reload } = useKnowledgeResource(load, isProcessing);
   const loadVersions = useCallback((signal: AbortSignal) => versionsOpened
     ? knowledgeApi.listVersions(id, signal) : Promise.resolve([]), [id, versionsOpened]);
   const versions = useKnowledgeResource(loadVersions);
   const action = useKnowledgeAction();
+  const feedback = useKnowledgeAction();
   const completed = (message: string) => { setNotice(message); setConfirmArchive(false); reload(); };
   if (loading) return <p role="status">Đang tải tài liệu…</p>;
   if (error) return <LoadError error={error} onRetry={reload} />;
@@ -55,6 +57,7 @@ export function KnowledgeDocumentDetail({ id, initialPage, highlightedChunkId, i
       <div><dt>TẢI LÊN</dt><dd>{formatTime(document.createdAt)}</dd></div>
       <div><dt>XỬ LÝ</dt><dd><ProcessingStatus document={document} /></dd></div>
       <div><dt>CÔNG BỐ</dt><dd><PublicationStatus document={document} /></dd></div>
+      {document.viewCount != null && <div><dt>LƯỢT XEM</dt><dd>{document.viewCount.toLocaleString('vi-VN')}</dd></div>}
     </dl>
     {supportsArticles && <div className="kb-nav kb-detail-tabs" role="tablist" aria-label="Chi tiết tài liệu"
       onKeyDown={event => {
@@ -73,6 +76,16 @@ export function KnowledgeDocumentDetail({ id, initialPage, highlightedChunkId, i
     <div id="kb-panel-content" role={supportsArticles ? 'tabpanel' : undefined} aria-labelledby={supportsArticles ? 'kb-tab-content' : undefined}
       hidden={supportsArticles && tab !== 'content'}>
       {document.content != null && <article className="kb-markdown kb-article-content"><KnowledgeMarkdown>{document.content}</KnowledgeMarkdown></article>}
+      {supportsArticles && document.published && <section className="kb-feedback" aria-labelledby="kb-feedback-title">
+        <div className="kb-actions"><h2 id="kb-feedback-title">Bài viết có hữu ích?</h2>
+          {[true, false].map(helpful => <button key={String(helpful)} aria-pressed={choice === helpful}
+            disabled={feedback.busy || (choice === helpful && !feedback.error)}
+            onClick={() => feedback.run(signal => knowledgeApi.sendFeedback(id, helpful, signal), () => setChoice(helpful))}>
+            {helpful ? 'Có' : 'Không'}</button>)}</div>
+        {feedback.busy && <p className="kb-caption" role="status">Đang gửi đánh giá…</p>}
+        {feedback.error && <p className="kb-error" role="alert">{feedback.error}</p>}
+        {!feedback.busy && !feedback.error && choice !== undefined && <p className="kb-caption" role="status">Cảm ơn bạn đã đánh giá.</p>}
+      </section>}
       {(pending || document.status === 'FAILED') && <div className="kb-progress-panel">
         <h2 className="kb-label">TIẾN TRÌNH XỬ LÝ</h2>
         <ol className="kb-progress"><li className="kb-done">Đã tải lên</li>
