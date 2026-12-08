@@ -246,3 +246,23 @@ test('customer pages scroll as one, start at the top and stay still when the con
   await expect(page.locator('.tk-slip')).toBeVisible();
   expect(await shell.evaluate(element => element.scrollTop)).toBe(0);
 });
+
+test('hovering the customer bar never moves its items', async ({ page }) => {
+  await page.setViewportSize({ width: 1366, height: 900 });
+  await ticketRoutes(page, 'CUSTOMER');
+  await page.goto('/');
+  const items = page.locator('.shell-customer-bar button');
+  await expect(items).toHaveCount(4);
+  const edges = () => items.evaluateAll(buttons => buttons.map(button => {
+    const { left, right } = button.getBoundingClientRect();
+    return [left, right];
+  }));
+  await page.evaluate(() => document.fonts.ready);
+  const before = await edges();
+  for (const item of await items.all()) {
+    await item.hover();
+    expect(await edges()).toEqual(before);
+  }
+  await items.nth(1).click();
+  expect(await edges()).toEqual(before);
+});

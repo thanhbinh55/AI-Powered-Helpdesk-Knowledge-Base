@@ -78,19 +78,30 @@
 }
 
 .shell-customer-bar button {
+  position: relative;
+  isolation: isolate;
   flex: none;
   min-width: 44px;
   min-height: 44px;
   color: var(--nav-fg-muted);
   font-size: 12px;
+  font-weight: 550;
   white-space: nowrap;
 }
 
-.shell-customer-bar button[aria-current='page'],
-.shell-customer-bar button:hover {
-  color: var(--nav-fg);
-  font-weight: 650;
+/* A 36px shape inside the 44px tap area. */
+.shell-customer-bar button::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: 4px 0;
+  border-radius: 6px;
+  transition: background-color .15s ease-out;
 }
+
+.shell-customer-bar button:is(:hover, [aria-current='page']) { color: var(--nav-fg); }
+.shell-customer-bar button:hover::before { background: rgb(255 255 255 / 10%); }
+.shell-customer-bar button[aria-current='page']::before { background: var(--nav-item-active); }
 
 .shell-customer-name {
   margin-inline-start: auto;
@@ -293,8 +304,7 @@
   .shell-customer-name, .shell-wide-only { display: none; }
   .shell-customer-bar > button { margin-inline-start: auto; }
   .shell-customer-bar nav { gap: 2px; }
-  .shell-customer-bar button { padding-inline: 5px; border-radius: 6px; font-size: 13px; }
-  .shell-customer-bar nav button[aria-current='page'] { background: var(--nav-item-active); }
+  .shell-customer-bar button { padding-inline: 5px; font-size: 13px; }
 }
 
 @media (min-width: 768px) {
@@ -302,8 +312,10 @@
   .shell-desktop-rail { display: block; flex: 0 0 220px; }
   .shell-staff-bar { display: none; }
   .shell-customer-bar { padding: 0 max(clamp(16px, 2.8vw, 40px), (100% - 1360px) / 2); gap: 32px; }
-  .shell-customer-bar nav { gap: 32px; }
   .shell-customer-bar button, .shell-customer-name { font-size: 14px; }
+  /* The shapes reach past the text, so the words keep the page's edges. */
+  .shell-customer-bar button { padding-inline: 12px; }
+  .shell-customer-bar :is(nav, .shell-customer-name + button) { margin-inline: -12px; }
 }
 
 @media (768px <= width < 1280px) {
