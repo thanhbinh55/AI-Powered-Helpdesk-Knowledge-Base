@@ -256,20 +256,6 @@ export function App() {
               />
             )}
 
-            {activeTab === 'SETTINGS' && (
-              <div className="flex-1 bg-white p-8 text-left space-y-4">
-                <h1 className="text-lg font-bold text-slate-900">Cấu hình hệ thống Helpdesk & KB</h1>
-                <p className="text-xs text-slate-500">
-                  Cấu hình các tham số Spring AI, Flyway DB connection, pgvector similarity threshold (0.72), JWT expiration (900s).
-                </p>
-                <div className="p-4 bg-slate-50 border border-slate-200 rounded-xl space-y-2 text-xs font-mono">
-                  <p>AI_MODE=live|mock</p>
-                  <p>PGVECTOR_INDEX_DIMENSIONS=768</p>
-                  <p>SECURITY_JWT_ACCESS_TOKEN_VALIDITY_SECONDS=900</p>
-                  <p>SECURITY_JWT_REFRESH_TOKEN_VALIDITY_SECONDS=604800</p>
-                </div>
-              </div>
-            )}
           </>
         )}
       </div>

@@ -4,12 +4,11 @@ import {
   CheckCircle2, 
   BookOpen, 
   Users, 
-  Settings,
   HelpCircle
 } from 'lucide-react';
 import { UserRole } from '../../types';
 
-export type NavTab = 'QUEUE' | 'MY_TICKETS' | 'KNOWLEDGE_BASE' | 'ADMIN_USERS' | 'SETTINGS';
+export type NavTab = 'QUEUE' | 'MY_TICKETS' | 'KNOWLEDGE_BASE' | 'ADMIN_USERS';
 
 interface SidebarProps {
   currentTab: NavTab;
@@ -149,16 +148,6 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
       {/* Footer Info */}
       <div className="p-2 border-t border-slate-100 space-y-1">
-        <button
-          onClick={() => onSelectTab('SETTINGS')}
-          title="Cấu hình hệ thống"
-          className={`w-full flex items-center ${isOpen ? 'space-x-2 px-3' : 'justify-center px-2'} py-2 rounded-xl text-xs font-medium transition ${
-            currentTab === 'SETTINGS' ? 'bg-slate-100 text-slate-900' : 'text-slate-500 hover:bg-slate-50'
-          }`}
-        >
-          <Settings className="w-4 h-4 text-slate-400" />
-          {isOpen && <span>Cấu hình</span>}
-        </button>
         {isOpen && (
           <div className="px-3 py-1 flex items-center justify-between text-[10px] text-slate-400">
             <span>Spring AI v1.0</span>
