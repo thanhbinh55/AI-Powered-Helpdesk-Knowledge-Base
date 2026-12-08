@@ -53,7 +53,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
 
   const roleStyle = ROLE_LABELS[user.role];
   const staff = user.role !== 'CUSTOMER';
-  const container = `max-w-6xl px-4 sm:px-10 ${staff ? '' : 'mx-auto'}`;
+  const container = staff ? 'max-w-6xl px-4 sm:px-10' : 'px-[max(clamp(16px,2.8vw,40px),calc((100%-1360px)/2))]';
   const joinedDate = new Date(user.createdAt).toLocaleDateString('vi-VN', { day: '2-digit', month: '2-digit', year: 'numeric' });
 
   const handleSaveProfile = async (e: React.FormEvent) => {
