@@ -92,6 +92,9 @@ export async function knowledgeFixture(page: Page, role: UserRole = 'ADMIN', ini
       chunkPage: { number, size, totalElements: document.chunkCount, totalPages: Math.ceil(document.chunkCount / size) } });
   });
   await page.goto('/');
+  await page.locator('.shell').waitFor();
+  const menu = page.getByRole('button', { name: 'Mở menu', exact: true });
+  if (await menu.isVisible()) await menu.click();
   await page.getByRole('button', { name: 'Kho chính sách', exact: true }).click();
   return state;
 }

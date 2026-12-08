@@ -19,7 +19,7 @@ import static org.assertj.core.api.Assertions.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 
-@SpringBootTest
+@SpringBootTest(properties = "app.security.allow-dev-actor-headers=true")
 @AutoConfigureMockMvc
 @EnabledIfEnvironmentVariable(named = "DB_URL", matches = "jdbc:postgresql:.*")
 class TicketPostgresTest {
@@ -66,7 +66,7 @@ class TicketPostgresTest {
     void onlyOneAgentClaimsAndOnlyOneEventCommits() throws Exception {
         race(command(agent, post(path("/claim")), "{\"version\":0}"),
                 command(otherAgent, post(path("/claim")), "{\"version\":0}"));
-        assertThat(service.listEvents(admin, id)).extracting(TicketEvent::getEventType)
+        assertThat(service.listEvents(admin, id)).extracting(TicketEventDto::eventType)
                 .containsExactly(TicketEventType.TICKET_CREATED, TicketEventType.CLAIMED);
         assertThat(service.getTicket(admin, id).version()).isEqualTo(1);
     }
@@ -126,8 +126,8 @@ class TicketPostgresTest {
         assertThat(resumed.status()).isEqualTo(TicketStatus.IN_PROGRESS);
         assertThat(resumed.version()).isEqualTo(waiting.version() + 1);
         assertThat(service.listEvents(admin, id)).last().satisfies(event -> {
-            assertThat(event.getOldValue()).containsEntry("status", "WAITING_CUSTOMER");
-            assertThat(event.getNewValue()).containsEntry("status", "IN_PROGRESS");
+            assertThat(event.oldValue()).containsEntry("status", "WAITING_CUSTOMER");
+            assertThat(event.newValue()).containsEntry("status", "IN_PROGRESS");
         });
         var resolved = service.transitionTicket(agent, id, TicketAction.RESOLVE, resumed.version());
         assertThatThrownBy(() -> service.addMessage(agent, id, "Thêm", MessageVisibility.INTERNAL))

@@ -175,9 +175,32 @@ async function rawRequest<T>(path: string, options: RequestOptions = {}): Promis
     if (envelope?.error && envelope.error.code) {
       throw new ApiClientError(response.status, envelope.error);
     }
+    const fallbackByStatus: Record<number, string> = {
+      400: 'Dữ liệu gửi lên không hợp lệ. Vui lòng kiểm tra lại.',
+      401: 'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.',
+      403: 'Bạn không có quyền thực hiện thao tác này.',
+      404: 'Không tìm thấy dữ liệu yêu cầu.',
+      409: 'Dữ liệu đã thay đổi hoặc bị trùng. Vui lòng tải lại và thử lại.',
+      413: 'Tệp tải lên vượt quá dung lượng cho phép.',
+      429: 'Bạn thao tác quá nhanh. Vui lòng đợi vài giây rồi thử lại.',
+    };
+    const fallbackMessage =
+      fallbackByStatus[response.status] ||
+      (response.status >= 500
+        ? 'Hệ thống đang gặp sự cố tạm thời. Vui lòng thử lại sau.'
+        : 'Không thể hoàn tất yêu cầu. Vui lòng thử lại.');
     throw new ApiClientError(response.status, {
-      code: response.status === 409 ? 'CONFLICT' : 'INTERNAL_SERVER_ERROR',
-      message: `Yêu cầu thất bại với mã HTTP ${response.status}`,
+      code:
+        response.status === 401
+          ? 'UNAUTHORIZED'
+          : response.status === 403
+            ? 'FORBIDDEN'
+            : response.status === 404
+              ? 'RESOURCE_NOT_FOUND'
+              : response.status === 409
+                ? 'CONFLICT'
+                : 'INTERNAL_SERVER_ERROR',
+      message: fallbackMessage,
       requestId: response.headers.get('X-Request-Id') || '',
       timestamp: new Date().toISOString(),
     });

@@ -3,6 +3,7 @@ package vn.edu.hcmus.helpdesk.identity.api.dto;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import vn.edu.hcmus.helpdesk.common.security.UserRole;
 import vn.edu.hcmus.helpdesk.identity.domain.User;
@@ -53,6 +54,10 @@ public final class UserDtos {
 
             @NotBlank(message = "Mật khẩu không được để trống")
             @Size(min = 8, max = 100, message = "Mật khẩu phải từ 8 đến 100 ký tự")
+            @Pattern(
+                    regexp = "^(?=.*[A-Za-z])(?=.*\\d).{8,100}$",
+                    message = "Mật khẩu phải có ít nhất 8 ký tự, gồm cả chữ cái và chữ số"
+            )
             String password
     ) {}
 
@@ -72,6 +77,10 @@ public final class UserDtos {
             long openTicketCount
     ) {
         public static AgentSummaryDto from(User agent) {
+            return from(agent, 0L);
+        }
+
+        public static AgentSummaryDto from(User agent, long openTicketCount) {
             return new AgentSummaryDto(
                     agent.getId(),
                     agent.getEmail(),
@@ -80,7 +89,7 @@ public final class UserDtos {
                     agent.isEnabled(),
                     agent.getCreatedAt(),
                     agent.getUpdatedAt(),
-                    0L
+                    openTicketCount
             );
         }
     }

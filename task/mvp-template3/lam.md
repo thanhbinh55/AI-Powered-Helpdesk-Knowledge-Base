@@ -21,6 +21,8 @@
 
 Tiến độ triển khai SCRUM-37 và bằng chứng kiểm thử cục bộ ở [hồ sơ bàn giao Knowledge](../../docs/testing/2026-12-06-scrum-37-handoff.md). Các checkbox task phía trên giữ nguyên cho tới khi owner/reviewer xác nhận; kết quả này chưa tự đóng SCRUM-47/49/63/64 hoặc thay thế nghiệm thu nhóm.
 
+Bằng chứng kiểm thử SCRUM-47 theo TC-KB-01..07 và hướng dẫn chạy lại ở [báo cáo kiểm thử Knowledge ngày 07/12/2026](../../docs/testing/2026-12-07-scrum-47-results.md).
+
 1. **Flyway Schema (Extension `vector` + Bảng `knowledge_documents`, `knowledge_ingestion_jobs`, `knowledge_chunks`):**
    - [`backend/src/main/resources/db/migration/V3__init_knowledge.sql`](../../backend/src/main/resources/db/migration/V3__init_knowledge.sql) (Cột `embedding` đã khai báo `vector(768) NOT NULL`)
 2. **Public Ports, Enums & Mock Embedding 768 chiều (Backend):**
@@ -61,4 +63,4 @@ Tiến độ triển khai SCRUM-37 và bằng chứng kiểm thử cục bộ �
 - Cập nhật màn hình **`K01..K03`** (Tìm kiếm ngữ nghĩa & đọc chi tiết tài liệu đã công bố) và **`K04..K06`** (Quản trị tài liệu hiển thị rõ **2 cột badge tách biệt**: cột **Xử lý** `UPLOADED / PROCESSING / READY / FAILED` và cột **Công bố** `Chưa công bố / ĐÃ CÔNG BỐ / ĐÃ LƯU TRỮ`; modal tải lên `K05` giới hạn $\le 10\text{ MiB}$) kết nối với `knowledgeApi`.
 
 ### 3.4. Kiểm thử tự động (`backend/src/test/java/vn/edu/hcmus/helpdesk/knowledge/` — `SCRUM-47`)
-- `TC-KB-01..07`: Kiểm tra upload trả `202 Accepted` + tạo job `PENDING`; từ chối file $> 10\text{ MiB}$ (`413 FILE_TOO_LARGE`) hoặc sai MIME/PDF scan rỗng (`UNSUPPORTED_SCANNED_PDF`); worker lease/retry tối đa 3 lần; `KnowledgeRetriever.search` chỉ trả về chunk của tài liệu `READY` + `published = true` và tự động loại trừ ngay sau khi Admin bấm `archive`.
+- `TC-KB-01..07`: Kiểm tra upload trả `202 Accepted` + tạo job `PENDING`; từ chối file $> 10\text{ MiB}$ (`413 FILE_TOO_LARGE`) hoặc sai định dạng/nội dung (`415 UNSUPPORTED_FILE_TYPE`). PDF scan hợp lệ được nhận `202`, sau đó worker chuyển `FAILED / UNSUPPORTED_SCANNED_PDF`. Kiểm tra worker lease/retry tối đa 3 lần; `KnowledgeRetriever.search` chỉ trả về chunk của tài liệu `READY` + `published = true` và tự động loại trừ ngay sau khi Admin bấm `archive`.

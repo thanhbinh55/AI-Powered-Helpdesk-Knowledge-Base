@@ -13,8 +13,9 @@
   overflow-wrap: anywhere;
 }
 .tk-customer, .tk-queue, .tk-workspace { flex: 1; padding: clamp(16px, 3vw, 44px); }
-.tk-queue, .tk-workspace { height: calc(100dvh - 3.5rem); overflow-y: auto; }
-.tk-queue.with-detail { flex: 0 0 clamp(250px, 29%, 430px); padding: 18px; border-right: 1px solid var(--rule); }
+.tk-customer { overflow-y: auto; }
+.tk-queue, .tk-workspace { height: calc(100dvh - var(--shell-top)); overflow-y: auto; }
+.tk-queue.with-detail { flex: 0 0 clamp(250px, 29%, 320px); padding: 18px; border-right: 1px solid var(--rule); }
 .tk-container { max-width: 1150px; margin: auto; }
 .tk h1, .tk h2, .tk h3 { color: var(--ink); font-weight: 750; line-height: 1.2; }
 .tk h1 { font-size: clamp(23px, 3vw, 38px); margin: .28em 0; letter-spacing: -.035em; }
@@ -25,11 +26,13 @@
   min-height: 38px; padding: 7px 13px; background: white; color: #233a67;
   border: 1px solid #9caac0; border-radius: 5px; font-weight: 650;
 }
+.tk-rail-toggle { width: 44px; height: calc(100dvh - var(--shell-top)); flex: none; padding: 8px 0; writing-mode: vertical-rl; }
+.tk-rail-toggle:focus-visible { outline: 3px solid #4269b8; outline-offset: -4px; }
 .tk button:hover:enabled { background: #eef2fb; border-color: var(--ink); }
 .tk button:disabled { opacity: .5; cursor: not-allowed; }
 .tk :focus-visible { outline: 3px solid #4269b8; outline-offset: 3px; }
 .tk button.tk-primary, .tk button[aria-pressed=true] { background: var(--ink); color: white; border-color: var(--ink); }
-.tk button.tk-primary:hover:enabled { background: #152848; }
+.tk button:is(.tk-primary, [aria-pressed=true]):hover:enabled { background: #152848; }
 .tk button.tk-back { background: transparent; border: 0; text-decoration: underline; padding-left: 0; margin-bottom: 12px; }
 .tk label, .tk legend { display: block; font-size: 13px; font-weight: 650; color: #704f37; }
 .tk input:not([type=radio]), .tk select, .tk textarea {
@@ -114,9 +117,11 @@
 .tk-dialog .tk-option { padding: 9px; background: white; margin-top: 4px; }
 .tk-dialog fieldset { margin: 14px 0; }
 .tk [role=alert] { margin: 12px 0; color: #983833; }
-@media (max-width: 760px) {
-  .tk-workspace { position: fixed; inset: 3.5rem 0 0; z-index: 22; }
-  .tk-queue.with-detail { flex: 1; }
+@media (max-width: 767px) {
+  .tk-workspace { position: fixed; inset: var(--shell-top) 0 0; z-index: 22; }
+  .tk-rail-toggle { position: fixed; inset: var(--shell-top) auto auto 0; z-index: 23; }
+  .tk-rail-toggle + .tk-workspace { left: 44px; }
+  .tk-queue.with-detail { flex: 1; visibility: hidden; }
   .tk-create-grid { grid-template-columns: 1fr; }
   .tk-create-grid aside { border: 0; padding: 0; }
   .tk .tk-row { grid-template-columns: 1fr; gap: 4px; }

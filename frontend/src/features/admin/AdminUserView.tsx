@@ -127,8 +127,8 @@ export const AdminUserView: React.FC<AdminUserViewProps> = ({
       setCreateError('Email không được để trống.');
       return;
     }
-    if (isLiveAuth && newPassword.length < 8) {
-      setCreateError('Mật khẩu phải có ít nhất 8 ký tự.');
+    if (isLiveAuth && !/^(?=.*[A-Za-z])(?=.*\d).{8,100}$/.test(newPassword)) {
+      setCreateError('Mật khẩu phải có ít nhất 8 ký tự, gồm cả chữ cái và chữ số.');
       return;
     }
 
@@ -380,16 +380,15 @@ export const AdminUserView: React.FC<AdminUserViewProps> = ({
               </div>
             )}
 
-            <form onSubmit={handleCreateSubmit} className="space-y-3">
+            <form onSubmit={handleCreateSubmit} noValidate className="space-y-3">
               <div className="space-y-1">
                 <label className="block font-semibold text-[13px] text-[#161a24]">Họ và tên</label>
                 <input
                   type="text"
-                  required
                   value={newName}
                   onChange={(e) => setNewName(e.target.value)}
                   placeholder="Ví dụ: Trần Quốc Bảo"
-                  className="w-full h-[42px] px-3 bg-white border border-[#7585b2] rounded-[6px] text-[14px]"
+                  className="w-full h-[42px] px-3 bg-white border border-[#7585b2] rounded-[6px] text-[14px] placeholder:text-[#5c6882]"
                 />
               </div>
 
@@ -397,11 +396,10 @@ export const AdminUserView: React.FC<AdminUserViewProps> = ({
                 <label className="block font-semibold text-[13px] text-[#161a24]">Email</label>
                 <input
                   type="email"
-                  required
                   value={newEmail}
                   onChange={(e) => setNewEmail(e.target.value)}
                   placeholder="bao.tran@clarune.vn"
-                  className="w-full h-[42px] px-3 bg-white border border-[#7585b2] rounded-[6px] text-[14px]"
+                  className="w-full h-[42px] px-3 bg-white border border-[#7585b2] rounded-[6px] text-[14px] placeholder:text-[#5c6882]"
                 />
               </div>
 
@@ -411,13 +409,14 @@ export const AdminUserView: React.FC<AdminUserViewProps> = ({
                 </label>
                 <input
                   type="password"
-                  required={isLiveAuth}
-                  minLength={8}
                   value={newPassword}
                   onChange={(e) => setNewPassword(e.target.value)}
-                  placeholder="Tối thiểu 8 ký tự"
-                  className="w-full h-[42px] px-3 bg-white border border-[#7585b2] rounded-[6px] text-[14px]"
+                  placeholder="Tối thiểu 8 ký tự, gồm chữ và số"
+                  className="w-full h-[42px] px-3 bg-white border border-[#7585b2] rounded-[6px] text-[14px] placeholder:text-[#5c6882]"
                 />
+                <p className="text-[12px] text-[#4f5a73]">
+                  Ít nhất 8 ký tự, bao gồm cả chữ cái và chữ số.
+                </p>
               </div>
 
               <div className="flex justify-end gap-2 pt-2">
