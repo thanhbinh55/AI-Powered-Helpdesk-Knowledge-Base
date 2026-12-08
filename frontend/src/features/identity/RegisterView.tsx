@@ -223,7 +223,7 @@ export const RegisterView: React.FC<RegisterViewProps> = ({
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
                     placeholder="Tối thiểu 8 ký tự"
-                    className="w-full h-11 pl-3 pr-11 bg-white border border-[#7585b2] rounded-[6px] text-base sm:text-base sm:text-[14px] text-[#161a24] placeholder:text-[#5c6882] focus:outline-none focus:border-[#1d3fa8]"
+                    className="w-full h-11 pl-3 pr-11 bg-white border border-[#7585b2] rounded-[6px] text-base sm:text-[14px] text-[#161a24] placeholder:text-[#5c6882] focus:outline-none focus:border-[#1d3fa8]"
                   />
                   <button
                     type="button"
