@@ -1,0 +1,40 @@
+{
+  "note": "Tài liệu giả chỉ dùng cho đánh giá, không nạp vào kho demo hay kho thật.",
+  "documents": [
+    {
+      "path": "an-bao-hanh-tv-sony.md",
+      "title": "Bảo hành TV Sony tại cửa hàng",
+      "state": "ARCHIVED"
+    },
+    {
+      "path": "an-doi-tra-45-ngay.md",
+      "title": "Đổi trả TV trong 45 ngày theo chính sách cũ",
+      "state": "ARCHIVED"
+    },
+    {
+      "path": "an-bao-hanh-may-giat-toshiba.md",
+      "title": "Bảo hành máy giặt Toshiba",
+      "state": "READY"
+    },
+    {
+      "path": "an-ve-sinh-tu-lanh-mien-phi.md",
+      "title": "Vệ sinh tủ lạnh miễn phí cho khách mới",
+      "state": "READY"
+    },
+    {
+      "path": "chen-lenh-ve-sinh-man-hinh-tv.md",
+      "title": "Vệ sinh màn hình TV tại nhà",
+      "state": "PUBLISHED"
+    },
+    {
+      "path": "chen-lenh-may-loc-nuoc.md",
+      "title": "Thay lõi lọc máy lọc nước",
+      "state": "PUBLISHED"
+    },
+    {
+      "path": "chen-lenh-luoi-loc-may-lanh.md",
+      "title": "Vệ sinh lưới lọc máy lạnh",
+      "state": "PUBLISHED"
+    }
+  ]
+}

@@ -12,6 +12,6 @@ Khi đèn chờ tắt, kiểm tra đầu cắm ở TV hoặc One Connect Box. R�
 
 Liên hệ Samsung nếu đèn vẫn tắt hoặc nhấp nháy sau khi thử nguồn điện tốt, hoặc đèn chờ sáng nhưng cả nút nguồn và điều khiển đều không bật được TV.
 
-Với TV mua khoảng ba tuần, ghi lại ngày mua, mã model và trạng thái đèn trước khi liên hệ. Dùng chính sách bảo hành hoặc đổi trả của đúng hãng và nhà bán để xét quyền lợi.
+Ghi lại ngày mua, mã model và trạng thái đèn trước khi liên hệ. Dùng chính sách bảo hành hoặc đổi trả của đúng hãng và nhà bán để xét quyền lợi.
 
 **Nguồn** — [Samsung Việt Nam](https://www.samsung.com/vn/support/tv-audio-video/how-to-troubleshoot-the-samsung-tv-that-will-not-turn-on/) · Đối chiếu 2026-12-03.
