@@ -15,6 +15,8 @@
   overflow: hidden;
 }
 
+.shell-content[hidden] { display: none; }
+
 .shell-fitted-view {
   display: flex;
   flex: 1;

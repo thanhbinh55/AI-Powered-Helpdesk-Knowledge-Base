@@ -70,6 +70,7 @@ export function App() {
 
   const handleSelectTab = (newTab: NavTab) => {
     setShowProfile(false);
+    if (showProfile && newTab === activeTab) return;
     if (newTab === activeTab && isQueueCollapsed) {
       setIsQueueCollapsed(false);
       return;
@@ -159,12 +160,8 @@ export function App() {
         />
       )}
 
-      <div className="shell-content">
-        {showProfile ? (
-          <div className="shell-fitted-view">
-            <ProfileView user={authUser} onUserUpdated={setAuthUser} onLogout={handleLogout} />
-          </div>
-        ) : customer ? (
+      <div className="shell-content" hidden={showProfile} key={authUser.id}>
+        {customer ? (
           <CustomerPortal key={customerPortalVisit} onSendMessage={handleSendMessage} />
         ) : (
           <>
@@ -217,6 +214,11 @@ export function App() {
           </>
         )}
       </div>
+      {showProfile && (
+        <div className="shell-content shell-fitted-view">
+          <ProfileView user={authUser} onUserUpdated={setAuthUser} onLogout={handleLogout} />
+        </div>
+      )}
     </div>
   );
 }
