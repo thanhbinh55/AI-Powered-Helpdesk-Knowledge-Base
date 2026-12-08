@@ -243,6 +243,8 @@
   transform: rotate(-1.5deg);
 }
 
+.shell-staff-card:hover { background: #4065d4; transform: none; }
+
 .shell-staff-card[aria-current='page'] {
   color: var(--carbon-default);
   background: var(--bg-surface);

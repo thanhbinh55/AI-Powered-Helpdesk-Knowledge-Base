@@ -11,23 +11,25 @@
 .shell-staff .qa-hero h1 { color: var(--text-primary); }
 .shell-staff .qa-hero .tk-kicker { color: var(--ink-form); }
 .shell-staff .qa .qa-hero input { border-color: var(--border-input); }
-.shell-staff .qa .qa-hero button, .shell-staff .qa .qa-hero button:hover:enabled { background: var(--ink); color: white; }
+.shell-staff .qa .qa-hero button { background: var(--ink); color: white; }
+.shell-staff .qa .qa-hero button:hover:enabled { background: var(--carbon-hover); }
 
 .qa-state { padding-block: 20px; color: var(--muted); }
 .qa-empty { margin-top: 16px; padding: 40px 20px; border: 1px solid var(--rule); border-radius: 8px; background: var(--bg-surface); text-align: center; }
 .qa .kb-alert { margin-top: 16px; }
 .qa h2.tk-kicker { margin: 16px 0 8px; color: var(--ink-form); }
 .qa-list { border: 1px solid var(--rule); border-radius: 10px; background: var(--bg-surface); }
-.qa-list > li { position: relative; padding: 18px 24px; }
+.qa-list > li { position: relative; padding: 18px 24px; transition: background-color .15s; }
 .qa-list > li + li { border-top: 1px solid var(--rule); }
 .qa-list > li:first-child { border-radius: 9px 9px 0 0; }
 .qa-list > li:last-child { border-radius: 0 0 9px 9px; }
-.qa-list > li:hover { background: #fafbfe; }
+.qa-list > li:hover { background: var(--bg-canvas); }
 .qa-list h3 { margin: 0; }
 .qa button.qa-title {
   min-height: 0; padding: 0; border: 0; background: none; color: var(--ink);
   font-size: 17px; line-height: 1.35; text-align: left;
 }
+.qa button.qa-title:hover:enabled { background: none; color: var(--carbon-hover); }
 /* The title opens the article from anywhere on the row; tags stay clickable above it. */
 .qa-title::after { content: ''; position: absolute; inset: 0; }
 .qa button.qa-title:focus-visible { outline: none; }

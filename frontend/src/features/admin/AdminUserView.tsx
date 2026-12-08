@@ -297,7 +297,7 @@ export const AdminUserView: React.FC<AdminUserViewProps> = ({
           {displayedCards.map((agent, idx) => (
             <div
               key={agent.id}
-              className={`bg-white border border-[#d5ddf0] rounded-[10px] shadow-[0_8px_20px_rgba(22,26,36,0.06)] flex flex-col relative transition hover:shadow-[0_12px_28px_rgba(22,26,36,0.1)] ${
+              className={`bg-white border border-[#d5ddf0] rounded-[10px] shadow-[0_8px_20px_rgba(22,26,36,0.06)] flex flex-col relative ${
                 !agent.enabled ? 'opacity-85 bg-[#f8faff]' : ''
               } ${idx % 2 === 0 ? 'lg:-rotate-[0.5deg]' : 'lg:rotate-[0.5deg]'}`}
             >
