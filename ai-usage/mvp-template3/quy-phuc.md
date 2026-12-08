@@ -178,3 +178,15 @@
   - Mã lỗi mong đợi của ca trích dẫn bịa trong danh mục được sửa theo hành vi của API: phía gọi API nhận `AI_PROVIDER_ERROR`, không phải `AI_INVALID_CITATION`.
   - Lê Quý Phúc thử lại bằng tay RPT-GENERATE-01 và RPT-REVIEW-01 trên app, đều đạt; AI đối chiếu lại với cơ sở dữ liệu. Bước gửi lại cùng gợi ý và năm ca còn lại chỉ chạy bằng script.
 - **Minh chứng/Commit:** `docs/template3/members/quy-phuc/test-cases-ai.md` và thư mục `evidence/`.
+
+## Phiên 13 — Cập nhật bảng nghiệm thu AI sau khi ghép hệ thống (`SCRUM-48`)
+
+- **Thời gian:** 08/12/2026
+- **Tác giả:** Lê Quý Phúc
+- **Công cụ/Model:** Claude Code (Claude Opus 5.5)
+- **Prompt (đã khử dữ liệu nhạy cảm):** ảnh thẻ SCRUM-48, "này làm chưa"; "sửa đi".
+- **Nội dung AI tạo:** đối chiếu bốn ca đầu của thẻ Jira với test; thay các dòng NOT RUN đã lỗi thời trong `ai-copilot-acceptance.md` bằng test hoặc ca đã chạy; thêm kiểm tra người phụ trách cũ không xem được lịch sử gợi ý qua API.
+- **Nội dung tự quyết định, kiểm chứng & hiệu chỉnh:**
+  - Lê Quý Phúc đưa thẻ Jira để đối chiếu và yêu cầu sửa.
+  - AI chạy lại `./mvnw verify` với PostgreSQL: 162/162 test đạt. Ca TC-AI-05..07 trên thẻ Jira chưa đối chiếu vì ảnh không hiện phần đó.
+- **Minh chứng/Commit:** `508bcba`..`0169a87`.
