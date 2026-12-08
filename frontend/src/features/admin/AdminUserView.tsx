@@ -58,6 +58,16 @@ export const AdminUserView: React.FC<AdminUserViewProps> = ({
   };
 
   useEffect(() => {
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape' || submitting) return;
+      setShowCreateModal(false);
+      setConfirmTarget(null);
+    };
+    document.addEventListener('keydown', closeOnEscape);
+    return () => document.removeEventListener('keydown', closeOnEscape);
+  }, [submitting]);
+
+  useEffect(() => {
     fetchLiveAgents();
   }, [isLiveAuth, statusFilter]);
 
