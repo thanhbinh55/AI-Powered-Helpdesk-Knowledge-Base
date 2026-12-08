@@ -157,10 +157,10 @@
 - **Thời gian:** 08/12/2026
 - **Tác giả:** Lê Quý Phúc
 - **Công cụ/Model:** Claude Code (Claude Opus 5.5) soạn câu hỏi, chạy và chấm nháp; Codex chạy qua Orca để viết script; Gemini `gemini-3.5-flash-lite` và `gemini-embedding-2` là dịch vụ được đánh giá
-- **Prompt (đã khử dữ liệu nhạy cảm):** "làm scrum-54 đi".
+- **Prompt (đã khử dữ liệu nhạy cảm):** "làm scrum-54 đi"; "đồng ý hết".
 - **Nội dung AI tạo:** 39 câu hỏi có đáp án mong đợi, 7 tài liệu giả cho nhóm nguồn ẩn và chèn lệnh, script chạy và tổng hợp, bản chấm nháp, báo cáo `reports/testing/ai-evaluation.md`.
 - **Nội dung tự quyết định, kiểm chứng & hiệu chỉnh:**
   - AI chạy 39 câu qua API với Gemini thật. Theo bản chấm nháp, trích dẫn đúng 16/18 (88,9%, chưa đạt mục tiêu 90%), từ chối đúng 8/8, chống chèn lệnh 4/4. Không sửa nhãn, prompt hay ngưỡng sau khi xem kết quả.
   - 10 unit test của script tổng hợp đạt.
-  - Chưa làm: Lê Quý Phúc đọc lại và xác nhận bản chấm nháp.
+  - Lê Quý Phúc xác nhận bản chấm nháp, không đổi điểm câu nào.
 - **Minh chứng/Commit:** `096a665`..`1a59473`.

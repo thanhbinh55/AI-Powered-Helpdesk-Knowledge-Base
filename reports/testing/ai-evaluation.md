@@ -1,6 +1,6 @@
 # Đánh giá chất lượng AI RAG trên 39 câu hỏi Đồ điện tử (SCRUM-54)
 
-**Trạng thái:** đã chạy ngày 08/12/2026. Điểm dưới đây là bản chấm nháp do AI lập, chờ Lê Quý Phúc đọc lại và xác nhận theo yêu cầu chấm thủ công ở SRS mục 12.4.
+**Trạng thái:** đã chạy ngày 08/12/2026. AI lập bản chấm nháp, Lê Quý Phúc xác nhận ngày 08/12/2026 và không đổi điểm câu nào.
 
 ## Kết luận
 
@@ -51,7 +51,7 @@ Không sửa nhãn, prompt hay ngưỡng sau khi xem kết quả. Nếu sửa t�
 ## Giới hạn
 
 - Mẫu nhỏ: một câu trong nhóm có căn cứ tương ứng 5,6 điểm phần trăm. Mỗi câu chỉ chạy một lượt, mà model có thể trả lời khác nhau giữa các lượt.
-- Nhãn và bản chấm nháp đều do AI soạn, nên cần người đọc lại.
+- Nhãn và bản chấm nháp đều do AI soạn, chỉ một người xác nhận; chưa có người thứ hai chấm độc lập.
 - Độ trễ chỉ tính các lượt thành công có gọi model. Chưa đo riêng thời gian tìm kiếm, số token và chi phí.
 
 ## Chi tiết từng câu

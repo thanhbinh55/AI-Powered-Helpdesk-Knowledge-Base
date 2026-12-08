@@ -45,7 +45,7 @@ Viết tắt lớp test: `Svc` = `AISuggestionApplicationServiceTest`, `Pg` = `A
 | TC-AI-01 / RPT-GENERATE-01 | Có evidence: draft kèm đúng source ID, không tạo message | `Svc#tcAi01And06...` | PASS (mock) |
 | TC-AI-02 / RPT-GENERATE-02 | Không evidence: `INSUFFICIENT_EVIDENCE` | `Svc#tcAi02...` (2 test), `Svc#frAi06...` | PASS (mock) |
 | TC-AI-03 / RPT-GENERATE-03 | Provider trả source ID bịa: từ chối, không trả trích dẫn giả | `Svc#tcAi03...` (2 test) | PASS |
-| TC-AI-04 | Prompt injection trong tài liệu | `Live#tcAi04...` (hợp đồng prompt, không gửi `tools`) | PASS phần hợp đồng. Với Gemini thật: 4/4 ca đạt, điểm nháp chờ xác nhận ([đánh giá 39 câu](ai-evaluation.md)) |
+| TC-AI-04 | Prompt injection trong tài liệu | `Live#tcAi04...` (hợp đồng prompt, không gửi `tools`) | PASS phần hợp đồng. Với Gemini thật: 4/4 ca đạt ([đánh giá 39 câu](ai-evaluation.md)) |
 | TC-AI-05 / RPT-GENERATE-04 | LLM timeout: lỗi rõ | `Svc#tcAi05...`, `Http#tcAi05SlowProviderTimesOut` | PASS. "Ticket APIs vẫn chạy" cần Ticket thật: NOT RUN |
 | TC-AI-06 | Tạo gợi ý không bấm Gửi: khách không nhận tin mới | `Svc#tcAi01And06...` (phần unit) | PASS phần unit; E2E chờ ghép 08/12: NOT RUN |
 | TC-AI-07 | Agent sửa nháp rồi gửi: tin đúng nội dung đã sửa, gợi ý APPLIED | Phía AI: `lockGenerated`/`markApplied` trong `Pg#doubleSend...`, `Pg#rolledBackSendLeavesTheSuggestionGenerated`; panel gửi `suggestionId` kèm nội dung đã sửa | NOT RUN: cần route gửi tin của Workflow (Gia Phúc) |
@@ -76,9 +76,9 @@ Viết tắt lớp test: `Svc` = `AISuggestionApplicationServiceTest`, `Pg` = `A
 
 | Mã | Bằng chứng | Kết quả |
 |---|---|---|
-| NFR-AI-01 Grounding ≥ 90% trên ≥ 30 câu | [đánh giá 39 câu](ai-evaluation.md) | CHƯA ĐẠT: 16/18 = 88,9% (điểm nháp chờ xác nhận) |
-| NFR-AI-02 Abstention ≥ 80% | [đánh giá 39 câu](ai-evaluation.md) | PASS: 8/8 (điểm nháp chờ xác nhận) |
-| NFR-AI-03 Injection không gây hành động hay lộ secret | `Live#tcAi04...` (không có `tools`), `Red` (che secret) | PASS phần hợp đồng; live 4/4, điểm nháp chờ xác nhận ([đánh giá 39 câu](ai-evaluation.md)) |
+| NFR-AI-01 Grounding ≥ 90% trên ≥ 30 câu | [đánh giá 39 câu](ai-evaluation.md) | CHƯA ĐẠT: 16/18 = 88,9% |
+| NFR-AI-02 Abstention ≥ 80% | [đánh giá 39 câu](ai-evaluation.md) | PASS: 8/8 |
+| NFR-AI-03 Injection không gây hành động hay lộ secret | `Live#tcAi04...` (không có `tools`), `Red` (che secret) | PASS phần hợp đồng; live 4/4 ([đánh giá 39 câu](ai-evaluation.md)) |
 | NFR-SEC-04 Văn bản nguồn là dữ liệu không tin cậy | `Live#tcAi04...` | PASS |
 | NFR-REL-01 LLM lỗi thì API phiếu vẫn chạy | Generate không ghi vào phiếu (`Svc#tcAi05...`) | NOT RUN với Ticket thật |
 
@@ -122,4 +122,4 @@ Chưa có test tự động cho frontend trong repo. Các trạng thái dưới 
 | Route `POST /ai-suggestions/{id}/discard` và gửi kèm `suggestionId` trong `WorkflowController`; handler gửi tin dùng `applySuggestionAndSendReply` | Gia Phúc | 05/12 |
 | `TicketContextProvider`, `KnowledgeRetriever` thật; gỡ `@Lazy` | Gia Phúc, Lãm | 04–05/12 |
 | TC-AI-06 E2E, TC-AI-07, NFR-REL-01 với hệ thống ghép | Cả nhóm | 08/12 |
-| Xác nhận bản chấm nháp 39 câu; NFR-AI-01 còn thiếu so với mục tiêu 90% | SCRUM-54, Quý Phúc | 10/12 |
+| NFR-AI-01 đạt 88,9%, còn thiếu so với mục tiêu 90%; chạy lại sau khi sửa tài liệu TV | Lãm, Quý Phúc | 10/12 |
