@@ -129,6 +129,17 @@ Mẫu: frame "A03-Đóng dấu v3 · Motion · Đã giải quyết" (trang Agent
 - Chỉ dùng khi người dùng vừa đổi trạng thái (bấm "Đánh dấu đã giải quyết", "Nhận xử lý"…), không dùng khi tải trang.
 - Tôn trọng `prefers-reduced-motion`: khi bật, đổi dấu ngay không có chuyển động.
 
+### Chuyển động chung và trạng thái rê chuột (09/12/2026)
+
+Khai báo ở `frontend/src/index.css`, các màn dùng chung, không đặt thời gian riêng cho từng nút.
+
+- Nút, ô nhập và liên kết đổi màu trong 150 ms. Nhấn nút thì nút lún 1px.
+- Rê chuột không được đổi cỡ hay độ đậm chữ, vì làm các mục bên cạnh xê dịch. Trang đang mở phải khác trạng thái rê chuột.
+- Nút chính khi rê chuột dùng `--carbon-hover`. Tab chữ chỉ đổi màu chữ và gạch chân, không có nền. Chỉ phần bấm được mới phản ứng khi rê chuột.
+- Nội dung mới hiện dần trong 200 ms; hộp thoại trồi lên 12px; menu và trợ lý AI trượt vào từ cạnh màn hình. Chỉ khung chờ tải được lặp lại.
+- Khi tải lại phiếu hoặc danh sách, giữ nội dung cũ trên màn hình đến khi có nội dung mới.
+- Khi bật `prefers-reduced-motion`, bỏ toàn bộ chuyển động.
+
 ### Tư duy thiết kế áp cho mọi màn v3 (17/11/2026)
 
 **Nhãn số liên (09/12/2026):** bản code bỏ mọi chữ "LIÊN 1", "LIÊN 2 · LƯU NỘI BỘ", "LIÊN 3 · KHÁCH GIỮ" theo góp ý của Lê Quý Phúc, chỉ giữ tên phiếu và tờ giấy màu lót phía sau. Các mô tả và khung Figma v3 còn chữ này là bản cũ.
