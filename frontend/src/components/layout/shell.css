@@ -55,6 +55,10 @@
   position: relative;
 }
 
+.shell:not(.shell-staff) .tk-customer:has(> .tk-container > .tk-back, > .tk-container > .tk-detail > .tk-back) {
+  padding-top: 16px;
+}
+
 .shell-customer-bar::after {
   content: '';
   position: absolute;
@@ -284,13 +288,16 @@
 @media (max-width: 767px) {
   .shell-customer-name, .shell-wide-only { display: none; }
   .shell-customer-bar > button { margin-inline-start: auto; }
+  .shell-customer-bar nav { gap: 2px; }
+  .shell-customer-bar button { padding-inline: 5px; border-radius: 6px; font-size: 13px; }
+  .shell-customer-bar nav button[aria-current='page'] { background: var(--nav-item-active); }
 }
 
 @media (min-width: 768px) {
   .shell-staff { --shell-top: 0px; flex-direction: row; }
   .shell-desktop-rail { display: block; flex: 0 0 220px; }
   .shell-staff-bar { display: none; }
-  .shell-customer-bar { padding: 0 40px; gap: 32px; }
+  .shell-customer-bar { padding: 0 max(clamp(16px, 2.8vw, 40px), (100% - 1360px) / 2); gap: 32px; }
   .shell-customer-bar nav { gap: 32px; }
   .shell-customer-bar button, .shell-customer-name { font-size: 14px; }
 }
@@ -315,9 +322,4 @@
 @media (min-width: 1280px) {
   .shell-rail-nav { gap: 4px; }
   .shell-rail-button { min-height: 40px; }
-}
-
-/* Lines up with the 1360px customer content below. */
-@media (min-width: 1440px) {
-  .shell-customer-bar { padding-inline: calc((100% - 1360px) / 2); }
 }

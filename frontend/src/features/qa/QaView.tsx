@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useLayoutEffect, useRef, useState } from 'react';
 import { ArrowDown, ArrowLeft, ArrowUp, Eye, Search, ThumbsUp } from 'lucide-react';
 import { formatTime } from '../../lib/formatTime';
 import { plainText } from '../../lib/plainText';
@@ -8,24 +8,34 @@ import { KNOWLEDGE_CATEGORIES, KnowledgeVotesDto, PublicArticleDto } from '../..
 import { KnowledgeMarkdown, LoadError, useKnowledgeAction, useKnowledgeResource } from '../knowledge/knowledgeView';
 import './qa.css';
 
-type View = { query: string; article?: PublicArticleDto };
+type View = { query: string; article?: PublicArticleDto; scrollTop?: number };
 type CreateTicket = (subject: string) => void;
 
 const count = (value: number) => value.toLocaleString('vi-VN');
 
 export function QaView({ onCreateTicket }: { onCreateTicket?: CreateTicket }) {
-  const [{ query, article }, navigate] = useHistoryState<View>('qa', { query: '' });
+  const [{ query, article, scrollTop = 0 }, navigate] = useHistoryState<View>('qa', { query: '' });
+  const pane = useRef<HTMLElement>(null);
+  useLayoutEffect(() => { pane.current?.scrollTo(0, 0); }, [article, query]);
+  const restoreListScroll = useCallback((results: HTMLElement | null) => {
+    if (results) pane.current?.scrollTo(0, scrollTop);
+  }, [scrollTop]);
   const search = (next: string) => navigate({ query: next });
-  return <main className="tk tk-customer qa" aria-label="Hỏi đáp" data-ui>
+  const open = (article: PublicArticleDto) => {
+    navigate({ query, scrollTop: pane.current?.scrollTop }, true);
+    navigate({ query, article });
+  };
+  return <main ref={pane} className="tk tk-customer qa" aria-label="Hỏi đáp" data-ui>
     <div className="tk-container">
       {article ? <QaArticle key={article.documentId} article={article} query={query} onSearch={search} onCreateTicket={onCreateTicket} />
-        : <QaHome key={query} query={query} onSearch={search} onOpen={article => navigate({ query, article })} onCreateTicket={onCreateTicket} />}
+        : <QaHome key={query} query={query} onSearch={search} onOpen={open} onCreateTicket={onCreateTicket} restoreListScroll={restoreListScroll} />}
     </div>
   </main>;
 }
 
-function QaHome({ query, onSearch, onOpen, onCreateTicket }: {
+function QaHome({ query, onSearch, onOpen, onCreateTicket, restoreListScroll }: {
   query: string; onSearch: (query: string) => void; onOpen: (article: PublicArticleDto) => void; onCreateTicket?: CreateTicket;
+  restoreListScroll: (results: HTMLElement | null) => void;
 }) {
   const [draft, setDraft] = useState(query);
   const load = useCallback((signal: AbortSignal) => knowledgeApi.searchPublic(query, 20, signal), [query]);
@@ -60,7 +70,7 @@ function QaHome({ query, onSearch, onOpen, onCreateTicket }: {
           : error && query ? <LoadError error="Không thể tìm bài viết. Vui lòng thử lại." onRetry={reload} />
           : !data?.length ? <p className="qa-state qa-empty" role="status">{query ? 'Không tìm thấy bài viết phù hợp.'
             : 'Hiện chưa có bài viết để bắt đầu. Bạn có thể thử tìm kiếm.'}</p>
-          : <section aria-labelledby="qa-results-title">
+          : <section ref={restoreListScroll} aria-labelledby="qa-results-title">
             <h2 id="qa-results-title" className="tk-kicker">{query ? 'Kết quả tìm kiếm' : 'Bài viết để bắt đầu'}</h2>
             <ul className="qa-list">{data.map(article => <li key={article.documentId}>
               <h3><button className="qa-title" onClick={() => onOpen(article)}>{article.title}</button></h3>

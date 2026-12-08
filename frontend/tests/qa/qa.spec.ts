@@ -251,6 +251,39 @@ test('first article prefills its title and a vote without totals displays only t
   await expect(page.getByLabel('Tiêu đề', { exact: true })).toHaveValue(warranty.title);
 });
 
+test('opening an article starts at the top and returning restores the results list scroll', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 800 });
+  const fixture = await ticketRoutes(page, 'CUSTOMER', []);
+  const articles = Array.from({ length: 20 }, (_, index) => ({
+    ...article, documentId: `hdmi-${index + 1}`, title: `${article.title} · ${index + 1}`,
+  }));
+  fixture.handle = async (route, url) => {
+    if (url.pathname.endsWith('/public-search')) await payload(route, articles);
+    else if (url.pathname.endsWith('/documents/hdmi-15')) await payload(route, detail);
+    else return false;
+    return true;
+  };
+  await openQa(page);
+  const pane = page.locator('main.qa');
+  const result = page.getByRole('button', { name: articles[14].title, exact: true });
+  const scroll = () => pane.evaluate(element => element.scrollTop);
+  await result.scrollIntoViewIfNeeded();
+  const listScroll = await scroll();
+  expect(listScroll).toBeGreaterThan(0);
+  await result.click();
+  await expect(page.getByRole('heading', { name: 'Kiểm tra kết nối' })).toBeVisible();
+  expect(await scroll()).toBe(0);
+  await page.getByRole('button', { name: 'Quay lại Hỏi đáp' }).click();
+  await expect.poll(scroll).toBe(listScroll);
+  await page.reload();
+  await expect.poll(scroll).toBe(listScroll);
+  await page.goForward();
+  await expect(page.getByRole('heading', { name: 'Kiểm tra kết nối' })).toBeVisible();
+  expect(await scroll()).toBe(0);
+  await page.goBack();
+  await expect.poll(scroll).toBe(listScroll);
+});
+
 for (const role of ['AGENT', 'ADMIN'] as const satisfies UserRole[]) {
   test(`${role} can read but sees no customer ticket prompt`, async ({ page }) => {
     const fixture = await ticketRoutes(page, role, []);
