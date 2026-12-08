@@ -59,11 +59,15 @@
 .tk h2 { font-size: 23px; margin: 0 0 14px; }
 .tk h3 { font-size: 16px; margin: 8px 0; }
 .tk small, .tk time { color: var(--muted); font-size: 12px; }
-.tk button, .tk-rail-toggle {
+.tk button {
   min-height: 40px; padding: 7px 13px; background: white; color: var(--carbon-default);
   border: 1px solid currentColor; border-radius: 6px; font-weight: 600;
 }
-.tk-rail-toggle { width: 44px; height: calc(100dvh - var(--shell-top)); flex: none; padding: 8px 0; writing-mode: vertical-rl; }
+.tk-rail-toggle {
+  display: grid; justify-content: center; align-content: start; flex: none; width: 48px; height: calc(100dvh - var(--shell-top)); padding-top: 29px;
+  background: var(--bg-surface); border-right: 1px solid var(--border-default); color: var(--carbon-default);
+}
+.tk-rail-toggle:hover { background: var(--bg-subtle); }
 .tk-rail-toggle:focus-visible { outline: 3px solid #4269b8; outline-offset: -4px; }
 .tk button:hover:enabled { background: #eef2fb; border-color: var(--ink); }
 .tk :focus-visible { outline: 2px solid #4269b8; outline-offset: 2px; }

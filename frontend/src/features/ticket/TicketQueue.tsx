@@ -1,5 +1,5 @@
 import { useRef } from 'react';
-import { PanelLeftClose } from 'lucide-react';
+import { PanelLeftClose, PanelLeftOpen } from 'lucide-react';
 import { TicketList } from './TicketList';
 import { currentStaff, StaffTicketSelection, useLoad } from './ticketView';
 import './tickets.css';
@@ -25,7 +25,7 @@ export function TicketQueue({ mine, selectedId, revision, onSelect, isCollapsed,
     : mine ? ['Phiếu của tôi', 'Các phiếu bạn đang phụ trách.']
     : ['Phiếu chưa nhận', 'Phiếu mới chưa có người phụ trách. Mở phiếu để nhận xử lý.'];
   return <>
-    {isCollapsed && <button ref={toggleButton} className="tk-rail-toggle" onClick={toggle}>Mở danh sách</button>}
+    {isCollapsed && <button ref={toggleButton} className="tk-rail-toggle" onClick={toggle} aria-label="Mở danh sách" title="Mở danh sách"><PanelLeftOpen size={18} /></button>}
     <main className={'tk tk-queue ' + (selectedId && !isCollapsed ? 'with-detail' : '')} hidden={isCollapsed}>
       <header className="tk-heading">
         <div><h1>{title}</h1>{!selectedId && <p>{hint}</p>}</div>
