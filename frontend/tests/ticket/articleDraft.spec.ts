@@ -10,19 +10,19 @@ const summary = {
   nextAction: 'Gọi lại cho khách.',
 };
 
-test('draft keeps its three headings and omits private text and staff instructions', () => {
+test('draft keeps its three headings and omits names, contacts and staff instructions', () => {
   const ticket = ticketFixture('1', { subject, assignedAgentName: 'Trần Văn An' });
   const message = {
     id: 'msg', ticketId: '1', authorId: 'staff', authorName: 'Nguyễn Hà',
-    authorRole: 'AGENT' as const, body: 'Đây là ghi chú riêng.', visibility: 'INTERNAL' as const, createdAt: ticket.createdAt,
+    authorRole: 'AGENT' as const, body: 'TV', visibility: 'INTERNAL' as const, createdAt: ticket.createdAt,
   };
-  expect(buildArticleDraft(ticket, [message], {
-    summary: '## Lỗi HDMI\nKhách hàng mẫu Trần Văn An Nguyễn Hà HD-0001 an+hd@example.test +84 (0) 912-345-678',
-    keyPoints: [...summary.keyPoints, message.body, '## Tiêu đề chèn'],
+  expect(buildArticleDraft(ticket, [message, { ...message, authorName: 'An' }], {
+    summary: 'TV (55 inch) lỗi HDMI.\nKhách hàng mẫu Trần Văn An Nguyễn Hà HD-0001 an+hd@example.test +84 (0) 912-345-678 0912 345 678',
+    keyPoints: [...summary.keyPoints, 'Android giữ số sê-ri 1234567890123.'],
     nextAction: summary.nextAction,
   })).toEqual({
     title: subject,
-    content: '## Vấn đề\n\n\\#\\# Lỗi HDMI\n\n## Cách xử lý\n\n- Kiểm tra dây cáp. Thử cổng HDMI khác.\n- Chọn lại đầu ra âm thanh.\n- \\#\\# Tiêu đề chèn\n\n## Khi nào cần tạo yêu cầu hỗ trợ',
+    content: '## Vấn đề\n\nTV (55 inch) lỗi HDMI.\n\n## Cách xử lý\n\n- Kiểm tra dây cáp. Thử cổng HDMI khác.\n- Chọn lại đầu ra âm thanh.\n- Android giữ số sê-ri 1234567890123.\n\n## Khi nào cần tạo yêu cầu hỗ trợ',
   });
   expect(buildArticleDraft(ticket, [])).toEqual({
     title: subject, content: `## Vấn đề\n\n${subject}\n\n## Cách xử lý\n\n## Khi nào cần tạo yêu cầu hỗ trợ`,
