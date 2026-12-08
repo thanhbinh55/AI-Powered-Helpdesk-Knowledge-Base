@@ -8,10 +8,12 @@ test('K04 keeps separate status axes and archives only after confirmation', asyn
   await expect(row.getByText('Chưa công bố', { exact: true })).toBeVisible();
   await row.getByRole('button', { name: 'Công bố', exact: true }).click();
   await expect(row.getByText('ĐÃ CÔNG BỐ', { exact: true })).toBeVisible();
-  await row.getByRole('button', { name: 'Lưu trữ', exact: true }).click();
+  const archive = row.getByRole('button', { name: 'Lưu trữ', exact: true });
+  await archive.click();
   await page.getByRole('dialog').getByRole('button', { name: 'Hủy' }).click();
+  await expect(archive).toBeFocused();
   expect(state.documents[0].status).toBe('READY');
-  await row.getByRole('button', { name: 'Lưu trữ', exact: true }).click();
+  await archive.click();
   await page.getByRole('dialog').getByRole('button', { name: 'Xác nhận lưu trữ' }).click();
   await expect(row.getByText('ĐÃ LƯU TRỮ')).toBeVisible();
   await expect(row.getByText('Sẵn sàng', { exact: true })).toBeVisible();
@@ -239,7 +241,7 @@ test('browser Back, Forward and reload stay inside the app', async ({ page }) =>
 
 test('K04 creates a Markdown article with normalized tags and replaces the editor in history', async ({ page }) => {
   const state = await knowledgeFixture(page);
-  const content = '# Điều kiện bảo hành\n\n[Hướng dẫn](/)\n\n<img src=x onerror="document.body.dataset.markdownRan=1">';
+  const content = '# Điều kiện bảo hành\n\n[Hướng dẫn](/)\n\n| Mã | Ý nghĩa |\n|---|---|\n| E1 | Mất tín hiệu |\n\n<img src=x onerror="document.body.dataset.markdownRan=1">';
   await page.getByRole('button', { name: 'Soạn bài mới' }).click();
   const adminNav = page.getByRole('navigation', { name: 'Điều hướng kho chính sách' });
   const save = page.getByRole('button', { name: 'Lưu bài viết' });
@@ -259,7 +261,8 @@ test('K04 creates a Markdown article with normalized tags and replaces the edito
   const previewLink = preview.getByRole('link', { name: 'Hướng dẫn' });
   await expect(previewLink).toHaveAttribute('target', '_blank');
   await expect(previewLink).toHaveAttribute('rel', 'noreferrer');
-  await expect(preview.getByText('<img src=x', { exact: false })).toBeVisible();
+  await expect(preview.getByRole('table').getByRole('columnheader', { name: 'Mã' })).toBeVisible();
+  await expect(preview.getByRole('cell', { name: 'Mất tín hiệu' })).toBeVisible();
   await expect(preview.locator('img')).toHaveCount(0);
   await save.click();
   await expect(page.getByRole('heading', { name: 'Hướng dẫn bảo hành' })).toBeVisible();
@@ -369,11 +372,14 @@ test('K04 applies category and tag filters on page zero and distinguishes filter
   await tag.press('Enter');
   await expect(page.getByText('Không có tài liệu phù hợp với bộ lọc.')).toBeVisible();
   expect(params()?.get('tag')).toBe('Không khớp');
-  await page.getByRole('button', { name: 'Xóa thẻ lọc' }).click();
+  await page.getByRole('button', { name: 'Xóa bộ lọc' }).click();
   await expect(page.getByRole('button', { name: 'TV phòng khách' })).toBeVisible();
   expect(params()?.has('tag')).toBe(false);
+  expect(params()?.has('category')).toBe(false);
   await tag.fill('TV phòng khách');
   await tag.press('Tab');
+  expect(params()?.has('tag')).toBe(false);
+  await page.getByRole('button', { name: 'Lọc theo thẻ' }).click();
   await expect.poll(() => params()?.get('tag')).toBe('TV phòng khách');
 });
 
@@ -382,7 +388,7 @@ test('K01 highlights separate Vietnamese words in server order and jumps to the 
   const second = documentFixture('second', { title: 'Kết quả sau', published: true });
   const state = await knowledgeFixture(page, 'AGENT', [first, second]);
   state.searchResults = [{ ...searchFixture(first, 5), similarityScore: 0.3, excerpt: 'ĐỔI thiết bị, trả trong 7 ngày.' }, searchFixture(second)];
-  await page.getByRole('textbox', { name: 'Câu hỏi hoặc từ khóa' }).fill('đổi trả 7');
+  await page.getByRole('textbox', { name: 'Câu hỏi hoặc từ khóa' }).fill('đổi trả trong 7');
   await page.getByRole('button', { name: 'Tìm kiếm', exact: true }).click();
   const cards = page.locator('.kb-cards article');
   await expect(cards.getByRole('heading')).toHaveText(['Kết quả đầu', 'Kết quả sau']);

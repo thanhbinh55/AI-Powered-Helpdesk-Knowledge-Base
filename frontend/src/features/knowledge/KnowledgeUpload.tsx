@@ -19,6 +19,7 @@ export function KnowledgeUpload({ onCancel, onUploaded }: {
   /** Rejects an invalid replacement rather than silently submitting the previous file. */
   const selectFile = (files: FileList | null) => {
     if (action.busy) return;
+    action.clearError();
     setFile(null);
     const selected = files?.[0];
     if (!selected) return;
@@ -37,7 +38,7 @@ export function KnowledgeUpload({ onCancel, onUploaded }: {
     <header className="kb-heading"><h1>Tải tài liệu lên</h1>
       <p>Hệ thống xử lý tài liệu sau khi tải lên. Trợ lý AI chỉ dùng tài liệu đã công bố.</p></header>
     <div className="kb-upload-layout">
-      <form className="kb-upload-paper" onSubmit={submit}>
+      <form className="kb-upload-paper" onSubmit={submit} aria-busy={action.busy}>
         <p className="kb-label kb-form-heading">PHIẾU NHẬN TÀI LIỆU · LIÊN 1</p>
         <fieldset disabled={action.busy}>
           <label htmlFor="kb-upload-title">Tiêu đề tài liệu</label>
@@ -53,7 +54,7 @@ export function KnowledgeUpload({ onCancel, onUploaded }: {
             <p className="kb-caption">PDF có lớp chữ, TXT hoặc MD · Tối đa 10 MB</p>
           </div>
           {file && <div className="kb-selected-file"><FileText size={20} /><div><strong>{file.name}</strong><p>{formatSize(file.size)}</p></div>
-            <button className="kb-link" type="button" onClick={() => { setFile(null); setFileError(''); }}>Bỏ chọn</button></div>}
+            <button className="kb-link" type="button" onClick={() => { setFile(null); setFileError(''); action.clearError(); }}>Bỏ chọn</button></div>}
           {(fileError || action.error) && <p className="kb-alert" role="alert">{fileError || action.error}</p>}
           {!file && !fileError && <p className="kb-caption">Chọn tệp và nhập tiêu đề trước khi tải lên.</p>}
           <footer className="kb-actions"><button type="button" onClick={onCancel}>Hủy</button>

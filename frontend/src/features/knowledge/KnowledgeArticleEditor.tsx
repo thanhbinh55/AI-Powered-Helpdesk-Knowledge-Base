@@ -93,7 +93,7 @@ function ArticleForm({ article, draft, unsaved, onType, onCancel, onSaved }: Edi
           {KNOWLEDGE_CATEGORIES.map(item => <option key={item}>{item}</option>)}
         </select></div>
         <div><label htmlFor="kb-editor-tags">Thẻ</label>
-          <input id="kb-editor-tags" value={tags} onChange={event => setTags(event.target.value)} placeholder="Cách nhau bằng dấu phẩy" /></div>
+          <input id="kb-editor-tags" value={tags} onChange={event => setTags(event.target.value)} placeholder="Ví dụ: HDMI, TV" /></div>
       </fieldset>
       <div className="kb-nav kb-editor-switch" role="group" aria-label="Chế độ soạn bài">
         <button type="button" aria-pressed={!preview} onClick={() => setPreview(false)}>Soạn</button>

@@ -4,10 +4,13 @@ import { plainText } from '../../lib/plainText';
 import { knowledgeApi } from '../../services/knowledgeApi';
 import { DocumentCard, LoadError, useKnowledgeResource } from './knowledgeView';
 
+const commonWords = new Set(['bị', 'cho', 'có', 'của', 'các', 'đã', 'để', 'khi', 'không', 'là', 'một',
+  'này', 'nếu', 'những', 'nào', 'thì', 'trong', 'tôi', 'và', 'với', 'được']);
+
 /** Renders matched text as React nodes so source content never becomes executable HTML. */
 function Highlight({ text, query }: { text: string; query: string }) {
   const words = [...new Set(query.normalize().toLocaleLowerCase('vi').match(/[\p{L}\p{N}][\p{L}\p{M}\p{N}]*/gu))]
-    .filter(word => [...word].filter(letter => !/\p{M}/u.test(letter)).length > 1);
+    .filter(word => !commonWords.has(word) && [...word].filter(letter => !/\p{M}/u.test(letter)).length > 1);
   if (!words.length) return <>{text}</>;
   const pattern = new RegExp(`(?<![\\p{L}\\p{M}\\p{N}])(${words.join('|')})(?![\\p{L}\\p{M}\\p{N}])`, 'giu');
   return <>{text.normalize().split(pattern).map((part, index) => index % 2 ? <strong key={index}>{part}</strong> : part)}</>;
@@ -37,7 +40,7 @@ export function KnowledgeSearch({ query, onSearch, onOpen }: {
       <form className="kb-search-form" onSubmit={submit}>
         <label className="kb-search-input"><Search size={20} /><span className="sr-only">Câu hỏi hoặc từ khóa</span>
           <input value={draft} maxLength={4000} onChange={event => setDraft(event.target.value)}
-            placeholder="Ví dụ: đổi trả tivi trong 7 ngày" required /></label>
+            placeholder="Nhập câu hỏi hoặc từ khóa" required /></label>
         <button className="kb-primary" disabled={!draft.trim()} type="submit">Tìm kiếm</button>
       </form>
       {error ? <LoadError error={error} onRetry={reload} /> : loading && query ? <p role="status">Đang tìm kiếm…</p>
@@ -49,7 +52,7 @@ export function KnowledgeSearch({ query, onSearch, onOpen }: {
           <div className="kb-cards">{data.map(chunk => <DocumentCard key={chunk.chunkId} number={chunk.chunkIndex + 1} pageNumber={chunk.pageNumber}>
             <h2>{chunk.documentTitle}</h2><p className="kb-caption">Đã công bố · Độ phù hợp {Math.round(chunk.similarityScore * 100)}%</p>
             {(chunk.category || !!chunk.tags?.length) && <div className="kb-taxonomy">
-              {chunk.category && <span>{chunk.category}</span>}
+              {chunk.category && <span className="kb-category">{chunk.category}</span>}
               {chunk.tags?.map(tag => <span className="kb-tag" key={tag}>{tag}</span>)}
             </div>}
             <p className="kb-excerpt"><Highlight text={plainText(chunk.excerpt)} query={query} /></p>

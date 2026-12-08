@@ -24,7 +24,7 @@ export function KnowledgeDocumentDetail({ id, initialPage, highlightedChunkId, i
   const action = useKnowledgeAction();
   const completed = (message: string) => { setNotice(message); setConfirmArchive(false); reload(); };
   if (loading) return <p role="status">Đang tải tài liệu…</p>;
-  if (error) return <LoadError error={error} onRetry={reload} />;
+  if (error && !document) return <LoadError error={error} onRetry={reload} />;
   if (!document) return null;
   const pending = isProcessing(document);
   const canRetry = document.status === 'FAILED' && document.attempts < document.maxAttempts;
@@ -38,32 +38,37 @@ export function KnowledgeDocumentDetail({ id, initialPage, highlightedChunkId, i
   return <>
     <header className="kb-heading kb-heading-actions"><div><h1>{document.title}</h1>
       <p>{document.status === 'ARCHIVED' ? 'Tài liệu đã lưu trữ. Các trích dẫn cũ vẫn được giữ trong lịch sử.'
-        : document.published ? 'Đang được trợ lý AI dùng làm nguồn. Lưu trữ khi chính sách không còn áp dụng.'
+        : document.published ? 'Tài liệu đã công bố và có thể được trợ lý AI trích dẫn.'
         : 'Tài liệu chỉ xuất hiện trong tìm kiếm sau khi xử lý xong và được công bố.'}</p></div>
       {isAdmin && document.status !== 'ARCHIVED' && <div className="kb-actions">
         {document.status === 'READY' && !document.published && <button className="kb-primary" disabled={action.busy}
           onClick={() => action.run(signal => knowledgeApi.publishDocument(id, signal), () => completed('Đã công bố tài liệu.'))}>Công bố tài liệu</button>}
         {document.content != null && !pending && <button disabled={action.busy} onClick={onEdit}>Sửa bài</button>}
-        <button disabled={action.busy} onClick={() => setConfirmArchive(true)}>Lưu trữ tài liệu</button>
+        <button disabled={action.busy}
+          onClick={() => { action.clearError(); setConfirmArchive(true); }}>Lưu trữ tài liệu</button>
       </div>}
     </header>
     {notice && <p className="kb-success" role="status">{notice}</p>}
+    {error && <LoadError error={error} onRetry={reload} />}
     {action.error && !confirmArchive && <p className="kb-alert" role="alert">{action.error}</p>}
     {pollingStopped && <PollingNotice onRefresh={reload} />}
-    <dl className="kb-document-meta">
-      <div><dt>TỆP</dt><dd>{document.originalFilename}</dd></div>
-      <div><dt>DUNG LƯỢNG</dt><dd>{formatSize(document.sizeBytes)} · {document.chunkCount} đoạn</dd></div>
-      <div><dt>TẢI LÊN</dt><dd>{formatTime(document.createdAt)}</dd></div>
-      <div><dt>XỬ LÝ</dt><dd><ProcessingStatus document={document} /></dd></div>
-      <div><dt>CÔNG BỐ</dt><dd><PublicationStatus document={document} /></dd></div>
-      {document.viewCount != null && <div><dt>LƯỢT XEM</dt><dd>{document.viewCount.toLocaleString('vi-VN')}</dd></div>}
-      {document.helpfulCount != null && document.notHelpfulCount != null && <div><dt>HỮU ÍCH</dt>
-        <dd>{document.helpfulCount.toLocaleString('vi-VN')} / {(document.helpfulCount + document.notHelpfulCount).toLocaleString('vi-VN')} lượt</dd></div>}
-      {document.category && <div><dt>DANH MỤC</dt><dd>{document.category}</dd></div>}
-      {!!document.tags?.length && <div><dt>THẺ</dt><dd className="kb-taxonomy">
-        {document.tags.map(tag => <span className="kb-tag" key={tag}>{tag}</span>)}
-      </dd></div>}
-    </dl>
+    <div className="kb-document-meta">
+      <dl className="kb-meta-summary">
+        <div><dt>XỬ LÝ</dt><dd><ProcessingStatus document={document} /></dd></div>
+        <div><dt>CÔNG BỐ</dt><dd><PublicationStatus document={document} /></dd></div>
+        {document.viewCount != null && <div><dt>LƯỢT XEM</dt><dd>{document.viewCount.toLocaleString('vi-VN')}</dd></div>}
+        {document.helpfulCount != null && document.notHelpfulCount != null && <div><dt>HỮU ÍCH</dt>
+          <dd>{document.helpfulCount.toLocaleString('vi-VN')} / {(document.helpfulCount + document.notHelpfulCount).toLocaleString('vi-VN')} lượt</dd></div>}
+      </dl>
+      <dl className="kb-meta-file">
+        <div><dt>Tệp</dt><dd>{document.originalFilename} <span>· {formatSize(document.sizeBytes)}{document.chunkCount != null && ` · ${document.chunkCount} đoạn`}</span></dd></div>
+        <div><dt>Tải lên</dt><dd><time dateTime={document.createdAt}>{formatTime(document.createdAt)}</time></dd></div>
+      </dl>
+      {(document.category || !!document.tags?.length) && <div className="kb-taxonomy">
+        {document.category && <span className="kb-category">{document.category}</span>}
+        {document.tags?.map(tag => <span className="kb-tag" key={tag}>{tag}</span>)}
+      </div>}
+    </div>
     {supportsArticles && <div className="kb-nav kb-detail-tabs" role="tablist" aria-label="Chi tiết tài liệu"
       onKeyDown={event => {
         const next = { ArrowLeft: tab === 'content' ? 'versions' : 'content', ArrowRight: tab === 'content' ? 'versions' : 'content',
@@ -104,7 +109,7 @@ export function KnowledgeDocumentDetail({ id, initialPage, highlightedChunkId, i
           <p className="kb-excerpt">{plainText(chunk.content)}</p>
         </DocumentCard>)}</div>
         {!document.chunks.length && <p className="kb-empty">Chưa có đoạn văn bản.</p>}
-        <Pagination page={document.chunkPage} onChange={setPage} unit="đoạn" />
+        {document.chunkPage.totalElements > 0 && <Pagination page={document.chunkPage} onChange={setPage} unit="đoạn" />}
       </>}
     </div>
     {supportsArticles && <div id="kb-panel-versions" role="tabpanel" aria-labelledby="kb-tab-versions" hidden={tab !== 'versions'}>
@@ -114,7 +119,7 @@ export function KnowledgeDocumentDetail({ id, initialPage, highlightedChunkId, i
         : <p className="kb-empty" role="status">Chưa có phiên bản nào.</p>)}
     </div>}
     {confirmArchive && <ArchiveDialog document={document} busy={action.busy} error={action.error}
-      onClose={() => setConfirmArchive(false)} onConfirm={() => action.run(signal => knowledgeApi.archiveDocument(id, signal),
+      onClose={() => { action.clearError(); setConfirmArchive(false); }} onConfirm={() => action.run(signal => knowledgeApi.archiveDocument(id, signal),
         () => completed('Đã lưu trữ tài liệu. Các trích dẫn trong lịch sử được giữ nguyên.'))} />}
   </>;
 }

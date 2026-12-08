@@ -38,8 +38,12 @@ export function KnowledgeLedger({ onOpen, onUpload, onCompose }: {
         {KNOWLEDGE_CATEGORIES.map(item => <option key={item}>{item}</option>)}
         </select></div>
       <div><label htmlFor="kb-filter-tag">Thẻ</label><input id="kb-filter-tag" value={tagDraft} onChange={event => setTagDraft(event.target.value)}
-        onBlur={event => { if (!event.relatedTarget?.closest('[data-kb-tag]')) applyTag(event.currentTarget.value); }} /></div>
-      {(tag || tagDraft) && <button type="button" onClick={() => applyTag('')}>Xóa thẻ lọc</button>}
+        placeholder="Ví dụ: HDMI" /></div>
+      <div className="kb-actions">
+        <button type="submit" disabled={tagDraft.trim() === tag}>Lọc theo thẻ</button>
+        {(category || tag || tagDraft) && <button type="button" className="kb-link"
+          onClick={() => { setCategory(''); applyTag(''); setPage(0); }}>Xóa bộ lọc</button>}
+      </div>
     </form>
     {notice && <p className="kb-success" role="status">{notice}</p>}
     {action.error && !archiveTarget && <p className="kb-alert" role="alert">{action.error}</p>}
@@ -58,9 +62,9 @@ export function KnowledgeLedger({ onOpen, onUpload, onCompose }: {
               {formatSize(document.sizeBytes)}{document.chunkCount != null && ` · ${document.chunkCount} đoạn`}
               {document.viewCount != null && ` · ${document.viewCount.toLocaleString('vi-VN')} lượt xem`}</p>
             {(document.category || !!document.tags?.length) && <div className="kb-taxonomy">
-              {document.category && <span>{document.category}</span>}
-              {document.tags?.map(value => <button type="button" className="kb-tag" key={value} data-kb-tag
-                onClick={() => applyTag(value)}>{value}</button>)}
+              {document.category && <span className="kb-category">{document.category}</span>}
+              {document.tags?.map(value => <button type="button" className="kb-tag" key={value}
+                aria-pressed={value === tag} onClick={() => applyTag(value)}>{value}</button>)}
             </div>}
             {document.status === 'READY' && !document.published && <span className="kb-awaiting">CHỜ CÔNG BỐ</span>}</td>
           <td className="kb-caption">{formatTime(document.createdAt)}</td>
@@ -69,7 +73,8 @@ export function KnowledgeLedger({ onOpen, onUpload, onCompose }: {
           <td><div className="kb-row-actions">
             {document.status === 'READY' && !document.published && <button disabled={action.busy}
               onClick={() => action.run(signal => knowledgeApi.publishDocument(document.id, signal), () => completed('Đã công bố tài liệu.'))}>Công bố</button>}
-            {document.status === 'READY' && <button className="kb-link" disabled={action.busy} onClick={() => setArchiveTarget(document)}>Lưu trữ</button>}
+            {document.status === 'READY' && <button className="kb-link" disabled={action.busy}
+              onClick={() => { action.clearError(); setArchiveTarget(document); }}>Lưu trữ</button>}
             {document.status === 'FAILED' && <button className="kb-link" onClick={() => onOpen(document.id)}>Xem chi tiết</button>}
             {isProcessing(document) && <span className="kb-caption">Chờ xử lý xong</span>}
             {document.status === 'ARCHIVED' && <span>—</span>}
@@ -78,10 +83,10 @@ export function KnowledgeLedger({ onOpen, onUpload, onCompose }: {
       </table></div>
       {!data.data.length && <p className="kb-empty" role="status">{category || tag
         ? 'Không có tài liệu phù hợp với bộ lọc.' : 'Chưa có tài liệu. Tải lên tài liệu đầu tiên để bắt đầu.'}</p>}
-      <Pagination page={data.page} onChange={setPage} unit="tài liệu" />
+      {data.page.totalElements > 0 && <Pagination page={data.page} onChange={setPage} unit="tài liệu" />}
     </div>}
     {archiveTarget && <ArchiveDialog document={archiveTarget} busy={action.busy} error={action.error}
-      onClose={() => setArchiveTarget(null)} onConfirm={() => action.run(signal => knowledgeApi.archiveDocument(archiveTarget.id, signal),
+      onClose={() => { action.clearError(); setArchiveTarget(null); }} onConfirm={() => action.run(signal => knowledgeApi.archiveDocument(archiveTarget.id, signal),
         () => completed('Đã lưu trữ tài liệu. Các trích dẫn trong lịch sử được giữ nguyên.'))} />}
   </>;
 }

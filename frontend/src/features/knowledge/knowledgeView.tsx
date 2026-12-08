@@ -1,5 +1,6 @@
 import { ReactNode, useEffect, useRef, useState } from 'react';
 import Markdown from 'react-markdown';
+import remarkGfm from 'remark-gfm';
 import { KnowledgeDocumentDto, PageMetadata } from '../../types/api';
 
 export const DOCUMENT_PAGE_SIZE = 7;
@@ -15,8 +16,11 @@ export const formatSize = (bytes: number) => bytes > 0 && bytes < 10_000 ? '< 0,
 const errorMessage = (error: unknown) => error instanceof Error ? error.message : 'Không thể kết nối. Vui lòng thử lại.';
 
 export function KnowledgeMarkdown({ children }: { children: string }) {
-  return <Markdown components={{
+  return <Markdown skipHtml remarkPlugins={[remarkGfm]} components={{
     a: ({ node: _node, ...props }) => <a {...props} target="_blank" rel="noreferrer" />,
+    table: ({ node: _node, ...props }) => <div className="kb-markdown-table" tabIndex={0} role="region" aria-label="Bảng trong bài viết">
+      <table {...props} />
+    </div>,
   }}>{children}</Markdown>;
 }
 
@@ -79,7 +83,7 @@ export function useKnowledgeAction() {
       if (mounted.current) setBusy(false);
     }
   };
-  return { busy, error, run };
+  return { busy, error, run, clearError: () => setError('') };
 }
 
 /** Maps backend state onto Template 2's separate processing and publication axes. */
@@ -133,13 +137,14 @@ export function ArchiveDialog({ document, busy, error, onClose, onConfirm }: {
     dialog.showModal();
     return () => dialog.close();
   }, []);
+  const close = () => { ref.current?.close(); onClose(); };
   return <dialog ref={ref} className="kb-dialog" aria-labelledby="kb-archive-title"
-    onCancel={event => { event.preventDefault(); if (!busy) onClose(); }}>
+    onCancel={event => { event.preventDefault(); if (!busy) close(); }}>
     <span className="kb-label">PHIẾU LƯU TRỮ TÀI LIỆU</span>
     <h2 id="kb-archive-title">Lưu trữ tài liệu?</h2><strong>{document.title}</strong>
     <p>Tài liệu sẽ ngừng xuất hiện trong tìm kiếm và các gợi ý AI mới. Các trích dẫn trong lịch sử vẫn được giữ lại.</p>
     {error && <p role="alert" className="kb-error">{error}</p>}
-    <footer><button disabled={busy} onClick={onClose}>Hủy</button>
+    <footer><button autoFocus disabled={busy} onClick={close}>Hủy</button>
       <button className="kb-primary" disabled={busy} onClick={onConfirm}>{busy ? 'Đang lưu trữ…' : 'Xác nhận lưu trữ'}</button></footer>
   </dialog>;
 }
