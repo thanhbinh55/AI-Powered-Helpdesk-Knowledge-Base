@@ -151,3 +151,16 @@
   - Yêu cầu mở PR và chia nhỏ commit để reviewer đọc theo từng bước.
   - AI đối chiếu trong phiên: code ở commit cuối giống hệt trước khi chia; từng commit có sửa frontend được build lại, từng commit phần Gemini được biên dịch lại và các commit sửa backend được chạy test module AI.
 - **Minh chứng/Commit:** PR #29, #30, #31.
+
+## Phiên 10 — Đánh giá chất lượng AI trên 39 câu hỏi (`SCRUM-54`)
+
+- **Thời gian:** 08/12/2026
+- **Tác giả:** Lê Quý Phúc
+- **Công cụ/Model:** Claude Code (Claude Opus 5.5) soạn câu hỏi, chạy và chấm nháp; Codex chạy qua Orca để viết script; Gemini `gemini-3.5-flash-lite` và `gemini-embedding-2` là dịch vụ được đánh giá
+- **Prompt (đã khử dữ liệu nhạy cảm):** "làm scrum-54 đi".
+- **Nội dung AI tạo:** 39 câu hỏi có đáp án mong đợi, 7 tài liệu giả cho nhóm nguồn ẩn và chèn lệnh, script chạy và tổng hợp, bản chấm nháp, báo cáo `reports/testing/ai-evaluation.md`.
+- **Nội dung tự quyết định, kiểm chứng & hiệu chỉnh:**
+  - AI chạy 39 câu qua API với Gemini thật. Theo bản chấm nháp, trích dẫn đúng 16/18 (88,9%, chưa đạt mục tiêu 90%), từ chối đúng 8/8, chống chèn lệnh 4/4. Không sửa nhãn, prompt hay ngưỡng sau khi xem kết quả.
+  - 10 unit test của script tổng hợp đạt.
+  - Chưa làm: Lê Quý Phúc đọc lại và xác nhận bản chấm nháp.
+- **Minh chứng/Commit:** `096a665`..`1a59473`.
