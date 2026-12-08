@@ -40,7 +40,7 @@ export function TicketList({ role, mine, revision, selected, onSelect }: Props) 
     q, page, size: 12, status: openQueue ? 'OPEN' : status || undefined,
     assignedTo: mine ? 'me' : agent || undefined,
   }), [q, page, status, openQueue, mine, agent, revision]);
-  const { data, error, retry } = useLoad(load);
+  const { data, error, retry } = useLoad(load, true);
 
   // A ticket someone is responsible for has left the OPEN state.
   const filters = mine ? statuses.filter(s => s !== 'OPEN') : statuses;
@@ -84,7 +84,7 @@ export function TicketList({ role, mine, revision, selected, onSelect }: Props) 
               <button className="tk-assign" aria-label={'Phân công ' + t.ticketNumber}
                 onClick={() => onSelect(t, true)}>{t.assignedAgentId ? 'Chuyển giao' : 'Phân công'}</button>}
           </div>)}
-          {!data.data.length && <p className="tk-empty">{q || status || agent ? 'Không có phiếu phù hợp với bộ lọc.' : 'Chưa có phiếu nào.'}</p>}
+          {!data.data.length && <p className="tk-empty">{q || status || agent ? 'Không có phiếu phù hợp với bộ lọc.' : customer ? 'Bạn chưa gửi yêu cầu nào. Bấm “Tạo yêu cầu mới” để bắt đầu.' : 'Chưa có phiếu nào.'}</p>}
         </div>
         {data.page.totalPages > 1 && <nav className="tk-paging" aria-label="Phân trang yêu cầu">
           <button disabled={!page} onClick={() => setPage(page - 1)}>Trước</button>

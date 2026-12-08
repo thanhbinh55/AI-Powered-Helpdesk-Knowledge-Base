@@ -63,7 +63,7 @@ export function TicketDetail({ id, role, actorId, openAssignment, copilotSlot, o
   const { data, error: loadError, retry, setData } = useLoad(useCallback(async () => {
     const [ticket, messages] = await Promise.all([ticketApi.getTicket(id), ticketApi.listMessages(id)]);
     return { ticket, messages };
-  }, [id, revision]));
+  }, [id, revision]), true);
   const ticket = data?.ticket;
   const customer = role === 'CUSTOMER';
   const requesterName = data?.messages.find(m => m.authorId === ticket?.requesterId)?.authorName;

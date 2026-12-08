@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { getAccessToken, getDevActorHeader } from '../../lib/apiClient';
 import { identityApi } from '../../services/identityApi';
 import { TicketBackendStatus, UserRole } from '../../types/api';
@@ -32,7 +32,10 @@ export async function currentStaff() {
 
 export type StaffTicketSelection = { id: string; role: UserRole; actorId: string; openAssignment?: boolean };
 
-export function useLoad<T>(load: () => Promise<T>) {
+const REFRESH_MS = 15_000;
+
+/** With `live`, the visible tab re-reads quietly: the old data stays on screen and a failed read is ignored. */
+export function useLoad<T>(load: () => Promise<T>, live = false) {
   const [attempt, setAttempt] = useState(0);
   const [result, setResult] = useState<{ load: typeof load; attempt: number; data?: T; error?: string }>();
   useEffect(() => {
@@ -44,12 +47,29 @@ export function useLoad<T>(load: () => Promise<T>) {
     });
     return () => { current = false; };
   }, [load, attempt]);
+  const writes = useRef(0);
+  useEffect(() => {
+    if (!live) return;
+    let current = true;
+    const refresh = () => {
+      if (document.hidden) return;
+      const write = writes.current;
+      load().then(data => {
+        if (current && write === writes.current) {
+          setResult(previous => previous?.load === load && previous.attempt === attempt ? { load, attempt, data } : previous);
+        }
+      }).catch(() => undefined);
+    };
+    const timer = setInterval(refresh, REFRESH_MS);
+    document.addEventListener('visibilitychange', refresh);
+    return () => { current = false; clearInterval(timer); document.removeEventListener('visibilitychange', refresh); };
+  }, [load, attempt, live]);
   const active = result?.load === load && result.attempt === attempt ? result : undefined;
   return {
     data: active?.data,
     error: active?.error,
     retry: () => setAttempt(n => n + 1),
-    setData: (data: T) => setResult({ load, attempt, data }),
+    setData: (data: T) => { writes.current++; setResult({ load, attempt, data }); },
   };
 }
 

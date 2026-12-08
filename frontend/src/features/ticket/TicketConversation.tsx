@@ -15,7 +15,8 @@ export function Thread({ messages, role, actorId }: { messages: TicketMessageDto
     const thread = list.current;
     if (!thread) return;
     const toEnd = () => { thread.scrollTop = thread.scrollHeight; };
-    toEnd();
+    // Do not pull someone reading older messages down when the other side replies.
+    if (atEnd.current || messages[messages.length - 1]?.authorId === actorId) toEnd();
     const resize = new ResizeObserver(() => { if (atEnd.current) toEnd(); });
     resize.observe(thread);
     return () => resize.disconnect();
@@ -94,7 +95,7 @@ export function Composer({ id, ticketNumber, staff, busy, readOnly, copilotSlot,
     }
   }
 
-  return <section className={'tk-composer ' + (internal ? 'internal' : '')}>
+  return <section className={'tk-composer ' + (internal ? 'internal' : readOnly ? 'read-only' : '')}>
     {staff ? <div className="tk-actions">
       {!readOnly && <>
         <button disabled={locked} aria-pressed={!internal} onClick={() => setVisibility('PUBLIC')}>Trả lời khách hàng</button>
@@ -136,7 +137,7 @@ export function Composer({ id, ticketNumber, staff, busy, readOnly, copilotSlot,
           const value = e.target.value;
           setDraft(previous => ({ ...previous, [visibility]: value, suggestionId: internal || value.trim() ? previous.suggestionId : undefined }));
         }} />
-      <footer><small>{internal ? 'Chỉ nhân viên phụ trách và quản trị viên xem được.' : 'Tin nhắn công khai trong phiếu.'}</small>
+      <footer><small>{internal ? 'Chỉ nhân viên phụ trách và quản trị viên xem được.' : staff ? 'Khách hàng xem được tin nhắn này.' : `Tin nhắn được lưu vào phiếu ${ticketNumber}.`}</small>
         <button className="tk-primary" disabled={locked || !draft[visibility].trim()}>{internal ? 'Lưu ghi chú' : 'Gửi phản hồi'}</button>
       </footer>
     </form>}
