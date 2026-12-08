@@ -22,6 +22,7 @@ import vn.edu.hcmus.helpdesk.common.security.UserRole;
 import vn.edu.hcmus.helpdesk.workflow.application.ApplySuggestionWorkflowService;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
@@ -160,9 +161,12 @@ class SuggestionWorkflowPostgresTest {
     }
 
     @Test
-    void rejectsCrossTicketAndRechecksOwnershipOnBothCommands() throws Exception {
+    void rejectsCrossTicketAndRechecksOwnershipOnHistoryAndBothCommands() throws Exception {
         mvc.perform(asAgent(apply(otherTicket))).andExpect(status().isNotFound());
+        mvc.perform(asAgent(get("/api/v1/tickets/{id}/ai-suggestions", ticket))).andExpect(status().isOk())
+                .andExpect(jsonPath("$.data[0].id").value(suggestion.toString()));
         db.update("update tickets set assigned_agent_id = ?, version = version + 1 where id = ?", replacement, ticket);
+        mvc.perform(asAgent(get("/api/v1/tickets/{id}/ai-suggestions", ticket))).andExpect(status().isNotFound());
         mvc.perform(asAgent(apply(ticket))).andExpect(status().isNotFound());
         mvc.perform(asAgent(discard())).andExpect(status().isNotFound());
         assertThat(storedStatus()).isEqualTo("GENERATED");

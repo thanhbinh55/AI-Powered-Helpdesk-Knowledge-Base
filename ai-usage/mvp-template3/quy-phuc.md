@@ -182,3 +182,28 @@
   - Lê Quý Phúc xác nhận bản chấm nháp lần một, không đổi điểm câu nào, rồi yêu cầu AI sửa hai tài liệu gây lỗi.
   - AI sửa tài liệu TV và iPhone, đối chiếu với trang Apple, chạy lại 39 câu: trích dẫn đúng 17/18 (94,4%). Lê Quý Phúc xác nhận bản chấm lần hai, không đổi điểm câu nào. Thử thêm bốn cách hỏi về iPhone bị hư thì ba câu vẫn không tìm được tài liệu.
 - **Minh chứng/Commit:** `096a665`..`1a59473` (lần một); `729a747`, `a2ee2a0` (sửa tài liệu).
+
+## Phiên 11 — Ca kiểm thử AI Copilot cho Template 3 (`SCRUM-63`)
+
+- **Thời gian:** 08/12/2026
+- **Tác giả:** Lê Quý Phúc
+- **Công cụ/Model:** Claude Code (Claude Opus 5.5) soạn đặc tả, viết script và chạy
+- **Prompt (đã khử dữ liệu nhạy cảm):** "làm scrum-63 đi"; "bật app"; "đạt".
+- **Nội dung AI tạo:** 7 ca kiểm thử theo mẫu Template 3, script Playwright, máy chủ AI giả cho ca trích dẫn bịa và ca quá thời gian, ảnh minh chứng.
+- **Nội dung tự quyết định, kiểm chứng & hiệu chỉnh:**
+  - AI chạy 7 ca trên app với PostgreSQL và Gemini thật (hai ca lỗi dùng máy chủ AI giả): 7/7 đạt ở lượt đầy đủ. Hai lượt trước hỏng do script và dữ liệu thử, đã sửa rồi chạy lại từ đầu.
+  - Mã lỗi mong đợi của ca trích dẫn bịa trong danh mục được sửa theo hành vi của API: phía gọi API nhận `AI_PROVIDER_ERROR`, không phải `AI_INVALID_CITATION`.
+  - Lê Quý Phúc thử lại bằng tay RPT-GENERATE-01 và RPT-REVIEW-01 trên app, đều đạt; AI đối chiếu lại với cơ sở dữ liệu. Bước gửi lại cùng gợi ý và năm ca còn lại chỉ chạy bằng script.
+- **Minh chứng/Commit:** `docs/template3/members/quy-phuc/test-cases-ai.md` và thư mục `evidence/`.
+
+## Phiên 13 — Cập nhật bảng nghiệm thu AI sau khi ghép hệ thống (`SCRUM-48`)
+
+- **Thời gian:** 08/12/2026
+- **Tác giả:** Lê Quý Phúc
+- **Công cụ/Model:** Claude Code (Claude Opus 5.5)
+- **Prompt (đã khử dữ liệu nhạy cảm):** ảnh thẻ SCRUM-48, "này làm chưa"; "sửa đi".
+- **Nội dung AI tạo:** đối chiếu bốn ca đầu của thẻ Jira với test; thay các dòng NOT RUN đã lỗi thời trong `ai-copilot-acceptance.md` bằng test hoặc ca đã chạy; thêm kiểm tra người phụ trách cũ không xem được lịch sử gợi ý qua API.
+- **Nội dung tự quyết định, kiểm chứng & hiệu chỉnh:**
+  - Lê Quý Phúc đưa thẻ Jira để đối chiếu và yêu cầu sửa.
+  - AI chạy lại `./mvnw verify` với PostgreSQL: 162/162 test đạt. Ca TC-AI-05..07 trên thẻ Jira chưa đối chiếu vì ảnh không hiện phần đó.
+- **Minh chứng/Commit:** `508bcba`..`0169a87`.
