@@ -194,16 +194,15 @@ for (const width of [390, 820, 1366, 1920]) {
     await toggle.focus();
     await page.keyboard.press('Tab');
     await expect(article).toBeFocused();
+    await capture(page, 'customer-full-article', width);
     await page.keyboard.press('End');
     await expect.poll(() => article.evaluate(element => element.scrollTop)).toBeGreaterThan(0);
-    await article.evaluate(element => element.scrollTo({ top: 0, behavior: 'instant' }));
-    await expect.poll(() => article.evaluate(element => element.scrollTop)).toBe(0);
-    await capture(page, 'customer-full-article', width);
     await toggle.click();
     await toggle.click();
     const detailCalls = () => fixture.calls.filter(call => call.url.pathname.endsWith('/documents/hdmi'));
     await expect(article).toBeVisible();
     expect(detailCalls().map(call => [...call.url.searchParams])).toEqual([[['chunkPage', '0'], ['chunkSize', '1']]]);
+    await toggle.click();
 
     const empty = page.waitForResponse(response => new URL(response.url()).pathname.endsWith('/documents/settings'));
     await page.getByRole('button', { name: missing }).click();
