@@ -1281,7 +1281,7 @@ Pull Request
 
 - Local: `docker compose up -d postgres` + backend/front dev, hoặc chạy tất cả trong Compose.
 - Demo: `docker compose up --build`, seed demo users/docs qua script an toàn.
-- `.env.example` chỉ chứa tên biến và dummy placeholders: `DB_URL`, `DB_USERNAME`, `DB_PASSWORD`, `JWT_SECRET`, `AI_PROVIDER_KEY`, `AI_MODEL`, `EMBEDDING_MODEL`, `AI_MODE=mock|live`.
+- `.env.example` chứa tên biến và giá trị mẫu, gồm `DB_URL`, `DB_USERNAME`, `DB_PASSWORD`, `JWT_SECRET`, `AI_MODE`, `AI_PROVIDER_KEY`, `AI_LLM_MODEL`, `AI_CHAT_URL`, `GEMINI_API_KEY` và `AI_EMBEDDING_MODEL`.
 - Secrets thật chỉ trong local secret store/CI secrets.
 - CORS whitelist đúng origin; không mở `*` với credential.
 - File upload có maximum size và content checks; antivirus scanning là P1 hoặc yêu cầu môi trường nếu demo công khai.
