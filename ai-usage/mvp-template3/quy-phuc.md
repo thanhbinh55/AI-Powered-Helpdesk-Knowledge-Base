@@ -105,3 +105,19 @@
   - Lượt kiểm tra thêm sau khi có bảng: chạy toàn bộ backend bằng `spring-boot:run` trên PostgreSQL và gọi API Copilot (401, 403, 400, 500 đúng như dự kiến; giới hạn đồng thời được trả lại sau lỗi). Không có lỗi mới trong module AI; phát hiện handler lỗi chung ở `common/` không ghi log lỗi 500, báo cho owner thay vì sửa ngoài phạm vi.
 - **Minh chứng/Commit:** `e43c79a`, `915d861`, `d85c75a` (test), `6849e46` (bảng nghiệm thu); PR #21.
 
+
+## Phiên 7 — Chạy thử app, sửa panel AI và khung giao diện (`SCRUM-38`)
+
+- **Thời gian:** 08/12/2026
+- **Tác giả:** Lê Quý Phúc
+- **Công cụ/Model:** Claude Code (Claude Opus 5.5) lập kế hoạch, giao việc và kiểm tra; Codex chạy qua Orca để viết code
+- **Prompt (đã khử dữ liệu nhạy cảm):** yêu cầu chạy app và ghi lại góp ý giao diện theo phân công của trưởng nhóm; "tại sao nhìn nó khác với giao diện tôi làm ở nhánh của tôi theo figma v3 vậy"; "chia lại sao cho đều đi"; "bắt đầu làm phần tôi đi".
+- **Nội dung AI tạo:**
+  - Danh sách 40 góp ý từ ba vai trò khách hàng, nhân viên và quản trị, kèm phần chia việc cho bốn thành viên.
+  - Nhánh `feat/ai-copilot-layout`: đưa panel AI về cột bên phải, giới hạn danh sách phiếu 320px và tự thu gọn khi thiếu chỗ.
+  - Nhánh `feat/frontend-shell-v3`: dựng lại khung chung theo Figma v3, bỏ màn hình thống kê và chế độ demo dùng dữ liệu giả, giữ bản nháp khi mở hồ sơ, giữ phiếu vừa nhận trên màn hình.
+- **Nội dung tự quyết định, kiểm chứng & hiệu chỉnh:**
+  - Chỉ ra giao diện trên `main` lệch với Figma v3, yêu cầu chia lại việc cho đều và chọn làm phần của mình trước.
+  - AI kiểm tra trong phiên: `npm run build` thành công; chạy trình duyệt với backend và PostgreSQL thật ở chế độ AI giả lập để đo panel ở 1440, 1280 và 1024px, thử giữ bản nháp, nhận phiếu và menu di động. Phát hiện cột phiếu chỉ còn 478px ở 1440px và yêu cầu Codex sửa.
+  - Chưa kiểm tra nền tối, Safari, Firefox và điện thoại thật.
+- **Minh chứng/Commit:** `022e41a`..`688d063` (panel, PR #29); `6936259`..`a8b945e` (khung, PR #30).
