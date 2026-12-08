@@ -47,6 +47,7 @@ export function TicketDetail({ id, role, actorId, openAssignment, copilotSlot, o
   }, [id, revision]));
   const ticket = data?.ticket;
   const customer = role === 'CUSTOMER';
+  const requesterName = data?.messages.find(m => m.authorId === ticket?.requesterId)?.authorName;
   const assigned = !!ticket && (role === 'ADMIN' || ticket.assignedAgentId === actorId);
   const writable = ticket && ticket.status !== 'RESOLVED' && ticket.status !== 'CLOSED';
   async function change(action: () => Promise<unknown>, claiming = false) {
@@ -74,13 +75,28 @@ export function TicketDetail({ id, role, actorId, openAssignment, copilotSlot, o
   function transition(action: TicketAction) {
     if (ticket) void change(() => ticketApi.transitionTicket(id, { action, version: ticket.version }));
   }
-  return <article className="tk-detail tk-sheet">
+  return <article className="tk-detail">
     <button className="tk-back" onClick={onBack}>← Về danh sách</button>
     {loadError ? <p role="alert">{loadError} <button onClick={retry}>Thử lại</button></p>
       : !data || !ticket ? <p role="status">Đang tải phiếu…</p> : <>
-        <header className="tk-heading"><div><span className="tk-number">{ticket.ticketNumber}</span>
-          <h1>{ticket.subject}</h1><small>Tiếp nhận {formatTime(ticket.createdAt)}</small></div>
-          <StatusStamp status={ticket.status} /></header>
+        <header className="tk-slip">
+          <div className="tk-slip-stub tk-perforation">
+            <span className="tk-kicker">Phiếu tiếp nhận</span>
+            <span className="tk-number">{ticket.ticketNumber}</span>
+          </div>
+          <div className="tk-slip-body">
+            <h1>{ticket.subject}</h1>
+            <div className="tk-slip-fields">
+              {!customer && (requesterName || ticket.requester?.fullName) && <div>
+                <span className="tk-kicker">Khách hàng</span><strong>{requesterName || ticket.requester?.fullName}</strong>
+              </div>}
+              <div><span className="tk-kicker">Tiếp nhận</span>
+                <time dateTime={ticket.createdAt}>{formatTime(ticket.createdAt)}</time>
+              </div>
+              <StatusStamp status={ticket.status} />
+            </div>
+          </div>
+        </header>
         {customer && <ol className="tk-progress" aria-label="Tiến trình yêu cầu">
           {['Tiếp nhận', 'Xử lý', 'Giải quyết', 'Đóng phiếu'].map((s, i) => <li key={s} data-done={
             i <= ({ OPEN: 0, IN_PROGRESS: 1, WAITING_CUSTOMER: 1, RESOLVED: 2, CLOSED: 3 })[ticket.status]
@@ -120,7 +136,7 @@ export function TicketDetail({ id, role, actorId, openAssignment, copilotSlot, o
         <button className="tk-primary" disabled={busy} onClick={() => transition('CLOSE')}>Đồng ý đóng</button></footer>
     </TicketDialog>}
     {dialog === 'assign' && ticket && <AssignDialog ticket={ticket} busy={busy} error={error} onClose={() => setDialog(null)}
-      requesterName={data?.messages.find(m => m.authorId === ticket.requesterId)?.authorName}
+      requesterName={requesterName}
       onAssign={assignedAgentId => change(() => ticketApi.assignTicket(id, { assignedAgentId, version: ticket.version }))} />}
     {dialog === 'conflict' && <TicketDialog title={claimConflict ? 'Yêu cầu đã có nhân viên khác tiếp nhận' : 'Phiếu vừa được cập nhật'}
       onClose={() => { setDialog(null); if (claimConflict) onBack(); }}>
