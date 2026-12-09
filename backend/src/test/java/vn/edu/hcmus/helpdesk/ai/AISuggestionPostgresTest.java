@@ -24,6 +24,7 @@ import vn.edu.hcmus.helpdesk.common.error.AppException;
 import vn.edu.hcmus.helpdesk.common.error.ErrorCode;
 import vn.edu.hcmus.helpdesk.common.security.ActorPrincipal;
 import vn.edu.hcmus.helpdesk.common.security.UserRole;
+import vn.edu.hcmus.helpdesk.identity.port.UserPrincipalPort;
 import vn.edu.hcmus.helpdesk.knowledge.port.KnowledgeRetriever;
 import vn.edu.hcmus.helpdesk.knowledge.port.RetrievedChunk;
 import vn.edu.hcmus.helpdesk.ticket.domain.TicketStatus;
@@ -72,6 +73,8 @@ class AISuggestionPostgresTest {
     private TicketContextProvider tickets;
     @MockBean
     private KnowledgeRetriever knowledge;
+    @MockBean
+    private UserPrincipalPort principals;
 
     private final UUID ticketId = UUID.randomUUID();
     private final UUID documentId = UUID.randomUUID();
@@ -83,6 +86,7 @@ class AISuggestionPostgresTest {
         UUID agentId = UUID.randomUUID();
         UUID customerId = UUID.randomUUID();
         agent = new ActorPrincipal(agentId, agentId + "@clarune.local", UserRole.AGENT, true);
+        when(principals.loadActiveActor(agentId)).thenReturn(agent);
         insertUser(agentId, "AGENT");
         insertUser(customerId, "CUSTOMER");
         jdbc.update("""

@@ -17,6 +17,7 @@ import vn.edu.hcmus.helpdesk.ai.port.AISuggestionDto;
 import vn.edu.hcmus.helpdesk.common.error.AppException;
 import vn.edu.hcmus.helpdesk.common.error.ErrorCode;
 import vn.edu.hcmus.helpdesk.common.security.ActorPrincipal;
+import vn.edu.hcmus.helpdesk.identity.port.UserPrincipalPort;
 import vn.edu.hcmus.helpdesk.knowledge.port.KnowledgeRetriever;
 import vn.edu.hcmus.helpdesk.knowledge.port.RetrievedChunk;
 import vn.edu.hcmus.helpdesk.ticket.domain.TicketStatus;
@@ -57,6 +58,7 @@ public class AISuggestionApplicationService implements AISuggestionCommandPort {
     private static final Pattern CITATION_MARK = Pattern.compile("\\[(\\d{1,3})]");
 
     private final TicketContextProvider tickets;
+    private final UserPrincipalPort principals;
     private final KnowledgeRetriever knowledge;
     private final LLMChatProviderPort llm;
     private final AISuggestionRepository suggestions;
@@ -72,7 +74,7 @@ public class AISuggestionApplicationService implements AISuggestionCommandPort {
     // then. Remove it after both providers are merged so a missing bean fails at startup again.
     public AISuggestionApplicationService(@Lazy TicketContextProvider tickets, @Lazy KnowledgeRetriever knowledge,
                                           LLMChatProviderPort llm, AISuggestionRepository suggestions,
-                                          PlatformTransactionManager transactions,
+                                          UserPrincipalPort principals, PlatformTransactionManager transactions,
                                           @Value("${app.ai.top-k:5}") int topK,
                                           @Value("${app.ai.min-similarity:0.72}") double minSimilarity,
                                           @Value("${app.ai.provider-timeout:12s}") Duration providerTimeout,
@@ -84,6 +86,7 @@ public class AISuggestionApplicationService implements AISuggestionCommandPort {
                     "app.ai.top-k must be 1..20, app.ai.min-similarity 0..1, concurrency and requests-per-minute >= 1");
         }
         this.tickets = tickets;
+        this.principals = principals;
         this.knowledge = knowledge;
         this.llm = llm;
         this.suggestions = suggestions;
@@ -117,7 +120,9 @@ public class AISuggestionApplicationService implements AISuggestionCommandPort {
         Outcome outcome = draft(actor, context, start + providerTimeout.toNanos());
 
         AISuggestion saved = tx.execute(status -> {
-            TicketContext current = tickets.getForSuggestion(ticketId, actor);
+            ActorPrincipal currentActor = principals.loadActiveActor(actor.userId());
+            requireStaff(currentActor);
+            TicketContext current = tickets.getForSuggestion(ticketId, currentActor);
             requireOpen(current);
             Outcome result = outcome;
             // FR-AI-08: a draft for an outdated conversation is still kept in history, as FAILED.

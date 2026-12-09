@@ -16,6 +16,7 @@ import vn.edu.hcmus.helpdesk.common.error.AppException;
 import vn.edu.hcmus.helpdesk.common.error.ErrorCode;
 import vn.edu.hcmus.helpdesk.common.security.ActorPrincipal;
 import vn.edu.hcmus.helpdesk.common.security.UserRole;
+import vn.edu.hcmus.helpdesk.identity.port.UserPrincipalPort;
 import vn.edu.hcmus.helpdesk.knowledge.port.KnowledgeRetriever;
 import vn.edu.hcmus.helpdesk.knowledge.port.RetrievedChunk;
 import vn.edu.hcmus.helpdesk.ticket.domain.TicketStatus;
@@ -54,6 +55,7 @@ class AISuggestionApplicationServiceTest {
     private final UUID ticketId = UUID.randomUUID();
     private final ActorPrincipal agent = new ActorPrincipal(UUID.randomUUID(), "agent@clarune.local", UserRole.AGENT, true);
     private final TicketContextProvider tickets = mock(TicketContextProvider.class);
+    private final UserPrincipalPort principals = mock(UserPrincipalPort.class);
     private final KnowledgeRetriever knowledge = mock(KnowledgeRetriever.class);
     private final AISuggestionRepository repository = mock(AISuggestionRepository.class);
     private final RetrievedChunk warranty = chunk("Chính sách bảo hành tivi", "Tivi được bảo hành 24 tháng tại nhà.", 0.91);
@@ -61,6 +63,7 @@ class AISuggestionApplicationServiceTest {
 
     @BeforeEach
     void setUp() {
+        when(principals.loadActiveActor(agent.userId())).thenReturn(agent);
         when(tickets.getForSuggestion(ticketId, agent)).thenReturn(context(TicketStatus.IN_PROGRESS, 3,
                 "Tivi không lên nguồn, số điện thoại của tôi là 0901234567"));
         when(knowledge.areChunksStillPublishable(any())).thenReturn(true);
@@ -281,6 +284,7 @@ class AISuggestionApplicationServiceTest {
     @Test
     void frAi01AdminCanGenerateAndDisabledAccountCannot() {
         var admin = new ActorPrincipal(UUID.randomUUID(), "admin@clarune.local", UserRole.ADMIN, true);
+        when(principals.loadActiveActor(admin.userId())).thenReturn(admin);
         when(tickets.getForSuggestion(ticketId, admin)).thenReturn(context(TicketStatus.IN_PROGRESS, 3, "Tivi hỏng"));
         when(knowledge.search(anyString(), eq(admin), anyInt(), anyDouble())).thenReturn(List.of(warranty));
         assertThat(service(new MockLLMProviderAdapter()).generateSuggestion(admin, ticketId).status())
@@ -375,7 +379,7 @@ class AISuggestionApplicationServiceTest {
             return new LLMChatProviderPort.Draft("Bảo hành [1].", List.of(warranty.chunkId().toString()), "m");
         });
         var service = new AISuggestionApplicationService(tickets, knowledge, slow, repository,
-                mock(PlatformTransactionManager.class), 5, MIN_SIMILARITY, Duration.ofSeconds(10), 1, 100);
+                principals, mock(PlatformTransactionManager.class), 5, MIN_SIMILARITY, Duration.ofSeconds(10), 1, 100);
         try (var pool = Executors.newSingleThreadExecutor()) {
             var first = pool.submit(() -> service.generateSuggestion(agent, ticketId));
             assertThat(inProvider.await(5, TimeUnit.SECONDS)).isTrue();
@@ -422,7 +426,7 @@ class AISuggestionApplicationServiceTest {
 
     private AISuggestionApplicationService service(LLMChatProviderPort llm, Duration timeout, int requestsPerMinute) {
         return new AISuggestionApplicationService(tickets, knowledge, llm, repository,
-                mock(PlatformTransactionManager.class), 5, MIN_SIMILARITY, timeout, 4, requestsPerMinute);
+                principals, mock(PlatformTransactionManager.class), 5, MIN_SIMILARITY, timeout, 4, requestsPerMinute);
     }
 
     private AISuggestion savedSuggestion() {
