@@ -10,7 +10,7 @@
 
 **Nhánh triển khai:** `feat/knowledge-authoring-hybrid`, tách từ main mới nhất có V6. **Migration:** `V7__kb_authoring_and_metrics.sql`.
 
-**Trạng thái:** Phase 1–3 đã hoàn tất chuẩn bị, schema/mapping và API authoring/history; Phase 4–8 chưa triển khai. Backend verify cuối Phase 3 đạt 186/186 test; chưa coi đây là nghiệm thu worker WEB_EDITOR hoặc public search chưa được cài đặt. Jira backend là SCRUM-69; SCRUM-67 thuộc frontend PR #36, không dùng thay cho task backend.
+**Trạng thái:** Phase 1–4 đã hoàn tất chuẩn bị, schema/mapping, API authoring/history và worker WEB_EDITOR/re-index có kiểm tra phiên bản; Phase 5–8 chưa triển khai. Backend verify cuối Phase 4 đạt 193/193 test; public search và UI tích hợp chưa được nghiệm thu. Jira backend là SCRUM-69; SCRUM-67 thuộc frontend PR #36, không dùng thay cho task backend.
 
 ## Baseline đã đọc khi lập kế hoạch
 
@@ -244,15 +244,28 @@ AI_MODE=mock KNOWLEDGE_POLL_DELAY_MS=3600000 ./mvnw --batch-mode --no-transfer-p
 
 ## Phase 4 · Worker cho WEB_EDITOR, re-index và bảo toàn citation
 
-**Tệp sửa:** `knowledge/infrastructure/KnowledgeIngestionWorker.java`, `KnowledgeChunkRepository.java`, `KnowledgeDocumentRepository.java`, `KnowledgeStorageMaintenance.java`, `knowledge/application/KnowledgeApplicationService.java`, `knowledge/domain/KnowledgeChunk.java`.
+**Hoàn tất ngày 09/12/2026** — Baseline `dac396b` trên `feat/knowledge-authoring-hybrid`. Bộ kiểm tra tập trung đạt **27/27**; full Maven verify đạt **BUILD SUCCESS, 193/193 test trong 29 suite, 0 failure/error/skip**, gồm 7 test mới (5 ingestion, 2 publication/AI). Không đổi migration V1–V7, dependency hoặc frontend.
 
-**Tệp test:** mở rộng `knowledge/infrastructure/KnowledgeWorkerPostgresTest.java`, `knowledge/KnowledgeAuthoringPostgresTest.java`, `knowledge/KnowledgePublicationPostgresTest.java`.
+**Kết quả kiểm chứng:**
+
+- [x] Worker claim chụp source_type/current_version/Markdown trong transaction ngắn; parse/chunk/embed ngoài transaction. Bài WEB_EDITOR không đọc/tạo file; UPLOAD tiếp tục dùng private file/parser cũ. Bài được xử lý thật từ create/edit lên READY/unpublished, cần Admin công bố lại.
+- [x] Complete/fail kiểm tra cả lease và version; test đổi version nhưng giữ lease còn hợp lệ chứng minh mỗi điều kiện được kiểm tra riêng. Test dùng latch giữ W1 đang embed v1, sửa bài rồi W2 hoàn tất v2, giải phóng W1: chỉ v2 được ghi, cả hai worker dùng đúng snapshot nội dung của mình. Completion/failure muộn hoặc lặp không đổi job/document/chunk thắng cuộc.
+- [x] Chunk v1 DB index 0/1 giữ nguyên ID/content/page/vector/createdAt sau khi v2 được thêm ở 2/3. Detail page thứ hai size=1 trả chunkIndex=1; search chỉ chunk thứ hai đạt ngưỡng/top-1 vẫn trả index=1. Không đánh lại index sau khi lọc hoặc phân trang.
+- [x] Guard phiên bản cũ trả false dù document v2 đã READY/published; guard chunk mới true, tập cũ+mới false. AI thực gọi LLM stub rồi bài được sửa/xử lý/công bố v2 trước save: lưu FAILED/AI_SOURCE_UNAVAILABLE, không tạo citation lỗi thời. Suggestion đã lưu trước sửa vẫn giữ toàn bộ citation DTO/source row và chunk gốc sau re-index/republish/archive.
+- [x] Maintenance chỉ bảo vệ storage key của UPLOAD, không coi UUID kỹ thuật WEB_EDITOR là file đang được tham chiếu; giữ file upload cũ và file mới trong grace period, xóa file mồ côi cũ. Markdown DB còn nguyên.
+- [x] Điều chỉnh ca rollback cũ: vì append không còn gây duplicate index, chèn section thứ hai có content null để ép lỗi NOT NULL, xác nhận rollback section đầu/READY/COMPLETED và giữ chunk có sẵn. Ràng buộc unique hai cột vẫn được suite migration kiểm tra.
+
+Test trước sửa worker thất bại đúng: bài web còn PROCESSING thay vì READY do worker chỉ đọc file; log `/tmp/clarune-ka-tools/phase4-before-worker.log`. Log focused `/tmp/clarune-ka-tools/phase4-focused.log`, full `/tmp/clarune-ka-tools/phase4-verify.log`, XML ở `backend/target/surefire-reports/` (gitignore). Source env Phase 1, từ backend chạy `./mvnw --offline --batch-mode --no-transfer-progress verify`, Java 21.0.11/Maven 3.10.1, AI_MODE=mock, DB riêng clarune_ka_test, poll một giờ. Đây là kiểm tra của Codex bằng công cụ; chưa phải review thủ công của người phụ trách/owner phía nhận hoặc CI, không chạy Gemini live/UI. Giữ DB cho Phase 5; chưa commit/push.
+
+**Tệp sửa:** `knowledge/infrastructure/KnowledgeIngestionWorker.java`, `KnowledgeChunkRepository.java`, `KnowledgeDocumentRepository.java`, `knowledge/application/KnowledgeApplicationService.java`, `knowledge/domain/KnowledgeChunk.java`. Giữ implementation `KnowledgeStorageMaintenance` hiện có, đổi truy vấn storage key dùng chung để chỉ bảo vệ file UPLOAD thực sự.
+
+**Tệp test:** tạo `knowledge/infrastructure/KnowledgeArticleIngestionPostgresTest.java`, mở rộng `knowledge/infrastructure/KnowledgeWorkerPostgresTest.java` và `knowledge/KnowledgePublicationPostgresTest.java`. Bộ authoring API Phase 3 được chạy lại trong full verify.
 
 1. Test WEB_EDITOR được xử lý từ Markdown trong DB, không gọi FileStoragePort.read. UPLOAD giữ parser/private storage hiện có.
 2. Claim transaction lấy source_type/current_version và snapshot Markdown đúng phiên bản vào Claim. Compute parse/chunk/embed vẫn ngoài DB transaction; tránh lazy-loading entity khi compute.
 3. Complete/fail phải kiểm tra lease hợp lệ và current_version còn khớp Claim; không cho worker v1 ghi đè hoặc đánh FAILED v2.
 4. Lưu chunk với document_version hiện tại và chunk_index bắt đầu từ MAX(chunk_index)+1 của document, tính trong transaction đang giữ khóa document. Giữ UNIQUE(document_id,chunk_index); chunk lịch sử nguyên UUID/content/page/vector, không cập nhật nội dung tại chỗ hoặc xóa cứng chúng.
-5. Cập nhật truy vấn nội bộ, countPublishable, detail chunks/chunkCount và hybrid/public search để chỉ lấy chunk đúng current_version. Chuẩn hóa JSON chunkIndex về thứ tự 0..n−1 trên toàn bộ chunk hiện hành **trước** filter điểm/top-k/phân trang, tránh index vật lý tăng tiếp làm frontend mở sai trang. Giữ KnowledgeRetriever.search chỉ dành cho staff; UPLOAD vẫn dùng được cho AI nội bộ.
+5. Cập nhật truy vấn nội bộ, countPublishable và detail chunks/chunkCount để chỉ lấy chunk đúng current_version; áp dụng cùng điều kiện cho hybrid/public search khi triển khai Phase 7. Chuẩn hóa JSON chunkIndex về thứ tự 0..n−1 trên toàn bộ chunk hiện hành **trước** filter điểm/top-k/phân trang, tránh index vật lý tăng tiếp làm frontend mở sai trang. Giữ KnowledgeRetriever.search chỉ dành cho staff; UPLOAD vẫn dùng được cho AI nội bộ.
 6. Guard nguồn AI giữ shared lock đến transaction lưu suggestion commit. Sau sửa và công bố v2, guard của chunk v1 phải false nhưng lịch sử suggestion v1 vẫn đọc được từ snapshot.
 7. Lọc storage key null/WEB_EDITOR khỏi tác vụ đối soát file mồ côi; không để Set chứa null hoặc coi bài web là file bị mất.
 8. Test W1 đang embed v1 → Admin lưu v2 → W2 hoàn tất v2 → W1 complete/fail muộn; chỉ v2 thành READY. Test v1 DB index 0,1 và v2 DB 2,3 nhưng detail/search v2 trả index 0,1, pagination đúng; poll/completion lặp không nhân đôi chunk, retry/cancel/archive không hồi sinh dữ liệu cũ.
@@ -260,7 +273,7 @@ AI_MODE=mock KNOWLEDGE_POLL_DELAY_MS=3600000 ./mvnw --batch-mode --no-transfer-p
 
 ```bash
 AI_MODE=mock KNOWLEDGE_POLL_DELAY_MS=3600000 ./mvnw --batch-mode --no-transfer-progress \
-  -Dtest=KnowledgeWorkerPostgresTest,KnowledgeAuthoringPostgresTest,KnowledgePublicationPostgresTest test
+  -Dtest=KnowledgeArticleIngestionPostgresTest,KnowledgeWorkerPostgresTest,KnowledgePublicationPostgresTest test
 ```
 
 **Điều kiện qua phase:** vòng create/edit→job→READY hoạt động, không stale write, FK/snapshot cũ an toàn và các reader chỉ thấy chunk hiện hành.
@@ -403,7 +416,7 @@ Các command PostgreSQL ở mọi phase đều cần DB_URL/DB_USERNAME/DB_PASSW
 - [x] Phase 1: baseline/nhánh/SCRUM-69/contract, phương án giữ unique và môi trường test riêng.
 - [x] Phase 2: V7/mapping, 9 test mới; fresh/upgrade/constraint và full verify 177 test PASS.
 - [x] Phase 3: create/update/history, 9 test mới, full verify 186 test PASS.
-- [ ] Phase 4: worker WEB_EDITOR, re-index/version guard và citation cũ.
+- [x] Phase 4: worker WEB_EDITOR, re-index/version guard/citation cũ, 7 test mới; full verify 193 test PASS.
 - [ ] Phase 5: filter/detail/permission/view count.
 - [ ] Phase 6: feedback upsert, totals/myVote và concurrency.
 - [ ] Phase 7: public hybrid search và q rỗng.

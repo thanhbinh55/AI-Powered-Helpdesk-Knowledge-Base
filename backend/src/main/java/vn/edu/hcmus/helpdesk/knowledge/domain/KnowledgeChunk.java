@@ -28,10 +28,17 @@ public class KnowledgeChunk {
     /** Creates a section only after its worker has verified the current lease. */
     public static KnowledgeChunk create(UUID documentId, int index, Integer page, String content,
                                          float[] embedding, Instant now) {
+        return create(documentId, index, 1, page, content, embedding, now);
+    }
+
+    /** Keeps the physical index unique across versions without replacing historical sections. */
+    public static KnowledgeChunk create(UUID documentId, int index, int documentVersion, Integer page, String content,
+                                         float[] embedding, Instant now) {
         KnowledgeChunk chunk = new KnowledgeChunk();
         chunk.id = UUID.randomUUID();
         chunk.documentId = documentId;
         chunk.chunkIndex = index;
+        chunk.documentVersion = documentVersion;
         chunk.pageNumber = page;
         chunk.content = content;
         chunk.embedding = embedding.clone();

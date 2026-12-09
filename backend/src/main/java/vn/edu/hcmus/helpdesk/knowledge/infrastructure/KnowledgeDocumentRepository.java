@@ -15,7 +15,7 @@ public interface KnowledgeDocumentRepository extends JpaRepository<KnowledgeDocu
     @Query(value = "SELECT 1 FROM pg_advisory_xact_lock(hashtextextended('knowledge-document:' || CAST(:id AS text), 0))", nativeQuery = true)
     int lockLifecycle(@Param("id") UUID id);
 
-    @Query("select d.storageKey from KnowledgeDocument d")
+    @Query(value = "SELECT storage_key FROM knowledge_documents WHERE source_type = 'UPLOAD' AND storage_key IS NOT NULL", nativeQuery = true)
     List<String> findStorageKeys();
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)

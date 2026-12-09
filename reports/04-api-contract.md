@@ -31,7 +31,7 @@ Port KnowledgeRetriever giữ chữ ký đã chốt. Search gọi ngoài DB tran
 
 SCRUM-47, chốt ngày 07/12/2026: upload sai extension/MIME thực tế/magic bytes/nội dung trả **415 UNSUPPORTED_FILE_TYPE**; tệp vượt 10 MiB giữ **413 FILE_TOO_LARGE**. Thiếu/rỗng/tên tệp không hợp lệ trả **400 VALIDATION_FAILED**. MIME từ client không được dùng thay kiểm chứng nội dung. PDF chỉ có ảnh nhưng có cấu trúc hợp lệ vẫn nhận 202 rồi worker đánh FAILED/UNSUPPORTED_SCANNED_PDF. Mã TC giữ theo SRS 14.2; nhóm validation upload thuộc TC-KB-02.
 
-## Knowledge authoring · SCRUM-69, Phase 3
+## Knowledge authoring · SCRUM-69, Phase 3–4
 
 | Method | Endpoint | Quyền / kết quả |
 | --- | --- | --- |
@@ -45,4 +45,8 @@ KnowledgeDocumentDto bổ sung `category`, `tags`, `viewCount` để đáp ứng
 
 Mỗi lần sửa thành công lưu một version/job mới, kể cả chỉ thay metadata; attempts của job cũ không reset. Bài chuyển UPLOADED/unpublished, xóa publishedAt/failureCode hiện hành, giữ view/vote và chunk cũ; phải xử lý xong rồi Admin chủ động publish lại. Hai request sửa được serialize, không tuyên bố optimistic conflict detection vì request không có expectedVersion. Update/archive/retry dùng advisory transaction lock theo document trước khi lấy job locks rồi document lock; worker vẫn giữ thứ tự job→document. Flush việc hủy job trước insert job mới để không vi phạm unique một active job.
 
-**Phạm vi Phase 3:** API đăng ký nội dung/history/job và metadata; worker đọc Markdown DB/re-index có version guard thuộc Phase 4, detail content/Customer/view counter thuộc Phase 5, feedback/public hybrid thuộc Phase 6–7. Chưa coi luồng bài web đạt READY hoặc UI PR #36 đã tích hợp hoàn chỉnh từ việc tạo job 202.
+Worker xử lý WEB_EDITOR từ snapshot Markdown/current_version lấy trong transaction claim, không đọc hoặc tạo file cho bài web. UPLOAD tiếp tục dùng private storage/parser hiện có. Parse/chunk/embed chạy ngoài DB transaction; complete/fail chỉ được áp dụng khi lease và current_version vẫn khớp. Hoàn tất giữ bài READY/unpublished để Admin công bố lại.
+
+Chunk mới được gắn document_version và nối tiếp MAX(chunk_index)+1 trong khóa ghi document; giữ UNIQUE(document_id,chunk_index), UUID/nội dung/vector và snapshot trích dẫn cũ. Detail/count và tìm kiếm nội bộ chỉ đọc chunk của current_version. JSON chunkIndex luôn là thứ tự 0..n−1 của phiên bản hiện hành, tính trước phân trang/lọc điểm/top-k, không trả index vật lý tăng tiếp trong DB. Guard AI từ chối chunk phiên bản cũ kể cả khi bài đã READY/published lại; lịch sử suggestion đã lưu vẫn giữ citation snapshot gốc.
+
+**Phạm vi đã triển khai đến Phase 4:** API ghi/history/job/metadata và worker WEB_EDITOR cùng các reader/guard phiên bản. Detail content/Customer/view counter thuộc Phase 5, feedback/public hybrid thuộc Phase 6–7. Chưa coi UI PR #36 đã tích hợp hoàn chỉnh từ kết quả kiểm thử backend.

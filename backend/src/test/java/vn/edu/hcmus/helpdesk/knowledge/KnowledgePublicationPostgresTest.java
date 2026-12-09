@@ -25,6 +25,7 @@ import org.springframework.http.HttpStatus;
 import vn.edu.hcmus.helpdesk.common.security.*;
 import vn.edu.hcmus.helpdesk.identity.infrastructure.*;
 import vn.edu.hcmus.helpdesk.knowledge.application.KnowledgeApplicationService;
+import vn.edu.hcmus.helpdesk.knowledge.api.KnowledgeArticleRequest;
 import vn.edu.hcmus.helpdesk.knowledge.infrastructure.KnowledgeIngestionWorker;
 import vn.edu.hcmus.helpdesk.knowledge.port.*;
 import java.io.ByteArrayOutputStream;
@@ -141,6 +142,28 @@ class KnowledgePublicationPostgresTest {
         return db.queryForObject("select id from knowledge_chunks where document_id=? order by chunk_index limit 1", UUID.class, documentId);
     }
 
+    /** Isolates web citations from unrelated upload fixtures in the shared test database. */
+    private UUID publishedArticle() {
+        doAnswer(call -> {
+            assertThat(TransactionSynchronizationManager.isActualTransactionActive()).isFalse();
+            float[] value = new float[768];
+            value[700] = 1;
+            return new EmbeddingResult("test-768", 768, value);
+        }).when(embedding).embed(anyString());
+        UUID id = service.createArticle(admin, new KnowledgeArticleRequest("Original TV article",
+                "# Original\nOriginal instructions", "TV", List.of("TV"))).id();
+        worker.pollAndProcessNextJob();
+        service.publish(admin, id);
+        return id;
+    }
+
+    private void reviseAndPublish(UUID id) {
+        service.updateArticle(admin, id, new KnowledgeArticleRequest("Revised TV article",
+                "# Revised\nRevised instructions", "TV", List.of("TV")));
+        worker.pollAndProcessNextJob();
+        service.publish(admin, id);
+    }
+
     private static float[] vector(float first, float second) {
         float[] result = new float[768];
         result[0] = first;
@@ -155,6 +178,8 @@ class KnowledgePublicationPostgresTest {
         db.update("delete from ticket_messages where ticket_id=?", ticket);
         db.update("delete from ticket_events where ticket_id=?", ticket);
         db.update("delete from tickets where id=?", ticket);
+        db.update("delete from knowledge_document_feedback where document_id in(select id from knowledge_documents where uploaded_by=?)", admin.userId());
+        db.update("delete from knowledge_document_versions where document_id in(select id from knowledge_documents where uploaded_by=?)", admin.userId());
         db.update("delete from knowledge_chunks where document_id in(select id from knowledge_documents where uploaded_by=?)", admin.userId());
         db.update("delete from knowledge_ingestion_jobs where document_id in(select id from knowledge_documents where uploaded_by=?)", admin.userId());
         db.update("delete from knowledge_documents where uploaded_by=?", admin.userId());
@@ -412,6 +437,63 @@ class KnowledgePublicationPostgresTest {
         assertThat(db.queryForList("select * from ai_suggestion_sources where suggestion_id=? order by citation_order", suggestion.id())).isEqualTo(sourceBefore);
         assertThat(db.queryForMap("select id,document_id,chunk_index,page_number,content,embedding::text,created_at from knowledge_chunks where id=?", citation.chunkId())).isEqualTo(chunkBefore);
         assertThat(db.queryForObject("select count(*) from knowledge_chunks where document_id=?", Integer.class, id)).isEqualTo(1);
+    }
+
+    @Test
+    void revisingAndRepublishingKeepsOldCitationsButSearchAndGuardUseOnlyTheNewVersion() throws Exception {
+        UUID id = publishedArticle();
+        var suggestion = ai.generateSuggestion(agent, ticket);
+        var citation = suggestion.citations().getFirst();
+        assertThat(citation.chunkId()).isEqualTo(chunk(id));
+        var sourceBefore = db.queryForList("select * from ai_suggestion_sources where suggestion_id=?", suggestion.id());
+        String oldChunk = db.queryForObject("select to_jsonb(c)::text from knowledge_chunks c where id=?", String.class, citation.chunkId());
+        reviseAndPublish(id);
+        UUID current = db.queryForObject("select id from knowledge_chunks where document_id=? and document_version=2", UUID.class, id);
+        var transaction = new TransactionTemplate(manager);
+        assertThat(transaction.<Boolean>execute(status -> retriever.areChunksStillPublishable(List.of(citation.chunkId())))).isFalse();
+        assertThat(transaction.<Boolean>execute(status -> retriever.areChunksStillPublishable(List.of(current)))).isTrue();
+        assertThat(transaction.<Boolean>execute(status -> retriever.areChunksStillPublishable(List.of(current, citation.chunkId())))).isFalse();
+        mvc.perform(get("/api/v1/knowledge/documents/{id}", id).param("chunkSize", "1").header("Authorization", agentToken))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.chunkCount").value(1))
+                .andExpect(jsonPath("$.data.chunks[0].id").value(current.toString()))
+                .andExpect(jsonPath("$.data.chunks[0].chunkIndex").value(0))
+                .andExpect(jsonPath("$.data.chunks[0].content").value("# Revised\nRevised instructions"));
+        assertThat(retriever.search("TV", agent, 1, 0.72)).singleElement().satisfies(result -> {
+            assertThat(result.chunkId()).isEqualTo(current);
+            assertThat(result.chunkIndex()).isZero();
+        });
+        assertThat(db.queryForObject("select chunk_index from knowledge_chunks where id=?", Integer.class, current)).isEqualTo(1);
+        service.archive(admin, id);
+        assertThat(ai.listHistory(agent, ticket)).singleElement().satisfies(saved -> {
+            assertThat(saved.id()).isEqualTo(suggestion.id());
+            assertThat(saved.suggestedText()).isEqualTo(suggestion.suggestedText());
+            assertThat(saved.citations()).containsExactly(citation);
+        });
+        assertThat(db.queryForList("select * from ai_suggestion_sources where suggestion_id=?", suggestion.id())).isEqualTo(sourceBefore);
+        assertThat(db.queryForObject("select to_jsonb(c)::text from knowledge_chunks c where id=?", String.class, citation.chunkId())).isEqualTo(oldChunk);
+        assertThat(db.queryForObject("select count(*) from knowledge_chunks where document_id=?", Integer.class, id)).isEqualTo(2);
+    }
+
+    @Test
+    void republishingDuringLlmComputationCannotSaveACitationFromThePreviousVersion() {
+        UUID id = publishedArticle();
+        UUID obsolete = chunk(id);
+        doAnswer(call -> {
+            LLMChatProviderPort.Input input = call.getArgument(0);
+            assertThat(input.sources().getFirst().chunkId()).isEqualTo(obsolete);
+            reviseAndPublish(id);
+            return new LLMChatProviderPort.Draft("Original instructions [1].", List.of(obsolete.toString()), "test-llm");
+        }).when(llm).generateDraft(any(), any());
+        assertThatThrownBy(() -> ai.generateSuggestion(agent, ticket)).isInstanceOfSatisfying(AppException.class, error -> {
+            assertThat(error.getHttpStatus()).isEqualTo(HttpStatus.CONFLICT);
+            assertThat(error.getErrorCode()).isEqualTo(ErrorCode.CONFLICT);
+        });
+        assertThat(service.getDocument(admin, id).published()).isTrue();
+        assertThat(service.getDocument(admin, id).status().name()).isEqualTo("READY");
+        assertThat(db.queryForObject("select status from ai_suggestions where ticket_id=?", String.class, ticket)).isEqualTo("FAILED");
+        assertThat(db.queryForObject("select error_code from ai_suggestions where ticket_id=?", String.class, ticket)).isEqualTo("AI_SOURCE_UNAVAILABLE");
+        assertThat(db.queryForObject("select count(*) from ai_suggestion_sources s join ai_suggestions a on a.id=s.suggestion_id where a.ticket_id=?", Integer.class, ticket)).isZero();
+        assertThat(db.queryForObject("select count(*) from knowledge_chunks where id=?", Integer.class, obsolete)).isEqualTo(1);
     }
 
     @Test

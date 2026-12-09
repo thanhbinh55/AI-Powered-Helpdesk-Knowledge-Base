@@ -37,6 +37,7 @@ import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.time.Instant;
 import java.util.HexFormat;
+import java.util.ArrayList;
 import java.util.UUID;
 import java.util.List;
 import java.util.Collection;
@@ -203,12 +204,18 @@ public class KnowledgeApplicationService implements KnowledgeRetriever {
         requireStaff(actor);
         var document = documents.lockForRead(id).orElseThrow(() -> AppException.notFound("Tài liệu không còn khả dụng"));
         if (!actor.isAdmin() && !document.isQueryableByAgent()) throw AppException.notFound("Tài liệu không còn khả dụng");
-        var sections = chunks.findByDocumentId(id, PageRequest.of(Math.max(0, page), Math.max(1, Math.min(size, 100)),
+        var sections = chunks.findByDocumentIdAndDocumentVersion(id, document.getCurrentVersion(),
+                PageRequest.of(Math.max(0, page), Math.max(1, Math.min(size, 100)),
                 Sort.by("chunkIndex")));
+        var sectionDtos = new ArrayList<ChunkDto>();
+        for (int index = 0; index < sections.getNumberOfElements(); index++) {
+            var section = sections.getContent().get(index);
+            sectionDtos.add(new ChunkDto(section.getId(), Math.toIntExact(sections.getPageable().getOffset() + index),
+                    section.getPageNumber(), section.getContent()));
+        }
         var job = jobs.findFirstByDocumentIdOrderByCreatedAtDesc(id);
         return new KnowledgeDocumentDetailDto(KnowledgeDocumentDto.from(document),
-                sections.map(section -> new ChunkDto(section.getId(), section.getChunkIndex(),
-                        section.getPageNumber(), section.getContent())).getContent(), sections.getTotalElements(),
+                sectionDtos, sections.getTotalElements(),
                 new PageMetadata(sections.getNumber(), sections.getSize(), sections.getTotalElements(), sections.getTotalPages()),
                 job.map(KnowledgeIngestionJob::getAttempts).orElse(0),
                 job.map(KnowledgeIngestionJob::getMaxAttempts).orElse(3));

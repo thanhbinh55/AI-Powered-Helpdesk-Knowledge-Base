@@ -349,7 +349,9 @@ class KnowledgeWorkerPostgresTest {
                 new DeterministicMockEmbeddingProvider().embed("Policy").vector());
         db.update("insert into knowledge_chunks(id,document_id,chunk_index,content,embedding) values(?,?,0,'Existing',cast(? as vector))",
                 UUID.randomUUID(), id, "[1" + ",0".repeat(767) + "]");
-        assertThatThrownBy(() -> worker.complete(claim, List.of(section))).isInstanceOf(RuntimeException.class);
+        var invalidSection = new KnowledgeIngestionWorker.EmbeddedPage(new ParsedPage(null, null), section.vector());
+        assertThatThrownBy(() -> worker.complete(claim, List.of(section, invalidSection))).isInstanceOf(RuntimeException.class);
+        assertThat(chunkCount(id)).isEqualTo(1);
         assertThat(documentState(id)).isEqualTo("PROCESSING");
         assertThat(db.queryForObject("select status from knowledge_ingestion_jobs where document_id=?", String.class, id)).isEqualTo("RUNNING");
         db.update("update knowledge_documents set status='ARCHIVED',published=false,archived_at=now() where id=?", id);
