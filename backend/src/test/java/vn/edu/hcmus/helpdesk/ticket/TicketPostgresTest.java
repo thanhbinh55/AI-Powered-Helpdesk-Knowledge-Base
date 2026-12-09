@@ -2,6 +2,8 @@ package vn.edu.hcmus.helpdesk.ticket;
 
 import java.util.*;
 import java.util.concurrent.*;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.*;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -9,6 +11,8 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.context.transaction.TestTransaction;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import vn.edu.hcmus.helpdesk.common.error.*;
 import vn.edu.hcmus.helpdesk.common.security.*;
@@ -18,6 +22,7 @@ import vn.edu.hcmus.helpdesk.ticket.domain.*;
 import static org.assertj.core.api.Assertions.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @SpringBootTest(properties = "app.security.allow-dev-actor-headers=true")
 @AutoConfigureMockMvc
@@ -26,6 +31,7 @@ class TicketPostgresTest {
     @Autowired TicketApplicationService service;
     @Autowired JdbcTemplate db;
     @Autowired MockMvc mvc;
+    @Autowired ObjectMapper mapper;
     private final List<UUID> users = new ArrayList<>();
     private ActorPrincipal customer, agent, otherAgent, admin;
     private UUID id;
@@ -56,10 +62,79 @@ class TicketPostgresTest {
 
     @AfterEach
     void removeFixtures() {
+        if (TestTransaction.isActive()) return; // Spring rolls back the entire fixture.
         db.update("delete from ticket_events where ticket_id = ?", id);
         db.update("delete from ticket_messages where ticket_id = ?", id);
         db.update("delete from tickets where id = ?", id);
         users.forEach(user -> db.update("delete from users where id = ?", user));
+    }
+
+    @Test
+    @Transactional
+    void creationClassifiesPriorityAndRecommendsTheLeastLoadedEnabledAgentWithoutClaiming() throws Exception {
+        // Keep the test independent of pre-existing agents. These updates roll back with the fixture.
+        db.update("update users set enabled = false where role = 'AGENT' and id not in (?, ?)",
+                agent.userId(), otherAgent.userId());
+        service.claimTicket(agent, id, 0);
+        String payload = """
+                {"subject":"Bảo hành tủ lạnh","description":"Tủ lạnh bị rò điện, cần kiểm tra."}
+                """;
+        mvc.perform(command(customer, post("/api/v1/tickets"), payload))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.data.status").value("OPEN"))
+                .andExpect(jsonPath("$.data.version").value(0))
+                .andExpect(jsonPath("$.data.assignedAgentId").isEmpty())
+                .andExpect(jsonPath("$.data.category").value("Bảo hành"))
+                .andExpect(jsonPath("$.data.priority").value("URGENT"))
+                .andExpect(jsonPath("$.data.recommendedAgentId").value(otherAgent.userId().toString()))
+                .andExpect(jsonPath("$.data.recommendedAgentName").value("AGENT"));
+        var saved = service.listTickets(customer, TicketStatus.OPEN, null, "Bảo hành", 0, 20).data();
+        assertThat(saved).singleElement().satisfies(t -> {
+            assertThat(t.recommendedAgentId()).isEqualTo(otherAgent.userId());
+            assertThat(t.recommendedAgentName()).isEqualTo("AGENT");
+        });
+        db.update("update users set enabled = false where id in (?, ?)", agent.userId(), otherAgent.userId());
+        var noAgent = service.createTicket(customer, "Máy giặt kêu to", "Máy giặt bị rung lắc.");
+        assertThat(noAgent.category()).isEqualTo("Máy giặt");
+        assertThat(noAgent.priority()).isEqualTo(TicketPriority.NORMAL);
+        assertThat(noAgent.status()).isEqualTo(TicketStatus.OPEN);
+        assertThat(noAgent.recommendedAgentId()).isNull();
+        assertThat(noAgent.recommendedAgentName()).isNull();
+    }
+
+    @Test
+    void summaryUsesTheExactContractAndReusesOnlyTheCurrentVersion() throws Exception {
+        JsonNode first = summary(agent);
+        assertThat(first.size()).isEqualTo(3);
+        assertThat(first.path("summary").textValue()).contains("Thiết bị mất tiếng");
+        assertThat(first.path("keyPoints").get(0).textValue()).contains("TV không có âm thanh");
+        assertThat(first.path("nextAction").isTextual()).isTrue();
+        assertThat(db.queryForObject("select ai_summary_version from tickets where id = ?", Long.class, id)).isZero();
+        assertThat(mapper.readTree(db.queryForObject("select ai_summary from tickets where id = ?", String.class, id)))
+                .isEqualTo(first);
+        // A recognizable cached value proves a hit even with a deterministic generator.
+        db.update("update tickets set ai_summary = ? where id = ?",
+                "{\"summary\":\"cache hit\",\"keyPoints\":[],\"nextAction\":null}", id);
+        assertThat(summary(admin).path("summary").textValue()).isEqualTo("cache hit");
+        mvc.perform(command(customer, post(path("/ai-summary")), "")).andExpect(status().isForbidden());
+        service.claimTicket(agent, id, 0);
+        service.addMessage(agent, id, "Nội bộ riêng tư", MessageVisibility.INTERNAL);
+        service.addMessage(agent, id, "Đã kiểm tra cổng HDMI.", MessageVisibility.PUBLIC);
+        var updated = summary(agent);
+        assertThat(updated.toString()).contains("HDMI").doesNotContain("Nội bộ riêng tư", "cache hit");
+        assertThat(db.queryForObject("select ai_summary_version from tickets where id = ?", Long.class, id)).isEqualTo(3);
+        mvc.perform(command(otherAgent, post(path("/ai-summary")), "")).andExpect(status().isNotFound());
+        service.transitionTicket(agent, id, TicketAction.RESOLVE, 3);
+        assertThat(summary(admin).get("nextAction").isNull()).isTrue();
+        service.transitionTicket(customer, id, TicketAction.CLOSE, 4);
+        assertThat(summary(admin).path("summary").textValue()).contains("đã đóng");
+        assertThat(service.getTicket(admin, id).version()).isEqualTo(5);
+    }
+
+    private JsonNode summary(ActorPrincipal actor) throws Exception {
+        byte[] body = mvc.perform(command(actor, post(path("/ai-summary")), "")).andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsByteArray();
+        return mapper.readTree(body).get("data");
     }
 
     @Test
