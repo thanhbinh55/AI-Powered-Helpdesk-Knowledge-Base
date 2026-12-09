@@ -133,6 +133,7 @@ public class AISuggestionApplicationService implements AISuggestionCommandPort {
         AISuggestion saved = tx.execute(status -> {
             ActorPrincipal currentActor = principals.loadActiveActor(actor.userId());
             requireStaff(currentActor);
+            tickets.lockTicket(ticketId, currentActor);
             TicketContext current = tickets.getForSuggestion(ticketId, currentActor);
             requireOpen(current);
             Outcome result = outcome;

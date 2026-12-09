@@ -85,7 +85,11 @@ class AISuggestionApplicationServiceTest {
                 .containsExactly(tuple(warranty.chunkId(), 1, warranty.documentTitle()),
                         tuple(returns.chunkId(), 2, returns.documentTitle()));
         verify(tickets, never()).appendSuggestionReply(any(), any(), any(), any(), any());
-        verify(tickets, never()).lockTicket(any(), any());
+        InOrder order = inOrder(tickets, repository);
+        order.verify(tickets).getForSuggestion(ticketId, agent);
+        order.verify(tickets).lockTicket(ticketId, agent);
+        order.verify(tickets).getForSuggestion(ticketId, agent);
+        order.verify(repository).save(any(AISuggestion.class));
     }
 
     /** FR-AI-02: only public messages from TicketContext, with PII masked, reach retrieval and the model. */
@@ -243,6 +247,24 @@ class AISuggestionApplicationServiceTest {
         assertThat(saved.getStatus()).isEqualTo(AISuggestionStatus.FAILED);
         assertThat(saved.getErrorCode()).isEqualTo(ErrorCode.TICKET_VERSION_CONFLICT.name());
         assertThat(saved.getSources()).isEmpty();
+    }
+
+    @Test
+    void ticketClosedWhileDraftingSavesNothing() {
+        when(knowledge.search(anyString(), eq(agent), anyInt(), anyDouble())).thenReturn(List.of(warranty));
+        LLMChatProviderPort llm = mock(LLMChatProviderPort.class);
+        when(llm.generateDraft(any(), any())).thenReturn(
+                new LLMChatProviderPort.Draft("Bảo hành [1].", List.of(warranty.chunkId().toString()), "m"));
+        when(tickets.lockTicket(ticketId, agent)).thenThrow(
+                AppException.conflict(ErrorCode.INVALID_TICKET_TRANSITION, "Phiếu đã ngừng nhận tin nhắn."));
+
+        assertError(() -> service(llm).generateSuggestion(agent, ticketId), ErrorCode.INVALID_TICKET_TRANSITION);
+
+        InOrder order = inOrder(tickets, llm);
+        order.verify(tickets).getForSuggestion(ticketId, agent);
+        order.verify(llm).generateDraft(any(), any());
+        order.verify(tickets).lockTicket(ticketId, agent);
+        verify(repository, never()).save(any());
     }
 
     /** FR-AI-09: an agent gets AI_RATE_LIMITED after the per-minute quota; the model is not called again. */
