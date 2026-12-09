@@ -155,6 +155,8 @@ public class AISuggestionApplicationService implements AISuggestionCommandPort {
         AISuggestion suggestion = suggestions.findByIdAndTicketIdForUpdate(suggestionId, ticketId)
                 .orElseThrow(AISuggestionApplicationService::notFound);
         suggestion.requireGenerated();
+        // shortcut: a ticket write timed just before this suggestion was saved but committed after it is missed;
+        // store the generation ticket version in its own column once V7/V8 are merged.
         if (ticketUpdatedAt.isAfter(suggestion.getCreatedAt())) {
             throw AppException.conflict(ErrorCode.TICKET_VERSION_CONFLICT,
                     "Phiếu vừa thay đổi. Vui lòng tải lại hội thoại và kiểm tra bản nháp.");
