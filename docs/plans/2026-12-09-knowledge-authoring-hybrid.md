@@ -1,0 +1,408 @@
+# Kế hoạch triển khai Knowledge Authoring & Hybrid Search
+
+**Ngày lập:** 09/12/2026. **Phụ trách:** Nguyễn Đức Lãm. **Task:** SCRUM-69 (người phụ trách xác nhận trong Phase 1).
+
+**Mục tiêu:** Soạn/sửa bài Markdown trên web, lưu lịch sử phiên bản, đo lượt xem/bình chọn và tìm kiếm hybrid cho Hỏi đáp của Customer; giữ tài liệu UPLOAD trong kho nội bộ.
+
+**Kiến trúc:** Mở rộng module `vn.edu.hcmus.helpdesk.knowledge`, tái sử dụng pipeline ingestion có lease và EmbeddingProvider 768 chiều. WEB_EDITOR lưu Markdown trong DB; UPLOAD tiếp tục dùng private storage. Tìm kiếm công khai có bộ lọc riêng, không mở quyền Customer cho KnowledgeRetriever nội bộ.
+
+**Công nghệ:** Java 21, Spring Boot, Flyway V7, PostgreSQL/pgvector, PostgreSQL Full-Text Search, JUnit/MockMvc, frontend React/TypeScript của PR #36.
+
+**Nhánh triển khai:** `feat/knowledge-authoring-hybrid`, tách từ main mới nhất có V6. **Migration:** `V7__kb_authoring_and_metrics.sql`.
+
+**Trạng thái:** Phase 1–2 đã hoàn tất chuẩn bị, schema và mapping; Phase 3–8 chưa triển khai. Backend verify sau Phase 2 đạt 177/177 test, chưa coi đó là nghiệm thu API authoring/public search chưa được cài đặt. Jira backend là SCRUM-69; SCRUM-67 thuộc frontend PR #36, không dùng thay cho task backend.
+
+## Baseline đã đọc khi lập kế hoạch
+
+- Workspace đang ở `main`, HEAD `098d5d9`; kiểm tra remote ngày 09/12/2026 xác nhận main cùng commit. Migration mới nhất là `V6__auth_lockout.sql`, chưa có V7 trong workspace.
+- PR #36 có head `deb5a0bc207996ac48c0c51e6557c23522c121ef`, khớp ref `origin/feat/ui-enhancements-p1` đã có cục bộ. Đã đọc `frontend/src/types/api.ts`, `frontend/src/services/knowledgeApi.ts` và các caller Knowledge/Hỏi đáp ở commit này.
+- Frontend trên main chưa có đầy đủ contract mới. Không dùng file `api.ts` cũ trên main để tự đặt lại tên JSON; không cần merge toàn bộ PR #36 chỉ để đọc contract.
+- `knowledge_documents.storage_key` hiện NOT NULL; worker luôn đọc file; chunks có UNIQUE `(document_id, chunk_index)` và bị `ai_suggestion_sources` tham chiếu bằng FK. Đây là các điểm phải xử lý khi thêm bài soạn và sửa phiên bản.
+- Controller `/documents` hiện là sổ Admin; `/search`/KnowledgeRetriever dành cho Agent/Admin. Tách endpoint `/public-search` để tránh làm lộ UPLOAD.
+- Hai tệp Word cá nhân và kế hoạch SCRUM-37 untracked không thuộc task này.
+
+Nguồn: [Controller](../../backend/src/main/java/vn/edu/hcmus/helpdesk/knowledge/api/KnowledgeController.java), [schema V3](../../backend/src/main/resources/db/migration/V3__init_knowledge.sql), [schema V4](../../backend/src/main/resources/db/migration/V4__init_ai.sql), [V6](../../backend/src/main/resources/db/migration/V6__auth_lockout.sql), [PR #36](https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/pull/36).
+
+## Contract bắt buộc
+
+| API | Quyền / điều kiện | JSON / kết quả |
+| --- | --- | --- |
+| `POST /api/v1/knowledge/articles` | ADMIN enabled | Body đúng `{ title, content, category, tags }`; trả KnowledgeDocumentDto sau khi lưu bền vững và tạo job |
+| `PUT /api/v1/knowledge/articles/{id}` | ADMIN enabled, đúng bài WEB_EDITOR | Cùng body; tạo phiên bản mới và job cho nội dung mới |
+| `GET /api/v1/knowledge/documents` | Giữ quyền sổ Admin hiện có | Thêm filter `category`, `tag`, `status`, `q`; giữ `page`, `size` và PageResponse |
+| `GET /api/v1/knowledge/documents/{id}` | Staff theo quyền đọc; Customer chỉ đọc bài công khai WEB_EDITOR | Giữ DTO detail/chunks cũ, bổ sung content/votes; tăng viewCount trên lần GET thành công |
+| `GET /api/v1/knowledge/documents/{id}/versions` | AGENT/ADMIN | `data: [{ versionNumber, title, content, createdByName, createdAt }]` |
+| `POST /api/v1/knowledge/documents/{id}/feedback` | CUSTOMER/staff enabled, kiểm tra quyền trên tài liệu | Body `{ helpful: boolean }`; trả `data: { helpfulCount, notHelpfulCount, myVote }` |
+| `GET /api/v1/knowledge/public-search?q=&limit=` | CUSTOMER/AGENT/ADMIN enabled | `data: PublicArticleDto[]`; chỉ WEB_EDITOR/READY/published; q rỗng lấy bài mới nhất |
+
+Các trường bổ sung phải nằm đúng cấp JSON:
+
+```text
+KnowledgeDocumentDto += category, tags, viewCount
+KnowledgeDocumentDetailDto += content, helpfulCount, notHelpfulCount, myVote
+KnowledgeVersionDto = versionNumber, title, content, createdByName, createdAt
+KnowledgeVotesDto = helpfulCount, notHelpfulCount, myVote
+PublicArticleDto = documentId, title, excerpt, category, tags, viewCount,
+                   updatedAt, helpfulCount, notHelpfulCount, myVote
+```
+
+- `content` là tên HTTP; `markdown_content` là tên lưu DB. Không trả `markdownContent` thay thế cho `content`.
+- `tags` là JSON array; `myVote` là boolean hoặc null, không phải chuỗi Có/Không hoặc số ±1. Counts mặc định 0, không null; người chưa vote nhận `myVote=null`.
+- Giữ envelope `ApiResponse` cho object/list và `PageResponse` cho sổ tài liệu. DTO detail hiện dùng JsonUnwrapped: không tạo thêm tầng `document` trong response.
+- PR #36 cho phép một số trường optional để tương thích backend cũ, nhưng backend mới phải trả đủ các trường đã giao. Frontend chấp nhận feedback 204 chỉ là fallback; task này yêu cầu trả totals, dự kiến 200.
+- Không tự thêm field bắt buộc vào request ngoài bốn field đã chốt. Không trả storageKey, vector, lịch sử nội bộ hoặc thông tin tài khoản nhạy cảm cho Customer.
+
+## Các quyết định sau Phase 1
+
+Người phụ trách đã xác nhận SCRUM-69 và chọn **giữ nguyên ràng buộc UNIQUE của Template 2**. Sau khi đối chiếu tài liệu, đã duyệt phương án chunk_index tăng tiếp trong DB, gắn document_version và ánh xạ thứ tự hiện hành về JSON 0..n−1. Quy tắc sửa bài bỏ công bố và mỗi GET detail hợp lệ tăng view được áp dụng theo chỉ dẫn có điều kiện của người phụ trách vì không trái quy tắc đã ghi trong Template 2. Các giới hạn/hành vi HTTP phía dưới là lựa chọn triển khai trong phạm vi yêu cầu; không coi đó là xác nhận của reviewer hoặc owner module khác.
+
+| Điểm cần thống nhất | Đề xuất cho implementation |
+| --- | --- |
+| HTTP create/update | Trả 202 + KnowledgeDocumentDto vì ingestion chạy nền; feedback trả 200 + totals; không gọi AI trong request |
+| Sửa bài đã công bố | Bản mới chuyển UPLOADED/PROCESSING và published=false; phải READY rồi Admin công bố lại. Không phục vụ bản đang sửa cho Customer |
+| Phiên bản chunk và FK trích dẫn | Thêm `document_version` trong V7 nhưng **giữ UNIQUE(document_id,chunk_index)**. Chunk mới có chỉ số vật lý bắt đầu từ MAX(chunk_index)+1 dưới khóa document; giữ nguyên chunk cũ. JSON chunkIndex là thứ tự 0..n−1 trong phiên bản hiện hành, tính trước phân trang/top-k |
+| WEB_EDITOR không có file gốc | **Giữ storage_key NOT NULL/UNIQUE và các constraint metadata V3.** Gán UUID kỹ thuật riêng; WEB_EDITOR đọc Markdown từ DB, không đọc/tạo file giả. Metadata dùng tên `.md`, MIME text/markdown, size/hash từ UTF-8 content. Maintenance chỉ lấy key của UPLOAD |
+| Giới hạn nội dung | Title 1–200; content không rỗng, tối đa 2.000.000 ký tự và 10 MiB UTF-8. Category trim, 1–100 ký tự; tối đa 20 tag, mỗi tag trim 1–50, loại trùng không phân biệt hoa/thường nhưng giữ cách viết đầu tiên. Category không bị đóng cứng vào danh sách frontend |
+| Feedback cho tài liệu nào | Customer chỉ WEB_EDITOR/READY/published; staff vote trên tài liệu READY/published mà họ được đọc, gồm UPLOAD nội bộ. Draft/PROCESSING/FAILED/ARCHIVED không nhận vote; không mở quyền qua feedback |
+| Lượt xem và polling | Theo yêu cầu hiện tại: mỗi GET detail thành công +1, kể cả request lặp/polling. Nếu muốn một lượt trên một lần mở màn hình, cần thống nhất thêm với frontend; không tự áp dụng đếm theo user hoặc thời gian |
+| History và tên người sửa | Customer không được xem; Admin đọc history WEB_EDITOR ở mọi trạng thái; Agent theo cùng visibility như detail (READY/published). Cách lấy full_name qua public port/projection cần đối soát owner Identity trước Phase 3; không import UserRepository/entity chéo module hoặc giả tên bằng email |
+| Tiếng Việt trong keyword search | Dùng cấu hình FTS `simple` cho cả index và query; chưa cam kết tìm không dấu/OCR hoặc thêm extension ngoài yêu cầu |
+| Ngưỡng public search | 0.7 vector + 0.3 keyword, lấy hybridScore >0; không áp ngưỡng vector nội bộ 0.72. q rỗng không embed; q có nội dung mà embedding lỗi thì trả lỗi provider qua envelope hiện có, không âm thầm đổi sang keyword-only |
+| Jira/migration phối hợp | SCRUM-69 do người phụ trách cung cấp; main hiện chưa có V7. Kiểm tra lại main trước Phase 2 để tránh đụng migration nhánh khác; chưa gửi thông báo giữ chỗ thay người phụ trách |
+
+### Đối chiếu Template 2
+
+Đã đọc trực tiếp `/home/lam/Downloads/[SE - Nhóm 4] Template2-ThietKe-Clarune-04.docx`, không chỉ dựa vào bản Markdown xuất kèm repo:
+
+- Mục 3.3.3 và Bảng 4.8 có UNIQUE(document_id,chunk_index); phần quan hệ AI yêu cầu không xóa cứng chunk đã được trích dẫn. Phương án đổi unique thành ba cột đã bị người phụ trách từ chối và được loại khỏi kế hoạch.
+- Ví dụ v1 có chỉ số DB 0,1; v2 có DB 2,3. Giữ toàn bộ row/chunk UUID; detail/search v2 trả chunkIndex 0,1, loại v1 khỏi truy vấn mới bằng document_version=current_version. Không ghi đè chunk v1 hoặc đổi request/response của PR #36.
+- Quy tắc chỉ Admin công bố tài liệu READY, status/published tách biệt được giữ nguyên; quy trình sửa bài là phần mở rộng của SCRUM-69, không tự công bố lại sau ingestion.
+- Template 2 không có view_count hoặc quy tắc đếm lượt xem; mỗi GET detail hợp lệ +1 là yêu cầu mới. Polling có thể làm tăng lượt; không coi đây là số người đọc duy nhất.
+- Phần chú thích Bảng 4.8 nêu hybrid search nằm ngoài baseline V1–V5 và có thể khảo sát khi cần đối sánh mã model/lỗi. SCRUM-69 đưa chức năng này vào V7; GIN expression index không buộc thêm cột tsvector hoặc sửa migration cũ.
+- WEB_EDITOR/versions/feedback/hybrid và cột document_version là phần mở rộng V7, không nói chúng đã được thiết kế sẵn trong Template 2. Không sửa V1–V6 hoặc bản Word đã chốt.
+
+## Phase 1 · Chốt baseline, nhánh và contract
+
+**Đầu ra:** nhánh đúng base, quyết định kỹ thuật được ghi lại, checklist contract với PR #36.
+
+**Hoàn tất ngày 09/12/2026:**
+
+- [x] Fetch origin; main vẫn `098d5d9c9e0233acb0b8af20678a74faf2305aa6`, có V1–V6, chưa có V7. Working tree ban đầu không có tracked/staged changes; giữ Word và kế hoạch SCRUM-37 untracked ngoài phạm vi.
+- [x] Tạo nhánh `feat/knowledge-authoring-hybrid` từ origin/main, không đặt upstream về main, không merge PR #36 hoặc commit/push.
+- [x] Task backend SCRUM-69 do người phụ trách xác nhận. PR #36/ref frontend vẫn ở `deb5a0bc207996ac48c0c51e6557c23522c121ef`; đối chiếu types/service/caller, giữ request content và các DTO bổ sung đúng tên.
+- [x] Đọc Word Template 2, ghi khác biệt của đề xuất đổi unique, nhận lựa chọn thay thế giữ unique từ người phụ trách. Quy ước implementation đã ghi trong bảng trên; không tự xác nhận owner Identity/AI/frontend đã review.
+- [x] Java OpenJDK 21.0.11 tại `/usr/lib/jvm/java-21-openjdk-amd64`; `backend/./mvnw --version` chạy Maven 3.10.1 thành công. Dùng JDK cài cố định, không phụ thuộc bộ JDK /tmp cũ.
+- [x] Tạo container riêng `clarune-authoring-test-db`, image `pgvector/pgvector:pg16`, DB/user `clarune_ka_test`, cổng `127.0.0.1:32768`. Không truy vấn hoặc sửa DB demo `clarune-postgres` đang chạy ở 5432.
+- [x] pg_isready đạt; SQL xác nhận đúng DB/user, extension vector 0.8.7 và vector thử đủ 768 chiều. Public schema có **0 bảng ứng dụng**; Phase 1 chỉ bật extension, chưa chạy Flyway hoặc test nghiệp vụ.
+- [x] Env test riêng `/tmp/clarune-ka-tools/phase1-test.env`, quyền 600; mật khẩu/JWT ngẫu nhiên không ghi vào repo hoặc log. AI_MODE=mock, poll=3600000 ms; private storage `/tmp/clarune-ka-tools/storage`.
+
+Container được giữ cho Phase 2. Nếu /tmp bị dọn hoặc container đã dừng, cần tạo lại môi trường; cổng 32768 là kết quả phiên này, không phải cấu hình bắt buộc của dự án. Muốn dừng khi không còn dùng: `docker stop clarune-authoring-test-db` (container có --rm, sẽ xóa DB tạm).
+
+Kiểm tra lại trước Phase 2, từ gốc repo:
+
+```bash
+source /tmp/clarune-ka-tools/phase1-test.env
+"$JAVA_HOME/bin/java" -version
+docker exec clarune-authoring-test-db pg_isready -U clarune_ka_test -d clarune_ka_test
+cd backend
+./mvnw --version
+```
+
+**Mẫu contract đã đối chiếu — fixture mô tả, chưa phải response API đã chạy:**
+
+```json
+{
+  "title": "FAQ TV không lên nguồn",
+  "content": "# Kiểm tra nguồn TV\nKiểm tra nguồn điện theo hướng dẫn của thiết bị.",
+  "category": "TV",
+  "tags": ["nguồn", "TV"]
+}
+```
+
+POST/PUT dùng body trên, dự kiến 202 + metadata UPLOADED/unpublished với category/tags/viewCount; không nhận markdownContent. Versions và feedback đúng shape:
+
+```json
+{"data":[{"versionNumber":1,"title":"FAQ TV không lên nguồn","content":"# Kiểm tra nguồn TV\nKiểm tra nguồn điện theo hướng dẫn của thiết bị.","createdByName":"Người soạn","createdAt":"2026-12-09T00:00:00Z"}]}
+```
+
+```json
+{"data":{"helpfulCount":1,"notHelpfulCount":0,"myVote":true}}
+```
+
+Public search không trả id thay documentId:
+
+```json
+{"data":[{"documentId":"00000000-0000-4000-8000-000000000001","title":"FAQ TV không lên nguồn","excerpt":"Kiểm tra nguồn điện theo hướng dẫn của thiết bị.","category":"TV","tags":["nguồn","TV"],"viewCount":1,"updatedAt":"2026-12-09T00:00:00Z","helpfulCount":1,"notHelpfulCount":0,"myVote":null}]}
+```
+
+Detail giữ metadata/chunks/chunkPage/attempts/maxAttempts ở data, thêm content và votes cùng cấp; UPLOAD content=null. Không tạo nested document. Những fixture này là căn cứ assertion ở phase tương ứng, không đánh dấu API PASS từ việc đọc TypeScript.
+
+1. Kiểm tra working tree, fetch main; không thêm Word/tệp cá nhân vào commit.
+2. Xác nhận V6 đã có và V7 chưa bị task khác sử dụng. Nếu main thay đổi, ghi commit mới thay baseline phía trên.
+3. Tạo nhánh từ main mới nhất; chưa merge/cherry-pick toàn bộ PR #36 khi chưa xác định phần cần tích hợp.
+4. Đọc lại head PR #36 nếu PR cập nhật; lập mẫu JSON create/detail/version/vote/public-search theo bảng contract.
+5. Chốt các đề xuất trong bảng trên, đặc biệt versioned chunks, trạng thái sau edit và việc đếm view khi polling.
+6. Chuẩn bị DB PostgreSQL/pgvector riêng, Java 21, AI_MODE=mock; xác nhận môi trường không trỏ DB nhóm.
+
+```bash
+git status --short --branch
+git fetch origin
+git switch -c feat/knowledge-authoring-hybrid origin/main
+git log -1 --oneline
+```
+
+**Điều kiện qua phase:** nhánh và Jira key rõ ràng; JSON khớp PR #36; các đề xuất ảnh hưởng schema/permission đã được xác nhận. Không cần người dùng duyệt lại yêu cầu đã chốt trong mô tả task.
+
+## Phase 2 · Migration V7 và mapping dữ liệu
+
+**Hoàn tất ngày 09/12/2026** — Tạo V7 và mapping source/category/tags/Markdown/version/views, entity snapshot phiên bản, repository phiên bản và JDBC upsert/aggregate feedback. Thêm 5 test Flyway/schema và 4 test mapping/repository; full Maven verify đạt **BUILD SUCCESS, 177/177 test trong 27 suite, 0 failure/error/skip** trên DB PostgreSQL/pgvector riêng của Phase 1. Fetch lại main vẫn ở `098d5d9`, chưa có migration V7 từ main. Không đổi V1–V6, dependency, DTO/controller, worker hoặc frontend trong phase này.
+
+**Bằng chứng**:
+
+- [x] Fresh V1–V7: có bảng versions/feedback, GIN expression đúng `to_tsvector('simple'::regconfig,content)`, truy vấn keyword tìm được chunk fixture.
+- [x] Upgrade V6→V7 có upload/chunk/job/citation: giữ nguyên mọi field cũ, UUID/FK và snapshot; source=UPLOAD, tags=[], current_version/document_version=1, view_count=0, Markdown null. Không tạo version giả cho upload cũ.
+- [x] DB giữ UNIQUE(document_id,chunk_index): insert trùng index bị chặn kể cả document_version khác, index tiếp theo được nhận. Chunk đã được AI trích dẫn không thể xóa do FK gốc.
+- [x] Kiểm tra PK feedback, unique version, FK user/document, NOT NULL helpful/storage_key/tags, giới hạn 10 MiB, source/content consistency, version ≥1 và view_count ≥0.
+- [x] Hibernate validate và round-trip metadata/defaults, TEXT[] Unicode, Markdown, metrics, chunk version/vector 768 chiều; snapshot giữ nội dung cũ sau khi document đổi và repository trả phiên bản mới trước.
+- [x] Feedback repository giữ một phiếu/user/bài, true→false→true không cộng dồn, totals/myVote phân biệt từng actor; quyền HTTP và concurrency feedback vẫn thuộc Phase 6.
+- [x] Truy vấn DB sau suite xác nhận V1–V7 success, unique gốc còn nguyên và không còn schema `ka_migration_*` của test. Các test dùng schema UUID riêng và chỉ drop schema do chính test tạo, không Flyway clean public.
+
+Lượt kiểm tra trước implementation `KnowledgeMigrationPostgresTest#freshMigrationCreatesAuthoringTablesAndFtsIndex` thất bại đúng vì chưa có migration target 7; log `/tmp/clarune-ka-tools/phase2-before-migration.log`. Lượt verify cuối: `/tmp/clarune-ka-tools/phase2-verify.log`, XML ở `backend/target/surefire-reports/` (gitignore). Command thực tế: source env Phase 1, từ backend chạy `./mvnw --batch-mode --no-transfer-progress verify` bằng Java 21.0.11/Maven 3.10.1, AI_MODE=mock/poll một giờ. Không chạy UI/live/CI hoặc báo PASS cho Phase 3–8. Container test giữ cho phase tiếp theo.
+
+**Tệp tạo:**
+
+- `backend/src/main/resources/db/migration/V7__kb_authoring_and_metrics.sql`.
+- `backend/src/main/java/vn/edu/hcmus/helpdesk/knowledge/domain/KnowledgeSourceType.java`.
+- `backend/src/main/java/vn/edu/hcmus/helpdesk/knowledge/domain/KnowledgeDocumentVersion.java`.
+- `backend/src/main/java/vn/edu/hcmus/helpdesk/knowledge/infrastructure/KnowledgeDocumentVersionRepository.java`.
+- `backend/src/main/java/vn/edu/hcmus/helpdesk/knowledge/infrastructure/KnowledgeFeedbackRepository.java` (upsert/aggregate SQL, không bắt buộc thêm entity phức tạp cho feedback).
+- `backend/src/test/java/vn/edu/hcmus/helpdesk/knowledge/KnowledgeMigrationPostgresTest.java`.
+- `backend/src/test/java/vn/edu/hcmus/helpdesk/knowledge/KnowledgeAuthoringMappingPostgresTest.java`.
+
+**Tệp sửa:** `knowledge/domain/KnowledgeDocument.java`, `KnowledgeChunk.java` và repository tương ứng khi cần.
+
+1. Viết test nâng từ V6 có dữ liệu UPLOAD/chunk/citation sang V7; ghi kết quả chưa đạt trước implementation.
+2. Thêm category nullable; tags chọn **TEXT[] NOT NULL DEFAULT '{}'** để ánh xạ string[] và lọc membership. Nếu đổi sang JSONB phải ghi lại trước khi viết SQL.
+3. Thêm source_type NOT NULL DEFAULT UPLOAD, markdown_content nullable, current_version mặc định 1, view_count BIGINT mặc định 0. CHECK source_type thuộc UPLOAD/WEB_EDITOR, current_version ≥1, view_count ≥0. Factory tạo entity UPLOAD cũng phải khởi tạo source/version/tags tương ứng, tránh Hibernate ghi giá trị Java 0/null đè default DB.
+4. Giữ storage_key NOT NULL/UNIQUE và các constraint metadata V3. UPLOAD vẫn dùng private storage; WEB_EDITOR có UUID kỹ thuật riêng, Markdown trong DB, metadata `.md`/MIME/size/hash hợp lệ và không tạo file giả. Không làm yếu giới hạn upload 10 MiB.
+5. Tạo versions: UUID PK, FK document/edited_by, UNIQUE(document_id, version_no), version_no ≥1; lưu title/markdown_content/created_at. Chỉ WEB_EDITOR có phiên bản nội dung web, không tự bịa Markdown lịch sử cho upload cũ.
+6. Tạo feedback: FK document/user, helpful NOT NULL, updated_at NOT NULL, PRIMARY KEY(document_id,user_id). Không có nhiều row cho một user/bài, không cascade xóa chunk/citation.
+7. Thêm document_version NOT NULL DEFAULT 1, CHECK document_version ≥1; **giữ nguyên UNIQUE(document_id,chunk_index)**. Backfill dữ liệu cũ về version 1, giữ chunk UUID/FK AI. Không thêm unique key ba cột thay thế constraint cũ.
+8. Tạo GIN expression index trên `to_tsvector('simple'::regconfig, content)`. Dùng đúng expression/config này trong truy vấn; không tạo index một expression rồi query expression khác.
+9. Chạy migration test fresh DB V1–V7 và upgrade V6→V7; Hibernate validate mapping tags/source enum/new columns. Không sửa checksum V1–V6.
+
+```bash
+cd backend
+AI_MODE=mock KNOWLEDGE_POLL_DELAY_MS=3600000 ./mvnw --batch-mode --no-transfer-progress \
+  -Dtest=KnowledgeMigrationPostgresTest test
+```
+
+**Expected:** UPLOAD cũ có source_type=UPLOAD/current_version=1/views=0/tags=[]; chunk/citation cũ còn nguyên; duplicate vote/version bị DB chặn. Test dùng DB/schema tạm, không clean/drop DB nhóm.
+
+**Điều kiện qua phase:** migration và mapping đạt trên fresh/upgrade, có bằng chứng constraint/FK/default; chưa cần public search hoạt động.
+
+## Phase 3 · API soạn/sửa bài và lịch sử phiên bản
+
+**Tệp tạo:** `knowledge/api/KnowledgeArticleRequest.java`, `KnowledgeVersionDto.java`; `backend/src/test/java/vn/edu/hcmus/helpdesk/knowledge/KnowledgeAuthoringPostgresTest.java`.
+
+**Tệp sửa:** `KnowledgeController.java`, `KnowledgeApplicationService.java`, `KnowledgeDocument.java`, `KnowledgeDocumentVersionRepository.java`, `KnowledgeIngestionJob.java`/repository khi cần.
+
+1. Viết test HTTP/MockMvc với JWT thật cho request đúng bốn field; kiểm tra ADMIN được gọi, AGENT/CUSTOMER 403, thiếu JWT 401, tài khoản disabled bị chặn.
+2. Validate title/content/category/tags theo giới hạn đã chốt; trim category/tags, bỏ tag rỗng/trùng theo quy tắc nhất quán. Body null/sai kiểu/thiếu content sẽ thuộc lỗi validation, không sửa request thành markdownContent.
+3. POST: một transaction lưu WEB_EDITOR/current_version=1/unpublished, version snapshot 1 và job PENDING. Rollback một phần phải rollback tất cả; không gọi embed trong HTTP.
+4. PUT chỉ tác động WEB_EDITOR; không biến UPLOAD thành bài công khai. Khóa jobs trước document theo thứ tự của worker/archive; hủy hiệu lực lease/job cũ trước khi tạo job mới.
+5. Mỗi lần lưu thành công tăng current_version, lưu snapshot mới và tạo một job mới cho phiên bản mới. Attempts của một phiên bản vẫn giới hạn 3; không reset attempts khi manual retry cùng job.
+6. Serialize hai PUT cạnh tranh bằng khóa document, đảm bảo version_no không trùng và không có hai active jobs. Request không có expectedVersion nên không tuyên bố có optimistic conflict detection; nếu cần phải thống nhất đổi contract.
+7. GET versions cho Agent/Admin, sắp versionNumber giảm dần; map version_no→versionNumber, markdown_content→content, edited_by→createdByName. Customer không được xem history, kể cả bài công khai.
+8. Chạy test transaction rollback, update sai source_type, history v1/v2 và không lộ trường nội bộ. Ghi rõ create/update đang xếp hàng xử lý; khả năng READY hoàn chỉnh được kiểm ở Phase 4.
+
+```bash
+AI_MODE=mock KNOWLEDGE_POLL_DELAY_MS=3600000 ./mvnw --batch-mode --no-transfer-progress \
+  -Dtest=KnowledgeAuthoringPostgresTest test
+```
+
+**Điều kiện qua phase:** JSON/chức năng ghi/history đúng contract, metadata/version/job nguyên tử, lịch sử không lộ cho Customer.
+
+## Phase 4 · Worker cho WEB_EDITOR, re-index và bảo toàn citation
+
+**Tệp sửa:** `knowledge/infrastructure/KnowledgeIngestionWorker.java`, `KnowledgeChunkRepository.java`, `KnowledgeDocumentRepository.java`, `KnowledgeStorageMaintenance.java`, `knowledge/application/KnowledgeApplicationService.java`, `knowledge/domain/KnowledgeChunk.java`.
+
+**Tệp test:** mở rộng `knowledge/infrastructure/KnowledgeWorkerPostgresTest.java`, `knowledge/KnowledgeAuthoringPostgresTest.java`, `knowledge/KnowledgePublicationPostgresTest.java`.
+
+1. Test WEB_EDITOR được xử lý từ Markdown trong DB, không gọi FileStoragePort.read. UPLOAD giữ parser/private storage hiện có.
+2. Claim transaction lấy source_type/current_version và snapshot Markdown đúng phiên bản vào Claim. Compute parse/chunk/embed vẫn ngoài DB transaction; tránh lazy-loading entity khi compute.
+3. Complete/fail phải kiểm tra lease hợp lệ và current_version còn khớp Claim; không cho worker v1 ghi đè hoặc đánh FAILED v2.
+4. Lưu chunk với document_version hiện tại và chunk_index bắt đầu từ MAX(chunk_index)+1 của document, tính trong transaction đang giữ khóa document. Giữ UNIQUE(document_id,chunk_index); chunk lịch sử nguyên UUID/content/page/vector, không cập nhật nội dung tại chỗ hoặc xóa cứng chúng.
+5. Cập nhật truy vấn nội bộ, countPublishable, detail chunks/chunkCount và hybrid/public search để chỉ lấy chunk đúng current_version. Chuẩn hóa JSON chunkIndex về thứ tự 0..n−1 trên toàn bộ chunk hiện hành **trước** filter điểm/top-k/phân trang, tránh index vật lý tăng tiếp làm frontend mở sai trang. Giữ KnowledgeRetriever.search chỉ dành cho staff; UPLOAD vẫn dùng được cho AI nội bộ.
+6. Guard nguồn AI giữ shared lock đến transaction lưu suggestion commit. Sau sửa và công bố v2, guard của chunk v1 phải false nhưng lịch sử suggestion v1 vẫn đọc được từ snapshot.
+7. Lọc storage key null/WEB_EDITOR khỏi tác vụ đối soát file mồ côi; không để Set chứa null hoặc coi bài web là file bị mất.
+8. Test W1 đang embed v1 → Admin lưu v2 → W2 hoàn tất v2 → W1 complete/fail muộn; chỉ v2 thành READY. Test v1 DB index 0,1 và v2 DB 2,3 nhưng detail/search v2 trả index 0,1, pagination đúng; poll/completion lặp không nhân đôi chunk, retry/cancel/archive không hồi sinh dữ liệu cũ.
+9. Chạy lại ca upload/PDF scan/lease/retry/rollback hiện có; giữ vector 768 chiều và hai mode mock/live tách kho.
+
+```bash
+AI_MODE=mock KNOWLEDGE_POLL_DELAY_MS=3600000 ./mvnw --batch-mode --no-transfer-progress \
+  -Dtest=KnowledgeWorkerPostgresTest,KnowledgeAuthoringPostgresTest,KnowledgePublicationPostgresTest test
+```
+
+**Điều kiện qua phase:** vòng create/edit→job→READY hoạt động, không stale write, FK/snapshot cũ an toàn và các reader chỉ thấy chunk hiện hành.
+
+## Phase 5 · Filter, detail, quyền đọc và lượt xem
+
+**Tệp sửa:** `KnowledgeController.java`, `KnowledgeApplicationService.java`, `KnowledgeDocumentDto.java`, `KnowledgeDocumentDetailDto.java`, `KnowledgeDocumentRepository.java`, `KnowledgeChunkRepository.java`.
+
+**Tệp tạo/test:** `knowledge/api/KnowledgeVotesDto.java` dùng chung với Phase 6; `backend/src/test/java/vn/edu/hcmus/helpdesk/knowledge/KnowledgeReadPostgresTest.java`.
+
+1. Mở rộng list category/tag/status/q theo điều kiện AND, giữ phân trang/count ổn định. Dùng bind parameters; category/tag rỗng không thành filter ngoài ý muốn; status sai trả validation error.
+2. Thêm category/tags/viewCount vào metadata; giữ các field cũ để không phá frontend upload/ledger hiện có. UPLOAD detail trả content=null; WEB_EDITOR trả Markdown hiện hành bằng field content.
+3. Tách kiểm tra quyền staff nội bộ và Customer public; Customer phải WEB_EDITOR + READY + published=true, kể cả đoán UUID hoặc theo link tìm kiếm cũ. Upload đã publish vẫn không được Customer đọc.
+4. GET detail thành công tăng view_count bằng SQL nguyên tử `view_count=view_count+1`, trong cùng transaction kiểm tra quyền/trạng thái. Dùng UPDATE có điều kiện/RETURNING hoặc khóa document FOR UPDATE ngay từ đầu; không để hai reader cùng FOR SHARE rồi nâng lên khóa ghi gây deadlock. Không dùng read→set(count+1) gây mất lượt khi đồng thời; helper đọc metadata nội bộ không tự tăng view.
+5. Request bị 401/403/404 hoặc validation lỗi không tăng view; thao tác view không làm đổi updatedAt nội dung và thứ tự bài mới nhất. Đảm bảo entity cache/DTO trả counter sau update.
+6. Trả helpfulCount/notHelpfulCount/myVote đúng actor; trước khi có vote dùng 0/0/null. Không lấy myVote của user khác; aggregate tránh nhân đôi counts khi JOIN nhiều chunk/tag/version.
+7. Test nhiều GET cạnh tranh có số tăng đúng; Customer UPLOAD/draft/PROCESSING/FAILED/ARCHIVED bị chặn, lịch sử vẫn staff-only; Admin/Agent giữ hành vi cũ đã chốt.
+
+```bash
+AI_MODE=mock KNOWLEDGE_POLL_DELAY_MS=3600000 ./mvnw --batch-mode --no-transfer-progress \
+  -Dtest=KnowledgeReadPostgresTest,KnowledgeUploadPostgresTest,KnowledgeHttpPostgresTest test
+```
+
+**Điều kiện qua phase:** filter/DTO đúng JSON, không lộ nội bộ qua detail và view_count không mất lượt hoặc bị tăng bởi request trái quyền.
+
+## Phase 6 · Feedback chống spam và đổi vote
+
+**Tệp sửa:** `KnowledgeController.java`, `KnowledgeApplicationService.java`, `KnowledgeFeedbackRepository.java`, `KnowledgeVotesDto.java`.
+
+**Tệp test:** `backend/src/test/java/vn/edu/hcmus/helpdesk/knowledge/KnowledgeFeedbackPostgresTest.java`.
+
+1. Request `{ helpful: true|false }` phải có field và đúng boolean; dùng Boolean + validation để thiếu field không biến thành phiếu false mặc định.
+2. Lấy user_id từ JWT/principal, không nhận userId từ body hoặc header tự khai. Kiểm tra visibility của tài liệu trước khi insert/update.
+3. Upsert bằng PK `(document_id,user_id)` trong transaction; khóa tài liệu phù hợp để archive/edit không lọt giữa kiểm tra quyền và ghi phiếu.
+
+```sql
+INSERT INTO knowledge_document_feedback(document_id, user_id, helpful, updated_at)
+VALUES (:documentId, :actorId, :helpful, CURRENT_TIMESTAMP)
+ON CONFLICT (document_id, user_id)
+DO UPDATE SET helpful = EXCLUDED.helpful, updated_at = EXCLUDED.updated_at;
+```
+
+4. Aggregate counts trực tiếp từ feedback sau write; không increment tổng phiếu mỗi POST. Trả 200 KnowledgeVotesDto với myVote của actor hiện tại.
+5. Test cùng người true nhiều lần vẫn một row; true→false làm giảm helpful/tăng notHelpful; đổi lại đúng; hai người có hai phiếu độc lập.
+6. Test nhiều request đồng thời cùng user vẫn một row; totals khớp các row đã commit. Không cam kết mọi response giữ nguyên totals sau khi transaction khác tiếp tục vote.
+7. Customer không vote UPLOAD, unpublished, archived; user disabled/thiếu JWT bị chặn. Request bị từ chối không thêm/sửa feedback hoặc view_count.
+
+```bash
+AI_MODE=mock KNOWLEDGE_POLL_DELAY_MS=3600000 ./mvnw --batch-mode --no-transfer-progress \
+  -Dtest=KnowledgeFeedbackPostgresTest,KnowledgeReadPostgresTest test
+```
+
+**Điều kiện qua phase:** chống spam được DB bảo đảm, thay vote không cộng dồn và JSON totals/myVote khớp PR #36.
+
+## Phase 7 · Public Hybrid Search và danh sách bài mới
+
+**Tệp tạo:** `knowledge/api/PublicArticleDto.java`; có thể tách truy vấn SQL vào `knowledge/infrastructure/KnowledgePublicSearchRepository.java` nếu giúp giữ repository hiện có rõ ràng.
+
+**Tệp sửa:** `KnowledgeController.java`, `KnowledgeApplicationService.java`, `KnowledgeChunkRepository.java`/public-search repository.
+
+**Tệp test:** `backend/src/test/java/vn/edu/hcmus/helpdesk/knowledge/KnowledgePublicSearchPostgresTest.java`.
+
+1. Validate actor enabled, q và limit trước gọi provider. Đề xuất limit 1–20 để tương thích QaView đang gọi 20; q tối đa 4000 ký tự, q thiếu/rỗng/whitespace dùng nhánh bài mới.
+2. q rỗng: query WEB_EDITOR/READY/published, ORDER BY updated_at DESC/id ổn định; không embed, không tăng view_count.
+3. q có nội dung: gọi EmbeddingProvider một lần ngoài transaction, kiểm tra vector hữu hạn/khác zero/đúng 768 chiều; query DB trong transaction ngắn.
+4. Tính điểm trên chunk hiện hành. Đề xuất chuẩn hóa:
+
+```text
+vectorScore  = clamp(1 - cosine_distance, 0, 1)
+keywordScore = ts_rank_cd(to_tsvector('simple', content),
+                          websearch_to_tsquery('simple', q), 32)
+hybridScore  = 0.7 * vectorScore + 0.3 * keywordScore
+```
+
+5. Dùng đúng FTS expression được GIN index; parameterize q/vector. Không nội suy chuỗi vào SQL hoặc trả HTML highlight chưa được xử lý an toàn trong excerpt.
+6. Lọc source_type=WEB_EDITOR/status=READY/published=true và document_version=current_version **trước ranking/top-k**. Thứ tự đoạn hiện hành được tính trước điều kiện điểm; chọn chunk tốt nhất mỗi document trước LIMIT để một bài nhiều chunk không chiếm hết kết quả.
+7. Trả đầy đủ PublicArticleDto; documentId không đổi thành id, excerpt từ nội dung hiện hành, tags array, counts/myVote đúng actor. Không lộ versions, storageKey, vector hoặc chunk cũ.
+8. Test vector kiểm soát được và keyword khác nhau để chứng minh tỷ trọng 0.7/0.3; không dùng chất lượng semantic của mock hash làm oracle.
+9. Test UPLOAD có điểm cao hơn vẫn bị loại; draft/archive/not-READY bị loại trước LIMIT; một bài nhiều chunk chỉ một kết quả; q rỗng không embed; lỗi provider/limit/q dài có envelope đã chốt.
+10. Chạy regression KnowledgeRetriever nội bộ để bảo đảm endpoint public không làm Customer được gọi `/search` hoặc làm UPLOAD mất khỏi kho staff/AI.
+
+```bash
+AI_MODE=mock KNOWLEDGE_POLL_DELAY_MS=3600000 ./mvnw --batch-mode --no-transfer-progress \
+  -Dtest=KnowledgePublicSearchPostgresTest,KnowledgePublicationPostgresTest test
+```
+
+**Điều kiện qua phase:** public search đúng công thức/visibility, không trùng bài hoặc lộ upload, xử lý được q rỗng và trả đúng contract.
+
+## Phase 8 · Tích hợp PR #36, regression và bàn giao
+
+**Tệp cập nhật:** `reports/04-api-contract.md`, `ai-usage/mvp-template3/lam.md`, kế hoạch này; tạo `docs/testing/2026-12-09-knowledge-authoring-hybrid-results.md` khi có kết quả thật.
+
+**Tệp đối chiếu ở PR #36:** `frontend/src/types/api.ts`, `frontend/src/services/knowledgeApi.ts`, `frontend/src/features/knowledge/KnowledgeArticleEditor.tsx`, `KnowledgeDocumentDetail.tsx`, `frontend/src/features/qa/QaView.tsx`, `frontend/src/features/customer/CustomerPortal.tsx`.
+
+1. Đồng bộ frontend theo kế hoạch merge của owner PR #36. Nếu PR vẫn chưa merge, dùng bản kết hợp tạm/worktree để kiểm tra contract và UI; không mang toàn bộ thay đổi frontend/ticket/identity vào PR backend ngoài ý muốn.
+2. Đối chiếu JSON thật create/update/detail/version/vote/public-search với TypeScript. Wrapper feedback phải nhận totals; client list PR #36 hiện mới gửi category/tag, nên status/q được kiểm bằng HTTP và phối hợp owner nếu cần UI gửi thêm.
+3. Chạy full Maven verify trên DB riêng có pgvector và AI_MODE=mock. Không lấy số test 136/149 lịch sử làm expected; ghi số chạy thực tế, 0 integration skip.
+4. Kiểm tra fresh DB V1–V7 và upgrade V6→V7 đã có dữ liệu; dữ liệu UPLOAD và snapshot AI cũ phải còn. Nếu main đã có V8 của task khác, kiểm tra thứ tự V7/V8 theo quy trình migration nhóm đã chốt.
+5. Frontend build và test liên quan trên bản có PR #36; smoke backend thật qua UI: Admin soạn → READY → publish → Customer Hỏi đáp/đọc/vote → Admin sửa/publish v2 → history staff → archive.
+6. Xác nhận Customer không đọc UPLOAD/history hoặc bài vừa archive, ngay cả dùng URL/API trực tiếp; không chỉ dựa vào nút bị ẩn.
+7. Lưu expected/actual cho ma trận dưới, command/fixture/baseline/model/mode/dimension và phần NOT RUN. Live Gemini, chất lượng tiếng Việt hoặc coverage chưa đo phải ghi đúng, không suy PASS từ mock/build.
+8. Cập nhật AI log từng phiên, tách phần AI hỗ trợ với phần owner/reviewer thực sự kiểm tra. Chưa có reviewer xác nhận thì không tự tick Done Jira.
+9. Dọn đúng DB/storage test, giữ artifact/log cần thiết; người phụ trách commit theo phase, push/PR, chờ CI/review và owner frontend/AI nhận contract.
+
+```bash
+cd backend
+AI_MODE=mock KNOWLEDGE_POLL_DELAY_MS=3600000 ./mvnw --batch-mode --no-transfer-progress verify
+cd ../frontend
+npm ci
+npm run build
+npm run test:knowledge
+```
+
+Các command PostgreSQL ở mọi phase đều cần DB_URL/DB_USERNAME/DB_PASSWORD/JWT_SECRET của **DB test riêng**. `spring-boot:run` có thể nạp .env qua main; test Spring không nhất thiết dùng cùng cơ chế. Không chạy integration trên DB Supabase dùng chung hoặc đặt AI_MODE=live trên kho vector mock.
+
+**Điều kiện qua phase:** test đầy đủ không skip DB, JSON/UI khớp PR #36, có bằng chứng fresh/upgrade/security/concurrency, báo cáo và AI log sẵn sàng để review; CI/review chưa chạy thì giữ NOT RUN/pending.
+
+## Ma trận nghiệm thu tối thiểu
+
+Đây là mã theo dõi kế hoạch, không thay hoặc đánh số lại TC chính thức trong SRS.
+
+| ID | Kịch bản | Kết quả cần chứng minh |
+| --- | --- | --- |
+| KA-01 | Fresh và upgrade V6→V7 | Default/constraint/index đúng; upload/chunk/citation cũ nguyên vẹn |
+| KA-02 | Admin tạo article | Request content; document/version/job nguyên tử, chưa published, không embed trong HTTP |
+| KA-03 | Sửa và history | Version tăng đúng, Agent/Admin đọc history đúng JSON, Customer bị chặn |
+| KA-04 | Worker phiên bản cũ | Lease/version cũ không complete/fail v2; không chunk trùng hoặc FK lỗi |
+| KA-05 | Citation v1 sau publish v2 | Snapshot cũ còn nguyên; guard/search/detail hiện hành không lấy chunk v1 |
+| KA-06 | Filter và metadata | AND category/tag/status/q, pagination/count đúng; DTO không lộ storage/vector |
+| KA-07 | Customer visibility | Chỉ WEB_EDITOR READY/published, không UPLOAD/draft/archive/history |
+| KA-08 | View đồng thời | Mỗi GET hợp lệ +1, không mất lượt; reject/search/feedback không tăng view hoặc đổi updatedAt nội dung |
+| KA-09 | Feedback lặp/đổi/đồng thời | Một row/user/bài; true↔false đúng totals, myVote đúng actor |
+| KA-10 | Hybrid ranking/top-k | 0.7/0.3, lọc trước LIMIT, lấy một kết quả/bài và đúng phiên bản |
+| KA-11 | Public q rỗng/lỗi | Bài mới nhất, không embed; limit/q/provider error theo contract |
+| KA-12 | Regression/tích hợp | Upload/lease/retry/archive/AI cũ đạt; UI PR #36 dùng được JSON backend thật |
+
+## Checklist theo dõi
+
+- [x] Lập kế hoạch, đọc baseline V6 và head PR #36; chưa triển khai code.
+- [x] Phase 1: baseline/nhánh/SCRUM-69/contract, phương án giữ unique và môi trường test riêng.
+- [x] Phase 2: V7/mapping, 9 test mới; fresh/upgrade/constraint và full verify 177 test PASS.
+- [ ] Phase 3: create/update article và version history.
+- [ ] Phase 4: worker WEB_EDITOR, re-index/version guard và citation cũ.
+- [ ] Phase 5: filter/detail/permission/view count.
+- [ ] Phase 6: feedback upsert, totals/myVote và concurrency.
+- [ ] Phase 7: public hybrid search và q rỗng.
+- [ ] Phase 8: tích hợp PR #36, full verify, UI smoke, báo cáo/AI log và hồ sơ review.
+
+## Chia commit dự kiến
+
+Mỗi commit thêm hậu tố **SCRUM-69** đã được người phụ trách xác nhận ở Phase 1; chưa tự tạo commit hoặc push.
+
+| Phase | Chủ đề commit |
+| --- | --- |
+| 1 | `docs(plan): define Knowledge authoring and hybrid search phases SCRUM-69` |
+| 2 | `feat(knowledge): add V7 authoring versions feedback and search index` |
+| 3 | `feat(knowledge): implement article authoring and version history` |
+| 4 | `feat(knowledge): ingest article versions and preserve citations` |
+| 5 | `feat(knowledge): add document filters public visibility and views` |
+| 6 | `feat(knowledge): upsert per-user article feedback` |
+| 7 | `feat(knowledge): implement public hybrid article search` |
+| 8 | `test(knowledge): verify authoring public search and access controls` / `docs(knowledge): record authoring acceptance results` |
+
+Chỉ tạo commit khi có thay đổi tương ứng và kiểm tra phù hợp đã chạy; không tự xác nhận thay reviewer, merge hoặc gửi thông báo bên ngoài.

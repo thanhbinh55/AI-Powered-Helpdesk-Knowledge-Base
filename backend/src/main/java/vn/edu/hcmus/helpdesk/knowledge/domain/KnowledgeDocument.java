@@ -2,6 +2,8 @@ package vn.edu.hcmus.helpdesk.knowledge.domain;
 
 import jakarta.persistence.*;
 import lombok.Getter;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
 import vn.edu.hcmus.helpdesk.common.error.AppException;
 import vn.edu.hcmus.helpdesk.common.error.ErrorCode;
 import java.time.Instant;
@@ -19,6 +21,14 @@ public class KnowledgeDocument {
     @Column(length = 100) private String mimeType;
     private long sizeBytes;
     @Column(length = 64) private String contentHash;
+    @Column(length = 100) private String category;
+    @JdbcTypeCode(SqlTypes.ARRAY) @Column(columnDefinition = "text[]", nullable = false)
+    private String[] tags = new String[0];
+    @Enumerated(EnumType.STRING) @Column(length = 20, nullable = false)
+    private KnowledgeSourceType sourceType = KnowledgeSourceType.UPLOAD;
+    @Column(columnDefinition = "text") private String markdownContent;
+    @Column(nullable = false) private int currentVersion = 1;
+    @Column(nullable = false) private long viewCount;
     @Enumerated(EnumType.STRING) @Column(length = 20) private DocumentStatus status;
     private boolean published;
     private UUID uploadedBy;

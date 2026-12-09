@@ -16,6 +16,7 @@ public class KnowledgeChunk {
     @Id private UUID id;
     private UUID documentId;
     private int chunkIndex;
+    @Column(nullable = false) private int documentVersion = 1;
     private Integer pageNumber;
     @Column(columnDefinition = "text") private String content;
     @JdbcTypeCode(SqlTypes.VECTOR) @Array(length = 768)
