@@ -189,6 +189,7 @@
   - Lê Quý Phúc yêu cầu thêm nút mở khóa cho Admin; Claude làm nút ở trang Nhân viên. Bình merge #40 có cùng chức năng trước, nên khi gộp `main` nhánh này giữ giao diện của mình và dùng trường `locked`, `lockedUntil` của #40. Sau khi gộp: backend 168/168, giao diện 78/78, chạy thật đạt.
   - Chạy thử ghép với nhánh V8 của Gia Phúc (#38, chưa merge) và Gemini: phân loại, "Gán ngay", tóm tắt và soạn bài từ phiếu đã giải quyết đều chạy được; thêm nhãn "Khẩn cấp" cho mức `URGENT`. Gemini xếp sai nồi cơm điện vào nhóm TV, đã ghi lại để báo Gia Phúc.
   - Review #42 của Lãm (SCRUM-69) và áp bản vá `pr36-upload-history.patch` của #42: tài liệu UPLOAD có metadata V7 không còn hiện tab lịch sử phiên bản. Lê Quý Phúc duyệt các ý review và đồng ý áp bản vá; build đạt, `knowledge.spec.ts` 23/23.
+  - Rà soát toàn bộ PR đang mở bằng Claude Code điều phối các worker Codex. Lê Quý Phúc chọn sửa trước năm điểm của #36: giữ bản nháp khi rời trình soạn, lọc dữ liệu cá nhân ở tiêu đề bài soạn từ phiếu, ẩn bài đã bị thu hồi khỏi Hỏi đáp, giới hạn kích thước so sánh phiên bản, lọc kết quả Hỏi đáp theo danh mục. Claude đọc lại diff; build đạt, Playwright knowledge, qa, customer, ticket 72/72.
   - Chạy nối với backend V7, V8: NOT RUN.
 - **Minh chứng/Commit:** `d87e505`..`3a23b51`.
 
