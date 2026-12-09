@@ -75,7 +75,7 @@ class SuggestionWorkflowPostgresTest {
         }
         db.update("""
                 insert into ai_suggestions (id,ticket_id,requested_by,status,suggested_text,prompt_version)
-                values (?,?,?,'GENERATED','Original draft','test@0')
+                values (?,?,?,'GENERATED','Original draft','test')
                 """, suggestion, ticket, agent);
     }
 
@@ -161,16 +161,20 @@ class SuggestionWorkflowPostgresTest {
                 .containsExactly(suggestion);
     }
 
-    @Test
-    void customerReplyMakesGeneratedSuggestionStale() throws Exception {
+    private UUID generate() throws Exception {
         stubEvidence();
         when(llm.generateDraft(any(), any())).thenReturn(new Draft("Có bảo hành [1].", List.of(chunk.toString()), "mock"));
         var generated = mvc.perform(asAgent(post("/api/v1/tickets/{id}/ai-suggestions", ticket)))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.data.status").value("GENERATED"))
                 .andExpect(jsonPath("$.data.promptVersion").value(LLMChatProviderPort.PROMPT_VERSION));
-        UUID generatedId = UUID.fromString(JsonPath.read(
+        return UUID.fromString(JsonPath.read(
                 generated.andReturn().getResponse().getContentAsString(), "$.data.id"));
+    }
+
+    @Test
+    void customerReplyMakesGeneratedSuggestionStale() throws Exception {
+        UUID generatedId = generate();
 
         mvc.perform(post("/api/v1/tickets/{id}/messages", ticket)
                         .header("X-Actor-Id", customer).header("X-Actor-Role", "CUSTOMER")
@@ -178,7 +182,10 @@ class SuggestionWorkflowPostgresTest {
                                 {"visibility":"PUBLIC","body":"Khách hàng bổ sung thông tin"}
                                 """))
                 .andExpect(status().isCreated());
-        assertThat(db.queryForObject("select version from tickets where id = ?", Long.class, ticket)).isEqualTo(1L);
+        assertThat(db.queryForObject("""
+                select t.updated_at > s.created_at from tickets t
+                join ai_suggestions s on s.ticket_id = t.id where s.id = ?
+                """, Boolean.class, generatedId)).isTrue();
 
         mvc.perform(asAgent(apply(ticket, generatedId))).andExpect(status().isConflict())
                 .andExpect(jsonPath("$.error.code").value("TICKET_VERSION_CONFLICT"));
@@ -189,13 +196,15 @@ class SuggestionWorkflowPostgresTest {
     }
 
     @Test
-    void legacySuggestionWithUnknownTicketVersionRequiresReview() throws Exception {
-        db.update("update ai_suggestions set prompt_version = 'test' where id = ?", suggestion);
+    void freshSuggestionKeepsPlainPromptVersionAndCanBeSent() throws Exception {
+        UUID generatedId = generate();
+        assertThat(db.queryForObject("select prompt_version from ai_suggestions where id = ?", String.class, generatedId))
+                .isEqualTo(LLMChatProviderPort.PROMPT_VERSION);
 
-        mvc.perform(asAgent(apply(ticket))).andExpect(status().isConflict())
-                .andExpect(jsonPath("$.error.code").value("TICKET_VERSION_CONFLICT"));
-        assertThat(storedStatus()).isEqualTo("GENERATED");
-        assertMessages(0);
+        mvc.perform(asAgent(apply(ticket, generatedId))).andExpect(status().isCreated())
+                .andExpect(jsonPath("$.data.sourceSuggestionId").value(generatedId.toString()));
+        assertThat(db.queryForObject("select status from ai_suggestions where id = ?", String.class, generatedId))
+                .isEqualTo("APPLIED");
     }
 
     @Test

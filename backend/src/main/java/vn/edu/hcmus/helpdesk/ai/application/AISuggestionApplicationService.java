@@ -133,7 +133,7 @@ public class AISuggestionApplicationService implements AISuggestionCommandPort {
                 result = Outcome.failed(SOURCE_UNAVAILABLE);
             }
             int latencyMs = (int) TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - start);
-            return suggestions.save(result.toEntity(ticketId, actor.userId(), context.version(), latencyMs, Instant.now()));
+            return suggestions.save(result.toEntity(ticketId, actor.userId(), latencyMs, Instant.now()));
         });
         if (saved.getStatus() == AISuggestionStatus.FAILED) throw failure(saved.getErrorCode());
         return saved.toDto();
@@ -151,11 +151,14 @@ public class AISuggestionApplicationService implements AISuggestionCommandPort {
     /** Step 2 of the apply workflow; the caller has already locked the ticket in the same transaction. */
     @Override
     @Transactional(propagation = Propagation.MANDATORY)
-    public void lockGenerated(UUID suggestionId, UUID ticketId, long ticketVersion) {
+    public void lockGenerated(UUID suggestionId, UUID ticketId, Instant ticketUpdatedAt) {
         AISuggestion suggestion = suggestions.findByIdAndTicketIdForUpdate(suggestionId, ticketId)
                 .orElseThrow(AISuggestionApplicationService::notFound);
         suggestion.requireGenerated();
-        suggestion.requireTicketVersion(ticketVersion);
+        if (ticketUpdatedAt.isAfter(suggestion.getCreatedAt())) {
+            throw AppException.conflict(ErrorCode.TICKET_VERSION_CONFLICT,
+                    "Phiếu vừa thay đổi. Vui lòng tải lại hội thoại và kiểm tra bản nháp.");
+        }
     }
 
     @Override
@@ -304,11 +307,11 @@ public class AISuggestionApplicationService implements AISuggestionCommandPort {
             return new Outcome(AISuggestionStatus.FAILED, null, null, List.of(), reason);
         }
 
-        AISuggestion toEntity(UUID ticketId, UUID requestedBy, long ticketVersion, int latencyMs, Instant now) {
+        AISuggestion toEntity(UUID ticketId, UUID requestedBy, int latencyMs, Instant now) {
             String prompt = LLMChatProviderPort.PROMPT_VERSION;
             return switch (status) {
-                case GENERATED -> AISuggestion.generated(ticketId, requestedBy, answer, modelName, prompt, ticketVersion,
-                        latencyMs, now, cited);
+                case GENERATED -> AISuggestion.generated(ticketId, requestedBy, answer, modelName, prompt, latencyMs,
+                        now, cited);
                 case INSUFFICIENT_EVIDENCE -> AISuggestion.insufficientEvidence(ticketId, requestedBy, prompt,
                         latencyMs, now);
                 default -> AISuggestion.failed(ticketId, requestedBy, prompt, latencyMs, failure, now);

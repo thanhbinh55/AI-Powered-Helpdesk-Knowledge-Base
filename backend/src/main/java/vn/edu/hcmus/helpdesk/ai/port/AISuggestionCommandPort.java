@@ -12,7 +12,7 @@ import vn.edu.hcmus.helpdesk.common.security.ActorPrincipal;
  */
 public interface AISuggestionCommandPort {
 
-    void lockGenerated(UUID suggestionId, UUID ticketId, long ticketVersion);
+    void lockGenerated(UUID suggestionId, UUID ticketId, Instant ticketUpdatedAt);
 
     void markApplied(UUID suggestionId, Instant now);
 

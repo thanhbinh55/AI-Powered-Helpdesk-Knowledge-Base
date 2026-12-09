@@ -13,7 +13,7 @@ public interface TicketContextProvider {
 
     TicketContext getForSuggestion(UUID ticketId, ActorPrincipal actor);
 
-    long lockTicket(UUID ticketId, ActorPrincipal actor);
+    Instant lockTicket(UUID ticketId, ActorPrincipal actor);
 
     TicketMessageDto appendSuggestionReply(
             UUID ticketId,
