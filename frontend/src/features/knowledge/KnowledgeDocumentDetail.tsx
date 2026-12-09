@@ -28,9 +28,8 @@ export function KnowledgeDocumentDetail({ id, initialPage, highlightedChunkId, i
   if (!document) return null;
   const pending = isProcessing(document);
   const canRetry = document.status === 'FAILED' && document.attempts < document.maxAttempts;
-  // Existing servers omit all article metadata, including a null content field for uploaded files.
-  const supportsArticles = document.content !== undefined || document.viewCount !== undefined ||
-    document.category !== undefined || document.tags !== undefined;
+  // Only web articles have editable Markdown and a version history; uploads keep content=null.
+  const supportsArticles = document.content != null;
   const selectTab = (next: typeof tab) => {
     setTab(next);
     if (next === 'versions') setVersionsOpened(true);

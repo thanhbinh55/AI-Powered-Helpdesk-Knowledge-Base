@@ -467,3 +467,15 @@ test('legacy published document exposes its indexed sections without article lab
   await expect(page.getByRole('button', { name: 'Sửa bài', exact: true })).toHaveCount(0);
   expect(state.calls.some(call => /\/(versions|feedback)$/.test(call.url.pathname))).toBe(false);
 });
+
+
+test('UPLOAD with V7 metadata keeps its indexed sections without web article history', async ({ page }) => {
+  const document = documentFixture('upload-v7', { published: true, content: null, category: null, tags: [],
+    viewCount: 5, helpfulCount: 0, notHelpfulCount: 0, myVote: null });
+  const state = await knowledgeFixture(page, 'ADMIN', [document]);
+  await page.getByRole('button', { name: document.title, exact: true }).click();
+  await expect(page.locator('.kb-excerpt').first()).toBeVisible();
+  await expect(page.getByRole('tab', { name: 'Lịch sử phiên bản', exact: true })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Sửa bài', exact: true })).toHaveCount(0);
+  expect(state.calls.some(call => /\/(versions|feedback)$/.test(call.url.pathname))).toBe(false);
+});
