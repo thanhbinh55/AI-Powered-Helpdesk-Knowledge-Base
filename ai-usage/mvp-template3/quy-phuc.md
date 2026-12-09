@@ -192,6 +192,7 @@
   - Rà soát toàn bộ PR đang mở bằng Claude Code điều phối các worker Codex. Lê Quý Phúc chọn sửa trước năm điểm của #36: giữ bản nháp khi rời trình soạn, lọc dữ liệu cá nhân ở tiêu đề bài soạn từ phiếu, ẩn bài đã bị thu hồi khỏi Hỏi đáp, giới hạn kích thước so sánh phiên bản, lọc kết quả Hỏi đáp theo danh mục. Claude đọc lại diff; build đạt, Playwright knowledge, qa, customer, ticket 72/72.
   - Mở PR #44 sửa hai lỗi AI Copilot trên main (gợi ý vẫn lưu khi Agent vừa bị vô hiệu hóa; gửi được gợi ý đã cũ), sau đó thêm cắt query truy xuất về 4000 ký tự. Lê Quý Phúc chọn phạm vi; Claude đọc lại diff và yêu cầu bỏ cách mã hóa version phiếu vào cột `prompt_version`. Backend 171 test đạt theo worker; unit test AI 25/25.
   - Đối chiếu báo cáo audit của nhóm: xác nhận bản nháp còn trong `sessionStorage` sau đăng xuất và đã sửa ở #36 (Playwright 74/74); lỗi F5 khi ghép #43 để Bình xử lý ở Identity.
+  - Lê Quý Phúc chọn sửa bốn lỗi đã xác nhận khi rà audit; Claude giao cho hai worker Codex và đọc lại diff. #44: mỗi Agent chỉ chạy một gợi ý AI cùng lúc, khóa phiếu trước khi lưu gợi ý (unit test AI 34/34; test cần PostgreSQL chờ CI). #36: bảng so sánh phiên bản dùng một vùng nhớ, trình soạn chặn quá 20 thẻ hoặc thẻ dài hơn 50 ký tự (Playwright knowledge, qa 42/42).
   - Chạy nối với backend V7, V8: NOT RUN.
 - **Minh chứng/Commit:** `d87e505`..`3a23b51`.
 
