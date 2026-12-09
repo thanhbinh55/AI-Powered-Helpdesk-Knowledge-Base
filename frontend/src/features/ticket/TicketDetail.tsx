@@ -64,11 +64,16 @@ export function TicketDetail({ id, role, actorId, openAssignment, copilotSlot, o
   const [busy, setBusy] = useState(false);
   const [draft, setDraft] = useState<ReplyDraft>({ PUBLIC: '', INTERNAL: '' });
   const { data, error: loadError, retry, setData } = useLoad(useCallback(async () => {
-    const [ticket, messages] = await Promise.all([ticketApi.getTicket(id), ticketApi.listMessages(id)]);
-    // Only the assignee and admins may read events; the conversation still works without them.
+    const [ticket, messages, changes] = await Promise.all([
+      ticketApi.getTicket(id), ticketApi.listMessages(id),
+      role === 'CUSTOMER' ? ticketApi.listStatusChanges(id).catch(() => undefined) : undefined,
+    ]);
+    if (role === 'CUSTOMER') {
+      return { ticket, messages, events: changes ?? [], statusChangesUnavailable: !changes };
+    }
     const events = role === 'ADMIN' || (role === 'AGENT' && ticket.assignedAgentId === actorId)
       ? await ticketApi.listEvents(id).catch(() => []) : [];
-    return { ticket, messages, events };
+    return { ticket, messages, events, statusChangesUnavailable: false };
   }, [id, revision, role, actorId]), true);
   const ticket = data?.ticket;
   const customer = role === 'CUSTOMER';
@@ -147,6 +152,7 @@ export function TicketDetail({ id, role, actorId, openAssignment, copilotSlot, o
           <button aria-pressed={history} onClick={() => setHistory(true)}>Lịch sử yêu cầu</button></nav>}
         {history && assigned ? <EventHistory id={id} /> : <>
           <Thread messages={data.messages} events={data.events} role={role} actorId={actorId || ticket.requesterId} />
+          {data.statusChangesUnavailable && <p role="status">Chưa tải được các mốc trạng thái. <button onClick={retry}>Thử lại</button></p>}
           {ticket.status === 'WAITING_CUSTOMER' && <p className="tk-notice">{customer
             ? 'Nhân viên đang chờ bạn bổ sung thông tin.' : 'Đang chờ khách hàng phản hồi.'}</p>}
           {(assigned || (customer && writable)) && <Composer id={id} ticketNumber={ticket.ticketNumber} staff={!customer} busy={busy} readOnly={!writable}

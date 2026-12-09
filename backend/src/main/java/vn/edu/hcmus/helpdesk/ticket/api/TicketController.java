@@ -12,6 +12,7 @@ import vn.edu.hcmus.helpdesk.common.security.*;
 import vn.edu.hcmus.helpdesk.ticket.application.*;
 import vn.edu.hcmus.helpdesk.ticket.domain.*;
 import vn.edu.hcmus.helpdesk.ticket.infrastructure.TicketMessageRepository.MessageView;
+import vn.edu.hcmus.helpdesk.ticket.infrastructure.TicketEventRepository.StatusChange;
 
 @RestController
 @RequestMapping("/api/v1/tickets")
@@ -76,5 +77,10 @@ public class TicketController {
     @GetMapping("/{id}/events")
     ApiResponse<List<TicketEventDto>> listEvents(@CurrentActor ActorPrincipal actor, @PathVariable UUID id) {
         return ApiResponse.of(service.listEvents(actor, id));
+    }
+
+    @GetMapping("/{id}/status-changes")
+    ApiResponse<List<StatusChange>> customerStatusChanges(@CurrentActor ActorPrincipal actor, @PathVariable UUID id) {
+        return ApiResponse.of(service.customerStatusChanges(actor, id));
     }
 }

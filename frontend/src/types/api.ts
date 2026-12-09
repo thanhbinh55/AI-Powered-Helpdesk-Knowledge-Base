@@ -232,6 +232,12 @@ export interface TicketEventDto {
   createdAt: string;
 }
 
+export interface TicketStatusChange {
+  id: string;
+  status: TicketBackendStatus;
+  createdAt: string;
+}
+
 // ==========================================
 // 4. Module 3: Knowledge Base (SCRUM-37)
 // ==========================================

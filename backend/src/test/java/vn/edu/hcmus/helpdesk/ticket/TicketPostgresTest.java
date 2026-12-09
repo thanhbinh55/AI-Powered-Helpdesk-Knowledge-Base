@@ -175,6 +175,24 @@ class TicketPostgresTest {
     }
 
     @Test
+    void customerTimelineShowsOnlyStatusChangesOnTheirOwnTicket() throws Exception {
+        service.assignTicket(admin, id, agent.userId(), 0);
+        service.assignTicket(admin, id, otherAgent.userId(), 1);
+        service.transitionTicket(otherAgent, id, TicketAction.RESOLVE, 2);
+        service.transitionTicket(customer, id, TicketAction.REOPEN, 3);
+        var changes = service.customerStatusChanges(customer, id);
+        assertThat(changes).extracting(change -> change.getStatus())
+                .containsExactly("IN_PROGRESS", "RESOLVED", "IN_PROGRESS");
+        mvc.perform(command(customer, get(path("/status-changes")), ""))
+                .andExpect(jsonPath("$.data[0].createdAt").isString())
+                .andExpect(jsonPath("$.data[0].id").isString())
+                .andExpect(jsonPath("$.data[0].length()").value(3));
+        var stranger = user(UserRole.CUSTOMER);
+        assertThatThrownBy(() -> service.customerStatusChanges(stranger, id)).isInstanceOf(AppException.class);
+        assertThatThrownBy(() -> service.listEvents(customer, id)).isInstanceOf(AppException.class);
+    }
+
+    @Test
     void reassignmentRevokesAccessAndPreservesWaitingState() {
         service.assignTicket(admin, id, agent.userId(), 0);
         service.transitionTicket(agent, id, TicketAction.WAIT_CUSTOMER, 1, "Mẫu TV nào?");

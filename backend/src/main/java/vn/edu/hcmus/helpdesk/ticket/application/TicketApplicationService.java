@@ -135,6 +135,13 @@ public class TicketApplicationService implements TicketContextProvider {
     }
 
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
+    public List<TicketEventRepository.StatusChange> customerStatusChanges(ActorPrincipal actor, UUID id) {
+        require(actor.isCustomer());
+        visibleTicket(actor, id);
+        return events.statusChanges(id);
+    }
+
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public List<TicketEventDto> listEvents(ActorPrincipal actor, UUID id) {
         require(!actor.isCustomer());
         staffAccess(find(id), actor);

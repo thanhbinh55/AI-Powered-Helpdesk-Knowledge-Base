@@ -9,6 +9,7 @@ import {
   TicketEventDto,
   TicketListQuery,
   TicketMessageDto,
+  TicketStatusChange,
   TransitionTicketRequest,
 } from '../types/api';
 
@@ -79,5 +80,9 @@ export const ticketApi = {
   /** UC-10 - Screens A02, D-Detail: List immutable audit events for a ticket */
   async listEvents(ticketId: string): Promise<TicketEventDto[]> {
     return apiClient.get<TicketEventDto[]>(`/api/v1/tickets/${ticketId}/events`);
+  },
+
+  async listStatusChanges(ticketId: string): Promise<TicketStatusChange[]> {
+    return apiClient.get<TicketStatusChange[]>(`/api/v1/tickets/${ticketId}/status-changes`);
   },
 };
