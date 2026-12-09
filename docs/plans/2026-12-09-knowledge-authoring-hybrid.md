@@ -10,7 +10,7 @@
 
 **Nhánh triển khai:** `feat/knowledge-authoring-hybrid`, tách từ main mới nhất có V6. **Migration:** `V7__kb_authoring_and_metrics.sql`.
 
-**Trạng thái:** Phase 1–7 đã hoàn tất backend authoring/history/worker/reader/feedback và public hybrid search. Backend verify cuối Phase 7 đạt 221/221 test. Phase 8 (tích hợp UI PR #36, smoke và hồ sơ nghiệm thu cuối) chưa triển khai. Jira backend là SCRUM-69; SCRUM-67 thuộc frontend PR #36, không dùng thay cho task backend.
+**Trạng thái:** Phase 1–8 đã triển khai và có hồ sơ kiểm chứng cục bộ: backend 221/221, frontend kết hợp PR #36 78/78, frontend nhánh hiện tại 14/14, UI/API thật 3/3; patch history UPLOAD cho PR #36 có build và 34/34 fixture liên quan đạt. Chưa hợp nhất PR #36/patch hoặc có CI/review owner trên commit cuối. Không coi các số test là xác nhận Done Jira. Jira backend là SCRUM-69; SCRUM-67 thuộc frontend PR #36.
 
 ## Baseline đã đọc khi lập kế hoạch
 
@@ -406,6 +406,19 @@ AI_MODE=mock KNOWLEDGE_POLL_DELAY_MS=3600000 ./mvnw --batch-mode --no-transfer-p
 
 ## Phase 8 · Tích hợp PR #36, regression và bàn giao
 
+**Kiểm tra cục bộ hoàn tất ngày 09/12/2026** — Baseline `037c9d5`. Fetch lại origin/main vẫn `098d5d9`, PR #36 vẫn `deb5a0bc`; chưa merge PR #36 hoặc thay migration V1–V7. Dùng detached checkout kết hợp frontend PR #36 với backend task để kiểm tra; không đưa toàn bộ frontend/ticket/identity của PR đó vào nhánh backend.
+
+- [x] Full Maven verify cuối chạy tuần tự: **BUILD SUCCESS, 221/221 test, 32 suite, 0 failure/error/skip**; 5 test migration đạt fresh V1–V7, upgrade V6→V7, default/constraint/index và bảo toàn upload/chunk/job/citation. SQL kiểm lại V1–V7 success, vector 0.8.7, unique hai cột nguyên trạng và không còn schema migration test.
+- [x] Frontend kết hợp build và **78/78 fixture PASS** sau sửa hai trục; frontend nhánh hiện tại build và **14/14 fixture PASS**, không skip/flaky/failure. Node cục bộ 24.14.1 khác Node 22 khai báo CI, chưa coi là CI PASS.
+- [x] **3/3 smoke UI/API thật PASS**: Admin soạn → worker READY → publish → Customer Hỏi đáp/đọc/đổi vote → sửa/publish v2 → history staff → archive; kèm hai smoke upload/corpus/Agent. Test có JWT/login/request thật, không mock route; kiểm Customer UPLOAD/vote 404, history 403, edit/archive chặn nguồn cũ và public empty.
+- [x] JSON create/update/detail/history/vote/public-search đúng field PR #36. Lưu JSON và 5 ảnh từ smoke vào `docs/testing/assets/scrum69/`; kiểm không chứa credentials/token. Scope UI mới chưa có trên frontend main, smoke authoring phải dùng bản kết hợp.
+- [x] Sửa lỗi UI tìm thấy: ARCHIVED hiển thị **Lưu trữ** ở Xử lý và **Chưa công bố** ở Công bố, thay map “Sẵn sàng”/badge archive sai trục. Negative fixture xác nhận lỗi trước sửa. Cập nhật fixture/smoke selectors cho màn Agent của PR #36 và bỏ qua các real-api test trong suite fixture mặc định.
+- [x] Ghi cả kết quả thất bại: lượt Maven chạy cùng build/UI có một assertion deadline AI khoảng 424 ms so với <400 ms; không đổi code/assertion AI, full verify tuần tự sau đó đạt. Lượt smoke đầu dùng selector “Sửa bài viết” sai nhãn “Sửa bài”; sửa test rồi 3/3 đạt. Môi trường tạm bị dọn giữa phiên, tạo lại DB/checkout riêng cho verify/fixture cuối; JSON/ảnh smoke đã được giữ trong repo.
+- [x] [Hồ sơ bàn giao](../testing/2026-12-09-knowledge-authoring-hybrid-results.md) có ma trận KA-01..12, command/baseline/mode/model/dimension, JSON/ảnh và NOT RUN. Tab history của UPLOAD ở PR #36 xuất hiện sai khi nhận metadata V7: negative fixture chứng minh lỗi. Bàn giao patch chỉ cho phép tab khi content khác null, kèm regression; patch áp dụng sạch lên head PR #36, build và **34/34 test Knowledge/version diff/QA PASS** trên bản kết hợp có hai fix. Không đổi quyền API hoặc nhập toàn bộ component mới vào nhánh backend. Ba smoke thật chạy trước patch history; việc ẩn tab được kiểm bằng fixture riêng.
+- [ ] Owner frontend hợp nhất PR #36/status helper và patch history UPLOAD đã kiểm; owner AI/Identity nhận contract và reviewer kiểm tra. CI, Gemini live/đánh giá RAG/benchmark lớn chưa chạy. Chưa commit/push hoặc đóng Jira.
+
+Chi tiết bằng chứng và giới hạn nằm trong hồ sơ bàn giao; các bước dưới được giữ làm hướng dẫn tái kiểm. Log tạm không phải artifact lâu dài; summary JSON và ảnh trong repo mới là bằng chứng lưu cùng thay đổi.
+
 **Tệp cập nhật:** `reports/04-api-contract.md`, `ai-usage/mvp-template3/lam.md`, kế hoạch này; tạo `docs/testing/2026-12-09-knowledge-authoring-hybrid-results.md` khi có kết quả thật.
 
 **Tệp đối chiếu ở PR #36:** `frontend/src/types/api.ts`, `frontend/src/services/knowledgeApi.ts`, `frontend/src/features/knowledge/KnowledgeArticleEditor.tsx`, `KnowledgeDocumentDetail.tsx`, `frontend/src/features/qa/QaView.tsx`, `frontend/src/features/customer/CustomerPortal.tsx`.
@@ -462,7 +475,7 @@ Các command PostgreSQL ở mọi phase đều cần DB_URL/DB_USERNAME/DB_PASSW
 - [x] Phase 5: filter/detail/permission/view count, 9 test mới; full verify 202 test PASS.
 - [x] Phase 6: feedback upsert, totals/myVote/concurrency, 10 test mới; full verify 212 test PASS.
 - [x] Phase 7: public hybrid search/q rỗng/DTO/visibility, 9 test mới; full verify 221 test PASS.
-- [ ] Phase 8: tích hợp PR #36, full verify, UI smoke, báo cáo/AI log và hồ sơ review.
+- [x] Phase 8: backend 221/221, frontend 78/78 + 14/14, real UI 3/3, patch history UPLOAD + 34/34 fixture và hồ sơ bàn giao; CI/review/merge frontend/patch còn pending.
 
 ## Chia commit dự kiến
 

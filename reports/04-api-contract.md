@@ -31,7 +31,7 @@ Port KnowledgeRetriever giữ chữ ký đã chốt. Search gọi ngoài DB tran
 
 SCRUM-47, chốt ngày 07/12/2026: upload sai extension/MIME thực tế/magic bytes/nội dung trả **415 UNSUPPORTED_FILE_TYPE**; tệp vượt 10 MiB giữ **413 FILE_TOO_LARGE**. Thiếu/rỗng/tên tệp không hợp lệ trả **400 VALIDATION_FAILED**. MIME từ client không được dùng thay kiểm chứng nội dung. PDF chỉ có ảnh nhưng có cấu trúc hợp lệ vẫn nhận 202 rồi worker đánh FAILED/UNSUPPORTED_SCANNED_PDF. Mã TC giữ theo SRS 14.2; nhóm validation upload thuộc TC-KB-02.
 
-## Knowledge authoring · SCRUM-69, Phase 3–7
+## Knowledge authoring · SCRUM-69, Phase 3–8
 
 | Method | Endpoint | Quyền / kết quả |
 | --- | --- | --- |
@@ -73,4 +73,8 @@ Chọn chunk điểm cao nhất mỗi document trước LIMIT, hòa điểm ưu 
 
 Vector sai trả 502/AI_PROVIDER_ERROR; lỗi quota/provider/timeout giữ 429/502/504 và mã hiện có. Không fallback keyword-only hoặc danh sách mới nhất khi q không rỗng gặp lỗi embedding; nhánh q rỗng vẫn dùng được khi provider lỗi. Public search không mở quyền Customer gọi /search và không bỏ UPLOAD khỏi KnowledgeRetriever nội bộ.
 
-**Phạm vi đã triển khai đến Phase 7:** các API authoring/history/detail/filter/feedback và public hybrid. Tích hợp UI PR #36, smoke và hồ sơ nghiệm thu cuối thuộc Phase 8; chưa coi UI đã tích hợp hoàn chỉnh từ kết quả kiểm thử backend.
+**Phạm vi backend đã triển khai:** các API authoring/history/detail/filter/feedback và public hybrid. Phase 8 đã đối chiếu JSON thật và chạy 3 smoke UI/API trên bản kết hợp tạm backend SCRUM-69 + frontend PR #36 (`deb5a0bc`), gồm tạo/sửa/publish/history/vote/archive, Customer chặn UPLOAD/history và regression upload/Agent. [Hồ sơ kết quả](../docs/testing/2026-12-09-knowledge-authoring-hybrid-results.md) có JSON/ảnh và phần NOT RUN. PR #36 chưa nằm trong main đã kiểm tra; kết quả này không thay việc owner hợp nhất frontend, CI hoặc review contract phía nhận.
+
+Phase 8 sửa helper trạng thái frontend: cột Xử lý theo status (`ARCHIVED` → Lưu trữ), cột Công bố theo boolean published (archive → Chưa công bố); không dùng badge công bố để biểu diễn lưu trữ. Trường JSON/status/enum backend không đổi. Client PR #36 hiện gửi category/tag; status/q ledger được kiểm bằng HTTP, chưa thêm điều khiển UI cho hai filter đó.
+
+Head PR #36 còn guard `supportsArticles` dựa trên metadata nên có thể hiện history cho UPLOAD V7. [Patch bàn giao riêng](../docs/testing/assets/scrum69/pr36-upload-history.patch) giới hạn tab theo content khác null và thêm regression; build + 34 fixture Knowledge/QA liên quan đạt trên bản kết hợp. Backend giữ history chỉ cho WEB_EDITOR; owner frontend hợp nhất patch, không đổi API để trả history cho file. Smoke API thật chạy trước patch này, nhánh ẩn tab được kiểm bằng fixture riêng.
