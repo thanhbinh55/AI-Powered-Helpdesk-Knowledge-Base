@@ -15,6 +15,7 @@ import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionTemplate;
 import vn.edu.hcmus.helpdesk.ai.application.AISuggestionApplicationService;
+import vn.edu.hcmus.helpdesk.ai.domain.AISuggestion;
 import vn.edu.hcmus.helpdesk.ai.domain.AISuggestionStatus;
 import vn.edu.hcmus.helpdesk.ai.infrastructure.AISuggestionRepository;
 import vn.edu.hcmus.helpdesk.ai.infrastructure.LLMChatProviderPort;
@@ -39,6 +40,7 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
+import java.util.stream.IntStream;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -221,6 +223,18 @@ class AISuggestionPostgresTest {
             assertThat(item.createdAt()).isNotNull();
             assertThat(item.citations()).allSatisfy(citation -> assertThat(citation.sourceId()).isNotNull());
         });
+    }
+
+    @Test
+    void historyReturnsOnlyTheNewestFiftySuggestions() {
+        Instant start = Instant.now().minusSeconds(60);
+        var saved = repository.saveAll(IntStream.rangeClosed(0, 50)
+                .mapToObj(i -> AISuggestion.insufficientEvidence(ticketId, agent.userId(),
+                        LLMChatProviderPort.PROMPT_VERSION, 0, start.plusSeconds(i)))
+                .toList());
+
+        assertThat(service.listHistory(agent, ticketId)).extracting(AISuggestionDto::id)
+                .containsExactlyElementsOf(saved.reversed().subList(0, 50).stream().map(AISuggestion::getId).toList());
     }
 
     /** MVP_CONTRACTS Section 9: a suggestion cannot be applied through another ticket. */

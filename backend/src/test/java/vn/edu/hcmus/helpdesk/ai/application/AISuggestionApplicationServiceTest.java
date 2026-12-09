@@ -422,7 +422,7 @@ class AISuggestionApplicationServiceTest {
         when(tickets.getForSuggestion(ticketId, agent)).thenThrow(AppException.notFound("Không tìm thấy phiếu."));
 
         assertError(() -> service(new MockLLMProviderAdapter()).listHistory(agent, ticketId), ErrorCode.RESOURCE_NOT_FOUND);
-        verify(repository, never()).findByTicketIdOrderByCreatedAtDescIdDesc(any());
+        verify(repository, never()).findTop50ByTicketIdOrderByCreatedAtDescIdDesc(any());
     }
 
     /** FR-AI-09: provider calls beyond app.ai.concurrency are refused instead of queued. */

@@ -158,7 +158,8 @@ public class AISuggestionApplicationService implements AISuggestionCommandPort {
     public List<AISuggestionDto> listHistory(ActorPrincipal actor, UUID ticketId) {
         requireStaff(actor);
         tickets.getForSuggestion(ticketId, actor);
-        return suggestions.findByTicketIdOrderByCreatedAtDescIdDesc(ticketId).stream()
+        // shortcut: return the latest 50 suggestions, add pagination if agents need older history.
+        return suggestions.findTop50ByTicketIdOrderByCreatedAtDescIdDesc(ticketId).stream()
                 .map(AISuggestion::toDto).toList();
     }
 
