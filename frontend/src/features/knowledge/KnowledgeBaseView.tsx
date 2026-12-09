@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useLayoutEffect, useState } from 'react';
 import { ArrowLeft } from 'lucide-react';
 import { useHistoryState } from '../../lib/useHistoryState';
 import { ArticleDraft, UserRole } from '../../types/api';
@@ -12,7 +12,7 @@ import './knowledge.css';
 
 type Screen = 'SEARCH' | 'LEDGER' | 'UPLOAD' | 'EDITOR' | 'DETAIL';
 
-type View = { screen: Screen; origin: Screen; query: string; editorId?: string; draft?: ArticleDraft; unsaved?: UnsavedArticle;
+type View = { screen: Screen; origin: Screen; query: string; editorId?: string; draft?: ArticleDraft; editorDraftKey?: string; unsaved?: UnsavedArticle;
   selection: { id: string; page: number; chunkId: string } };
 
 /** Routes Knowledge screens using the authenticated role; each screen reads the server's current state. */
@@ -23,13 +23,20 @@ export function KnowledgeBaseView({ role, draft }: { role: UserRole; draft?: Art
     screen: draft && isAdmin ? 'EDITOR' : home, origin: home, query: '', draft, selection: { id: '', page: 0, chunkId: '' },
   });
   const { screen, origin, query, selection } = view;
+  useLayoutEffect(() => {
+    if (!isAdmin || screen !== 'EDITOR' || view.editorDraftKey) return;
+    // A draft can be flushed even after Back changes the current history entry.
+    const editorDraftKey = `kb-article-draft:${crypto.getRandomValues(new Uint32Array(4)).join('-')}`;
+    if (view.unsaved) sessionStorage.setItem(editorDraftKey, JSON.stringify(view.unsaved));
+    setView({ ...view, editorDraftKey, unsaved: undefined }, true);
+  }, [isAdmin, screen, view, setView]);
   const [notice, setNotice] = useState('');
   const searchActive = screen === 'SEARCH' || (screen === 'DETAIL' && origin === 'SEARCH');
 
   /** Opens the actual section page and rechecks source availability through the detail API. */
   const openDocument = (id: string, chunkIndex = 0, chunkId = '') => {
     const fromForm = screen === 'UPLOAD' || screen === 'EDITOR';
-    setView({ ...view, screen: 'DETAIL', editorId: undefined, draft: undefined, unsaved: undefined,
+    setView({ ...view, screen: 'DETAIL', editorId: undefined, draft: undefined, editorDraftKey: undefined, unsaved: undefined,
       origin: screen === 'EDITOR' && view.editorId ? origin : fromForm ? 'LEDGER' : screen,
       selection: { id, page: Math.floor(chunkIndex / CHUNK_PAGE_SIZE), chunkId } }, fromForm);
   };
@@ -51,8 +58,8 @@ export function KnowledgeBaseView({ role, draft }: { role: UserRole; draft?: Art
       setNotice('Đã tải lên tài liệu.');
       openDocument(document.id);
     }} />}
-    {screen === 'EDITOR' && isAdmin && <KnowledgeArticleEditor key={view.editorId ?? 'new'} id={view.editorId} draft={view.draft}
-      unsaved={view.unsaved} onType={unsaved => setView({ ...view, unsaved }, true)}
+    {screen === 'EDITOR' && isAdmin && view.editorDraftKey && <KnowledgeArticleEditor key={view.editorDraftKey}
+      id={view.editorId} draft={view.draft} draftKey={view.editorDraftKey}
       onCancel={() => window.history.back()} onSaved={document => {
         setNotice(view.editorId ? 'Đã lưu thay đổi.' : 'Đã lưu bài viết.');
         openDocument(document.id);

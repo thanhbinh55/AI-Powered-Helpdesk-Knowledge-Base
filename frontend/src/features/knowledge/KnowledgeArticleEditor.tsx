@@ -1,4 +1,4 @@
-import { FormEvent, useCallback, useEffect, useRef, useState } from 'react';
+import { FormEvent, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { ArrowLeft } from 'lucide-react';
 import { knowledgeApi } from '../../services/knowledgeApi';
 import { ArticleDraft, KNOWLEDGE_CATEGORIES, KnowledgeDocumentDto, KnowledgeDocumentDetailDto } from '../../types/api';
@@ -8,8 +8,7 @@ export type UnsavedArticle = { title: string; category: string; tags: string; co
 
 type EditorProps = {
   draft?: ArticleDraft;
-  unsaved?: UnsavedArticle;
-  onType: (unsaved: UnsavedArticle) => void;
+  draftKey: string;
   onCancel: () => void;
   onSaved: (document: KnowledgeDocumentDto) => void;
 };
@@ -29,15 +28,16 @@ export function KnowledgeArticleEditor({ id, ...props }: EditorProps & { id?: st
   return <ArticleForm article={id ? data : null} {...props} />;
 }
 
-function ArticleForm({ article, draft, unsaved, onType, onCancel, onSaved }: EditorProps & { article?: KnowledgeDocumentDetailDto | null }) {
-  const initialTitle = article?.title ?? '';
+function ArticleForm({ article, draft, draftKey, onCancel, onSaved }: EditorProps & { article?: KnowledgeDocumentDetailDto | null }) {
+  const initialTitle = article?.title ?? draft?.title.slice(0, MAX_TITLE_LENGTH) ?? '';
   const initialCategory = article?.category ?? '';
   const initialTags = article?.tags?.join(', ') ?? '';
-  const initialContent = article?.content ?? '';
-  const [title, setTitle] = useState(unsaved?.title ?? draft?.title.slice(0, MAX_TITLE_LENGTH) ?? initialTitle);
+  const initialContent = article?.content ?? draft?.content ?? '';
+  const [unsaved] = useState<UnsavedArticle | null>(() => JSON.parse(sessionStorage.getItem(draftKey) ?? 'null'));
+  const [title, setTitle] = useState(unsaved?.title ?? initialTitle);
   const [category, setCategory] = useState(unsaved?.category ?? initialCategory);
   const [tags, setTags] = useState(unsaved?.tags ?? initialTags);
-  const [content, setContent] = useState(unsaved?.content ?? draft?.content ?? initialContent);
+  const [content, setContent] = useState(unsaved?.content ?? initialContent);
   const [preview, setPreview] = useState(false);
   const discard = useRef<HTMLDialogElement>(null);
   const action = useKnowledgeAction();
@@ -52,14 +52,29 @@ function ArticleForm({ article, draft, unsaved, onType, onCancel, onSaved }: Edi
     window.addEventListener('beforeunload', warn);
     return () => window.removeEventListener('beforeunload', warn);
   }, [dirty]);
-  const save = useRef(onType);
-  save.current = onType;
-  // Back, Forward and the side menu leave without asking, so the typed text stays in this screen's history entry.
-  useEffect(() => {
-    if (!dirty) return;
-    const timer = setTimeout(() => save.current({ title, category, tags, content }), 300);
+  const pending = useRef<UnsavedArticle>();
+  const flushDraft = useCallback(() => {
+    if (!pending.current) return;
+    sessionStorage.setItem(draftKey, JSON.stringify(pending.current));
+    pending.current = undefined;
+  }, [draftKey]);
+  const clearDraft = useCallback(() => {
+    pending.current = undefined;
+    sessionStorage.removeItem(draftKey);
+  }, [draftKey]);
+  useLayoutEffect(() => {
+    window.addEventListener('pagehide', flushDraft);
+    return () => {
+      window.removeEventListener('pagehide', flushDraft);
+      flushDraft();
+    };
+  }, [flushDraft]);
+  useLayoutEffect(() => {
+    if (!dirty) return clearDraft();
+    pending.current = { title, category, tags, content };
+    const timer = setTimeout(flushDraft, 300);
     return () => clearTimeout(timer);
-  }, [dirty, title, category, tags, content]);
+  }, [clearDraft, flushDraft, dirty, title, category, tags, content]);
   const cancel = () => {
     if (dirty) discard.current?.showModal();
     else onCancel();
@@ -76,7 +91,10 @@ function ArticleForm({ article, draft, unsaved, onType, onCancel, onSaved }: Edi
     });
     const payload = { title: title.trim(), category, tags: uniqueTags, content };
     void action.run(signal => article ? knowledgeApi.updateArticle(article.id, payload, signal)
-      : knowledgeApi.createArticle(payload, signal), onSaved);
+      : knowledgeApi.createArticle(payload, signal), document => {
+      clearDraft();
+      onSaved(document);
+    });
   };
 
   return <>
@@ -118,7 +136,7 @@ function ArticleForm({ article, draft, unsaved, onType, onCancel, onSaved }: Edi
       <h2 id="kb-discard-title">Bỏ thay đổi?</h2>
       <p>Thay đổi chưa lưu sẽ mất nếu bạn rời trang.</p>
       <footer><button onClick={() => discard.current?.close()}>Tiếp tục soạn</button>
-        <button className="kb-primary" onClick={onCancel}>Bỏ thay đổi</button></footer>
+        <button className="kb-primary" onClick={() => { clearDraft(); onCancel(); }}>Bỏ thay đổi</button></footer>
     </dialog>
   </>;
 }

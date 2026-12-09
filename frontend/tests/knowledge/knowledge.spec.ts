@@ -309,9 +309,13 @@ test('article save failure keeps the draft and both editor exit controls confirm
   await page.getByRole('button', { name: 'Hủy', exact: true }).click();
   await dialog.getByRole('button', { name: 'Tiếp tục soạn' }).click();
   await expect(content).toHaveValue('## Nội dung đang soạn');
+  await expect.poll(() => page.evaluate(() => sessionStorage.getItem(history.state.knowledge.editorDraftKey))).toContain('Nội dung đang soạn');
   await page.getByRole('button', { name: 'Quay lại', exact: true }).click();
   await dialog.getByRole('button', { name: 'Bỏ thay đổi', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Quản lý tài liệu' })).toBeVisible();
+  await page.goForward();
+  await expect(title).toHaveValue('');
+  await expect(content).toHaveValue('');
 });
 
 test('leaving the editor through the menu or browser history keeps the typed article', async ({ page }) => {
@@ -322,7 +326,6 @@ test('leaving the editor through the menu or browser history keeps the typed art
   await page.getByLabel('Danh mục', { exact: true }).selectOption('Bảo hành');
   await page.getByLabel('Thẻ', { exact: true }).fill('tivi');
   await page.getByLabel('Nội dung Markdown', { exact: true }).fill('Nội dung đang soạn');
-  await expect.poll(() => page.evaluate(() => window.history.state.knowledge.unsaved?.content)).toBe('Nội dung đang soạn');
   const kept = async () => {
     await expect(title).toHaveValue('Tiêu đề đang soạn');
     await expect(page.getByLabel('Danh mục', { exact: true })).toHaveValue('Bảo hành');
@@ -333,10 +336,26 @@ test('leaving the editor through the menu or browser history keeps the typed art
   await expect(page.getByRole('heading', { name: 'Quản lý tài liệu' })).toBeVisible();
   await page.goForward();
   await kept();
+  await title.fill('Tiêu đề sửa ngay trước khi đổi mục');
   await page.getByRole('button', { name: 'Nhân viên', exact: true }).click();
   await expect(title).toHaveCount(0);
   await page.goBack();
-  await kept();
+  await expect(title).toHaveValue('Tiêu đề sửa ngay trước khi đổi mục');
+});
+
+test('returning an edit to its original content clears the stored draft', async ({ page }) => {
+  await knowledgeFixture(page, 'ADMIN', [documentFixture('article', { content: '# Bản gốc' })]);
+  await page.getByRole('button', { name: 'Chính sách bảo hành tivi' }).click();
+  await page.getByRole('button', { name: 'Sửa bài', exact: true }).click();
+  const content = page.getByLabel('Nội dung Markdown', { exact: true });
+  await content.fill('Nội dung tạm');
+  await expect.poll(() => page.evaluate(() => sessionStorage.getItem(history.state.knowledge.editorDraftKey))).toContain('Nội dung tạm');
+  await content.fill('# Bản gốc');
+  await page.goBack();
+  await expect(content).toHaveCount(0);
+  await page.goForward();
+  await expect(content).toHaveValue('# Bản gốc');
+  expect(await page.evaluate(() => sessionStorage.getItem(history.state.knowledge.editorDraftKey))).toBeNull();
 });
 
 test('K06 loads its article anew for editing and saves the next version', async ({ page }) => {
