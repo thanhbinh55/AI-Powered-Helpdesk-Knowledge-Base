@@ -114,7 +114,7 @@ export type AgentStatusFilter = 'ACTIVE' | 'INACTIVE' | 'ALL';
 
 export interface AgentSummaryDto extends UserProfileDto {
   openTicketCount?: number;
-  /** Set after repeated failed logins; a past time means the lock has expired. */
+  locked?: boolean;
   lockedUntil?: string | null;
 }
 

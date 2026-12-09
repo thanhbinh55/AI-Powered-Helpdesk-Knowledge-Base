@@ -6,10 +6,10 @@ for (const width of [390, 1366]) {
   test(`admin unlocks only a currently locked agent at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 844 });
     await ticketRoutes(page, 'ADMIN');
-    const agent = (id: string, fullName: string, lockedUntil?: string, enabled = true) => ({
-      id, fullName, lockedUntil, enabled, email: `${id}@example.test`, role: 'AGENT', createdAt: '2026-12-06T08:00:00Z', openTicketCount: 0 });
+    const agent = (id: string, fullName: string, lockedUntil: string | null = null, enabled = true) => ({
+      id, fullName, locked: lockedUntil !== null, lockedUntil, enabled, email: `${id}@example.test`, role: 'AGENT', createdAt: '2026-12-06T08:00:00Z', openTicketCount: 0 });
     const until = new Date(Date.now() + 10 * 60_000).toISOString();
-    const data = [agent('locked', 'Trần Bị Khóa', until), agent('expired', 'Lê Hết Hạn', '2026-12-06T08:00:00Z'),
+    const data = [agent('locked', 'Trần Bị Khóa', until),
       agent('disabled', 'Phạm Đã Nghỉ', until, false), agent('normal', 'Nguyễn Bình Thường')];
     await page.route('**/api/v1/admin/agents?**', route => route.fulfill({
       json: { data, page: { number: 0, size: 50, totalElements: data.length, totalPages: 1 } } }));

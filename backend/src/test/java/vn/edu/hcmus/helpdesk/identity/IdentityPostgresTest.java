@@ -14,6 +14,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import vn.edu.hcmus.helpdesk.identity.api.AuthController;
+import vn.edu.hcmus.helpdesk.identity.port.UserPrincipalPort;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -30,7 +31,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 /**
  * End-to-end HTTP + PostgreSQL integration tests for Identity, JWT, and RBAC (SCRUM-45: TC-ID-01..06).
  */
-@SpringBootTest
+@SpringBootTest(properties = "app.ai.mode=mock")
 @AutoConfigureMockMvc
 @EnabledIfEnvironmentVariable(named = "DB_URL", matches = "jdbc:postgresql:.*")
 class IdentityPostgresTest {
@@ -38,6 +39,7 @@ class IdentityPostgresTest {
     @Autowired MockMvc mvc;
     @Autowired JdbcTemplate db;
     @Autowired ObjectMapper objectMapper;
+    @Autowired UserPrincipalPort userPrincipalPort;
 
     private final List<String> createdEmails = new ArrayList<>();
 
@@ -280,6 +282,125 @@ class IdentityPostgresTest {
                                 {"fullName":"Weak Pass Agent","email":"%s","password":"%s"}
                                 """.formatted(uniqueEmail("weak"), "0".repeat(8))))
                 .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void lockoutAfterFiveFailedAttemptsAndAdminManualUnlock() throws Exception {
+        String validPass = randomPassword();
+        String wrongPass = randomPassword();
+        String email = registerCustomer(uniqueEmail("lock68"), validPass);
+        UUID userId = db.queryForObject("select id from users where email = ?", UUID.class, email);
+
+        for (int i = 1; i <= 4; i++) {
+            mvc.perform(post("/api/v1/auth/login")
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("""
+                                    {"email":"%s","password":"%s"}
+                                    """.formatted(email, wrongPass)))
+                    .andExpect(status().isUnauthorized())
+                    .andExpect(jsonPath("$.error.code").value("INVALID_CREDENTIALS"));
+        }
+
+        mvc.perform(post("/api/v1/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"email":"%s","password":"%s"}
+                                """.formatted(email, wrongPass)))
+                .andExpect(status().isLocked())
+                .andExpect(jsonPath("$.error.code").value("ACCOUNT_LOCKED"))
+                .andExpect(jsonPath("$.error.details.lockedUntil").isNotEmpty());
+
+        mvc.perform(post("/api/v1/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"email":"%s","password":"%s"}
+                                """.formatted(email, validPass)))
+                .andExpect(status().isLocked())
+                .andExpect(jsonPath("$.error.code").value("ACCOUNT_LOCKED"));
+
+        String otherCustPass = randomPassword();
+        String otherCustEmail = registerCustomer(uniqueEmail("other68"), otherCustPass);
+        String otherCustToken = login(otherCustEmail, otherCustPass).accessToken();
+        mvc.perform(post("/api/v1/admin/users/{id}/unlock", userId)
+                        .header("Authorization", "Bearer " + otherCustToken))
+                .andExpect(status().isForbidden());
+
+        String adminPass = randomPassword();
+        String adminEmail = createDirectUser(uniqueEmail("admin68"), adminPass, "ADMIN");
+        String adminToken = login(adminEmail, adminPass).accessToken();
+        mvc.perform(post("/api/v1/admin/users/{id}/unlock", userId)
+                        .header("Authorization", "Bearer " + adminToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.email").value(email));
+
+        login(email, validPass);
+        Integer attempts = db.queryForObject(
+                "select failed_login_attempts from users where id = ?", Integer.class, userId);
+        assertThat(attempts).isZero();
+    }
+
+    @Test
+    void findLeastLoadedEnabledAgentReturnsEnabledAgentCandidate() {
+        String agentPass = randomPassword();
+        createDirectUser(uniqueEmail("route-agent"), agentPass, "AGENT");
+
+        var candidate = userPrincipalPort.findLeastLoadedEnabledAgent();
+
+        assertThat(candidate).isPresent();
+        assertThat(candidate.get().id()).isNotNull();
+        assertThat(candidate.get().openTicketCount()).isGreaterThanOrEqualTo(0L);
+    }
+
+    @Test
+    void adminAgentListExposesLockedStatusAndClearsAfterUnlock() throws Exception {
+        String adminPass = randomPassword();
+        String agentPass = randomPassword();
+        String wrongPass = randomPassword();
+        String adminEmail = createDirectUser(uniqueEmail("admin-listlock"), adminPass, "ADMIN");
+        String agentEmail = createDirectUser(uniqueEmail("agent-listlock"), agentPass, "AGENT");
+        UUID agentId = db.queryForObject("select id from users where email = ?", UUID.class, agentEmail);
+        String adminToken = login(adminEmail, adminPass).accessToken();
+
+        for (int i = 1; i <= 5; i++) {
+            mvc.perform(post("/api/v1/auth/login")
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("""
+                                    {"email":"%s","password":"%s"}
+                                    """.formatted(agentEmail, wrongPass)))
+                    .andExpect(i < 5 ? status().isUnauthorized() : status().isLocked());
+        }
+
+        MvcResult listLocked = mvc.perform(get("/api/v1/admin/agents?status=ALL&size=100")
+                        .header("Authorization", "Bearer " + adminToken))
+                .andExpect(status().isOk())
+                .andReturn();
+        JsonNode lockedEntry = findAgentInPage(listLocked, agentId.toString());
+        assertThat(lockedEntry).isNotNull();
+        assertThat(lockedEntry.path("locked").asBoolean()).isTrue();
+        assertThat(lockedEntry.path("lockedUntil").asText()).isNotBlank();
+
+        mvc.perform(post("/api/v1/admin/users/{id}/unlock", agentId)
+                        .header("Authorization", "Bearer " + adminToken))
+                .andExpect(status().isOk());
+
+        MvcResult listUnlocked = mvc.perform(get("/api/v1/admin/agents?status=ALL&size=100")
+                        .header("Authorization", "Bearer " + adminToken))
+                .andExpect(status().isOk())
+                .andReturn();
+        JsonNode unlockedEntry = findAgentInPage(listUnlocked, agentId.toString());
+        assertThat(unlockedEntry).isNotNull();
+        assertThat(unlockedEntry.path("locked").asBoolean()).isFalse();
+        assertThat(unlockedEntry.path("lockedUntil").isNull()).isTrue();
+    }
+
+    private JsonNode findAgentInPage(MvcResult result, String agentId) throws Exception {
+        JsonNode items = objectMapper.readTree(result.getResponse().getContentAsString()).path("data");
+        for (JsonNode item : items) {
+            if (agentId.equals(item.path("id").asText())) {
+                return item;
+            }
+        }
+        return null;
     }
 
     private String randomPassword() {

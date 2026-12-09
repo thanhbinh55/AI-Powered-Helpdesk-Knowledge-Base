@@ -9,7 +9,7 @@
 ## 1. Danh mục công việc & Mốc thời gian (Đã đồng bộ Jira Cloud)
 - [x] **`SCRUM-43` (`T1-CI-01`)**: Cấu hình GitHub Actions build Backend + PostgreSQL test + Frontend Vite *(Đã merge PR [#16](https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/pull/16))*
 - [ ] **`SCRUM-38` (`T1-DEV-05`)**: Code AI (RAG Pipeline Đồ điện tử, Citation Verification & Snapshot, Abstention) & UI Copilot (`A03, A05, A11`) *(Hạn chót: **05/12/2026**)*
-- [ ] **`SCRUM-48` (`T1-TST-AI`)**: Kiểm thử RAG Citation, Abstention & Double-Send Suggestion Race (`TC-AI-01..07`) *(Hạn chót: **07/12/2026**)*
+- [x] **`SCRUM-48` (`T1-TST-AI`)**: Kiểm thử RAG Citation, Abstention & Double-Send Suggestion Race (`TC-AI-01..07`) *(Đã merge PR [#21](https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/pull/21))*
 - [ ] **`SCRUM-63` *(Phần AI Copilot)***: Đặc tả 6–7 ca kiểm thử chức năng AI Copilot & điền `Actual Output` cho Template 3 *(Hạn chót: **09/12 – 10/12/2026**)*
 - [ ] **`SCRUM-54` (`QA1-EVAL-01`)**: Đánh giá chất lượng AI RAG trên bộ ≥30 câu hỏi Đồ điện tử có nhãn *(Hạn chót: **10/12/2026**)*
 

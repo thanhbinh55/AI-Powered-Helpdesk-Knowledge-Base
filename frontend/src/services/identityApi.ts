@@ -97,7 +97,7 @@ export const identityApi = {
     return apiClient.patch<AgentSummaryDto>(`/api/v1/admin/agents/${agentId}/enabled`, payload);
   },
 
-  /** SCRUM-68 - Admin removes the temporary lock set by repeated failed logins */
+  /** SCRUM-68 - Admin manually unlocks a locked account immediately */
   async unlockUser(userId: string): Promise<UserProfileDto> {
     return apiClient.post<UserProfileDto>(`/api/v1/admin/users/${userId}/unlock`);
   },

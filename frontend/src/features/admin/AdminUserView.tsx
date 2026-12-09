@@ -105,7 +105,7 @@ export const AdminUserView: React.FC<AdminUserViewProps> = ({
           enabled: a.enabled,
           openTicketCount: a.openTicketCount ?? 0,
           createdAt: a.createdAt,
-          lockedUntil: a.enabled && a.lockedUntil && Date.parse(a.lockedUntil) > Date.now() ? a.lockedUntil : null,
+          lockedUntil: a.enabled && a.locked ? a.lockedUntil : null,
         }))
       : users
           .filter((u) => u.role === 'AGENT')
@@ -217,7 +217,7 @@ export const AdminUserView: React.FC<AdminUserViewProps> = ({
     setUnlocking(id);
     try {
       await identityApi.unlockUser(id);
-      setLiveAgents((agents) => agents.map((a) => (a.id === id ? { ...a, lockedUntil: null } : a)));
+      setLiveAgents((agents) => agents.map((a) => (a.id === id ? { ...a, locked: false, lockedUntil: null } : a)));
       setNotice(`Đã mở khóa tài khoản ${name}.`);
     } catch (err) {
       setUnlockError(err instanceof ApiClientError ? err.message : 'Không thể mở khóa tài khoản. Vui lòng thử lại.');
