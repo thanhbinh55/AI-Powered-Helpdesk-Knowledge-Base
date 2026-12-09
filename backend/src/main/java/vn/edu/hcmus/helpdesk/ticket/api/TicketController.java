@@ -31,7 +31,7 @@ public class TicketController {
         final TicketAction domainAction;
         Action(TicketAction domainAction) { this.domainAction = domainAction; }
     }
-    record Transition(@NotNull Action action, @NotNull @PositiveOrZero Long version, String question) {}
+    record Transition(@NotNull Action action, @NotNull @PositiveOrZero Long version, @Size(max = 5000) String question) {}
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)

@@ -28,22 +28,24 @@ type ThreadProps = { messages: TicketMessageDto[]; events: (TicketEventDto | Tic
 export function Thread({ messages, events, role, actorId }: ThreadProps) {
   const list = useRef<HTMLOListElement>(null);
   const atEnd = useRef(true);
+  const entries = [
+    ...messages.filter(m => role !== 'CUSTOMER' || m.visibility !== 'INTERNAL').map(message => ({ at: message.createdAt, message, event: undefined })),
+    ...events.filter(e => 'status' in e || ['CLAIMED', 'ASSIGNED', 'REASSIGNED', 'STATUS_CHANGED'].includes(e.eventType))
+      .map(event => ({ at: event.createdAt, event, message: undefined })),
+  ].sort((a, b) => Date.parse(a.at) - Date.parse(b.at));
+  const newest = entries[entries.length - 1];
+  const newestAuthor = newest?.message?.authorId ?? (newest?.event && 'actorId' in newest.event ? newest.event.actorId : undefined);
   // The staff thread scrolls on its own: show the newest message, also when a growing reply box shrinks the thread.
   useEffect(() => {
     const thread = list.current;
     if (!thread) return;
     const toEnd = () => { thread.scrollTop = thread.scrollHeight; };
     // Do not pull someone reading older messages down when the other side replies.
-    if (atEnd.current || messages[messages.length - 1]?.authorId === actorId) toEnd();
+    if (atEnd.current || newestAuthor === actorId) toEnd();
     const resize = new ResizeObserver(() => { if (atEnd.current) toEnd(); });
     resize.observe(thread);
     return () => resize.disconnect();
-  }, [messages.length, events.length]);
-  const entries = [
-    ...messages.filter(m => role !== 'CUSTOMER' || m.visibility !== 'INTERNAL').map(message => ({ at: message.createdAt, message, event: undefined })),
-    ...events.filter(e => 'status' in e || ['CLAIMED', 'ASSIGNED', 'REASSIGNED', 'STATUS_CHANGED'].includes(e.eventType))
-      .map(event => ({ at: event.createdAt, event, message: undefined })),
-  ].sort((a, b) => Date.parse(a.at) - Date.parse(b.at));
+  }, [entries.length, newestAuthor, actorId]);
   return <ol ref={list} className="tk-thread" aria-label="Hội thoại" onScroll={({ currentTarget: t }) => {
     atEnd.current = t.scrollHeight - t.scrollTop - t.clientHeight < 8;
   }}>{entries.map(({ at, message: m, event }, index) => {
