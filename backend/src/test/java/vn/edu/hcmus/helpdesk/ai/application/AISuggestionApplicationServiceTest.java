@@ -107,6 +107,24 @@ class AISuggestionApplicationServiceTest {
         assertThat(query.getValue()).doesNotContain("0901234567");
     }
 
+    /** Six long customer messages must not push the retrieval query past the Knowledge 4000-character limit. */
+    @Test
+    void longConversationIsTrimmedToTheKnowledgeQueryLimit() {
+        var messages = IntStream.range(0, 6).mapToObj(i -> new TicketContext.PublicMessageItem(UUID.randomUUID(),
+                UUID.randomUUID(), UserRole.CUSTOMER, (i + " Tivi không lên nguồn ").repeat(60),
+                Instant.parse("2026-12-01T08:00:00Z").plusSeconds(i))).toList();
+        when(tickets.getForSuggestion(ticketId, agent)).thenReturn(new TicketContext(ticketId, "TK-0001",
+                "Tivi Sony không lên nguồn", TicketStatus.IN_PROGRESS, UUID.randomUUID(), agent.userId(), 3, messages));
+        when(knowledge.search(anyString(), eq(agent), anyInt(), anyDouble())).thenReturn(List.of(warranty));
+
+        AISuggestionDto dto = service(new MockLLMProviderAdapter()).generateSuggestion(agent, ticketId);
+
+        assertThat(dto.status()).isEqualTo(AISuggestionStatus.GENERATED);
+        var query = ArgumentCaptor.forClass(String.class);
+        verify(knowledge).search(query.capture(), eq(agent), anyInt(), anyDouble());
+        assertThat(query.getValue()).hasSizeLessThanOrEqualTo(4000).startsWith("Tivi Sony không lên nguồn");
+    }
+
     @Test
     void tcAi02NoChunkAboveThresholdAbstainsWithoutCallingTheModel() {
         RetrievedChunk weak = chunk("Hướng dẫn chung", "Nội dung ít liên quan.", 0.40);

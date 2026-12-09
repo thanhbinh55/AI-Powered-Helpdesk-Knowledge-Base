@@ -54,6 +54,8 @@ public class AISuggestionApplicationService implements AISuggestionCommandPort {
     static final String SOURCE_UNAVAILABLE = "AI_SOURCE_UNAVAILABLE";
     private static final int REPLY_LIMIT = 3000;
     private static final int RECENT_MESSAGES = 6;
+    // Must match the query limit enforced by KnowledgeApplicationService.searchPublished.
+    private static final int SEARCH_QUERY_LIMIT = 4000;
     private static final int DB_TX_TIMEOUT_SECONDS = 2;
     private static final Pattern CITATION_MARK = Pattern.compile("\\[(\\d{1,3})]");
 
@@ -230,6 +232,10 @@ public class AISuggestionApplicationService implements AISuggestionCommandPort {
 
     private Map<String, RetrievedChunk> retrieve(String query, ActorPrincipal actor) {
         var evidence = new LinkedHashMap<String, RetrievedChunk>();
+        if (query.length() > SEARCH_QUERY_LIMIT) {
+            int end = Character.isHighSurrogate(query.charAt(SEARCH_QUERY_LIMIT - 1)) ? SEARCH_QUERY_LIMIT - 1 : SEARCH_QUERY_LIMIT;
+            query = query.substring(0, end);
+        }
         for (RetrievedChunk chunk : knowledge.search(query, actor, topK, minSimilarity)) {
             if (evidence.size() == topK) break;
             if (chunk.chunkId() == null || chunk.documentTitle() == null || chunk.documentTitle().isBlank()
