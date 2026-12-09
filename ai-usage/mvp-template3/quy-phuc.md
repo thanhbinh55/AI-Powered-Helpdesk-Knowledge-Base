@@ -185,7 +185,8 @@
   - Lê Quý Phúc thấy dải xanh đầu trang của khách chiếm nhiều chỗ; Claude gộp phần chào, ô tìm kiếm và nút tạo yêu cầu vào một hàng.
   - Lê Quý Phúc chê sổ phiếu, sổ tài liệu và cuống nâu "Đoạn"; Claude đổi hai sổ sang một kiểu bảng chung, bỏ dải đầu màu, vạch đỏ đôi và số thứ tự, và đổi phiếu đoạn thành thẻ trắng phẳng.
   - AI chạy trong phiên: build thành công, 76/76 test giao diện đạt; 18 điểm kiểm tra với backend hiện tại đều đạt. Khi backend chưa có API mới, chỗ liên quan báo lỗi hoặc tự ẩn, các màn khác vẫn dùng được.
-  - Chạy nối với backend V6, V7, V8: NOT RUN.
+  - Chạy nối với backend V6 trên `main` (#37): khóa sau 5 lần sai, giờ mở khóa, tự mở khi hết giờ và Admin mở khóa bằng API đều đạt.
+  - Chạy nối với backend V7, V8: NOT RUN.
 - **Minh chứng/Commit:** `d87e505`..`43a5b47`.
 
 ## Phiên 9 — Mở PR và chia nhỏ commit (`SCRUM-38`)
