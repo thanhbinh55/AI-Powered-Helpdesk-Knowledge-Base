@@ -74,7 +74,9 @@ public final class UserDtos {
             boolean enabled,
             Instant createdAt,
             Instant updatedAt,
-            long openTicketCount
+            long openTicketCount,
+            /* Null when no lock was set; a past time means the lock has expired. */
+            Instant lockedUntil
     ) {
         public static AgentSummaryDto from(User agent) {
             return from(agent, 0L);
@@ -89,7 +91,8 @@ public final class UserDtos {
                     agent.isEnabled(),
                     agent.getCreatedAt(),
                     agent.getUpdatedAt(),
-                    openTicketCount
+                    openTicketCount,
+                    agent.getLockedUntil()
             );
         }
     }

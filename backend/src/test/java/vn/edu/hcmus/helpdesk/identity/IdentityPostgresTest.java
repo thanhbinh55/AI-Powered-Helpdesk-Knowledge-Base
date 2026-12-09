@@ -340,6 +340,41 @@ class IdentityPostgresTest {
     }
 
     @Test
+    void agentListShowsTheLockUntilAnAdminRemovesIt() throws Exception {
+        String agentEmail = createDirectUser(uniqueEmail("locked-agent"), randomPassword(), "AGENT");
+        UUID agentId = db.queryForObject("select id from users where email = ?", UUID.class, agentEmail);
+        String adminPass = randomPassword();
+        String adminToken = login(createDirectUser(uniqueEmail("lock-admin"), adminPass, "ADMIN"), adminPass).accessToken();
+        String wrongPass = randomPassword();
+        for (int i = 0; i < 5; i++) {
+            mvc.perform(post("/api/v1/auth/login")
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content("""
+                            {"email":"%s","password":"%s"}
+                            """.formatted(agentEmail, wrongPass)));
+        }
+
+        assertThat(lockedUntil(adminToken, agentId)).isNotBlank();
+        mvc.perform(post("/api/v1/admin/users/{id}/unlock", agentId)
+                        .header("Authorization", "Bearer " + adminToken))
+                .andExpect(status().isOk());
+        assertThat(lockedUntil(adminToken, agentId)).isNull();
+    }
+
+    private String lockedUntil(String adminToken, UUID agentId) throws Exception {
+        String body = mvc.perform(get("/api/v1/admin/agents").param("size", "100")
+                        .header("Authorization", "Bearer " + adminToken))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        for (JsonNode agent : objectMapper.readTree(body).path("data")) {
+            if (agentId.toString().equals(agent.path("id").asText())) {
+                return agent.path("lockedUntil").textValue();
+            }
+        }
+        throw new AssertionError("Agent is missing from the list");
+    }
+
+    @Test
     void findLeastLoadedEnabledAgentReturnsEnabledAgentCandidate() {
         String agentPass = randomPassword();
         createDirectUser(uniqueEmail("route-agent"), agentPass, "AGENT");
