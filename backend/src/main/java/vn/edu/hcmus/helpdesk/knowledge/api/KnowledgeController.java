@@ -1,6 +1,7 @@
 package vn.edu.hcmus.helpdesk.knowledge.api;
 
 import jakarta.servlet.http.HttpServletRequest;
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
@@ -23,6 +24,26 @@ import java.util.List;
 @RequiredArgsConstructor
 public class KnowledgeController {
     private final KnowledgeApplicationService service;
+
+    /** Records a web article and its first version/job without calling an AI provider. */
+    @PostMapping(value = "/articles", consumes = MediaType.APPLICATION_JSON_VALUE)
+    public ResponseEntity<ApiResponse<KnowledgeDocumentDto>> createArticle(HttpServletRequest request,
+            @Valid @RequestBody KnowledgeArticleRequest body) {
+        return ResponseEntity.accepted().body(ApiResponse.of(service.createArticle(authenticatedActor(request), body)));
+    }
+
+    /** Saves another article version and replaces any outstanding ingestion lease. */
+    @PutMapping(value = "/articles/{id}", consumes = MediaType.APPLICATION_JSON_VALUE)
+    public ResponseEntity<ApiResponse<KnowledgeDocumentDto>> updateArticle(HttpServletRequest request, @PathVariable UUID id,
+            @Valid @RequestBody KnowledgeArticleRequest body) {
+        return ResponseEntity.accepted().body(ApiResponse.of(service.updateArticle(authenticatedActor(request), id, body)));
+    }
+
+    /** Returns immutable content snapshots only to staff who may read the document. */
+    @GetMapping("/documents/{id}/versions")
+    public ApiResponse<List<KnowledgeVersionDto>> listVersions(HttpServletRequest request, @PathVariable UUID id) {
+        return ApiResponse.of(service.listVersions(authenticatedActor(request), id));
+    }
 
     /** Acknowledges durable upload registration before any background embedding work. */
     @PostMapping(value = "/documents", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)

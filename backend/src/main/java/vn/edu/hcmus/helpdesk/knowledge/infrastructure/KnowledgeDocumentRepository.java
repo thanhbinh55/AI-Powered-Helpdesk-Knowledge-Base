@@ -11,6 +11,10 @@ import org.springframework.data.repository.query.Param;
 import jakarta.persistence.LockModeType;
 
 public interface KnowledgeDocumentRepository extends JpaRepository<KnowledgeDocument, UUID> {
+    /** Serializes lifecycle writers before they read a job list that another edit may extend. */
+    @Query(value = "SELECT 1 FROM pg_advisory_xact_lock(hashtextextended('knowledge-document:' || CAST(:id AS text), 0))", nativeQuery = true)
+    int lockLifecycle(@Param("id") UUID id);
+
     @Query("select d.storageKey from KnowledgeDocument d")
     List<String> findStorageKeys();
 

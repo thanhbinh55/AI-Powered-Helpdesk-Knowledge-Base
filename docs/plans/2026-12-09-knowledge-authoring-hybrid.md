@@ -10,7 +10,7 @@
 
 **Nhánh triển khai:** `feat/knowledge-authoring-hybrid`, tách từ main mới nhất có V6. **Migration:** `V7__kb_authoring_and_metrics.sql`.
 
-**Trạng thái:** Phase 1–2 đã hoàn tất chuẩn bị, schema và mapping; Phase 3–8 chưa triển khai. Backend verify sau Phase 2 đạt 177/177 test, chưa coi đó là nghiệm thu API authoring/public search chưa được cài đặt. Jira backend là SCRUM-69; SCRUM-67 thuộc frontend PR #36, không dùng thay cho task backend.
+**Trạng thái:** Phase 1–3 đã hoàn tất chuẩn bị, schema/mapping và API authoring/history; Phase 4–8 chưa triển khai. Backend verify cuối Phase 3 đạt 186/186 test; chưa coi đây là nghiệm thu worker WEB_EDITOR hoặc public search chưa được cài đặt. Jira backend là SCRUM-69; SCRUM-67 thuộc frontend PR #36, không dùng thay cho task backend.
 
 ## Baseline đã đọc khi lập kế hoạch
 
@@ -203,9 +203,28 @@ AI_MODE=mock KNOWLEDGE_POLL_DELAY_MS=3600000 ./mvnw --batch-mode --no-transfer-p
 
 ## Phase 3 · API soạn/sửa bài và lịch sử phiên bản
 
+**Hoàn tất ngày 09/12/2026** — Baseline `9ad52e8` trên `feat/knowledge-authoring-hybrid`. POST/PUT articles trả 202, GET versions trả 200 theo tên JSON của PR #36. Full Maven verify cuối đạt **BUILD SUCCESS, 186/186 test trong 28 suite, 0 failure/error/skip**, gồm **9 test authoring mới**. Main/PR #36 kiểm tra lại vẫn ở `098d5d9`/`deb5a0bc`; không merge nhánh khác, không thay migration V1–V7.
+
+**Kết quả và các lựa chọn triển khai**:
+
+- [x] ADMIN enabled được tạo/sửa; Agent/Customer bị 403, thiếu JWT 401, disabled bị chặn. Validation body bốn field, giới hạn nội dung/tag, null/missing/sai kiểu, alias markdownContent thiếu content đều bị từ chối trước ghi DB. Trim title/category/tags, loại blank/trùng tag; không sửa Markdown nguồn.
+- [x] Tạo WEB_EDITOR với UUID storage key kỹ thuật nhưng không có file, snapshot v1 và job PENDING/attempts=0/maxAttempts=3 trong một transaction; không gọi embed trong HTTP. Metadata đã bổ sung category/tags/viewCount ngay ở phase này để đáp ứng response tạo/sửa, sớm hơn phần đọc/filter Phase 5.
+- [x] Mỗi lần sửa tăng version và lưu snapshot title/content/editor, hủy hiệu lực lease/job PENDING/RUNNING bằng DOCUMENT_UPDATED, giữ attempts cũ, tạo job mới có budget riêng. Flush hủy job trước insert để tôn trọng unique một active job. Bài thành UPLOADED/unpublished, publishedAt/failureCode hiện hành được xóa, chunk/vote/view cũ giữ nguyên.
+- [x] Thêm advisory transaction lock theo document cho update/archive/retry trước khi lấy job locks rồi document lock. Lý do: một SELECT jobs đang chờ có thể bỏ lỡ job mới do request trước vừa insert; khóa lifecycle serialize writer trước snapshot đó. Worker vẫn giữ thứ tự job→document, không thay pipeline worker trong Phase 3.
+- [x] Test hai PUT cùng bị chặn sau một advisory lock được giữ trong transaction riêng; quan sát **hai waiter trong pg_locks**, sau release cả hai 202, có version 1/2/3 và đúng một active job. Test edit/archive cạnh tranh giữ tài liệu ARCHIVED/unpublished và không còn active job.
+- [x] Fault injection history repository sau **SQL flush thật** chứng minh rollback create/update, gồm nội dung/version và việc hủy lease/job cũ; không chỉ kiểm tra số row khi chưa flush.
+- [x] History đúng năm field versionNumber/title/content/createdByName/createdAt, thứ tự mới trước, giữ Markdown/tên người sửa tiếng Việt. Admin đọc cả draft/archive; Agent chỉ READY/published; Customer và history của UPLOAD bị chặn. createdByName dùng scalar projection join users.full_name, không import entity/repository Identity; vẫn chờ owner Identity review phương án đọc tên khi bàn giao.
+- [x] Cập nhật chỉ mục API để phân biệt endpoint gốc /articles cũ với namespace mới /api/v1/knowledge/articles. Điều chỉnh một unit test tạo service trực tiếp theo dependency version repository mới; không thay frontend hoặc thêm dependency.
+
+**Lỗi phát hiện và hiệu chỉnh:** Test đầu trước implementation trả 404 thay 202 đúng vì chưa có API. Lượt full verify đầu sau tăng assertion Unicode phát hiện test đọc response bằng getContentAsString mặc định sai encoding; sửa test đọc byte JSON UTF-8, không đổi encoding API. Test đầu vào NUL xác nhận lỗi thật PostgreSQL 22021/byte 0x00 trả 500; thêm Bean Validation chặn NUL trong title/content/category/tags, các trường hợp này cuối cùng trả 400 VALIDATION_FAILED và không tạo dữ liệu.
+
+Command cuối: source env Phase 1, từ backend chạy `./mvnw --offline --batch-mode --no-transfer-progress verify` bằng Java 21.0.11/Maven 3.10.1, DB test riêng, AI_MODE=mock/poll một giờ. Log cuối `/tmp/clarune-ka-tools/phase3-verify.log`; log trước API `phase3-before-api.log`, lần FAIL encoding `phase3-verify-before-utf8-fix.log`, lần FAIL NUL `phase3-nul-before-validation.log`; JUnit XML ở backend/target/surefire-reports (gitignore). Lượt authoring tập trung trước tăng assertion đạt 8/8 tại phase3-authoring.log là lịch sử, số cuối là 9/9 trong full verify.
+
+**Giới hạn bàn giao phase:** Các test tạo READY/published bằng SQL fixture và gọi publish service để kiểm tra quyền history; chưa chứng minh worker xử lý WEB_EDITOR lên READY. Worker DB Markdown/version guard thuộc Phase 4; GET detail content/Customer/views, feedback HTTP và public hybrid còn Phase 5–7. Không chạy UI PR #36/Gemini live/CI trong Phase 3. Giữ container test cho Phase 4; chưa commit/push hoặc xác nhận review thay người phụ trách.
+
 **Tệp tạo:** `knowledge/api/KnowledgeArticleRequest.java`, `KnowledgeVersionDto.java`; `backend/src/test/java/vn/edu/hcmus/helpdesk/knowledge/KnowledgeAuthoringPostgresTest.java`.
 
-**Tệp sửa:** `KnowledgeController.java`, `KnowledgeApplicationService.java`, `KnowledgeDocument.java`, `KnowledgeDocumentVersionRepository.java`, `KnowledgeIngestionJob.java`/repository khi cần.
+**Tệp sửa:** `KnowledgeController.java`, `KnowledgeDocumentDto.java`, `KnowledgeApplicationService.java`, `KnowledgeDocument.java`, `KnowledgeDocumentRepository.java`, `KnowledgeDocumentVersionRepository.java`, chú thích `KnowledgeIngestionJob.java`, constructor mock trong `KnowledgeUploadTest.java` và `reports/04-api-contract.md`.
 
 1. Viết test HTTP/MockMvc với JWT thật cho request đúng bốn field; kiểm tra ADMIN được gọi, AGENT/CUSTOMER 403, thiếu JWT 401, tài khoản disabled bị chặn.
 2. Validate title/content/category/tags theo giới hạn đã chốt; trim category/tags, bỏ tag rỗng/trùng theo quy tắc nhất quán. Body null/sai kiểu/thiếu content sẽ thuộc lỗi validation, không sửa request thành markdownContent.
@@ -383,7 +402,7 @@ Các command PostgreSQL ở mọi phase đều cần DB_URL/DB_USERNAME/DB_PASSW
 - [x] Lập kế hoạch, đọc baseline V6 và head PR #36; chưa triển khai code.
 - [x] Phase 1: baseline/nhánh/SCRUM-69/contract, phương án giữ unique và môi trường test riêng.
 - [x] Phase 2: V7/mapping, 9 test mới; fresh/upgrade/constraint và full verify 177 test PASS.
-- [ ] Phase 3: create/update article và version history.
+- [x] Phase 3: create/update/history, 9 test mới, full verify 186 test PASS.
 - [ ] Phase 4: worker WEB_EDITOR, re-index/version guard và citation cũ.
 - [ ] Phase 5: filter/detail/permission/view count.
 - [ ] Phase 6: feedback upsert, totals/myVote và concurrency.

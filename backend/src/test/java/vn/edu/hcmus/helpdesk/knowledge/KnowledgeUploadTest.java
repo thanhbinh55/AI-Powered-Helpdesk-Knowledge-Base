@@ -134,7 +134,8 @@ class KnowledgeUploadTest {
         var manager = mock(PlatformTransactionManager.class);
         when(manager.getTransaction(any())).thenReturn(new SimpleTransactionStatus());
         var service = new KnowledgeApplicationService(documents, jobs, storage, validator, manager,
-                mock(KnowledgeChunkRepository.class), mock(vn.edu.hcmus.helpdesk.knowledge.port.EmbeddingProvider.class), 0.72);
+                mock(KnowledgeChunkRepository.class), mock(vn.edu.hcmus.helpdesk.knowledge.port.EmbeddingProvider.class),
+                mock(KnowledgeDocumentVersionRepository.class), 0.72);
         var admin = new ActorPrincipal(UUID.randomUUID(), "admin@example.test", UserRole.ADMIN, true);
         var file = new MockMultipartFile("file", "note.txt", "text/plain", "Test upload".getBytes());
         var metadata = service.uploadDocument(admin, "  Chính sách  ", file);

@@ -57,6 +57,39 @@ public class KnowledgeDocument {
         return document;
     }
 
+    /** Records DB-backed Markdown while retaining the existing non-null source metadata contract. */
+    public static KnowledgeDocument authored(String title, String content, String category, String[] tags,
+                                              long size, String hash, UUID actorId, Instant now) {
+        KnowledgeDocument document = uploaded(title, "article.md", UUID.randomUUID().toString(),
+                "text/markdown", size, hash, actorId, now);
+        document.sourceType = KnowledgeSourceType.WEB_EDITOR;
+        document.markdownContent = content;
+        document.category = category;
+        document.tags = tags.clone();
+        return document;
+    }
+
+    /** Starts a new unpublished version without overwriting historical chunks or reader metrics. */
+    public void reviseArticle(String title, String content, String category, String[] tags,
+                               long size, String hash, Instant now) {
+        if (sourceType != KnowledgeSourceType.WEB_EDITOR) throw AppException.notFound("Không tìm thấy bài viết");
+        if (status == DocumentStatus.ARCHIVED) {
+            throw AppException.conflict(ErrorCode.DOCUMENT_NOT_READY, "Không thể sửa bài viết đã lưu trữ");
+        }
+        this.title = title;
+        this.markdownContent = content;
+        this.category = category;
+        this.tags = tags.clone();
+        sizeBytes = size;
+        contentHash = hash;
+        currentVersion = Math.incrementExact(currentVersion);
+        status = DocumentStatus.UPLOADED;
+        published = false;
+        publishedAt = null;
+        failureCode = null;
+        updatedAt = now;
+    }
+
     /** Indicates whether an agent may read this document. */
     public boolean isQueryableByAgent() {
         return status == DocumentStatus.READY && published;

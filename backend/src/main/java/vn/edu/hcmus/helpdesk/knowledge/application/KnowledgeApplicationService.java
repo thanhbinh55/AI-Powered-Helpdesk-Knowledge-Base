@@ -16,6 +16,8 @@ import vn.edu.hcmus.helpdesk.common.error.ErrorCode;
 import vn.edu.hcmus.helpdesk.common.security.ActorPrincipal;
 import vn.edu.hcmus.helpdesk.knowledge.api.KnowledgeDocumentDto;
 import vn.edu.hcmus.helpdesk.knowledge.api.KnowledgeDocumentDetailDto;
+import vn.edu.hcmus.helpdesk.knowledge.api.KnowledgeArticleRequest;
+import vn.edu.hcmus.helpdesk.knowledge.api.KnowledgeVersionDto;
 import vn.edu.hcmus.helpdesk.knowledge.api.KnowledgeDocumentDetailDto.ChunkDto;
 import vn.edu.hcmus.helpdesk.common.api.PageResponse.PageMetadata;
 import vn.edu.hcmus.helpdesk.knowledge.domain.KnowledgeDocument;
@@ -27,6 +29,8 @@ import vn.edu.hcmus.helpdesk.knowledge.port.KnowledgeRetriever;
 import vn.edu.hcmus.helpdesk.knowledge.port.RetrievedChunk;
 import vn.edu.hcmus.helpdesk.knowledge.domain.DocumentStatus;
 import vn.edu.hcmus.helpdesk.knowledge.domain.KnowledgeIngestionJobStatus;
+import vn.edu.hcmus.helpdesk.knowledge.domain.KnowledgeDocumentVersion;
+import vn.edu.hcmus.helpdesk.knowledge.domain.KnowledgeSourceType;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.security.MessageDigest;
@@ -40,6 +44,9 @@ import java.util.HashSet;
 import java.util.Arrays;
 import java.util.Comparator;
 import java.util.Objects;
+import java.util.LinkedHashMap;
+import java.util.Locale;
+import java.nio.charset.StandardCharsets;
 
 /** Coordinates document ingestion, administrator lifecycle actions and role-filtered retrieval. */
 @Service
@@ -51,11 +58,12 @@ public class KnowledgeApplicationService implements KnowledgeRetriever {
     private final TransactionTemplate transactions;
     private final KnowledgeChunkRepository chunks;
     private final EmbeddingProvider embedding;
+    private final KnowledgeDocumentVersionRepository versions;
     private final double minSimilarity;
 
     public KnowledgeApplicationService(KnowledgeDocumentRepository documents, KnowledgeIngestionJobRepository jobs,
             FileStoragePort storage, KnowledgeFileValidator validator, PlatformTransactionManager manager,
-            KnowledgeChunkRepository chunks, EmbeddingProvider embedding,
+            KnowledgeChunkRepository chunks, EmbeddingProvider embedding, KnowledgeDocumentVersionRepository versions,
             @Value("${app.ai.min-similarity:0.72}") double minSimilarity) {
         this.documents = documents;
         this.jobs = jobs;
@@ -63,10 +71,79 @@ public class KnowledgeApplicationService implements KnowledgeRetriever {
         this.validator = validator;
         this.chunks = chunks;
         this.embedding = embedding;
+        this.versions = versions;
         this.minSimilarity = minSimilarity;
         transactions = new TransactionTemplate(manager);
         transactions.setPropagationBehavior(TransactionTemplate.PROPAGATION_REQUIRES_NEW);
         transactions.setTimeout(10);
+    }
+
+    /** Atomically registers DB-backed content, its first immutable snapshot and a pending job. */
+    @Transactional(timeout = 10)
+    public KnowledgeDocumentDto createArticle(ActorPrincipal actor, KnowledgeArticleRequest request) {
+        requireStaff(actor);
+        requireAdmin(actor);
+        byte[] content = articleBytes(request.content());
+        Instant now = Instant.now();
+        var document = KnowledgeDocument.authored(request.title().strip(), request.content(), request.category().strip(),
+                normalizedTags(request.tags()), content.length, sha256(content), actor.userId(), now);
+        documents.save(document);
+        versions.save(KnowledgeDocumentVersion.snapshot(document, actor.userId(), now));
+        jobs.save(KnowledgeIngestionJob.pending(document.getId(), now));
+        return KnowledgeDocumentDto.from(document);
+    }
+
+    /** Replaces the active job under lifecycle/job/document locks and keeps previous snapshots. */
+    @Transactional(timeout = 10)
+    public KnowledgeDocumentDto updateArticle(ActorPrincipal actor, UUID id, KnowledgeArticleRequest request) {
+        requireStaff(actor);
+        requireAdmin(actor);
+        byte[] content = articleBytes(request.content());
+        documents.lockLifecycle(id);
+        var lockedJobs = jobs.lockByDocumentId(id);
+        var document = documents.lockById(id).orElseThrow(() -> AppException.notFound("Không tìm thấy bài viết"));
+        Instant now = Instant.now();
+        document.reviseArticle(request.title().strip(), request.content(), request.category().strip(),
+                normalizedTags(request.tags()), content.length, sha256(content), now);
+        for (var job : lockedJobs) {
+            if (job.getStatus() == KnowledgeIngestionJobStatus.PENDING || job.getStatus() == KnowledgeIngestionJobStatus.RUNNING) {
+                job.handleFailure("DOCUMENT_UPDATED", true, now);
+            }
+        }
+        // Hibernate inserts precede updates, so release the active-job unique key before inserting its replacement.
+        jobs.flush();
+        versions.save(KnowledgeDocumentVersion.snapshot(document, actor.userId(), now));
+        jobs.save(KnowledgeIngestionJob.pending(id, now));
+        return KnowledgeDocumentDto.from(document);
+    }
+
+    /** Holds visibility stable while staff read the exact history contract expected by the frontend. */
+    @Transactional(timeout = 10)
+    public List<KnowledgeVersionDto> listVersions(ActorPrincipal actor, UUID id) {
+        requireStaff(actor);
+        var document = documents.lockForRead(id).orElseThrow(() -> AppException.notFound("Không tìm thấy bài viết"));
+        if (document.getSourceType() != KnowledgeSourceType.WEB_EDITOR || (!actor.isAdmin() && !document.isQueryableByAgent())) {
+            throw AppException.notFound("Bài viết không còn khả dụng");
+        }
+        return versions.findHistory(id).stream().map(row -> new KnowledgeVersionDto(row.getVersionNumber(), row.getTitle(),
+                row.getContent(), row.getCreatedByName(), row.getCreatedAt())).toList();
+    }
+
+    private static byte[] articleBytes(String content) {
+        byte[] bytes = content.getBytes(StandardCharsets.UTF_8);
+        if (bytes.length > KnowledgeFileValidator.MAX_BYTES) {
+            throw new AppException(ErrorCode.FILE_TOO_LARGE, "Nội dung bài viết vượt quá 10 MiB", HttpStatus.PAYLOAD_TOO_LARGE);
+        }
+        return bytes;
+    }
+
+    private static String[] normalizedTags(List<String> values) {
+        var tags = new LinkedHashMap<String, String>();
+        for (String value : values) {
+            String tag = value.strip();
+            if (!tag.isEmpty()) tags.putIfAbsent(tag.toLowerCase(Locale.ROOT), tag);
+        }
+        return tags.values().toArray(String[]::new);
     }
 
     /** Stores the source and atomically records a document and initial ingestion job. */
@@ -152,6 +229,7 @@ public class KnowledgeApplicationService implements KnowledgeRetriever {
     public KnowledgeDocumentDto archive(ActorPrincipal actor, UUID id) {
         requireStaff(actor);
         requireAdmin(actor);
+        documents.lockLifecycle(id);
         var lockedJobs = jobs.lockByDocumentId(id);
         var document = documents.lockById(id).orElseThrow(() -> AppException.notFound("Không tìm thấy tài liệu"));
         Instant now = Instant.now();
@@ -169,6 +247,7 @@ public class KnowledgeApplicationService implements KnowledgeRetriever {
     public KnowledgeDocumentDto retry(ActorPrincipal actor, UUID id) {
         requireStaff(actor);
         requireAdmin(actor);
+        documents.lockLifecycle(id);
         var lockedJobs = jobs.lockByDocumentId(id);
         var document = documents.lockById(id).orElseThrow(() -> AppException.notFound("Không tìm thấy tài liệu"));
         if (document.getStatus() != DocumentStatus.FAILED) {

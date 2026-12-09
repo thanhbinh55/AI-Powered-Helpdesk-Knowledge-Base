@@ -17,7 +17,7 @@ Nguồn chuẩn: [SRS Mục 11](SRS-master.md), [MVP_CONTRACTS](MVP_CONTRACTS.md
 | POST | /api/v1/tickets/{id}/messages | Body/visibility/suggestionId; recheck quyền/state, message+APPLIED nguyên tử |
 | POST | /api/v1/ai-suggestions/{id}/discard | Assigned Agent/Admin; GENERATED → DISCARDED |
 
-Không dùng `/articles/*`, `/ai/classify-ticket` hoặc KB search public của bản khung cũ. Mẫu JSON, nullability, pagination, timeout và mapping prototype có trong SRS/contract; phải bổ sung fixtures/OpenAPI và chạy fake/real cùng contract trước khi coi xong DEV-0.
+Không dùng endpoint gốc `/articles/*`, `/ai/classify-ticket` hoặc KB search public của bản khung cũ. API authoring mới của SCRUM-69 nằm dưới `/api/v1/knowledge/articles`, được mô tả riêng phía dưới. Mẫu JSON, nullability, pagination, timeout và mapping prototype có trong SRS/contract; phải bổ sung fixtures/OpenAPI và chạy fake/real cùng contract trước khi coi xong DEV-0.
 
 HTTP: 400 validation, 401 token sai/thiếu, 403 sai role/disabled, 404 không tồn tại hoặc không có quyền tài nguyên, 409 state/version, 413 upload quá lớn, 429 quota, 502 provider/output lỗi, 504 timeout. Không lộ raw secrets/provider error. Suggestion sourceId là **chunk UUID**, suggestionId là JSON còn source_suggestion_id là cột DB.
 
@@ -30,3 +30,19 @@ Chi tiết giữ metadata ngay dưới `data`, thêm `chunks`, `chunkCount`, `ch
 Port KnowledgeRetriever giữ chữ ký đã chốt. Search gọi ngoài DB transaction; kiểm tra publishability gọi bên trong transaction lưu suggestion/snapshot để giữ shared document lock đến commit. DTO frontend/service/caller AI đã đối chiếu bằng test; owner phía nhận chưa xác nhận review. Chưa có OpenAPI hoàn chỉnh được kiểm chứng cho thay đổi này.
 
 SCRUM-47, chốt ngày 07/12/2026: upload sai extension/MIME thực tế/magic bytes/nội dung trả **415 UNSUPPORTED_FILE_TYPE**; tệp vượt 10 MiB giữ **413 FILE_TOO_LARGE**. Thiếu/rỗng/tên tệp không hợp lệ trả **400 VALIDATION_FAILED**. MIME từ client không được dùng thay kiểm chứng nội dung. PDF chỉ có ảnh nhưng có cấu trúc hợp lệ vẫn nhận 202 rồi worker đánh FAILED/UNSUPPORTED_SCANNED_PDF. Mã TC giữ theo SRS 14.2; nhóm validation upload thuộc TC-KB-02.
+
+## Knowledge authoring · SCRUM-69, Phase 3
+
+| Method | Endpoint | Quyền / kết quả |
+| --- | --- | --- |
+| POST | `/api/v1/knowledge/articles` | Admin enabled; 202 + `data: KnowledgeDocumentDto`; tạo WEB_EDITOR, version 1 và job PENDING nguyên tử |
+| PUT | `/api/v1/knowledge/articles/{id}` | Admin enabled; 202 + metadata; chỉ WEB_EDITOR chưa archive, tăng version, hủy lease/job đang hoạt động và tạo job mới |
+| GET | `/api/v1/knowledge/documents/{id}/versions` | Admin xem history bài WEB_EDITOR mọi trạng thái; Agent chỉ bài READY/published; Customer 403. Trả `data: KnowledgeVersionDto[]` theo version giảm dần |
+
+POST/PUT dùng JSON đúng tên trường `{ title, content, category, tags }`; `content` là Markdown, không đổi tên thành markdownContent. Title 1–200, content không rỗng/tối đa 2.000.000 ký tự và 10 MiB UTF-8, category 1–100; tags bắt buộc là array, tối đa 20 phần tử, mỗi phần tử tối đa 50 ký tự và không null. Trim title/category/tags, bỏ tag rỗng và trùng không phân biệt hoa/thường; giữ nguyên Markdown source. Validation trả 400 theo envelope chung; không chấp nhận ký tự NUL trong các trường văn bản.
+
+KnowledgeDocumentDto bổ sung `category`, `tags`, `viewCount` để đáp ứng response tạo/sửa bài của PR #36. KnowledgeVersionDto chỉ có `{ versionNumber, title, content, createdByName, createdAt }`; createdByName đọc từ full_name của người sửa bằng scalar SQL projection, không đưa User entity/repository sang Knowledge. Không trả storageKey, contentHash, vector hoặc editedBy/user email trong history. Phương án đọc tên còn cần owner Identity đối soát khi review contract.
+
+Mỗi lần sửa thành công lưu một version/job mới, kể cả chỉ thay metadata; attempts của job cũ không reset. Bài chuyển UPLOADED/unpublished, xóa publishedAt/failureCode hiện hành, giữ view/vote và chunk cũ; phải xử lý xong rồi Admin chủ động publish lại. Hai request sửa được serialize, không tuyên bố optimistic conflict detection vì request không có expectedVersion. Update/archive/retry dùng advisory transaction lock theo document trước khi lấy job locks rồi document lock; worker vẫn giữ thứ tự job→document. Flush việc hủy job trước insert job mới để không vi phạm unique một active job.
+
+**Phạm vi Phase 3:** API đăng ký nội dung/history/job và metadata; worker đọc Markdown DB/re-index có version guard thuộc Phase 4, detail content/Customer/view counter thuộc Phase 5, feedback/public hybrid thuộc Phase 6–7. Chưa coi luồng bài web đạt READY hoặc UI PR #36 đã tích hợp hoàn chỉnh từ việc tạo job 202.
