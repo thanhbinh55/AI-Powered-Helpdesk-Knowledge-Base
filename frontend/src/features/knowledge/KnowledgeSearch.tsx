@@ -4,16 +4,21 @@ import { plainText } from '../../lib/plainText';
 import { knowledgeApi } from '../../services/knowledgeApi';
 import { DocumentCard, LoadError, useKnowledgeResource } from './knowledgeView';
 
+const commonWords = new Set(['bị', 'cho', 'có', 'của', 'các', 'đã', 'để', 'khi', 'không', 'là', 'một',
+  'này', 'nếu', 'những', 'nào', 'thì', 'trong', 'tôi', 'và', 'với', 'được']);
+
 /** Renders matched text as React nodes so source content never becomes executable HTML. */
 function Highlight({ text, query }: { text: string; query: string }) {
-  const escaped = query.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  return <>{text.split(new RegExp(`(${escaped})`, 'gi')).map((part, index) =>
-    part.toLocaleLowerCase() === query.toLocaleLowerCase() ? <strong key={index}>{part}</strong> : part)}</>;
+  const words = [...new Set(query.normalize().toLocaleLowerCase('vi').match(/[\p{L}\p{N}][\p{L}\p{M}\p{N}]*/gu))]
+    .filter(word => !commonWords.has(word) && [...word].filter(letter => !/\p{M}/u.test(letter)).length > 1);
+  if (!words.length) return <>{text}</>;
+  const pattern = new RegExp(`(?<![\\p{L}\\p{M}\\p{N}])(${words.join('|')})(?![\\p{L}\\p{M}\\p{N}])`, 'giu');
+  return <>{text.normalize().split(pattern).map((part, index) => index % 2 ? <strong key={index}>{part}</strong> : part)}</>;
 }
 
 const examples = ['Đổi trả TV trong 7 ngày', 'TV không lên nguồn', 'Máy giặt báo lỗi 5C', 'Điện thoại sạc chậm'];
 
-/** K01/K02 uses semantic search; the sidebar contains only documents returned by this query. */
+/** K01/K02 keeps the server's result order and lists only documents returned by this query. */
 export function KnowledgeSearch({ query, onSearch, onOpen }: {
   query: string; onSearch: (query: string) => void; onOpen: (id: string, chunkIndex: number, chunkId: string) => void;
 }) {
@@ -35,17 +40,21 @@ export function KnowledgeSearch({ query, onSearch, onOpen }: {
       <form className="kb-search-form" onSubmit={submit}>
         <label className="kb-search-input"><Search size={20} /><span className="sr-only">Câu hỏi hoặc từ khóa</span>
           <input value={draft} maxLength={4000} onChange={event => setDraft(event.target.value)}
-            placeholder="Ví dụ: đổi trả tivi trong 7 ngày" required /></label>
+            placeholder="Nhập câu hỏi hoặc từ khóa" required /></label>
         <button className="kb-primary" disabled={!draft.trim()} type="submit">Tìm kiếm</button>
       </form>
       {error ? <LoadError error={error} onRetry={reload} /> : loading && query ? <p role="status">Đang tìm kiếm…</p>
         : !query ? <div className="kb-empty"><h2>Bạn cần tra cứu điều gì?</h2>
           <p>Nhập câu hỏi như cách khách hàng hỏi, hoặc thử một câu mẫu.</p>{tryExamples}</div>
         : !data?.length ? <div className="kb-empty" role="status"><h2>Không có kết quả phù hợp</h2>
-          <p>Kho tìm theo ý nghĩa của câu, nên hãy viết cả câu thay vì một hai từ. Câu mẫu:</p>{tryExamples}</div>
+          <p>Kho tìm theo ý nghĩa của câu hỏi. Hãy thử diễn đạt khác hoặc mô tả cụ thể hơn.</p>{tryExamples}</div>
         : <><p className="kb-caption" role="status">{data.length} đoạn phù hợp trong {documents.length} tài liệu</p>
           <div className="kb-cards">{data.map(chunk => <DocumentCard key={chunk.chunkId} number={chunk.chunkIndex + 1} pageNumber={chunk.pageNumber}>
             <h2>{chunk.documentTitle}</h2><p className="kb-caption">Đã công bố · Độ phù hợp {Math.round(chunk.similarityScore * 100)}%</p>
+            {(chunk.category || !!chunk.tags?.length) && <div className="kb-taxonomy">
+              {chunk.category && <span className="kb-category">{chunk.category}</span>}
+              {chunk.tags?.map(tag => <span className="kb-tag" key={tag}>{tag}</span>)}
+            </div>}
             <p className="kb-excerpt"><Highlight text={plainText(chunk.excerpt)} query={query} /></p>
             <button className="kb-link" onClick={() => onOpen(chunk.documentId, chunk.chunkIndex, chunk.chunkId)}>Đọc tài liệu</button>
           </DocumentCard>)}</div></>}

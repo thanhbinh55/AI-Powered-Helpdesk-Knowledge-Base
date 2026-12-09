@@ -1,8 +1,11 @@
 import { ReactNode, useEffect, useRef, useState } from 'react';
+import Markdown from 'react-markdown';
+import remarkGfm from 'remark-gfm';
 import { KnowledgeDocumentDto, PageMetadata } from '../../types/api';
 
 export const DOCUMENT_PAGE_SIZE = 7;
 export const CHUNK_PAGE_SIZE = 4;
+export const MAX_TITLE_LENGTH = 200;
 const MAX_POLLS = 60;
 const POLL_INTERVAL_MS = 2000;
 
@@ -11,6 +14,15 @@ export const isProcessing = (document: KnowledgeDocumentDto) =>
 export const formatSize = (bytes: number) => bytes > 0 && bytes < 10_000 ? '< 0,01 MB'
   : `${new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 2 }).format(bytes / 1_000_000)} MB`;
 const errorMessage = (error: unknown) => error instanceof Error ? error.message : 'Không thể kết nối. Vui lòng thử lại.';
+
+export function KnowledgeMarkdown({ children }: { children: string }) {
+  return <Markdown remarkPlugins={[remarkGfm]} components={{
+    a: ({ node: _node, ...props }) => <a {...props} target="_blank" rel="noreferrer" />,
+    table: ({ node: _node, ...props }) => <div className="kb-markdown-table" tabIndex={0} role="region" aria-label="Bảng trong bài viết">
+      <table {...props} />
+    </div>,
+  }}>{children}</Markdown>;
+}
 
 /** Cancels stale reads and polls pending ingestion serially for at most sixty reads per refresh. */
 export function useKnowledgeResource<T>(load: (signal: AbortSignal) => Promise<T>, pollWhile?: (data: T) => boolean) {
@@ -71,7 +83,7 @@ export function useKnowledgeAction() {
       if (mounted.current) setBusy(false);
     }
   };
-  return { busy, error, run };
+  return { busy, error, run, clearError: () => setError('') };
 }
 
 /** Maps backend state onto Template 2's separate processing and publication axes. */
@@ -125,13 +137,14 @@ export function ArchiveDialog({ document, busy, error, onClose, onConfirm }: {
     dialog.showModal();
     return () => dialog.close();
   }, []);
+  const close = () => { ref.current?.close(); onClose(); };
   return <dialog ref={ref} className="kb-dialog" aria-labelledby="kb-archive-title"
-    onCancel={event => { event.preventDefault(); if (!busy) onClose(); }}>
+    onCancel={event => { event.preventDefault(); if (!busy) close(); }}>
     <span className="kb-label">PHIẾU LƯU TRỮ TÀI LIỆU</span>
     <h2 id="kb-archive-title">Lưu trữ tài liệu?</h2><strong>{document.title}</strong>
     <p>Tài liệu sẽ ngừng xuất hiện trong tìm kiếm và các gợi ý AI mới. Các trích dẫn trong lịch sử vẫn được giữ lại.</p>
     {error && <p role="alert" className="kb-error">{error}</p>}
-    <footer><button disabled={busy} onClick={onClose}>Hủy</button>
+    <footer><button autoFocus disabled={busy} onClick={close}>Hủy</button>
       <button className="kb-primary" disabled={busy} onClick={onConfirm}>{busy ? 'Đang lưu trữ…' : 'Xác nhận lưu trữ'}</button></footer>
   </dialog>;
 }
@@ -139,11 +152,12 @@ export function ArchiveDialog({ document, busy, error, onClose, onConfirm }: {
 export function DocumentCard({ number, children, pageNumber, highlighted = false }: {
   number: number; children: ReactNode; pageNumber?: number | null; highlighted?: boolean;
 }) {
-  return <article className={`kb-document-card${highlighted ? ' kb-highlighted' : ''}`}>
-    <div className="kb-card-face">
-      <div className="kb-stub"><span>ĐOẠN</span><strong>{String(number).padStart(2, '0')}</strong></div>
-      <div className="kb-card-body">{children}</div>
-      {pageNumber != null && <span className="kb-page-number">TRANG {pageNumber}</span>}
-    </div>
+  const card = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (highlighted) card.current?.scrollIntoView({ block: 'nearest' });
+  }, [highlighted]);
+  return <article ref={card} className={`kb-document-card${highlighted ? ' kb-highlighted' : ''}`}>
+    <p className="kb-card-label">Đoạn {number}{pageNumber != null && ` · Trang ${pageNumber}`}</p>
+    {children}
   </article>;
 }

@@ -1,13 +1,17 @@
-import { useCallback, useState } from 'react';
-import { ArrowLeft, Plus } from 'lucide-react';
+import { useCallback, useEffect, useId, useRef, useState } from 'react';
+import { ArrowLeft, ChevronDown, Plus, ThumbsUp } from 'lucide-react';
+import { plainText } from '../../lib/plainText';
+import { isArticleUnavailable, knowledgeApi } from '../../services/knowledgeApi';
 import { ticketApi } from '../../services/ticketApi';
-import { TicketBackendStatus } from '../../types/api';
+import { KnowledgeDocumentDetailDto, PublicArticleDto, TicketBackendStatus } from '../../types/api';
+import { KnowledgeMarkdown } from '../knowledge/knowledgeView';
 import { TicketDetail } from '../ticket/TicketDetail';
 import { StatusStamp, TicketList } from '../ticket/TicketList';
 import { currentActor, errorText, useLoad } from '../ticket/ticketView';
 import '../ticket/tickets.css';
+import '../qa/qa.css';
 
-export type PortalView = { screen: 'list' | 'create' } | { screen: 'detail'; id: string };
+export type PortalView = { screen: 'list' } | { screen: 'create'; subject?: string } | { screen: 'detail'; id: string };
 
 interface CustomerPortalProps {
   view: PortalView;
@@ -15,11 +19,92 @@ interface CustomerPortalProps {
   onSendMessage: (ticketId: string, content: string) => Promise<void>;
 }
 
-function CreateTicket({ onCreated, onBack }: { onCreated: (id: string) => void; onBack: () => void }) {
-  const [subject, setSubject] = useState('');
+function ArticleSuggestion({ article, document, read }: {
+  article: PublicArticleDto; document?: KnowledgeDocumentDetailDto | null; read: (id: string) => void;
+}) {
+  const contentId = useId();
+  const [expanded, setExpanded] = useState(false);
+  const [feedback, setFeedback] = useState<'idle' | 'sending' | 'sent' | 'error'>('idle');
+  const helpful = feedback === 'sent' || (document?.myVote ?? article.myVote) === true;
+  const category = document?.category?.trim() || article.category?.trim();
+
+  return <li>
+    <button className="tk-article-title" type="button" aria-expanded={expanded} aria-controls={contentId}
+      onClick={() => {
+        if (!expanded) read(article.documentId);
+        setExpanded(!expanded);
+      }}>
+      {article.title}<ChevronDown size={16} aria-hidden="true" />
+    </button>
+    <div id={contentId} hidden={!expanded} className="tk-article-excerpt qa-reading">
+      {category && <span className="qa-category">{category}</span>}
+      {document?.content?.trim() ? <div className="kb-markdown tk-article-markdown" role="region" aria-label={article.title} tabIndex={0}>
+        <KnowledgeMarkdown>{document.content}</KnowledgeMarkdown>
+      </div> : <p>{plainText(article.excerpt)}</p>}
+      {document === undefined && expanded && <small role="status" className="sr-only">Đang tải bài viết…</small>}
+      <div className="tk-article-feedback" role="group" aria-label="Bài viết có hữu ích?">
+        <span aria-hidden="true">Bài viết có hữu ích?</span>
+        <button className="tk-article-helpful" type="button" aria-pressed={helpful}
+          aria-disabled={feedback === 'sending' || helpful}
+          onClick={async () => {
+            if (feedback === 'sending' || helpful) return;
+            setFeedback('sending');
+            try { await knowledgeApi.sendFeedback(article.documentId, true); setFeedback('sent'); }
+            catch { setFeedback('error'); }
+          }}><ThumbsUp size={16} aria-hidden="true" />Hữu ích</button>
+      </div>
+      {feedback === 'sending' && <small role="status">Đang gửi đánh giá…</small>}
+      {feedback === 'sent' && <small role="status">Cảm ơn bạn đã đánh giá.</small>}
+      {feedback === 'error' && !helpful && <p role="alert">Chưa gửi được đánh giá. Vui lòng thử lại.</p>}
+    </div>
+  </li>;
+}
+
+function CreateTicket({ initialSubject = '', onCreated, onBack }: { initialSubject?: string; onCreated: (id: string) => void; onBack: () => void }) {
+  const [subject, setSubject] = useState(initialSubject);
   const [description, setDescription] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [suggestions, setSuggestions] = useState<{ query: string; articles: PublicArticleDto[] }>();
+  const [unavailable, setUnavailable] = useState<{ query: string; ids: Set<string> }>();
+  const [documents, setDocuments] = useState(new Map<string, KnowledgeDocumentDetailDto | null>());
+  const articleRequests = useRef(new Map<string, AbortController>());
+  const descriptionField = useRef<HTMLTextAreaElement>(null);
+  const query = subject.trim();
+  const articles = suggestions?.query === query ? suggestions.articles.filter(article => !unavailable?.ids.has(article.documentId)) : [];
+  useEffect(() => {
+    if (initialSubject.trim()) descriptionField.current?.focus();
+  }, [initialSubject]);
+  useEffect(() => {
+    const requests = articleRequests.current;
+    return () => { requests.forEach(request => request.abort()); requests.clear(); };
+  }, []);
+  async function readArticle(id: string) {
+    if (articleRequests.current.has(id)) return;
+    const request = new AbortController();
+    articleRequests.current.set(id, request);
+    const document = await knowledgeApi.getDocument(id, 0, 1, request.signal).catch(error => {
+      if (!request.signal.aborted && isArticleUnavailable(error)) {
+        setUnavailable(previous => ({ query, ids: new Set(previous?.ids).add(id) }));
+      }
+      return null;
+    });
+    if (!request.signal.aborted) setDocuments(previous => new Map(previous).set(id, document));
+  }
+  useEffect(() => {
+    setSuggestions(previous => previous?.query === query ? previous : undefined);
+    if (query.length < 5) return;
+    const request = new AbortController();
+    const timer = window.setTimeout(async () => {
+      try {
+        const results = await knowledgeApi.searchPublic(query, 3, request.signal);
+        if (!request.signal.aborted) setSuggestions({ query, articles: results.slice(0, 3) });
+      } catch {
+        // Search is optional while filling in the request.
+      }
+    }, 500);
+    return () => { window.clearTimeout(timer); request.abort(); };
+  }, [query, unavailable]);
   return <>
     <button className="tk-back" onClick={onBack} disabled={busy}><ArrowLeft size={16} aria-hidden="true" />Về danh sách</button>
     <div className="tk-columns"><form className="tk-sheet" onSubmit={async e => {
@@ -31,10 +116,17 @@ function CreateTicket({ onCreated, onBack }: { onCreated: (id: string) => void; 
       catch (err) { setError(errorText(err)); }
       finally { setBusy(false); }
     }}>
-      <span className="tk-kicker">Phiếu yêu cầu bảo hành · Liên 1</span><h1>Tạo yêu cầu</h1>
+      <span className="tk-kicker">Phiếu yêu cầu bảo hành</span><h1>Tạo yêu cầu</h1>
       <label>Tiêu đề<input required minLength={5} maxLength={150} value={subject} disabled={busy}
         onChange={e => setSubject(e.target.value)} placeholder="Ví dụ: TV mất tiếng khi kết nối HDMI" /></label>
-      <label>Mô tả vấn đề<textarea required minLength={10} maxLength={5000} value={description} disabled={busy}
+      <div className="sr-only" role="status">{articles.length > 0 ? `Có ${articles.length} bài viết có thể hữu ích.` : ''}</div>
+      {unavailable?.query === query && <p className="qa-state" role="alert">Bài viết không còn khả dụng</p>}
+      {articles.length > 0 && <section className="tk-article-suggestions">
+        <h2>Có thể bạn cần</h2>
+        <ul>{articles.map(article => <ArticleSuggestion key={article.documentId} article={article}
+          document={documents.get(article.documentId)} read={readArticle} />)}</ul>
+      </section>}
+      <label>Mô tả vấn đề<textarea ref={descriptionField} required minLength={10} maxLength={5000} value={description} disabled={busy}
         onChange={e => setDescription(e.target.value)} aria-describedby="tk-description-tip" /></label>
       <small id="tk-description-tip">Tiêu đề từ 5 đến 150 ký tự, mô tả từ 10 đến 5.000 ký tự. Không gửi mật khẩu hoặc mã xác thực.</small>
       {error && <p role="alert">{error}</p>}
@@ -58,11 +150,11 @@ function PrepareNote() {
 }
 
 const stampGuide: [TicketBackendStatus, string][] = [
-  ['OPEN', 'Đã ghi nhận, chờ nhân viên nhận.'],
-  ['IN_PROGRESS', 'Nhân viên đã nhận và đang xử lý.'],
-  ['WAITING_CUSTOMER', 'Nhân viên cần thêm thông tin từ bạn.'],
-  ['RESOLVED', 'Đã xử lý xong, chờ bạn xác nhận.'],
-  ['CLOSED', 'Yêu cầu đã kết thúc.'],
+  ['OPEN', 'Chờ nhân viên nhận'],
+  ['IN_PROGRESS', 'Nhân viên đang xử lý'],
+  ['WAITING_CUSTOMER', 'Cần thêm thông tin'],
+  ['RESOLVED', 'Chờ bạn xác nhận'],
+  ['CLOSED', 'Yêu cầu đã kết thúc'],
 ];
 
 function CustomerList({ name, revision, open, create }: { name?: string; revision: number; open: (id: string) => void; create: () => void }) {
@@ -72,12 +164,11 @@ function CustomerList({ name, revision, open, create }: { name?: string; revisio
   ]), [revision]), true);
   const [waiting, active] = counts.data?.map(result => result.page.totalElements) ?? [];
   return <><header className="tk-hero">
-    <div><span className="tk-kicker">Sổ bảo hành của bạn</span><h1>{name ? `Xin chào, ${name.trim().split(/\s+/).pop()}` : 'Yêu cầu của tôi'}</h1>
-      <div className="tk-counters">
-        {!!waiting && <span className="waiting">{waiting} yêu cầu cần bạn trả lời</span>}
-        {!!active && <span>{active} yêu cầu đang xử lý</span>}
-        {waiting === 0 && active === 0 && <p>Theo dõi tiến độ và trao đổi với nhân viên ngay trong từng phiếu.</p>}</div></div>
-    <button className="tk-blank" onClick={create}><small>Phiếu trống · Liên 1</small><span><Plus size={18} aria-hidden="true" />Tạo yêu cầu mới</span></button>
+    <h1>{name ? `Xin chào, ${name.trim().split(/\s+/).pop()}` : 'Yêu cầu của tôi'}</h1>
+    {!!(waiting || active) && <div className="tk-counters">
+      {!!waiting && <span className="waiting">{waiting} yêu cầu cần bạn trả lời</span>}
+      {!!active && <span>{active} yêu cầu đang xử lý</span>}</div>}
+    <button className="tk-blank" onClick={create}><Plus size={18} aria-hidden="true" />Tạo yêu cầu mới</button>
     <span className="perforated-edge" aria-hidden="true" />
   </header><div className="tk-columns"><TicketList role="CUSTOMER" revision={revision} onSelect={t => open(t.id)} />
     <aside className="tk-aside"><PrepareNote />
@@ -96,7 +187,7 @@ export function CustomerPortal({ view, onNavigate, onSendMessage }: CustomerPort
   if (actor.data.role !== 'CUSTOMER') return <main className="tk tk-customer">Cổng này dành cho tài khoản khách hàng.</main>;
   return <main className="tk tk-customer"><div className="tk-container">
     {view.screen === 'list' && <CustomerList name={actor.data.fullName} revision={revision} open={id => onNavigate({ screen: 'detail', id })} create={create} />}
-    {view.screen === 'create' && <CreateTicket onCreated={id => onNavigate({ screen: 'detail', id }, true)} onBack={list} />}
+    {view.screen === 'create' && <CreateTicket initialSubject={view.subject?.slice(0, 150)} onCreated={id => onNavigate({ screen: 'detail', id }, true)} onBack={list} />}
     {view.screen === 'detail' && <TicketDetail key={view.id} id={view.id} role="CUSTOMER" actorId={actor.data.id} onBack={list}
       onSend={body => onSendMessage(view.id, body)}
       onChange={() => setRevision(n => n + 1)} onCreate={create} />}

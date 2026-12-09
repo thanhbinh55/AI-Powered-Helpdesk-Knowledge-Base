@@ -51,8 +51,14 @@
   line-height: 1.2;
 }
 
-.shell-customer-bar {
-  position: relative;
+/* Customers scroll the whole page, so the bar and the blue banner below it stay one block. */
+.shell:not(.shell-staff) { overflow: hidden auto; }
+.shell:not(.shell-staff) .shell-content { flex: 1 0 auto; overflow: visible; }
+.shell:not(.shell-staff) .shell-content > * { height: auto; overflow: clip visible; }
+.shell-customer-bar { position: sticky; top: 0; }
+
+.shell:not(.shell-staff) .tk-customer:has(> .tk-container > .tk-back, > .tk-container > .tk-detail > .tk-back) {
+  padding-top: 16px;
 }
 
 .shell-customer-bar::after {
@@ -72,19 +78,30 @@
 }
 
 .shell-customer-bar button {
+  position: relative;
+  isolation: isolate;
   flex: none;
   min-width: 44px;
   min-height: 44px;
   color: var(--nav-fg-muted);
   font-size: 12px;
+  font-weight: 550;
   white-space: nowrap;
 }
 
-.shell-customer-bar button[aria-current='page'],
-.shell-customer-bar button:hover {
-  color: var(--nav-fg);
-  font-weight: 650;
+/* A 36px shape inside the 44px tap area. */
+.shell-customer-bar button::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: 4px 0;
+  border-radius: 6px;
+  transition: background-color .15s ease-out;
 }
+
+.shell-customer-bar button:is(:hover, [aria-current='page']) { color: var(--nav-fg); }
+.shell-customer-bar button:hover::before { background: rgb(255 255 255 / 10%); }
+.shell-customer-bar button[aria-current='page']::before { background: var(--nav-item-active); }
 
 .shell-customer-name {
   margin-inline-start: auto;
@@ -126,8 +143,10 @@
   max-height: none;
   margin: 0;
   background: var(--nav-bg);
+  --slide-from: -100% 0;
 }
 
+.shell-menu[open] { animation: slide-in .22s ease-out; }
 .shell-menu::backdrop { background: rgb(22 26 36 / 48%); }
 
 .shell-rail {
@@ -224,6 +243,8 @@
   transform: rotate(-1.5deg);
 }
 
+.shell-staff-card:hover { background: #4065d4; transform: none; }
+
 .shell-staff-card[aria-current='page'] {
   color: var(--carbon-default);
   background: var(--bg-surface);
@@ -282,17 +303,21 @@
 .shell-rail .shell-profile-icon { display: none; }
 
 @media (max-width: 767px) {
-  .shell-customer-name { display: none; }
+  .shell-customer-name, .shell-wide-only { display: none; }
   .shell-customer-bar > button { margin-inline-start: auto; }
+  .shell-customer-bar nav { gap: 2px; }
+  .shell-customer-bar button { padding-inline: 5px; font-size: 13px; }
 }
 
 @media (min-width: 768px) {
   .shell-staff { --shell-top: 0px; flex-direction: row; }
   .shell-desktop-rail { display: block; flex: 0 0 220px; }
   .shell-staff-bar { display: none; }
-  .shell-customer-bar { padding: 0 40px; gap: 32px; }
-  .shell-customer-bar nav { gap: 32px; }
+  .shell-customer-bar { padding: 0 max(clamp(16px, 2.8vw, 40px), (100% - 1360px) / 2); gap: 32px; }
   .shell-customer-bar button, .shell-customer-name { font-size: 14px; }
+  /* The shapes reach past the text, so the words keep the page's edges. */
+  .shell-customer-bar button { padding-inline: 12px; }
+  .shell-customer-bar :is(nav, .shell-customer-name + button) { margin-inline: -12px; }
 }
 
 @media (768px <= width < 1280px) {
@@ -315,9 +340,4 @@
 @media (min-width: 1280px) {
   .shell-rail-nav { gap: 4px; }
   .shell-rail-button { min-height: 40px; }
-}
-
-/* Lines up with the 1360px customer content below. */
-@media (min-width: 1440px) {
-  .shell-customer-bar { padding-inline: calc((100% - 1360px) / 2); }
 }

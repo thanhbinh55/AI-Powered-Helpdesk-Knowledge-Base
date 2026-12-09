@@ -2,19 +2,21 @@ import type { UserProfileDto } from '../../types/api';
 
 interface NavbarProps {
   user: UserProfileDto;
-  showProfile: boolean;
+  current: 'REQUESTS' | 'QA' | 'PROFILE';
   onOpenRequests: () => void;
+  onOpenQa: () => void;
   onOpenProfile: () => void;
   onLogout: () => void;
 }
 
-export function Navbar({ user, showProfile, onOpenRequests, onOpenProfile, onLogout }: NavbarProps) {
+export function Navbar({ user, current, onOpenRequests, onOpenQa, onOpenProfile, onLogout }: NavbarProps) {
   return (
     <header className="shell-bar shell-customer-bar">
       <span className="shell-brand">Clarune</span>
       <nav aria-label="Cổng khách hàng">
-        <button aria-current={showProfile ? undefined : 'page'} onClick={onOpenRequests}>Yêu cầu của tôi</button>
-        <button aria-current={showProfile ? 'page' : undefined} onClick={onOpenProfile}>Hồ sơ</button>
+        <button aria-current={current === 'REQUESTS' ? 'page' : undefined} onClick={onOpenRequests}>Yêu cầu<span className="shell-wide-only"> của tôi</span></button>
+        <button aria-current={current === 'QA' ? 'page' : undefined} onClick={onOpenQa}>Hỏi đáp</button>
+        <button aria-current={current === 'PROFILE' ? 'page' : undefined} onClick={onOpenProfile}>Hồ sơ</button>
       </nav>
       <span className="shell-customer-name truncate" title={user.fullName}>{user.fullName}</span>
       <button onClick={onLogout}>Đăng xuất</button>

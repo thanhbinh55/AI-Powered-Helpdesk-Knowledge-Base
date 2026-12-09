@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useState } from 'react';
-import { UserProfileDto } from './types/api';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { ArticleDraft, UserProfileDto } from './types/api';
 import { useHistoryState } from './lib/useHistoryState';
 import { aiWorkflowApi } from './services/aiWorkflowApi';
 import { identityApi } from './services/identityApi';
@@ -7,7 +7,8 @@ import { ticketApi } from './services/ticketApi';
 import { StaffTicketSelection, useLoad } from './features/ticket/ticketView';
 import { Navbar, Sidebar, NavTab } from './components/layout';
 import { TicketQueue, TicketWorkspace } from './features/ticket';
-import { KnowledgeBaseView } from './features/knowledge';
+import { clearArticleDrafts, KnowledgeBaseView } from './features/knowledge';
+import { QaView } from './features/qa';
 import { CustomerPortal, PortalView } from './features/customer';
 import { AdminUserView } from './features/admin';
 import { LoginView, RegisterView, ProfileView } from './features/identity';
@@ -22,6 +23,8 @@ type Navigation = {
   profile: boolean;
   selection: StaffTicketSelection | null;
   portal: PortalView;
+  /** Opens the article editor with text taken from a ticket. */
+  draft?: ArticleDraft;
 };
 
 const startAt = (user: UserProfileDto | null): Navigation => ({
@@ -41,10 +44,22 @@ export function App() {
   const nav = stored && stored.userId === authUser?.id ? stored : startAt(authUser);
   const { tab: activeTab, profile: showProfile, selection } = nav;
   const go = (change: Partial<Navigation>, replace = false) => navigate({ ...nav, ...change }, replace);
+  const shell = useRef<HTMLDivElement>(null);
+  const customerScreen = JSON.stringify([showProfile, activeTab, nav.portal]);
+  // Customer screens share one scroller; Hỏi đáp restores its own position.
+  useLayoutEffect(() => {
+    if (showProfile || activeTab !== 'QA') shell.current?.scrollTo(0, 0);
+  }, [customerScreen]);
   const [isQueueCollapsed, setIsQueueCollapsed] = useState(false);
   const [opening, setOpening] = useState({ count: 0, assign: false });
   const [ticketRevision, setTicketRevision] = useState(0);
+  const [qaVisit, setQaVisit] = useState(0);
   const collapseQueue = useCallback(() => setIsQueueCollapsed(true), []);
+
+  // Runs after the editor's unmount flush, so logging out or a failed restore leaves no article text behind.
+  useEffect(() => {
+    if (authScreen === 'LOGIN') clearArticleDrafts();
+  }, [authScreen]);
 
   // Silent session restore on F5/reload using HttpOnly Refresh Cookie
   useEffect(() => {
@@ -87,7 +102,7 @@ export function App() {
   };
 
   const handleSelectTab = (newTab: NavTab) => {
-    if (newTab !== activeTab) go({ tab: newTab, profile: false, selection: null });
+    if (newTab !== activeTab) go({ tab: newTab, profile: false, selection: null, draft: undefined });
     else if (showProfile) return go({ profile: false });
     setIsQueueCollapsed(false);
   };
@@ -151,12 +166,17 @@ export function App() {
   const customer = authUser.role === 'CUSTOMER';
 
   return (
-    <div className={customer ? 'shell' : 'shell shell-staff'}>
+    <div ref={shell} className={customer ? 'shell' : 'shell shell-staff'}>
       {customer ? (
         <Navbar
           user={authUser}
-          showProfile={showProfile}
-          onOpenRequests={() => go(showProfile ? { profile: false } : { portal: { screen: 'list' } })}
+          current={showProfile ? 'PROFILE' : activeTab === 'QA' ? 'QA' : 'REQUESTS'}
+          onOpenRequests={() => go(showProfile && activeTab !== 'QA' ? { profile: false }
+            : { tab: 'QUEUE', profile: false, portal: { screen: 'list' } })}
+          onOpenQa={() => {
+            go({ tab: 'QA', profile: false });
+            setQaVisit((value) => value + 1);
+          }}
           onOpenProfile={() => showProfile || go({ profile: true })}
           onLogout={handleLogout}
         />
@@ -173,7 +193,9 @@ export function App() {
       )}
 
       <div className="shell-content" hidden={showProfile} key={authUser.id}>
-        {customer ? (
+        {activeTab === 'QA' ? (
+          <QaView key={qaVisit} onCreateTicket={customer ? (subject) => go({ tab: 'QUEUE', portal: { screen: 'create', subject } }) : undefined} />
+        ) : customer ? (
           <CustomerPortal
             view={nav.portal}
             onNavigate={(portal, replace) => go({ portal }, replace)}
@@ -207,6 +229,7 @@ export function App() {
                       }
                       setTicketRevision((value) => value + 1);
                     }}
+                    onComposeArticle={(draft) => go({ tab: 'KNOWLEDGE_BASE', selection: null, draft })}
                     onBack={() => {
                       go({ selection: null });
                       setIsQueueCollapsed(false);
@@ -220,6 +243,7 @@ export function App() {
               <KnowledgeBaseView
                 key={authUser.id}
                 role={authUser.role}
+                draft={nav.draft}
               />
             )}
 

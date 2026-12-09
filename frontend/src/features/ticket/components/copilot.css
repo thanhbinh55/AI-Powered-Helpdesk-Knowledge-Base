@@ -32,9 +32,12 @@
   border-radius: 16px 16px 0 0;
   overflow-y: auto;
   overscroll-behavior: contain;
+  --slide-from: 0 100%;
 }
 
+.copilot-panel[open] { animation: slide-in .22s ease-out; }
 .copilot-panel.copilot-history { height: min(700px, 90dvh); }
+.copilot-panel:has(.copilot-actions) { scroll-padding-bottom: 144px; }
 .copilot-surface::backdrop { background: rgb(22 26 36 / 46%); }
 .copilot-muted { color: var(--copilot-muted); }
 
@@ -48,9 +51,19 @@
   display: flex;
   flex-direction: column;
   gap: 10px;
+  padding-inline: 12px;
   background: var(--copilot-tint);
   border-color: var(--copilot-border);
 }
+
+.copilot-summary { gap: 8px; }
+.copilot-summary-header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 8px; }
+.copilot-summary > p, .copilot-summary-body { font-size: 13px; }
+.copilot-summary [role=alert] { color: var(--copilot-danger-text); }
+.copilot-summary-body { overflow-wrap: anywhere; }
+.copilot-summary-body > * + * { margin-top: 4px; }
+.copilot-summary-body > .copilot-summary-next { margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--copilot-border); }
+.copilot-summary-next h4 { color: var(--copilot-accent); }
 
 .copilot-result-label,
 .copilot-link { color: var(--copilot-accent); }
@@ -107,11 +120,12 @@
 .copilot-actions { position: sticky; bottom: -20px; margin-bottom: -20px; padding: 8px 0 20px; background: var(--copilot-background); }
 .copilot-danger,
 .copilot-danger:hover { color: #fff; background: var(--copilot-danger); border-color: var(--copilot-danger); }
+.copilot-danger:hover { background: color-mix(in srgb, var(--copilot-danger), #000 15%); }
 .copilot-button:disabled { opacity: 0.55; cursor: not-allowed; }
 .copilot-surface button:focus-visible { outline: 2px solid var(--copilot-accent); outline-offset: 2px; }
 
 .copilot-skeleton { display: grid; gap: 8px; }
-.copilot-skeleton i { height: 12px; background: var(--copilot-border); border-radius: 4px; }
+.copilot-skeleton i { height: 12px; background: var(--copilot-border); border-radius: 4px; animation: fade-in .9s ease-in-out infinite alternate; }
 .copilot-skeleton i:last-child { max-width: 140px; }
 
 @media (max-width: 1279px) {
@@ -129,6 +143,7 @@
     height: 100dvh;
     border-radius: 0;
     border-left: 1px solid var(--copilot-line);
+    --slide-from: 100% 0;
   }
 }
 
@@ -140,6 +155,7 @@
     width: 320px;
     height: 100%;
   }
+  .copilot-panel[open] { animation-name: fade-in; }
 }
 
 /* Follows the app theme (Tailwind darkMode: class), not the OS setting, so the panel matches the page. */

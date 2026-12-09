@@ -2,7 +2,7 @@ import { FormEvent, useRef, useState } from 'react';
 import { FileText, Upload } from 'lucide-react';
 import { KnowledgeDocumentDto } from '../../types/api';
 import { knowledgeApi } from '../../services/knowledgeApi';
-import { formatSize, useKnowledgeAction } from './knowledgeView';
+import { formatSize, MAX_TITLE_LENGTH, useKnowledgeAction } from './knowledgeView';
 
 const MAX_FILE_BYTES = 10_485_760;
 
@@ -19,6 +19,7 @@ export function KnowledgeUpload({ onCancel, onUploaded }: {
   /** Rejects an invalid replacement rather than silently submitting the previous file. */
   const selectFile = (files: FileList | null) => {
     if (action.busy) return;
+    action.clearError();
     setFile(null);
     const selected = files?.[0];
     if (!selected) return;
@@ -37,11 +38,11 @@ export function KnowledgeUpload({ onCancel, onUploaded }: {
     <header className="kb-heading"><h1>Tải tài liệu lên</h1>
       <p>Hệ thống xử lý tài liệu sau khi tải lên. Trợ lý AI chỉ dùng tài liệu đã công bố.</p></header>
     <div className="kb-upload-layout">
-      <form className="kb-upload-paper" onSubmit={submit}>
-        <p className="kb-label kb-form-heading">PHIẾU NHẬN TÀI LIỆU · LIÊN 1</p>
+      <form className="kb-upload-paper" onSubmit={submit} aria-busy={action.busy}>
+        <p className="kb-label kb-form-heading">PHIẾU NHẬN TÀI LIỆU</p>
         <fieldset disabled={action.busy}>
           <label htmlFor="kb-upload-title">Tiêu đề tài liệu</label>
-          <input id="kb-upload-title" value={title} maxLength={200} required onChange={event => setTitle(event.target.value)}
+          <input id="kb-upload-title" value={title} maxLength={MAX_TITLE_LENGTH} required onChange={event => setTitle(event.target.value)}
             placeholder="Ví dụ: Chính sách bảo hành tivi" />
           <label htmlFor="kb-file">Tệp tài liệu</label>
           <input ref={input} id="kb-file" type="file" accept=".pdf,.txt,.md" hidden onChange={event => selectFile(event.target.files)} />
@@ -53,7 +54,7 @@ export function KnowledgeUpload({ onCancel, onUploaded }: {
             <p className="kb-caption">PDF có lớp chữ, TXT hoặc MD · Tối đa 10 MB</p>
           </div>
           {file && <div className="kb-selected-file"><FileText size={20} /><div><strong>{file.name}</strong><p>{formatSize(file.size)}</p></div>
-            <button className="kb-link" type="button" onClick={() => { setFile(null); setFileError(''); }}>Bỏ chọn</button></div>}
+            <button className="kb-link" type="button" onClick={() => { setFile(null); setFileError(''); action.clearError(); }}>Bỏ chọn</button></div>}
           {(fileError || action.error) && <p className="kb-alert" role="alert">{fileError || action.error}</p>}
           {!file && !fileError && <p className="kb-caption">Chọn tệp và nhập tiêu đề trước khi tải lên.</p>}
           <footer className="kb-actions"><button type="button" onClick={onCancel}>Hủy</button>

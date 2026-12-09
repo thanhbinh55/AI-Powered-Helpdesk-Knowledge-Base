@@ -1,5 +1,5 @@
 import { expect, Page, Route } from '@playwright/test';
-import type { KnowledgeDocumentDetailDto, RetrievedChunkDto, UserRole } from '../../src/types/api';
+import type { KnowledgeArticleRequest, KnowledgeDocumentDetailDto, KnowledgeVersionDto, RetrievedChunkDto, UserRole } from '../../src/types/api';
 
 /** Full documents back the fixture; the HTTP boundary still returns actual paginated responses. */
 export function documentFixture(id = 'policy', changes: Partial<KnowledgeDocumentDetailDto> = {}): KnowledgeDocumentDetailDto {
@@ -15,7 +15,7 @@ export function documentFixture(id = 'policy', changes: Partial<KnowledgeDocumen
 export function searchFixture(document: KnowledgeDocumentDetailDto, index = 0): RetrievedChunkDto {
   const chunk = document.chunks[index];
   return { chunkId: chunk.id, documentId: document.id, documentTitle: document.title, chunkIndex: chunk.chunkIndex,
-    pageNumber: chunk.pageNumber, excerpt: chunk.content, similarityScore: 0.91 };
+    pageNumber: chunk.pageNumber, excerpt: chunk.content, similarityScore: 0.91, category: document.category, tags: document.tags };
 }
 
 /** Installs authenticated HTTP fixtures without replacing the React view or API client. */
@@ -25,6 +25,7 @@ export async function knowledgeFixture(page: Page, role: UserRole = 'ADMIN', ini
   const state = {
     documents: structuredClone(initial), calls: [] as { method: string; url: URL; body: string }[],
     searchResults: null as RetrievedChunkDto[] | null,
+    versions: [] as KnowledgeVersionDto[],
     handle: null as ((route: Route, url: URL) => Promise<boolean>) | null,
     autoIngest: true, errors: [] as string[],
   };
@@ -53,8 +54,12 @@ export async function knowledgeFixture(page: Page, role: UserRole = 'ADMIN', ini
     if (path === '/api/v1/knowledge/documents' && method === 'GET') {
       const pageIndex = Number(url.searchParams.get('page'));
       const size = Number(url.searchParams.get('size'));
-      return route.fulfill({ json: { data: state.documents.slice(pageIndex * size, (pageIndex + 1) * size),
-        page: { number: pageIndex, size, totalElements: state.documents.length, totalPages: Math.ceil(state.documents.length / size) } } });
+      const category = url.searchParams.get('category');
+      const tag = url.searchParams.get('tag');
+      const filtered = state.documents.filter(document => (!category || document.category === category) &&
+        (!tag || document.tags?.some(value => value.toLowerCase() === tag.toLowerCase())));
+      return route.fulfill({ json: { data: filtered.slice(pageIndex * size, (pageIndex + 1) * size),
+        page: { number: pageIndex, size, totalElements: filtered.length, totalPages: Math.ceil(filtered.length / size) } } });
     }
     if (path === '/api/v1/knowledge/documents' && method === 'POST') {
       expect(request.headers()['content-type']).toContain('multipart/form-data; boundary=');
@@ -64,9 +69,23 @@ export async function knowledgeFixture(page: Page, role: UserRole = 'ADMIN', ini
       ingestReads.set(document.id, 0);
       return envelope(route, document, 202);
     }
-    const match = path.match(/\/documents\/([^/]+)(?:\/(publish|archive|retry))?$/);
+    if (path === '/api/v1/knowledge/articles' && method === 'POST') {
+      const article = request.postDataJSON() as KnowledgeArticleRequest;
+      const document = documentFixture('article', { originalFilename: 'article.md', mimeType: 'text/markdown', ...article });
+      state.documents.unshift(document);
+      return envelope(route, document, 201);
+    }
+    if (path.startsWith('/api/v1/knowledge/articles/') && method === 'PUT') {
+      const document = state.documents.find(item => path.endsWith(`/${item.id}`));
+      if (!document) return fail(route, 404, 'NOT_FOUND', 'Không tìm thấy bài viết');
+      Object.assign(document, request.postDataJSON() as KnowledgeArticleRequest);
+      return envelope(route, document);
+    }
+    const match = path.match(/\/documents\/([^/]+)(?:\/(publish|archive|retry|versions|feedback))?$/);
     const document = state.documents.find(item => item.id === match?.[1]);
     if (!document) return fail(route, 404, 'NOT_FOUND', 'Tài liệu không còn khả dụng');
+    if (match?.[2] === 'versions' && method === 'GET') return envelope(route, state.versions);
+    if (match?.[2] === 'feedback' && method === 'POST') return route.fulfill({ status: 204 });
     if (method === 'POST') {
       if (match?.[2] === 'publish') document.published = true;
       if (match?.[2] === 'archive') Object.assign(document, { status: 'ARCHIVED', published: false, archivedAt: '2026-12-06T09:00:00Z' });

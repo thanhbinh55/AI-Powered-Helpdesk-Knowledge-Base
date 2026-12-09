@@ -1,0 +1,194 @@
+import { useCallback, useLayoutEffect, useRef, useState } from 'react';
+import { ArrowDown, ArrowLeft, ArrowUp, Eye, Search, ThumbsUp } from 'lucide-react';
+import { formatTime } from '../../lib/formatTime';
+import { plainText } from '../../lib/plainText';
+import { useHistoryState } from '../../lib/useHistoryState';
+import { isArticleUnavailable, knowledgeApi } from '../../services/knowledgeApi';
+import { KNOWLEDGE_CATEGORIES, KnowledgeVotesDto, PublicArticleDto } from '../../types/api';
+import { KnowledgeMarkdown, LoadError, useKnowledgeAction, useKnowledgeResource } from '../knowledge/knowledgeView';
+import './qa.css';
+
+type Category = typeof KNOWLEDGE_CATEGORIES[number];
+type View = { query: string; category?: Category; article?: PublicArticleDto; scrollTop?: number };
+type CreateTicket = (subject: string) => void;
+
+const count = (value: number) => value.toLocaleString('vi-VN');
+
+export function QaView({ onCreateTicket }: { onCreateTicket?: CreateTicket }) {
+  const [{ query, category, article, scrollTop = 0 }, navigate] = useHistoryState<View>('qa', { query: '' });
+  const [unavailableIds, setUnavailableIds] = useState(new Set<string>());
+  const markUnavailable = useCallback((id: string) => {
+    setUnavailableIds(previous => new Set(previous).add(id));
+  }, []);
+  const pane = useRef<HTMLElement>(null);
+  // Staff scroll this pane; customers scroll the whole page.
+  const scroller = useCallback(() => pane.current?.closest('.shell:not(.shell-staff)') ?? pane.current, []);
+  useLayoutEffect(() => { scroller()?.scrollTo(0, 0); }, [article, category, query, scroller]);
+  const restoreListScroll = useCallback((results: HTMLElement | null) => {
+    if (results) scroller()?.scrollTo(0, scrollTop);
+  }, [scrollTop, scroller]);
+  const search = (next: string, category?: Category) => navigate({ query: next, category });
+  const open = (article: PublicArticleDto) => {
+    navigate({ query, category, scrollTop: scroller()?.scrollTop }, true);
+    navigate({ query, category, article });
+  };
+  return <main ref={pane} className="tk tk-customer qa" aria-label="Hỏi đáp" data-ui>
+    <div className="tk-container">
+      {article ? <QaArticle key={article.documentId} article={article} query={query} onSearch={search}
+        onUnavailable={markUnavailable} onCreateTicket={onCreateTicket} />
+        : <QaHome key={`${category ?? ''}:${query}`} query={query} category={category} onSearch={search} onOpen={open} unavailableIds={unavailableIds}
+          onCreateTicket={onCreateTicket} restoreListScroll={restoreListScroll} />}
+    </div>
+  </main>;
+}
+
+function QaHome({ query, category, onSearch, onOpen, unavailableIds, onCreateTicket, restoreListScroll }: {
+  query: string; category?: Category; onSearch: (query: string, category?: Category) => void;
+  onOpen: (article: PublicArticleDto) => void; onCreateTicket?: CreateTicket;
+  unavailableIds: Set<string>;
+  restoreListScroll: (results: HTMLElement | null) => void;
+}) {
+  const [draft, setDraft] = useState(query);
+  const load = useCallback((signal: AbortSignal) => knowledgeApi.searchPublic(query, 20, signal), [query]);
+  const { data, error, loading, reload } = useKnowledgeResource(load);
+  // shortcut: filters only the returned top results; move to a backend category param when /public-search gets one
+  const articles = data?.filter(article => !unavailableIds.has(article.documentId) && (!category || article.category === category));
+  const search = (value: string, nextCategory?: Category) => {
+    const next = value.trim();
+    setDraft(next);
+    if (next !== query || nextCategory !== category) onSearch(next, nextCategory);
+    else if (error) reload();
+  };
+  return <>
+    <header className="tk-hero qa-hero">
+      <h1>Hỏi đáp</h1>
+      <form role="search" onSubmit={event => { event.preventDefault(); search(draft); }}>
+        <label htmlFor="qa-query" className="sr-only">Tìm bài viết</label>
+        <div className="tk-search"><Search size={18} aria-hidden="true" />
+          <input id="qa-query" type="search" value={draft} onChange={event => setDraft(event.target.value)}
+            placeholder="Ví dụ: TV mất tiếng" /></div>
+        <button type="submit">Tìm kiếm</button>
+      </form>
+      <span className="perforated-edge" aria-hidden="true" />
+    </header>
+    <div className={onCreateTicket && 'tk-columns'}>
+      <div>
+        <div className="tk-tabs tk-status-tabs" aria-label="Tìm theo danh mục" role="group">
+          <button type="button" aria-pressed={!query} onClick={() => search('')}>Tất cả</button>
+          {KNOWLEDGE_CATEGORIES.filter(item => item !== 'Khác').map(item =>
+            <button key={item} type="button" aria-pressed={category === item} onClick={() => search(item, item)}>{item}</button>)}
+        </div>
+        {loading ? <p className="qa-state" role="status">Đang tải bài viết…</p>
+          : error && query ? <LoadError error="Không thể tìm bài viết. Vui lòng thử lại." onRetry={reload} />
+          : !articles?.length ? <p className="qa-state qa-empty" role="status">{query ? 'Không tìm thấy bài viết phù hợp.'
+            : 'Hiện chưa có bài viết để bắt đầu. Bạn có thể thử tìm kiếm.'}</p>
+          : <section ref={restoreListScroll} aria-labelledby="qa-results-title">
+            <h2 id="qa-results-title" className="tk-kicker">{query ? 'Kết quả tìm kiếm' : 'Bài viết để bắt đầu'}</h2>
+            <ul className="qa-list">{articles.map(article => <li key={article.documentId}>
+              <h3><button className="qa-title" onClick={() => onOpen(article)}>{article.title}</button></h3>
+              {article.excerpt && <p>{plainText(article.excerpt)}</p>}
+              <div className="qa-row-foot">
+                {article.category && <span className="qa-category">{article.category}</span>}
+                <Tags tags={article.tags} onSearch={search} />
+                {(article.helpfulCount != null || article.viewCount != null) && <div className="qa-counts">
+                  {article.helpfulCount != null && <span><ThumbsUp size={14} aria-hidden="true" />{count(article.helpfulCount)} hữu ích</span>}
+                  {article.viewCount != null && <span><Eye size={15} aria-hidden="true" />{count(article.viewCount)} lượt xem</span>}
+                </div>}
+              </div>
+            </li>)}</ul>
+          </section>}
+      </div>
+      {onCreateTicket && !loading && <TicketPrompt label="Chưa thấy câu trả lời?" onCreate={() => onCreateTicket(query)} />}
+    </div>
+  </>;
+}
+
+function Tags({ tags, onSearch }: { tags?: string[] | null; onSearch: (query: string) => void }) {
+  return tags?.length ? <div className="qa-tags">
+    {tags.map(tag => <button key={tag} onClick={() => onSearch(tag)}>{tag}</button>)}
+  </div> : null;
+}
+
+function TicketPrompt({ label, onCreate }: { label: string; onCreate: () => void }) {
+  return <aside className="tk-aside"><section className="tk-note"><h2>{label}</h2>
+    <p>Gửi yêu cầu để nhân viên trả lời riêng cho bạn.</p>
+    <button className="tk-primary" onClick={onCreate}>Tạo yêu cầu hỗ trợ</button></section></aside>;
+}
+
+function QaArticle({ article, query, onSearch, onUnavailable, onCreateTicket }: {
+  article: PublicArticleDto; query: string; onSearch: (query: string) => void; onCreateTicket?: CreateTicket;
+  onUnavailable: (id: string) => void;
+}) {
+  const { documentId } = article;
+  const load = useCallback(async (signal: AbortSignal) => {
+    // Skip the read if the effect was cleaned up before the request could start.
+    await Promise.resolve();
+    signal.throwIfAborted();
+    try {
+      return await knowledgeApi.getDocument(documentId, 0, 1, signal);
+    } catch (error) {
+      if (signal.aborted || !isArticleUnavailable(error)) throw error;
+      onUnavailable(documentId);
+      return null;
+    }
+  }, [documentId, onUnavailable]);
+  const { data, loading, reload } = useKnowledgeResource(load);
+  const title = data?.title ?? article.title;
+  const updatedAt = data?.updatedAt ?? article.updatedAt;
+  const views = data?.viewCount ?? article.viewCount;
+  const excerpt = plainText(article.excerpt ?? '').trim();
+  const content = data?.content;
+  return <>
+    <button className="tk-back" onClick={() => window.history.back()}>
+      <ArrowLeft size={16} aria-hidden="true" />Quay lại Hỏi đáp
+    </button>
+    <div className={onCreateTicket && 'tk-columns'}>
+      <article className="qa-sheet">
+        <header>
+          {(data?.category || article.category) && <span className="qa-category">{data?.category || article.category}</span>}
+          <h1>{title}</h1>
+          {(updatedAt || views != null) && <p>
+            {updatedAt && <span>Cập nhật <time dateTime={updatedAt}>{formatTime(updatedAt)}</time></span>}
+            {views != null && <span>Đã xem {count(views)} lần</span>}
+          </p>}
+        </header>
+        {data === null ? <p className="qa-state" role="alert">Bài viết không còn khả dụng</p>
+          : loading ? <p className="qa-state" role="status">Đang tải bài viết…</p>
+          : content == null && !excerpt ? <LoadError error="Không thể mở bài viết. Vui lòng thử lại." onRetry={reload} />
+          : <div className="qa-article-body">
+            <ArticleVotes id={documentId} initial={{
+              helpfulCount: data?.helpfulCount ?? article.helpfulCount,
+              notHelpfulCount: data?.notHelpfulCount ?? article.notHelpfulCount,
+              myVote: data?.myVote === undefined ? article.myVote : data.myVote,
+            }} />
+            <div className="qa-reading">
+              {content == null ? <><p className="qa-excerpt-notice">Hiện chỉ xem được đoạn trích.</p><p>{excerpt}</p></>
+                : <div className="kb-markdown"><KnowledgeMarkdown>{content}</KnowledgeMarkdown></div>}
+              <Tags tags={data?.tags ?? article.tags} onSearch={onSearch} />
+            </div>
+          </div>}
+      </article>
+      {onCreateTicket && !loading && <TicketPrompt label="Vẫn chưa được?" onCreate={() => onCreateTicket(query || title)} />}
+    </div>
+  </>;
+}
+
+function ArticleVotes({ id, initial }: { id: string; initial: KnowledgeVotesDto }) {
+  const [votes, setVotes] = useState(initial);
+  const action = useKnowledgeAction();
+  const rate = (helpful: boolean) => action.run(signal => knowledgeApi.sendFeedback(id, helpful, signal),
+    totals => setVotes({ ...totals, myVote: totals?.myVote === undefined ? helpful : totals.myVote }));
+  return <div className="qa-votes" role="group" aria-label="Bài viết có hữu ích?">
+    <span aria-hidden="true">Hữu ích?</span>
+    <div className="qa-vote-pill">
+      <button aria-label="Hữu ích" aria-pressed={votes.myVote === true} disabled={action.busy}
+        onClick={() => votes.myVote !== true && rate(true)}><ArrowUp size={19} aria-hidden="true" /></button>
+      {votes.helpfulCount != null && votes.notHelpfulCount != null &&
+        <output aria-label="Điểm hữu ích">{count(votes.helpfulCount - votes.notHelpfulCount)}</output>}
+      <button aria-label="Không hữu ích" aria-pressed={votes.myVote === false} disabled={action.busy}
+        onClick={() => votes.myVote !== false && rate(false)}><ArrowDown size={19} aria-hidden="true" /></button>
+    </div>
+    {action.busy && <p role="status">Đang gửi đánh giá…</p>}
+    {action.error && <p className="qa-vote-error" role="alert">Không thể gửi đánh giá. Vui lòng thử lại.</p>}
+  </div>;
+}

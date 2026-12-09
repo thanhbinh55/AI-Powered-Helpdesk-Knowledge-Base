@@ -1,7 +1,8 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { Eye, EyeOff, AlertCircle, Loader2 } from 'lucide-react';
 import { ApiClientError, identityApi } from '../../services';
 import { UserProfileDto } from '../../types/api';
+import { formatClock } from '../../lib/formatTime';
 
 interface LoginViewProps {
   onLoginSuccess: (user: UserProfileDto) => void;
@@ -24,10 +25,13 @@ export const LoginView: React.FC<LoginViewProps> = ({
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [lockMessage, setLockMessage] = useState('');
+  const emailRevision = useRef(0);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMsg(null);
+    setLockMessage('');
 
     if (!email.trim() || !password) {
       setErrorMsg('Vui lòng nhập đầy đủ email và mật khẩu.');
@@ -35,6 +39,7 @@ export const LoginView: React.FC<LoginViewProps> = ({
     }
 
     setLoading(true);
+    const revision = emailRevision.current;
     try {
       const res = await identityApi.login({
         email: email.trim(),
@@ -43,7 +48,16 @@ export const LoginView: React.FC<LoginViewProps> = ({
       onLoginSuccess(res.user);
     } catch (err) {
       if (err instanceof ApiClientError) {
-        if (err.code === 'ACCOUNT_DISABLED') {
+        if (err.code === 'ACCOUNT_LOCKED') {
+          if (revision !== emailRevision.current) return;
+          const until = err.details?.lockedUntil;
+          const timestamp = typeof until === 'string' ? Date.parse(until) : NaN;
+          const minutes = Math.ceil((timestamp - Date.now()) / 60_000);
+          setLockMessage(typeof until !== 'string' || !Number.isFinite(timestamp)
+            ? 'Vui lòng thử lại sau ít phút.'
+            : minutes > 0 ? `Mở khóa lúc ${formatClock(until)} (còn\u00a0${minutes}\u00a0phút).`
+              : 'Bạn có thể thử đăng nhập lại ngay.');
+        } else if (err.code === 'ACCOUNT_DISABLED') {
           setErrorMsg('Tài khoản đã bị vô hiệu hóa. Vui lòng liên hệ Quản trị viên.');
         } else if (err.status === 401) {
           setErrorMsg('Email hoặc mật khẩu không chính xác.');
@@ -71,25 +85,17 @@ export const LoginView: React.FC<LoginViewProps> = ({
 
       {/* Ticket Stack Container */}
       <div className="relative w-full max-w-[960px] my-4">
-        {/* Liên 3 · vàng */}
+        {/* Tờ vàng lót sau */}
         <div
           aria-hidden
-          className="hidden md:block absolute inset-0 bg-[#fff4db] rounded-[8px] shadow-[0_2px_4px_rgba(22,26,36,0.08),0_24px_56px_rgba(22,26,36,0.48)] rotate-[0.8deg] translate-y-6"
-        >
-          <span className="absolute right-6 bottom-1 font-clarune-condensed font-semibold text-[11px] tracking-[0.72px] text-[#8a5a00]">
-            LIÊN 3 · KHÁCH GIỮ
-          </span>
-        </div>
+          className="hidden md:block absolute inset-0 bg-[#fff4db] rounded-[8px] shadow-[0_2px_4px_rgba(22,26,36,0.08),0_24px_56px_rgba(22,26,36,0.48)] rotate-[0.8deg] translate-y-3"
+        />
 
-        {/* Liên 2 · hồng */}
+        {/* Tờ hồng lót sau */}
         <div
           aria-hidden
-          className="hidden md:block absolute inset-0 bg-[#fce9ec] rounded-[8px] shadow-[0_2px_4px_rgba(22,26,36,0.08),0_24px_56px_rgba(22,26,36,0.48)] -rotate-[0.8deg] translate-y-5"
-        >
-          <span className="absolute left-7 bottom-1 font-clarune-condensed font-semibold text-[11px] tracking-[0.72px] text-[#9e1028]">
-            LIÊN 2 · LƯU NỘI BỘ
-          </span>
-        </div>
+          className="hidden md:block absolute inset-0 bg-[#fce9ec] rounded-[8px] shadow-[0_2px_4px_rgba(22,26,36,0.08),0_24px_56px_rgba(22,26,36,0.48)] -rotate-[0.8deg] translate-y-2"
+        />
 
         {/* Red Stamp "ĐANG XỬ LÝ" */}
         <div
@@ -159,7 +165,7 @@ export const LoginView: React.FC<LoginViewProps> = ({
           <div className="flex-1 px-6 sm:px-14 py-10 flex flex-col justify-center">
             <div className="border-b border-[#d5ddf0] pb-3 mb-6">
               <p className="font-clarune-condensed font-semibold text-[12px] tracking-[0.72px] text-[#7a5c45]">
-                PHIẾU ĐĂNG NHẬP · LIÊN 1
+                PHIẾU ĐĂNG NHẬP
               </p>
             </div>
 
@@ -177,9 +183,20 @@ export const LoginView: React.FC<LoginViewProps> = ({
             )}
 
             {errorMsg && (
-              <div className="mb-4 p-3 rounded-[6px] bg-[#fce9ec] border border-[#f5c2ca] text-[#9e1028] text-[13px] flex items-start gap-2">
+              <div role="alert" className="mb-4 p-3 rounded-[6px] bg-[#fce9ec] border border-[#f5c2ca] text-[#9e1028] text-[13px] flex items-start gap-2">
                 <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
                 <span>{errorMsg}</span>
+              </div>
+            )}
+
+            {lockMessage && (
+              <div role="alert" className="mb-4 flex items-start gap-2 rounded-[6px] border border-current bg-[var(--status-warning-bg)] p-3 text-[13px] text-[var(--status-warning-fg)]">
+                <AlertCircle aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0" />
+                <div>
+                  <p className="font-semibold">Tài khoản đang tạm khóa</p>
+                  <p>Bạn đã nhập sai mật khẩu quá nhiều lần.</p>
+                  <p className="mt-1">{lockMessage}</p>
+                </div>
               </div>
             )}
 
@@ -194,9 +211,9 @@ export const LoginView: React.FC<LoginViewProps> = ({
                   autoComplete="email"
                   required
                   value={email}
-                  onChange={(e) => setEmail(e.target.value)}
+                  onChange={(e) => { emailRevision.current++; setEmail(e.target.value); setLockMessage(''); }}
                   placeholder="khachhang.mau@vidu.vn"
-                  className="w-full h-[44px] px-3 bg-white border border-[#7585b2] rounded-[6px] text-[14px] text-[#161a24] placeholder:text-[#5c6882] focus:outline-none focus:border-[#1d3fa8]"
+                  className="w-full h-[44px] px-3 bg-white border border-[#7585b2] rounded-[6px] text-base sm:text-[14px] text-[#161a24] placeholder:text-[#5c6882] focus:outline-none focus:border-[#1d3fa8]"
                 />
               </div>
 
@@ -213,13 +230,13 @@ export const LoginView: React.FC<LoginViewProps> = ({
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
                     placeholder="Nhập mật khẩu"
-                    className="w-full h-[44px] pl-3 pr-10 bg-white border border-[#7585b2] rounded-[6px] text-[14px] text-[#161a24] placeholder:text-[#5c6882] focus:outline-none focus:border-[#1d3fa8]"
+                    className="w-full h-[44px] pl-3 pr-11 bg-white border border-[#7585b2] rounded-[6px] text-base sm:text-[14px] text-[#161a24] placeholder:text-[#5c6882] focus:outline-none focus:border-[#1d3fa8]"
                   />
                   <button
                     type="button"
                     onClick={() => setShowPassword((prev) => !prev)}
                     aria-label={showPassword ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
-                    className="absolute right-3 top-1/2 -translate-y-1/2 text-[#4f5a73] hover:text-[#161a24]"
+                    className="absolute right-0 top-0 grid h-11 w-11 place-items-center rounded-[6px] text-[#4f5a73] hover:text-[#161a24]"
                   >
                     {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                   </button>
@@ -229,10 +246,11 @@ export const LoginView: React.FC<LoginViewProps> = ({
               <button
                 type="submit"
                 disabled={loading}
-                className="w-full h-[42px] bg-[#1d3fa8] hover:bg-[#16338a] disabled:opacity-60 text-white font-semibold text-[14px] rounded-[6px] transition flex items-center justify-center gap-2"
+                aria-label={loading ? 'Đang xử lý…' : undefined}
+                className="w-full h-[44px] bg-[#1d3fa8] hover:bg-[#16338a] disabled:opacity-60 text-white font-semibold text-[14px] rounded-[6px] transition flex items-center justify-center gap-2"
               >
-                {loading && <Loader2 className="w-4 h-4 animate-spin" />}
-                <span>{loading ? 'Đang xử lý...' : 'Đăng nhập'}</span>
+                {loading && <Loader2 aria-hidden="true" className="w-4 h-4 animate-spin" />}
+                <span role={loading ? 'status' : undefined}>{loading ? 'Đang xử lý…' : 'Đăng nhập'}</span>
               </button>
             </form>
 
@@ -241,7 +259,7 @@ export const LoginView: React.FC<LoginViewProps> = ({
               <button
                 type="button"
                 onClick={onNavigateRegister}
-                className="font-semibold text-[#1d3fa8] hover:text-[#16338a]"
+                className="min-h-11 font-semibold text-[#1d3fa8] hover:text-[#16338a]"
               >
                 Đăng ký
               </button>

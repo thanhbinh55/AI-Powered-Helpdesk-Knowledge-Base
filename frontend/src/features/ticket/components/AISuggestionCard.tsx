@@ -2,7 +2,7 @@ import { useEffect, useId, useRef } from 'react';
 import { ArrowLeft, CircleAlert, Paperclip, X } from 'lucide-react';
 import { formatTime } from '../../../lib/formatTime';
 import type { AISuggestionCitationDto, AISuggestionDto, AISuggestionStatus } from '../../../types/api';
-import type { HistoryStatus } from '../useCopilot';
+import type { HistoryStatus, useTicketSummary } from '../useCopilot';
 import './copilot.css';
 
 const statusLabels: Record<AISuggestionStatus, string> = {
@@ -22,10 +22,12 @@ interface AISuggestionCardProps {
   current?: AISuggestionDto;
   history: AISuggestionDto[];
   historyStatus: HistoryStatus;
+  summary: ReturnType<typeof useTicketSummary>;
   isGenerating: boolean;
   generateError: string;
   discarding: boolean;
   canGenerate: boolean;
+  readOnly: boolean;
   ticketNumber: string;
   discardStep: 'confirm' | 'error' | null;
   onClose: () => void;
@@ -43,7 +45,7 @@ interface AISuggestionCardProps {
 
 /** Copilot panel: A03 draft + citations, A05 generating, A-AIError, A-DiscardConfirm and A11 history. */
 export function AISuggestionCard({
-  id, isDesktop, view, current, history, historyStatus, isGenerating, generateError, discarding, canGenerate,
+  id, isDesktop, view, current, history, historyStatus, summary, isGenerating, generateError, discarding, canGenerate, readOnly,
   ticketNumber, discardStep, onClose, onToggleHistory, onReloadHistory, onSelect, onGenerate, onInsert, onDiscard,
   onConfirmDiscard, onCancelDiscard, onContinueManually, onViewCitation,
 }: AISuggestionCardProps) {
@@ -129,7 +131,7 @@ export function AISuggestionCard({
               ) : historyStatus === 'error' ? (
                 <div className="copilot-frame copilot-error">
                   <p role="alert" className="flex items-center gap-1"><CircleAlert size={16} /> Chưa tải được lịch sử gợi ý.</p>
-                  <button type="button" className="copilot-link" onClick={onReloadHistory}>Thử lại</button>
+                  <button type="button" className="copilot-link" onClick={() => { titleRef.current?.focus(); onReloadHistory(); }}>Thử lại</button>
                 </div>
               ) : history.length === 0 ? (
                 <p className="copilot-frame copilot-muted">Chưa có lịch sử gợi ý.</p>
@@ -161,8 +163,29 @@ export function AISuggestionCard({
             </>
           ) : (
             <>
+              {(!readOnly || summary.data) && (
+                <section className="copilot-frame copilot-result copilot-summary" aria-labelledby={`${titleId}-summary`}>
+                  <div className="copilot-summary-header">
+                    <h3 id={`${titleId}-summary`} className="copilot-result-label font-semibold">Tóm tắt hội thoại AI</h3>
+                    {!readOnly && <button type="button" className="copilot-link" disabled={!canGenerate || summary.loading || !!discardStep}
+                      aria-label={summary.data && !summary.error ? 'Cập nhật tóm tắt' : undefined}
+                      onClick={() => void summary.generate()}>
+                      {summary.error ? 'Thử lại' : summary.data ? 'Cập nhật' : 'Tạo tóm tắt'}
+                    </button>}
+                  </div>
+                  {summary.loading && <p role="status">Đang tạo tóm tắt…</p>}
+                  {summary.error && <p role="alert">Chưa tạo được tóm tắt. Vui lòng thử lại.</p>}
+                  {summary.data && <div className="copilot-summary-body" role="region" aria-label="Nội dung tóm tắt">
+                    <p>{summary.data.summary}</p>
+                    {summary.data.keyPoints?.length > 0 && <ul className="list-disc pl-4">
+                      {summary.data.keyPoints.map((point, index) => <li key={index}>{point}</li>)}
+                    </ul>}
+                    {summary.data.nextAction && <div className="copilot-summary-next"><h4 className="font-semibold">Bước tiếp theo</h4><p>{summary.data.nextAction}</p></div>}
+                  </div>}
+                </section>
+              )}
               <section className={`copilot-frame copilot-result ${failed && !isGenerating ? 'copilot-error' : ''}`}>
-                <div className="flex items-start justify-between gap-2">
+                <div className="flex items-center justify-between gap-2">
                   <h3 className="copilot-result-label flex items-center gap-1 font-semibold" aria-live="polite">
                     {failed && !isGenerating && <CircleAlert size={16} />}
                     {resultLabel}

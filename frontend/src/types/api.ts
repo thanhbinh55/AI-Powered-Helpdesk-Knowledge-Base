@@ -37,7 +37,7 @@ export type BackendErrorCode =
   | 'REFRESH_TOKEN_REVOKED'
   | 'FORBIDDEN'
   | 'ACCOUNT_DISABLED'
-  | 'ACCOUNT_LOCKED'
+  | 'ACCOUNT_LOCKED' // HTTP 423, details.lockedUntil is an ISO timestamp
   | 'RESOURCE_NOT_FOUND'
   | 'METHOD_NOT_ALLOWED'
   | 'UNSUPPORTED_MEDIA_TYPE'
@@ -139,7 +139,7 @@ export type TicketBackendStatus =
   | 'RESOLVED'
   | 'CLOSED';
 
-export type TicketBackendPriority = 'LOW' | 'NORMAL' | 'HIGH';
+export type TicketBackendPriority = 'LOW' | 'NORMAL' | 'HIGH' | 'URGENT';
 
 export type TicketAction = 'REQUEST_INFO' | 'RESOLVE' | 'CLOSE' | 'REOPEN';
 
@@ -164,6 +164,10 @@ export interface TicketDto {
   requesterName?: string | null;
   assignedAgentId: string | null;
   assignedAgentName?: string | null;
+  /** Classification and routing (backend V8); absent on tickets that were not classified. */
+  category?: string | null;
+  recommendedAgentId?: string | null;
+  recommendedAgentName?: string | null;
   createdAt: string;
   updatedAt: string;
   resolvedAt?: string | null;
@@ -260,13 +264,58 @@ export interface KnowledgeDocumentDto {
   uploadedBy: string;
   chunkCount?: number;
   failureCode?: string | null;
+  /** Backend V7 fields; absent on older servers. */
+  category?: string | null;
+  tags?: string[];
+  viewCount?: number;
   publishedAt?: string | null;
   archivedAt?: string | null;
   createdAt: string;
   updatedAt: string;
 }
 
-export interface KnowledgeDocumentDetailDto extends KnowledgeDocumentDto {
+export const KNOWLEDGE_CATEGORIES = ['Bảo hành', 'Đổi trả', 'TV', 'Tủ lạnh', 'Máy giặt', 'Điện thoại', 'Khác'] as const;
+
+export interface KnowledgeArticleRequest {
+  title: string;
+  /** Markdown source. */
+  content: string;
+  category: string;
+  tags: string[];
+}
+
+/** What a ticket pre-fills in the article editor. */
+export type ArticleDraft = Pick<KnowledgeArticleRequest, 'title' | 'content'>;
+
+export interface KnowledgeVersionDto {
+  versionNumber: number;
+  title: string;
+  content?: string | null;
+  createdByName?: string | null;
+  createdAt: string;
+}
+
+/** Reader votes on a published article; `myVote` is the current user's own choice. */
+export interface KnowledgeVotesDto {
+  helpfulCount?: number;
+  notHelpfulCount?: number;
+  myVote?: boolean | null;
+}
+
+/** A published web article listed in Hỏi đáp and suggested while a customer writes a ticket. */
+export interface PublicArticleDto extends KnowledgeVotesDto {
+  documentId: string;
+  title: string;
+  excerpt: string;
+  category?: string | null;
+  tags?: string[];
+  viewCount?: number;
+  updatedAt?: string;
+}
+
+export interface KnowledgeDocumentDetailDto extends KnowledgeDocumentDto, KnowledgeVotesDto {
+  /** Markdown source of an article written on the web; null for uploaded files. */
+  content?: string | null;
   chunks: KnowledgeChunkDto[];
   chunkCount: number;
   chunkPage: PageMetadata;
@@ -289,6 +338,8 @@ export interface RetrievedChunkDto {
   pageNumber?: number | null;
   excerpt: string;
   similarityScore: number;
+  category?: string | null;
+  tags?: string[];
 }
 
 // ==========================================
@@ -325,6 +376,12 @@ export interface AISuggestionDto {
   errorCode?: string | null;
   createdAt: string;
   appliedAt?: string | null;
+}
+
+export interface TicketSummaryDto {
+  summary: string;
+  keyPoints: string[];
+  nextAction: string | null;
 }
 
 // ==========================================

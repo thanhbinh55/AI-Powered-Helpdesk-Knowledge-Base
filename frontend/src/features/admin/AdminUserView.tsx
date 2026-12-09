@@ -1,8 +1,9 @@
-import React, { useEffect, useMemo, useState } from 'react';
-import { AlertCircle, CheckCircle2, Loader2, Lock, Search, Unlock, UserPlus } from 'lucide-react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { AlertCircle, Loader2, Search, UserPlus, X } from 'lucide-react';
 import { AgentStatusFilter, AgentSummaryDto } from '../../types/api';
 import { User, UserRole } from '../../types';
 import { ApiClientError, identityApi } from '../../services';
+import { formatClock } from '../../lib/formatTime';
 
 interface AdminUserViewProps {
   /** Demo-mode fallback list & handlers (used when Backend is not connected) */
@@ -11,6 +12,12 @@ interface AdminUserViewProps {
   onCreateAgent: (name: string, email: string, role: UserRole) => void;
   isLiveAuth?: boolean;
 }
+
+const dialogClass = '!m-auto w-[calc(100%_-_2rem)] max-w-md overflow-y-auto rounded-lg border border-[#d5ddf0] bg-[#fff9ec] p-4 sm:p-6 space-y-4 shadow-xl backdrop:bg-[#161a24]/50 [overflow-wrap:anywhere]';
+const fieldClass = 'w-full h-11 px-3 bg-white border border-[#7585b2] rounded-md text-base sm:text-sm placeholder:text-[#4f5a73] focus:outline-none focus:border-[#1d3fa8]';
+const cancelClass = 'min-h-11 px-4 border border-[#afbde3] bg-white rounded-md text-sm font-semibold text-[#4f5a73] hover:bg-[#eef2fb] disabled:opacity-60';
+const primaryClass = 'min-h-11 px-4 text-white rounded-md text-sm font-semibold inline-flex items-center justify-center gap-2 disabled:opacity-60';
+const createdDate = new Intl.DateTimeFormat('vi-VN', { day: '2-digit', month: '2-digit', year: 'numeric' });
 
 /**
  * Figma ver3 Screen D02 (Nhân viên), D02-Thêm, D02-Vô hiệu hóa (UC-04).
@@ -24,8 +31,6 @@ export const AdminUserView: React.FC<AdminUserViewProps> = ({
   const [liveAgents, setLiveAgents] = useState<AgentSummaryDto[]>([]);
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
-  const [successMsg, setSuccessMsg] = useState<string | null>(null);
-  const [unlockingId, setUnlockingId] = useState<string | null>(null);
 
   const [statusFilter, setStatusFilter] = useState<AgentStatusFilter>('ALL');
   const [searchTerm, setSearchTerm] = useState('');
@@ -36,7 +41,13 @@ export const AdminUserView: React.FC<AdminUserViewProps> = ({
   const [newEmail, setNewEmail] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [createError, setCreateError] = useState<string | null>(null);
+  const [toggleError, setToggleError] = useState<string | null>(null);
+  const [notice, setNotice] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  const [unlocking, setUnlocking] = useState('');
+  const [unlockError, setUnlockError] = useState('');
+  const createDialog = useRef<HTMLDialogElement>(null);
+  const toggleDialog = useRef<HTMLDialogElement>(null);
 
   // Confirm disable/enable modal state (D02-Vô hiệu hóa)
   const [confirmTarget, setConfirmTarget] = useState<{
@@ -44,6 +55,8 @@ export const AdminUserView: React.FC<AdminUserViewProps> = ({
     name: string;
     currentlyEnabled: boolean;
   } | null>(null);
+  const closeCreate = () => { createDialog.current?.close(); setShowCreateModal(false); };
+  const closeToggle = () => { toggleDialog.current?.close(); setConfirmTarget(null); };
 
   const fetchLiveAgents = async () => {
     if (!isLiveAuth) return;
@@ -60,14 +73,16 @@ export const AdminUserView: React.FC<AdminUserViewProps> = ({
   };
 
   useEffect(() => {
-    const closeOnEscape = (event: KeyboardEvent) => {
-      if (event.key !== 'Escape' || submitting) return;
-      setShowCreateModal(false);
-      setConfirmTarget(null);
-    };
-    document.addEventListener('keydown', closeOnEscape);
-    return () => document.removeEventListener('keydown', closeOnEscape);
-  }, [submitting]);
+    const dialog = createDialog.current;
+    dialog?.showModal();
+    return () => dialog?.close();
+  }, [showCreateModal]);
+
+  useEffect(() => {
+    const dialog = toggleDialog.current;
+    dialog?.showModal();
+    return () => dialog?.close();
+  }, [confirmTarget]);
 
   useEffect(() => {
     fetchLiveAgents();
@@ -79,20 +94,18 @@ export const AdminUserView: React.FC<AdminUserViewProps> = ({
       fullName: string;
       email: string;
       enabled: boolean;
-      locked: boolean;
-      lockedUntil: string | null;
       openTicketCount: number;
       createdAt: string;
+      lockedUntil?: string | null;
     }> = isLiveAuth
       ? liveAgents.map((a) => ({
           id: a.id,
           fullName: a.fullName,
           email: a.email,
           enabled: a.enabled,
-          locked: Boolean(a.locked),
-          lockedUntil: a.lockedUntil ?? null,
           openTicketCount: a.openTicketCount ?? 0,
           createdAt: a.createdAt,
+          lockedUntil: a.enabled && a.locked ? a.lockedUntil : null,
         }))
       : users
           .filter((u) => u.role === 'AGENT')
@@ -106,8 +119,6 @@ export const AdminUserView: React.FC<AdminUserViewProps> = ({
             fullName: u.name,
             email: u.email,
             enabled: u.active,
-            locked: false,
-            lockedUntil: null,
             openTicketCount: 0,
             createdAt: new Date().toISOString(),
           }));
@@ -162,10 +173,11 @@ export const AdminUserView: React.FC<AdminUserViewProps> = ({
       } else {
         onCreateAgent(newName.trim(), newEmail.trim(), 'AGENT');
       }
-      setShowCreateModal(false);
+      closeCreate();
       setNewName('');
       setNewEmail('');
       setNewPassword('');
+      setNotice('Đã tạo tài khoản nhân viên.');
     } catch (err) {
       if (err instanceof ApiClientError && err.code === 'EMAIL_ALREADY_EXISTS') {
         setCreateError('Email này đã tồn tại trên hệ thống.');
@@ -177,31 +189,9 @@ export const AdminUserView: React.FC<AdminUserViewProps> = ({
     }
   };
 
-  const handleUnlockAgent = async (agentId: string, agentName: string) => {
-    if (!isLiveAuth || unlockingId) return;
-    setUnlockingId(agentId);
-    setErrorMsg(null);
-    setSuccessMsg(null);
-    try {
-      await identityApi.unlockUser(agentId);
-      await fetchLiveAgents();
-      setSuccessMsg(`Đã mở khóa tài khoản "${agentName}".`);
-    } catch (err) {
-      setErrorMsg(err instanceof ApiClientError ? err.message : 'Không thể mở khóa tài khoản.');
-    } finally {
-      setUnlockingId(null);
-    }
-  };
-
-  const formatLockUntil = (iso: string | null) => {
-    if (!iso) return null;
-    const d = new Date(iso);
-    if (Number.isNaN(d.getTime())) return null;
-    return d.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' });
-  };
-
   const handleConfirmToggle = async () => {
     if (!confirmTarget) return;
+    setToggleError(null);
     setSubmitting(true);
     try {
       if (isLiveAuth) {
@@ -212,20 +202,36 @@ export const AdminUserView: React.FC<AdminUserViewProps> = ({
       } else {
         onToggleUserActive(confirmTarget.id);
       }
-      setConfirmTarget(null);
+      closeToggle();
+      setNotice(confirmTarget.currentlyEnabled ? 'Đã vô hiệu hóa tài khoản.' : 'Đã kích hoạt lại tài khoản.');
     } catch (err) {
-      setErrorMsg(err instanceof ApiClientError ? err.message : 'Không thể cập nhật trạng thái nhân viên.');
+      setToggleError(err instanceof ApiClientError ? err.message : 'Không thể cập nhật trạng thái nhân viên.');
     } finally {
       setSubmitting(false);
     }
   };
 
+  const unlock = async (id: string, name: string) => {
+    setNotice('');
+    setUnlockError('');
+    setUnlocking(id);
+    try {
+      await identityApi.unlockUser(id);
+      setLiveAgents((agents) => agents.map((a) => (a.id === id ? { ...a, locked: false, lockedUntil: null } : a)));
+      setNotice(`Đã mở khóa tài khoản ${name}.`);
+    } catch (err) {
+      setUnlockError(err instanceof ApiClientError ? err.message : 'Không thể mở khóa tài khoản. Vui lòng thử lại.');
+    } finally {
+      setUnlocking('');
+    }
+  };
+
   return (
-    <div className="flex-1 bg-[#f5f7fc] h-[calc(100vh-3.5rem)] overflow-y-auto px-6 sm:px-10 py-7 space-y-5 text-left">
+    <div className="flex-1 min-w-0 bg-[#f5f7fc] h-[calc(100dvh-var(--shell-top))] overflow-y-auto px-4 sm:px-10 py-4 sm:py-7 space-y-5 text-left">
       {/* Header (Figma D02) */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 className="font-clarune-condensed font-bold text-[34px] leading-[40px] text-[#161a24]">
+          <h1 className="font-clarune-condensed font-bold text-[28px] sm:text-[36px] leading-tight text-[#161a24]">
             Nhân viên
           </h1>
           <p className="text-[13px] text-[#4f5a73] mt-1">
@@ -237,9 +243,10 @@ export const AdminUserView: React.FC<AdminUserViewProps> = ({
           type="button"
           onClick={() => {
             setCreateError(null);
+            setNotice('');
             setShowCreateModal(true);
           }}
-          className="inline-flex items-center gap-2 h-[40px] px-4 bg-[#1d3fa8] hover:bg-[#16338a] text-white text-[14px] font-semibold rounded-[6px] transition self-start sm:self-auto"
+          className={`${primaryClass} bg-[#1d3fa8] hover:bg-[#16338a] self-start sm:self-auto`}
         >
           <UserPlus className="w-4 h-4" />
           <span>Thêm nhân viên</span>
@@ -247,7 +254,7 @@ export const AdminUserView: React.FC<AdminUserViewProps> = ({
       </div>
 
       {/* Filter Tabs */}
-      <div className="border-b border-[#d5ddf0] flex items-center gap-2 overflow-x-auto whitespace-nowrap">
+      <div className="border-b border-[#d5ddf0] flex flex-wrap items-center gap-x-3 sm:gap-x-5">
         {(
           [
             { key: 'ALL', label: `Tất cả${statusFilter === 'ALL' ? ` (${counts.all})` : ''}` },
@@ -260,8 +267,9 @@ export const AdminUserView: React.FC<AdminUserViewProps> = ({
             <button
               key={tab.key}
               type="button"
+              aria-pressed={active}
               onClick={() => setStatusFilter(tab.key)}
-              className={`px-3 pt-2 pb-2.5 text-[14px] font-medium border-b-2 transition ${
+              className={`min-h-11 px-1 py-2 text-[13px] sm:text-sm font-medium border-b-2 transition ${
                 active
                   ? 'border-[#1d3fa8] text-[#1d3fa8] font-semibold'
                   : 'border-transparent text-[#4f5a73] hover:text-[#161a24]'
@@ -278,34 +286,31 @@ export const AdminUserView: React.FC<AdminUserViewProps> = ({
         <Search className="w-4 h-4 text-[#4f5a73] absolute left-3.5 top-1/2 -translate-y-1/2" />
         <input
           type="text"
+          aria-label="Tìm theo tên hoặc email"
           value={searchTerm}
           onChange={(e) => setSearchTerm(e.target.value)}
           placeholder="Tìm theo tên hoặc email"
-          className="w-full h-[40px] pl-10 pr-4 bg-white border border-[#7585b2] rounded-[6px] text-[13px] text-[#161a24] focus:outline-none focus:border-[#1d3fa8]"
+          className={`${fieldClass} !pl-10`}
         />
       </div>
 
+      {notice && <p role="status" className="text-sm text-[#1e7a4c]">{notice}</p>}
+      {unlockError && <p role="alert" className="text-sm text-[#9e1028]">{unlockError}</p>}
       {errorMsg && (
-        <div className="p-3 rounded-[6px] bg-[#fce9ec] border border-[#f5c2ca] text-[#9e1028] text-[13px] flex items-center gap-2">
+        <div role="alert" className="p-3 rounded-[6px] bg-[#fce9ec] border border-[#f5c2ca] text-[#9e1028] text-[13px] flex flex-wrap items-center gap-2">
           <AlertCircle className="w-4 h-4 shrink-0" />
           <span>{errorMsg}</span>
-        </div>
-      )}
-
-      {successMsg && (
-        <div className="p-3 rounded-[6px] bg-[#eaf7f0] border border-[#b7e4cb] text-[#145334] text-[13px] flex items-center gap-2">
-          <CheckCircle2 className="w-4 h-4 shrink-0" />
-          <span>{successMsg}</span>
+          <button onClick={fetchLiveAgents} className={cancelClass}>Tải lại</button>
         </div>
       )}
 
       {loading ? (
-        <div className="py-12 flex items-center justify-center text-[#4f5a73] text-[13px] gap-2">
+        <div role="status" className="py-12 flex items-center justify-center text-[#4f5a73] text-[13px] gap-2">
           <Loader2 className="w-4 h-4 animate-spin text-[#1d3fa8]" />
-          <span>Đang tải danh sách nhân viên...</span>
+          <span>Đang tải danh sách nhân viên…</span>
         </div>
-      ) : displayedCards.length === 0 ? (
-        <div className="py-12 text-center bg-white border border-[#d5ddf0] rounded-[8px] text-[13px] text-[#4f5a73]">
+      ) : errorMsg ? null : displayedCards.length === 0 ? (
+        <div role="status" className="py-12 text-center bg-white border border-[#d5ddf0] rounded-[8px] text-[13px] text-[#4f5a73]">
           Không có nhân viên nào phù hợp với bộ lọc hiện tại.
         </div>
       ) : (
@@ -313,7 +318,7 @@ export const AdminUserView: React.FC<AdminUserViewProps> = ({
           {displayedCards.map((agent, idx) => (
             <div
               key={agent.id}
-              className={`bg-white border border-[#d5ddf0] rounded-[10px] shadow-[0_8px_20px_rgba(22,26,36,0.06)] flex flex-col relative transition hover:shadow-[0_12px_28px_rgba(22,26,36,0.1)] ${
+              className={`bg-white border border-[#d5ddf0] rounded-[10px] shadow-[0_8px_20px_rgba(22,26,36,0.06)] flex flex-col relative ${
                 !agent.enabled ? 'opacity-85 bg-[#f8faff]' : ''
               } ${idx % 2 === 0 ? 'lg:-rotate-[0.5deg]' : 'lg:rotate-[0.5deg]'}`}
             >
@@ -323,7 +328,7 @@ export const AdminUserView: React.FC<AdminUserViewProps> = ({
               </div>
 
               {/* Card Header */}
-              <div className="px-5 pt-3 pb-4">
+              <div className="px-5 pt-3 pb-4 [overflow-wrap:anywhere]">
                 <p className="font-clarune-condensed font-semibold text-[11px] tracking-[0.72px] text-[#7a5c45]">
                   THẺ NHÂN VIÊN
                 </p>
@@ -334,7 +339,7 @@ export const AdminUserView: React.FC<AdminUserViewProps> = ({
                 >
                   {agent.fullName}
                 </p>
-                <p className="text-[12px] text-[#4f5a73] truncate">{agent.email}</p>
+                <p className="text-[12px] text-[#4f5a73]">{agent.email}</p>
               </div>
 
               {/* Dashed Tear Line with Notches */}
@@ -359,60 +364,48 @@ export const AdminUserView: React.FC<AdminUserViewProps> = ({
                       NGÀY TẠO
                     </p>
                     <p className="font-semibold text-[13px] text-[#161a24] mt-1">
-                      {new Date(agent.createdAt).toLocaleDateString('vi-VN')}
+                      <time dateTime={agent.createdAt}>{createdDate.format(new Date(agent.createdAt))}</time>
                     </p>
                   </div>
                 </div>
 
-                {/* Lockout Banner & Manual Unlock (SCRUM-68) */}
-                {agent.locked && (
-                  <div className="rounded-[6px] bg-[#fff4e5] border border-[#f3c68f] px-3 py-2 flex items-center justify-between gap-2">
-                    <div className="flex items-center gap-1.5 text-[12px] font-medium text-[#8a4b08] min-w-0">
-                      <Lock className="w-3.5 h-3.5 shrink-0" />
-                      <span className="truncate">
-                        {formatLockUntil(agent.lockedUntil)
-                          ? `Bị khóa đến ${formatLockUntil(agent.lockedUntil)}`
-                          : 'Đang bị khóa tạm thời'}
-                      </span>
-                    </div>
-                    <button
-                      type="button"
-                      disabled={unlockingId === agent.id}
-                      onClick={() => handleUnlockAgent(agent.id, agent.fullName)}
-                      className="inline-flex items-center gap-1 px-2 py-1 rounded-[4px] bg-[#1d3fa8] hover:bg-[#16338a] disabled:opacity-60 text-white text-[11px] font-semibold shrink-0 transition"
-                    >
-                      {unlockingId === agent.id ? (
-                        <Loader2 className="w-3 h-3 animate-spin" />
-                      ) : (
-                        <Unlock className="w-3 h-3" />
-                      )}
-                      <span>Mở khóa</span>
+                {agent.lockedUntil && (
+                  <div className="flex items-center justify-between gap-2 text-[13px] text-[#8a5a00]">
+                    <span>Nhập sai mật khẩu nhiều lần. Tự mở lúc {formatClock(agent.lockedUntil)}.</span>
+                    <button type="button" aria-label={`Mở khóa ${agent.fullName}`} disabled={!!unlocking}
+                      onClick={() => void unlock(agent.id, agent.fullName)}
+                      className="min-h-11 shrink-0 rounded-md border border-[#1d3fa8] bg-white px-3 font-semibold text-[#1d3fa8] hover:bg-[#eef2fb] disabled:opacity-60">
+                      {unlocking === agent.id ? 'Đang mở…' : 'Mở khóa'}
                     </button>
                   </div>
                 )}
 
                 {/* Status Stamp + Action */}
-                <div className="flex items-center justify-between pt-2 gap-2">
+                <div className="flex flex-wrap items-center justify-between gap-x-2">
                   <span
                     className={`inline-block border-2 px-2.5 py-0.5 rounded-[4px] font-clarune-condensed font-bold text-[13px] tracking-[1px] uppercase ${
-                      agent.enabled
+                      agent.lockedUntil
+                        ? 'border-[#8a5a00] bg-[#fff4db] text-[#8a5a00]'
+                        : agent.enabled
                         ? 'border-[#1e7a4c] text-[#1e7a4c]'
                         : 'border-[#4f5a73] text-[#4f5a73]'
                     }`}
                   >
-                    {agent.enabled ? 'Hoạt động' : 'Vô hiệu hóa'}
+                    {agent.lockedUntil ? 'Tạm khóa' : agent.enabled ? 'Hoạt động' : 'Vô hiệu hóa'}
                   </span>
 
                   <button
                     type="button"
-                    onClick={() =>
+                    onClick={() => {
+                      setToggleError(null);
+                      setNotice('');
                       setConfirmTarget({
                         id: agent.id,
                         name: agent.fullName,
                         currentlyEnabled: agent.enabled,
-                      })
-                    }
-                    className={`text-[13px] font-semibold transition ${
+                      });
+                    }}
+                    className={`min-h-11 text-[13px] font-semibold transition ${
                       agent.enabled
                         ? 'text-[#4f5a73] hover:text-[#c8102e]'
                         : 'text-[#1d3fa8] hover:text-[#16338a]'
@@ -427,135 +420,70 @@ export const AdminUserView: React.FC<AdminUserViewProps> = ({
         </div>
       )}
 
-      {/* Modal D02-Thêm: Tạo nhân viên hỗ trợ */}
       {showCreateModal && (
-        <div className="fixed inset-0 !m-0 bg-[#161a24]/50 backdrop-blur-xs flex items-center justify-center z-50 p-4">
-          <div className="bg-[#fff9ec] border border-[#d5ddf0] rounded-[8px] max-w-md w-full p-6 space-y-4 shadow-xl">
-            <div className="flex items-center justify-between border-b border-[#d5ddf0] pb-3">
-              <div>
-                <p className="font-clarune-condensed font-semibold text-[11px] tracking-[0.72px] text-[#7a5c45]">
-                  CẤP TÀI KHOẢN MỚI
-                </p>
-                <h3 className="font-clarune-condensed font-bold text-[24px] leading-[30px] text-[#161a24]">
-                  Thêm nhân viên hỗ trợ
-                </h3>
-              </div>
-              <button
-                type="button"
-                onClick={() => setShowCreateModal(false)}
-                className="text-[#4f5a73] hover:text-[#161a24] text-sm px-2 py-1"
-              >
-                ✕
-              </button>
+        <dialog ref={createDialog} className={dialogClass} aria-labelledby="admin-create-title"
+          onCancel={event => { event.preventDefault(); if (!submitting) closeCreate(); }}>
+          <header className="flex items-center justify-between gap-2 border-b border-[#d5ddf0] pb-3">
+            <div>
+              <p className="font-clarune-condensed font-semibold text-xs text-[#7a5c45]">PHIẾU CẤP THẺ NHÂN VIÊN</p>
+              <h2 id="admin-create-title" className="font-clarune-condensed font-bold text-2xl leading-tight">Thêm nhân viên hỗ trợ</h2>
             </div>
-
-            {createError && (
-              <div className="p-3 rounded-[6px] bg-[#fce9ec] border border-[#f5c2ca] text-[#9e1028] text-[13px]">
-                {createError}
-              </div>
-            )}
-
-            <form onSubmit={handleCreateSubmit} noValidate className="space-y-3">
+            <button type="button" aria-label="Đóng" disabled={submitting} onClick={closeCreate}
+              className="grid size-11 shrink-0 place-items-center rounded-md text-[#4f5a73] hover:bg-[#eef2fb] disabled:opacity-60">
+              <X size={18} />
+            </button>
+          </header>
+          <form onSubmit={handleCreateSubmit} noValidate className="space-y-3" aria-busy={submitting}>
+            <fieldset className="min-w-0 space-y-3" disabled={submitting}>
               <div className="space-y-1">
-                <label className="block font-semibold text-[13px] text-[#161a24]">Họ và tên</label>
-                <input
-                  type="text"
-                  value={newName}
-                  onChange={(e) => setNewName(e.target.value)}
-                  placeholder="Ví dụ: Trần Quốc Bảo"
-                  className="w-full h-[42px] px-3 bg-white border border-[#7585b2] rounded-[6px] text-[14px] placeholder:text-[#5c6882] focus:outline-none focus:border-[#1d3fa8]"
-                />
+                <label htmlFor="admin-agent-name" className="block font-semibold text-sm">Họ và tên</label>
+                <input id="admin-agent-name" type="text" value={newName} onChange={e => setNewName(e.target.value)}
+                  placeholder="Ví dụ: Trần Quốc Bảo" className={fieldClass} required />
               </div>
-
               <div className="space-y-1">
-                <label className="block font-semibold text-[13px] text-[#161a24]">Email</label>
-                <input
-                  type="email"
-                  value={newEmail}
-                  onChange={(e) => setNewEmail(e.target.value)}
-                  placeholder="bao.tran@clarune.vn"
-                  className="w-full h-[42px] px-3 bg-white border border-[#7585b2] rounded-[6px] text-[14px] placeholder:text-[#5c6882] focus:outline-none focus:border-[#1d3fa8]"
-                />
+                <label htmlFor="admin-agent-email" className="block font-semibold text-sm">Email</label>
+                <input id="admin-agent-email" type="email" value={newEmail} onChange={e => setNewEmail(e.target.value)}
+                  placeholder="Ví dụ: bao.tran@clarune.vn" className={fieldClass} required />
               </div>
-
-              <div className="space-y-1">
-                <label className="block font-semibold text-[13px] text-[#161a24]">
-                  Mật khẩu khởi tạo
-                </label>
-                <input
-                  type="password"
-                  value={newPassword}
-                  onChange={(e) => setNewPassword(e.target.value)}
-                  placeholder="Tối thiểu 8 ký tự, gồm chữ và số"
-                  className="w-full h-[42px] px-3 bg-white border border-[#7585b2] rounded-[6px] text-[14px] placeholder:text-[#5c6882] focus:outline-none focus:border-[#1d3fa8]"
-                />
-                <p className="text-[12px] text-[#4f5a73]">
-                  Ít nhất 8 ký tự, bao gồm cả chữ cái và chữ số.
-                </p>
-              </div>
-
-              <div className="flex justify-end gap-2 pt-2">
-                <button
-                  type="button"
-                  onClick={() => setShowCreateModal(false)}
-                  className="h-[40px] px-4 border border-[#d5ddf0] bg-white rounded-[6px] text-[13px] font-semibold text-[#4f5a73] hover:bg-slate-50"
-                >
-                  Hủy
-                </button>
-                <button
-                  type="submit"
-                  disabled={submitting}
-                  className="h-[40px] px-5 bg-[#1d3fa8] hover:bg-[#16338a] disabled:opacity-60 text-white rounded-[6px] text-[13px] font-semibold flex items-center gap-2"
-                >
-                  {submitting && <Loader2 className="w-4 h-4 animate-spin" />}
-                  <span>Tạo nhân viên</span>
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
+              {isLiveAuth && <div className="space-y-1">
+                <label htmlFor="admin-agent-password" className="block font-semibold text-sm">Mật khẩu khởi tạo</label>
+                <input id="admin-agent-password" type="password" value={newPassword} onChange={e => setNewPassword(e.target.value)}
+                  className={fieldClass} autoComplete="new-password" aria-describedby="admin-password-hint" required />
+                <p id="admin-password-hint" className="text-xs text-[#4f5a73]">Từ 8 ký tự, có cả chữ và số.</p>
+              </div>}
+            </fieldset>
+            {createError && <p role="alert" className="rounded-md border border-[#f5c2ca] bg-[#fce9ec] p-3 text-sm text-[#9e1028]">{createError}</p>}
+            <footer className="flex flex-wrap justify-end gap-2 border-t border-dashed border-[#afbde3] pt-3">
+              <button type="button" disabled={submitting} onClick={closeCreate} className={cancelClass}>Hủy</button>
+              <button type="submit" disabled={submitting} className={`${primaryClass} bg-[#1d3fa8] hover:bg-[#16338a]`}>
+                {submitting ? 'Đang tạo…' : 'Tạo nhân viên'}
+              </button>
+            </footer>
+          </form>
+        </dialog>
       )}
 
-      {/* Modal D02-Vô hiệu hóa / Kích hoạt lại */}
       {confirmTarget && (
-        <div className="fixed inset-0 !m-0 bg-[#161a24]/50 backdrop-blur-xs flex items-center justify-center z-50 p-4">
-          <div className="bg-[#fff9ec] border border-[#d5ddf0] rounded-[8px] max-w-md w-full p-6 space-y-4 shadow-xl">
-            <h3 className="font-clarune-condensed font-bold text-[24px] text-[#161a24]">
-              {confirmTarget.currentlyEnabled
-                ? 'Xác nhận vô hiệu hóa nhân viên?'
-                : 'Kích hoạt lại tài khoản nhân viên?'}
-            </h3>
-            <p className="text-[14px] text-[#4f5a73] leading-[22px]">
-              {confirmTarget.currentlyEnabled
-                ? `Tài khoản "${confirmTarget.name}" sẽ bị thu hồi toàn bộ phiên đăng nhập ngay lập tức và không thể truy cập hệ thống cho đến khi được kích hoạt lại.`
-                : `Tài khoản "${confirmTarget.name}" sẽ được phép đăng nhập và xử lý phiếu hỗ trợ trở lại.`}
-            </p>
-            <div className="flex justify-end gap-2 pt-2">
-              <button
-                type="button"
-                onClick={() => setConfirmTarget(null)}
-                className="h-[40px] px-4 border border-[#d5ddf0] bg-white rounded-[6px] text-[13px] font-semibold text-[#4f5a73]"
-              >
-                Hủy
-              </button>
-              <button
-                type="button"
-                disabled={submitting}
-                onClick={handleConfirmToggle}
-                className={`h-[40px] px-5 text-white rounded-[6px] text-[13px] font-semibold flex items-center gap-2 ${
-                  confirmTarget.currentlyEnabled
-                    ? 'bg-[#c8102e] hover:bg-[#a60d26]'
-                    : 'bg-[#1e7a4c] hover:bg-[#17613c]'
-                }`}
-              >
-                {submitting && <Loader2 className="w-4 h-4 animate-spin" />}
-                <span>
-                  {confirmTarget.currentlyEnabled ? 'Vô hiệu hóa ngay' : 'Kích hoạt lại'}
-                </span>
-              </button>
-            </div>
-          </div>
-        </div>
+        <dialog ref={toggleDialog} className={dialogClass} aria-labelledby="admin-toggle-title" aria-describedby="admin-toggle-description"
+          onCancel={event => { event.preventDefault(); if (!submitting) closeToggle(); }}>
+          <p className="font-clarune-condensed font-semibold text-xs text-[#7a5c45]">PHIẾU XÁC NHẬN</p>
+          <h2 id="admin-toggle-title" className="font-clarune-condensed font-bold text-2xl leading-tight">
+            {confirmTarget.currentlyEnabled ? 'Vô hiệu hóa tài khoản?' : 'Kích hoạt lại tài khoản?'}
+          </h2>
+          <p id="admin-toggle-description" className="text-sm leading-relaxed text-[#4f5a73]">
+            <strong>{confirmTarget.name}</strong>{confirmTarget.currentlyEnabled
+              ? ' sẽ bị đăng xuất ngay và chỉ có thể đăng nhập sau khi tài khoản được kích hoạt lại.'
+              : ' sẽ có thể đăng nhập và xử lý phiếu hỗ trợ trở lại.'}
+          </p>
+          {toggleError && <p role="alert" className="rounded-md border border-[#f5c2ca] bg-[#fce9ec] p-3 text-sm text-[#9e1028]">{toggleError}</p>}
+          <footer className="flex flex-wrap justify-end gap-2 border-t border-dashed border-[#afbde3] pt-3">
+            <button type="button" disabled={submitting} onClick={closeToggle} className={cancelClass}>Hủy</button>
+            <button type="button" disabled={submitting} onClick={handleConfirmToggle}
+              className={`${primaryClass} ${confirmTarget.currentlyEnabled ? 'bg-[#c8102e] hover:bg-[#a60d26]' : 'bg-[#1d3fa8] hover:bg-[#16338a]'}`}>
+              {submitting ? 'Đang cập nhật…' : confirmTarget.currentlyEnabled ? 'Vô hiệu hóa' : 'Kích hoạt lại'}
+            </button>
+          </footer>
+        </dialog>
       )}
     </div>
   );

@@ -12,6 +12,7 @@
   --bg-surface: #ffffff;
   --bg-subtle: #eef2fb;
   --carbon-default: #1d3fa8;
+  --carbon-hover: #16338a;
   --border-default: #d5ddf0;
   --border-strong: #afbde3;
   --border-input: #7585b2;
@@ -40,6 +41,52 @@
 
 .font-clarune-condensed {
   font-family: 'Encode Sans Condensed', 'Encode Sans', sans-serif;
+}
+
+/* sr-only text is absolute: keep it inside its parent, or it escapes the scrolling pane and lengthens the page. */
+:where(:has(> .sr-only)) { position: relative; }
+
+/* Open lists follow the app where the browser can style them; elsewhere the native list stays. */
+@supports (appearance: base-select) {
+  select, ::picker(select) { appearance: base-select; }
+  select { position: relative; align-items: center; overflow: hidden; white-space: nowrap; cursor: pointer; }
+  /* Opaque, so a long value ends at the arrow instead of pushing it out. */
+  select::picker-icon {
+    content: ''; position: absolute; inset: 0 0 0 auto; width: 30px; transition: none;
+    background: var(--bg-surface) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none' stroke='%231d3fa8' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m4 6 4 4 4-4'/%3E%3C/svg%3E") center no-repeat;
+  }
+  select:open::picker-icon { transform: scaleY(-1); }
+  ::picker(select) {
+    margin-block: 4px; padding: 4px; border: 1px solid var(--border-strong); border-radius: 8px;
+    background: var(--bg-surface); box-shadow: 0 2px 4px rgb(22 26 36 / 8%), 0 12px 28px rgb(22 26 36 / 16%);
+    animation: fade-in .12s ease-out;
+  }
+  option {
+    min-height: 40px; padding: 8px 10px; gap: 8px; border-radius: 5px;
+    color: var(--text-primary); font-size: 14px; white-space: normal; overflow-wrap: anywhere; cursor: pointer;
+  }
+  :root option:is(:hover, :focus-visible) { outline: none; background: var(--bg-subtle); color: var(--carbon-default); }
+  option:checked { color: var(--carbon-default); font-weight: 600; }
+  option::checkmark { order: 1; margin-inline-start: auto; }
+}
+
+/* Motion (DESIGN.md, "Chuyển động"): states ease, new surfaces arrive once, only loading repeats. */
+:where(button, a, input, select, textarea, summary) {
+  transition: .15s ease-out;
+  transition-property: color, background-color, border-color, box-shadow, opacity, transform, translate;
+}
+/* A moved title would shrink the click area it spreads over its row. */
+:where(button:enabled:active:not(.qa-title, .tk-rail-toggle)) { translate: 0 1px; }
+/* Opacity only: moving a whole screen would flash a scrollbar. */
+:where(.tk-queue, .tk-register, .tk-detail > *, .tk-thread > li, .kb-view > *, .shell-fitted-view > *, [role=alert]),
+.tk-container > :not(.tk-hero, .tk-detail) { animation: fade-in .2s ease-out; }
+:where(dialog[open]) { animation: rise-in .2s ease-out; }
+dialog[open]::backdrop { animation: fade-in .2s ease-out; }
+@keyframes fade-in { from { opacity: 0; } }
+@keyframes rise-in { from { opacity: 0; translate: 0 12px; } }
+@keyframes slide-in { from { translate: var(--slide-from); } }
+@media (prefers-reduced-motion: reduce) {
+  *, ::before, ::after, ::backdrop, ::picker(select) { animation: none !important; transition: none !important; }
 }
 
 /* Torn edge of a blue banner; it replaces the one under the customer bar directly above it. */
