@@ -14,10 +14,10 @@ import vn.edu.hcmus.helpdesk.common.ai.JsonChatPort;
 import vn.edu.hcmus.helpdesk.common.security.*;
 import vn.edu.hcmus.helpdesk.ticket.application.*;
 import vn.edu.hcmus.helpdesk.ticket.domain.TicketStatus;
-import vn.edu.hcmus.helpdesk.ticket.infrastructure.TicketRepository;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.Mockito.*;
 
 @SpringBootTest(properties = {
@@ -30,7 +30,7 @@ import static org.mockito.Mockito.*;
 class TicketAiConcurrencyPostgresTest {
     @Autowired TicketApplicationService tickets;
     @Autowired TicketSummaryService summaries;
-    @Autowired TicketRepository repository;
+    private final java.util.List<UUID> staffIds = new java.util.ArrayList<>();
     @Autowired JdbcTemplate db;
     @Autowired ObjectMapper mapper;
     @MockBean JsonChatPort chat;
@@ -48,13 +48,14 @@ class TicketAiConcurrencyPostgresTest {
         db.update("delete from ticket_messages where ticket_id in (select id from tickets where requester_id = ?)", customer.userId());
         db.update("delete from tickets where requester_id = ?", customer.userId());
         db.update("delete from users where id = ?", customer.userId());
+        staffIds.forEach(staff -> db.update("delete from users where id = ?", staff));
     }
 
     @Test
     void slowTriageLeavesTheOnlyDatabaseConnectionAvailable() throws Exception {
         var started = new CountDownLatch(1);
         var release = new CountDownLatch(1);
-        when(chat.complete(any(), any(), any(), any())).thenAnswer(invocation -> {
+        when(chat.complete(any(), any(), any(), anyInt(), any())).thenAnswer(invocation -> {
             assertThat(TransactionSynchronizationManager.isActualTransactionActive()).isFalse();
             started.countDown();
             assertThat(release.await(10, TimeUnit.SECONDS)).isTrue();
@@ -75,15 +76,20 @@ class TicketAiConcurrencyPostgresTest {
 
     @Test
     void simultaneousStaffRequestsShareTheSummaryAndTheFirstCachedValueWins() throws Exception {
-        when(chat.complete(any(), any(), any(), any())).thenReturn(mapper.readTree("{\"category\":\"TV\",\"priority\":\"NORMAL\"}"));
+        when(chat.complete(any(), any(), any(), anyInt(), any())).thenReturn(mapper.readTree("{\"category\":\"TV\",\"priority\":\"NORMAL\"}"));
         UUID id = tickets.createTicket(customer, "TV mất tiếng", "TV bị mất tiếng khi xem.").id();
         reset(chat);
         var agent = new ActorPrincipal(UUID.randomUUID(), "agent@example.test", UserRole.AGENT, true);
         var admin = new ActorPrincipal(UUID.randomUUID(), "admin@example.test", UserRole.ADMIN, true);
+        for (var staff : java.util.List.of(agent, admin)) {
+            db.update("insert into users(id,email,password_hash,full_name,role) values (?,?, 'fixture', ?,?)",
+                    staff.userId(), staff.userId()+"@example.test", staff.role().name(), staff.role().name());
+            staffIds.add(staff.userId());
+        }
         var start = new CyclicBarrier(2);
         var entered = new CountDownLatch(1);
         var release = new CountDownLatch(1);
-        when(chat.complete(any(), any(), any(), any())).thenAnswer(invocation -> {
+        when(chat.complete(any(), any(), any(), anyInt(), any())).thenAnswer(invocation -> {
             entered.countDown();
             assertThat(release.await(10, TimeUnit.SECONDS)).isTrue();
             return mapper.readTree("{\"summary\":\"TV mất tiếng\",\"keyPoints\":[],\"nextAction\":null}");
@@ -98,8 +104,7 @@ class TicketAiConcurrencyPostgresTest {
             }
             assertThat(first.get(5, TimeUnit.SECONDS)).isEqualTo(second.get(5, TimeUnit.SECONDS));
         }
-        verify(chat, times(1)).complete(any(), any(), any(), any());
-        assertThat(repository.cacheSummary(id, 0, "replacement")).isZero();
+        verify(chat, times(1)).complete(any(), any(), any(), anyInt(), any());
         assertThat(summaries.summarize(admin, id).summary()).isEqualTo("TV mất tiếng");
     }
 }

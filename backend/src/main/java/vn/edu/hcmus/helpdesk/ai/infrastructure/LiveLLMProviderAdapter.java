@@ -87,7 +87,7 @@ public class LiveLLMProviderAdapter implements LLMChatProviderPort, JsonChatPort
             sources.add(new PromptSource(source.content(), source.documentTitle(), sources.size() + 1));
         }
         var userMessage = new UserMessage(sources, input.messages(), input.subject());
-        JsonNode output = complete(SYSTEM_PROMPT, userMessage, RESPONSE_FORMAT, remaining);
+        JsonNode output = complete(SYSTEM_PROMPT, userMessage, RESPONSE_FORMAT, 1200, remaining);
         JsonNode answer = output.path("answer");
         if (output.size() != 1 || !(answer.isNull() || answer.isTextual())) throw invalidOutput();
         if (answer.isNull()) return new Draft(null, List.of(), model);
@@ -99,9 +99,9 @@ public class LiveLLMProviderAdapter implements LLMChatProviderPort, JsonChatPort
     }
 
     @Override
-    public JsonNode complete(String prompt, Object input, Map<String, Object> responseFormat, Duration remaining) {
+    public JsonNode complete(String prompt, Object input, Map<String, Object> responseFormat, int maxCompletionTokens, Duration remaining) {
         try {
-            var payload = Map.of("model", model, "max_completion_tokens", 1200,
+            var payload = Map.of("model", model, "max_completion_tokens", maxCompletionTokens,
                     "response_format", responseFormat, "messages", List.of(
                             Map.of("role", "system", "content", prompt),
                             Map.of("role", "user", "content", mapper.writeValueAsString(input))));

@@ -21,6 +21,7 @@ import vn.edu.hcmus.helpdesk.ticket.port.*;
 @Service
 @RequiredArgsConstructor
 public class TicketApplicationService implements TicketContextProvider {
+    private final jakarta.persistence.EntityManager entityManager;
     private final TicketRepository tickets;
     private final TicketMessageRepository messages;
     private final TicketEventRepository events;
@@ -30,14 +31,15 @@ public class TicketApplicationService implements TicketContextProvider {
 
     public TicketDto createTicket(ActorPrincipal actor, String subject, String description) {
         require(actor.isCustomer());
-        var classification = triage.classify(subject, description);
+        var classification = triage.classify(actor.userId(), subject, description,
+                () -> transactions.execute(tx -> userNames(Set.of(actor.userId())).values()));
         return transactions.execute(status -> persistTicket(actor, subject, description, classification));
     }
 
     private TicketDto persistTicket(ActorPrincipal actor, String subject, String description, TicketTriage.Result classification) {
         UUID recommendation = principals.findLeastLoadedEnabledAgent().map(UserPrincipalPort.AgentCandidate::id).orElse(null);
         Instant now = Instant.now();
-        String number = "HD-" + UUID.randomUUID().toString().replace("-", "").substring(0, 6).toUpperCase(Locale.ROOT);
+        String number = "HD-" + tickets.nextTicketNumber();
         Ticket ticket = tickets.save(Ticket.createNew(number, actor.userId(), subject, classification.category(),
                 classification.priority(), recommendation, now));
         messages.save(TicketMessage.createPublic(ticket.getId(), actor.userId(), description, null, now));
@@ -69,8 +71,9 @@ public class TicketApplicationService implements TicketContextProvider {
             }
             return cb.and(filters.toArray(Predicate[]::new));
         }, paging);
-        Map<UUID, String> names = userNames(result.getContent(), actor);
-        return PageResponse.from(result.map(t -> TicketDto.from(t, names, actor)));
+        Map<UUID, String> names = userNames(result.getContent());
+        var eligible = eligibleRecommendations(result.getContent(), actor);
+        return PageResponse.from(result.map(t -> TicketDto.from(t, names, eligible)));
     }
 
     private UUID parseAssignee(ActorPrincipal actor, String value) {
@@ -91,15 +94,43 @@ public class TicketApplicationService implements TicketContextProvider {
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public TicketSummaryService.Snapshot summarySnapshot(ActorPrincipal actor, UUID id) {
         require(actor.isAgent() || actor.isAdmin());
-        Ticket ticket = visibleTicket(actor, id);
+        ActorPrincipal current = principals.loadActiveActor(actor.userId());
+        require(current.role() == actor.role());
+        Ticket ticket = find(id);
+        entityManager.refresh(ticket);
+        requireSummaryAccess(current, ticket);
+        return snapshot(ticket);
+    }
+
+    private void requireSummaryAccess(ActorPrincipal actor, Ticket ticket) {
+        if (ticket.getStatus() != TicketStatus.OPEN || ticket.getAssignedAgentId() != null) staffAccess(ticket, actor);
+    }
+
+    private TicketSummaryService.Snapshot snapshot(Ticket ticket) {
         String cached = Objects.equals(ticket.getAiSummaryVersion(), ticket.getVersion()) ? ticket.getAiSummary() : null;
-        List<TicketSummaryService.Message> conversation = List.of();
-        if (cached == null) {
-            conversation = messages.summaryThread(id).stream().map(m -> new TicketSummaryService.Message(
-                    m.getAuthorRole(), PromptRedactor.redact(m.getBody(), 600))).toList();
+        var names = List.copyOf(userNames(List.of(ticket)).values());
+        var conversation = messages.summaryThread(ticket.getId()).stream().map(m -> new TicketSummaryService.Message(
+                m.getAuthorRole(), PromptRedactor.redact(m.getBody(), 600, names))).toList();
+        return new TicketSummaryService.Snapshot(ticket.getVersion(), cached, PromptRedactor.redact(ticket.getSubject(), 150, names),
+                ticket.getStatus(), conversation, names);
+    }
+
+    @Transactional(timeout = 2)
+    public String publishSummary(ActorPrincipal actor, UUID id, TicketSummaryService.Snapshot original, String encoded) {
+        require(actor.isAgent() || actor.isAdmin());
+        require(tickets.lockEnabledStaff(actor.userId(), actor.role().name()).isPresent());
+        Ticket ticket = locked(id);
+        entityManager.refresh(ticket);
+        requireSummaryAccess(actor, ticket);
+        var current = snapshot(ticket);
+        // Internal notes can advance the ticket version without changing any input to the summary.
+        if (!original.subject().equals(current.subject()) || original.status() != current.status()
+                || !original.messages().equals(current.messages()) || !Set.copyOf(original.names()).equals(Set.copyOf(current.names()))) {
+            throw conflict();
         }
-        return new TicketSummaryService.Snapshot(ticket.getVersion(), cached, PromptRedactor.redact(ticket.getSubject(), 150),
-                ticket.getStatus(), conversation);
+        if (current.cached() != null && !Objects.equals(current.cached(), original.cached())) return current.cached();
+        tickets.storeSummary(id, ticket.getVersion(), encoded);
+        return encoded;
     }
 
     @Transactional
@@ -107,7 +138,6 @@ public class TicketApplicationService implements TicketContextProvider {
         require(actor.isAgent());
         Instant now = Instant.now();
         if (tickets.claim(id, actor.userId(), version, now) != 1) {
-            if (!tickets.existsById(id)) throw missing();
             throw conflict();
         }
         Ticket ticket = find(id);
@@ -135,11 +165,11 @@ public class TicketApplicationService implements TicketContextProvider {
     @Transactional
     public TicketDto transitionTicket(ActorPrincipal actor, UUID id, TicketAction action, long version) {
         Ticket ticket = visibleTicket(actor, id);
-        checkVersion(ticket, version);
         if (actor.isAgent() && !actor.userId().equals(ticket.getAssignedAgentId())) {
             throw AppException.forbidden(ErrorCode.FORBIDDEN, "Hãy nhận xử lý phiếu trước.");
         }
         Instant now = Instant.now();
+        checkVersion(ticket, version);
         TicketStatus before = ticket.getStatus();
         ticket.applyTransition(action, actor.role(), now);
         tickets.flush();
@@ -172,15 +202,27 @@ public class TicketApplicationService implements TicketContextProvider {
     }
 
     private TicketDto toDto(Ticket ticket, ActorPrincipal actor) {
-        return TicketDto.from(ticket, userNames(List.of(ticket), actor), actor);
+        return TicketDto.from(ticket, userNames(List.of(ticket)), eligibleRecommendations(List.of(ticket), actor));
     }
 
-    private Map<UUID, String> userNames(List<Ticket> list, ActorPrincipal actor) {
+    private Map<UUID, String> eligibleRecommendations(List<Ticket> list, ActorPrincipal actor) {
+        if (!actor.isAdmin()) return Map.of();
+        var ids = list.stream().filter(t -> t.getStatus() == TicketStatus.OPEN && t.getAssignedAgentId() == null)
+                .map(Ticket::getRecommendedAgentId).filter(Objects::nonNull).distinct().toList();
+        Map<UUID, String> eligible = new HashMap<>();
+        if (!ids.isEmpty()) {
+            for (Object[] row : events.findEnabledAgentNames(ids)) {
+                eligible.put(UUID.fromString(row[0].toString()), (String) row[1]);
+            }
+        }
+        return eligible;
+    }
+
+    private Map<UUID, String> userNames(List<Ticket> list) {
         Set<UUID> ids = new HashSet<>();
         for (Ticket t : list) {
             ids.add(t.getRequesterId());
             if (t.getAssignedAgentId() != null) ids.add(t.getAssignedAgentId());
-            if (!actor.isCustomer() && t.getRecommendedAgentId() != null) ids.add(t.getRecommendedAgentId());
         }
         return userNames(ids);
     }
@@ -235,10 +277,15 @@ public class TicketApplicationService implements TicketContextProvider {
 
     @Override
     @Transactional(propagation = Propagation.MANDATORY)
-    public void lockTicket(UUID id, ActorPrincipal actor) {
+    public long lockTicket(UUID id, ActorPrincipal actor) {
+        require(actor.enabled() && (actor.isAdmin() || actor.isAgent()));
+        if (tickets.lockEnabledStaff(actor.userId(), actor.role().name()).isEmpty()) {
+            throw AppException.forbidden(ErrorCode.ACCOUNT_DISABLED, "Tài khoản không còn hoạt động.");
+        }
         Ticket ticket = locked(id);
         staffAccess(ticket, actor);
         ensureWritable(ticket, actor, MessageVisibility.PUBLIC);
+        return ticket.getVersion();
     }
 
     @Override

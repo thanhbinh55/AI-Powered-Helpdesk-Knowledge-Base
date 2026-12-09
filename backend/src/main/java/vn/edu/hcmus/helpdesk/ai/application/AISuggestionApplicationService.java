@@ -128,7 +128,9 @@ public class AISuggestionApplicationService implements AISuggestionCommandPort {
                 result = Outcome.failed(SOURCE_UNAVAILABLE);
             }
             int latencyMs = (int) TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - start);
-            return suggestions.save(result.toEntity(ticketId, actor.userId(), latencyMs, Instant.now()));
+            var entity = result.toEntity(ticketId, actor.userId(), latencyMs, Instant.now());
+            entity.recordTicketVersion(context.version());
+            return suggestions.save(entity);
         });
         if (saved.getStatus() == AISuggestionStatus.FAILED) throw failure(saved.getErrorCode());
         return saved.toDto();
@@ -146,10 +148,15 @@ public class AISuggestionApplicationService implements AISuggestionCommandPort {
     /** Step 2 of the apply workflow; the caller has already locked the ticket in the same transaction. */
     @Override
     @Transactional(propagation = Propagation.MANDATORY)
-    public AISuggestionDto lockGenerated(UUID suggestionId, UUID ticketId) {
+    public AISuggestionDto lockGenerated(UUID suggestionId, UUID ticketId, long ticketVersion) {
         AISuggestion suggestion = suggestions.findByIdAndTicketIdForUpdate(suggestionId, ticketId)
                 .orElseThrow(AISuggestionApplicationService::notFound);
         suggestion.requireGenerated();
+        if (!java.util.Objects.equals(suggestion.getTicketVersion(), ticketVersion)) {
+            throw failure(ErrorCode.TICKET_VERSION_CONFLICT.name());
+        }
+        var sources = suggestion.getSources().stream().map(source -> source.getChunkId()).toList();
+        if (!knowledge.areChunksStillPublishable(sources)) throw failure(SOURCE_UNAVAILABLE);
         return suggestion.toDto();
     }
 

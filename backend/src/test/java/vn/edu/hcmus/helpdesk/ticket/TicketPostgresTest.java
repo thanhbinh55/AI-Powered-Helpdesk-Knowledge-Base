@@ -95,11 +95,15 @@ class TicketPostgresTest {
             var detail = service.getTicket(customer, t.id());
             assertThat(detail.recommendedAgentId()).isNull();
             assertThat(detail.recommendedAgentName()).isNull();
-            for (var staff : List.of(agent, admin)) {
-                var visible = service.getTicket(staff, t.id());
-                assertThat(visible.recommendedAgentId()).isEqualTo(otherAgent.userId());
-                assertThat(visible.recommendedAgentName()).isEqualTo("AGENT");
-            }
+            var visible = service.getTicket(admin, t.id());
+            assertThat(visible.recommendedAgentId()).isEqualTo(otherAgent.userId());
+            assertThat(visible.recommendedAgentName()).isEqualTo("AGENT");
+            assertThat(service.getTicket(agent, t.id()).recommendedAgentId()).isNull();
+            db.update("update users set enabled = false where id = ?", otherAgent.userId());
+            assertThat(service.getTicket(admin, t.id()).recommendedAgentId()).isNull();
+            db.update("update users set enabled = true where id = ?", otherAgent.userId());
+            service.claimTicket(agent, t.id(), t.version());
+            assertThat(service.getTicket(admin, t.id()).recommendedAgentId()).isNull();
         });
         db.update("update users set enabled = false where id in (?, ?)", agent.userId(), otherAgent.userId());
         var noAgent = service.createTicket(customer, "Máy giặt kêu to", "Máy giặt bị rung lắc.");

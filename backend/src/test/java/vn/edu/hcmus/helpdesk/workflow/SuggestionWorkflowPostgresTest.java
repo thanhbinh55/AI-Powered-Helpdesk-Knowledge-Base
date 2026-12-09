@@ -38,6 +38,8 @@ class SuggestionWorkflowPostgresTest {
     final UUID ticket = UUID.randomUUID(), otherTicket = UUID.randomUUID(), suggestion = UUID.randomUUID();
     final UUID agent = UUID.randomUUID(), customer = UUID.randomUUID(), replacement = UUID.randomUUID();
 
+    final UUID document = UUID.randomUUID(), chunk = UUID.randomUUID();
+
     @BeforeEach
     void seed() {
         user(agent, "AGENT");
@@ -50,9 +52,19 @@ class SuggestionWorkflowPostgresTest {
                     """, id, "WF-" + id.toString().substring(0, 16), customer, agent);
         }
         db.update("""
-                insert into ai_suggestions (id,ticket_id,requested_by,status,suggested_text,prompt_version)
-                values (?,?,?,'GENERATED','Original draft','test')
+                insert into ai_suggestions (id,ticket_id,requested_by,status,suggested_text,prompt_version,ticket_version)
+                values (?,?,?,'GENERATED','Original draft','test',0)
                 """, suggestion, ticket, agent);
+        db.update("""
+                insert into knowledge_documents(id,title,original_filename,storage_key,mime_type,size_bytes,content_hash,status,published,uploaded_by)
+                values (?, 'Policy', 'policy.md', ?, 'text/markdown', 10, 'hash', 'READY', true, ?)
+                """, document, document.toString(), agent);
+        db.update("""
+                insert into knowledge_chunks(id,document_id,chunk_index,content,embedding)
+                values (?,?,0,'Policy',array_fill(0.1::real, ARRAY[768])::vector)
+                """, chunk, document);
+        db.update("insert into ai_suggestion_sources(id,suggestion_id,chunk_id,citation_order,document_title_snapshot,excerpt_snapshot) values (?,?,?,1,'Policy','Policy')",
+                UUID.randomUUID(), suggestion, chunk);
     }
 
     private void user(UUID id, String role) {
@@ -63,6 +75,9 @@ class SuggestionWorkflowPostgresTest {
     @AfterEach
     void cleanup() {
         db.update("delete from ticket_messages where ticket_id in (?,?)", ticket, otherTicket);
+        db.update("delete from ai_suggestion_sources where suggestion_id = ?", suggestion);
+        db.update("delete from knowledge_chunks where id = ?", chunk);
+        db.update("delete from knowledge_documents where id = ?", document);
         db.update("delete from ai_suggestions where id = ?", suggestion);
         db.update("delete from tickets where id in (?,?)", ticket, otherTicket);
         db.update("delete from users where id in (?,?,?)", agent, customer, replacement);
@@ -93,6 +108,19 @@ class SuggestionWorkflowPostgresTest {
         assertThat(messages).hasSize(count).allMatch("Edited reply"::equals);
         assertThat(db.queryForObject("select count(*) from ticket_messages where ticket_id = ?", Integer.class, ticket))
                 .isEqualTo(count);
+    }
+
+    @Test
+    void rejectsChangedVersionWithdrawnSourceAndDisabledStaffBeforeApplying() throws Exception {
+        db.update("update tickets set version=1 where id=?", ticket);
+        mvc.perform(asAgent(apply(ticket))).andExpect(status().isConflict());
+        db.update("update tickets set version=0 where id=?", ticket);
+        db.update("update knowledge_documents set published=false where id=?", document);
+        mvc.perform(asAgent(apply(ticket))).andExpect(status().isConflict());
+        db.update("update users set enabled=false where id=?", agent);
+        mvc.perform(asAgent(apply(ticket))).andExpect(status().isForbidden());
+        assertMessages(0);
+        assertThat(storedStatus()).isEqualTo("GENERATED");
     }
 
     @Test

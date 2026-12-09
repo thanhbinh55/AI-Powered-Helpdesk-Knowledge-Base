@@ -55,7 +55,7 @@ class WorkflowMessageTest {
                 .andExpect(jsonPath("$.data.sourceSuggestionId").value(suggestion.toString()));
         var order = inOrder(tickets, ai);
         order.verify(tickets).lockTicket(ticketId, agent);
-        order.verify(ai).lockGenerated(suggestion, ticketId);
+        order.verify(ai).lockGenerated(suggestion, ticketId, 0);
         var now = ArgumentCaptor.forClass(Instant.class);
         order.verify(tickets).appendSuggestionReply(eq(ticketId), eq(agent), eq(suggestion), eq("Edited"), now.capture());
         order.verify(ai).markApplied(suggestion, now.getValue());

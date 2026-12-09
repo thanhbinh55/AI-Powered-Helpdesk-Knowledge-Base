@@ -24,32 +24,34 @@ class TicketTriageTest {
             "Hỏi giờ mở cửa, Khác, NORMAL"
     })
     void mockUsesTheSameRulesWithoutNetwork(String description, String category, String priority) {
-        var result = new TicketTriage(Optional.empty()).classify("Cần hỗ trợ", description);
+        var result = new TicketTriage(Optional.empty(), new TicketAiBudget(4, 5)).classify(java.util.UUID.randomUUID(), "Cần hỗ trợ", description, java.util.List::of);
         assertThat(result.category()).isEqualTo(category);
         assertThat(result.priority().name()).isEqualTo(priority);
     }
 
     @Test
     void liveClassificationUsesRedactedInputAndAThreeSecondBudget() {
-        JsonChatPort live = (prompt, input, format, remaining) -> {
+        JsonChatPort live = (prompt, input, format, tokens, remaining) -> {
+            assertThat(tokens).isEqualTo(64);
+            assertThat(format).containsEntry("type", "json_schema");
             assertThat(remaining).isEqualTo(Duration.ofSeconds(3));
             assertThat(input.toString()).doesNotContain("khach@example.com");
             return new ObjectMapper().createObjectNode().put("category", "TV").put("priority", "NORMAL");
         };
-        assertThat(new TicketTriage(Optional.of(live)).classify("Màn hình tối", "Liên hệ khach@example.com").category())
+        assertThat(new TicketTriage(Optional.of(live), new TicketAiBudget(4, 5)).classify(java.util.UUID.randomUUID(), "Màn hình tối", "Liên hệ khach@example.com", java.util.List::of).category())
                 .isEqualTo("TV");
     }
 
     @Test
     void timeoutAndIncorrectModelPriorityFallBackToRules() {
-        JsonChatPort timeout = (prompt, input, format, remaining) -> {
+        JsonChatPort timeout = (prompt, input, format, tokens, remaining) -> {
             throw new AppException(ErrorCode.AI_PROVIDER_TIMEOUT, "timeout", HttpStatus.GATEWAY_TIMEOUT);
         };
-        JsonChatPort incorrect = (prompt, input, format, remaining) ->
+        JsonChatPort incorrect = (prompt, input, format, tokens, remaining) ->
                 new ObjectMapper().createObjectNode().put("category", "TV").put("priority", "NORMAL");
         for (var provider : java.util.List.of(timeout, incorrect)) {
-            var result = new TicketTriage(Optional.of(provider)).classify("Tủ lạnh", "Thiết bị bị rò điện");
-            assertThat(result.category()).isEqualTo("Tủ lạnh");
+            var result = new TicketTriage(Optional.of(provider), new TicketAiBudget(4, 5)).classify(java.util.UUID.randomUUID(), "Tủ lạnh", "Thiết bị bị rò điện", java.util.List::of);
+            assertThat(result.category()).isEqualTo(provider == timeout ? "Tủ lạnh" : "TV");
             assertThat(result.priority().name()).isEqualTo("URGENT");
         }
     }
