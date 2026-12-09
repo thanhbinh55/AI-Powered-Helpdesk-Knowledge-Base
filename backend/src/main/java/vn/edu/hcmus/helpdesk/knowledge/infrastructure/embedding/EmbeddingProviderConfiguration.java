@@ -3,10 +3,11 @@ package vn.edu.hcmus.helpdesk.knowledge.infrastructure.embedding;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
-import org.springframework.http.client.SimpleClientHttpRequestFactory;
+import org.springframework.http.client.JdkClientHttpRequestFactory;
 import org.springframework.web.client.RestClient;
 import vn.edu.hcmus.helpdesk.knowledge.port.EmbeddingProvider;
 
+import java.net.http.HttpClient;
 import java.time.Duration;
 
 /** Selects a single embedding adapter for the lifetime of the application. */
@@ -28,10 +29,12 @@ class EmbeddingProviderConfiguration {
         };
     }
 
-    /** Configures bounded connections to the Gemini Developer API. */
+    /** Configures interruptible, bounded HTTP connections to the Gemini Developer API. */
     private RestClient geminiClient() {
-        var factory = new SimpleClientHttpRequestFactory();
-        factory.setConnectTimeout(Duration.ofSeconds(3));
+        var httpClient = HttpClient.newBuilder()
+                .connectTimeout(Duration.ofSeconds(3))
+                .build();
+        var factory = new JdkClientHttpRequestFactory(httpClient);
         factory.setReadTimeout(Duration.ofSeconds(10));
         return RestClient.builder()
                 .baseUrl("https://generativelanguage.googleapis.com")
