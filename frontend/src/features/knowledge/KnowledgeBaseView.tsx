@@ -5,7 +5,7 @@ import { ArticleDraft, UserRole } from '../../types/api';
 import { KnowledgeSearch } from './KnowledgeSearch';
 import { KnowledgeLedger } from './KnowledgeLedger';
 import { KnowledgeUpload } from './KnowledgeUpload';
-import { KnowledgeArticleEditor, UnsavedArticle } from './KnowledgeArticleEditor';
+import { KnowledgeArticleEditor, newArticleDraftKey, UnsavedArticle, writeArticleDraft } from './KnowledgeArticleEditor';
 import { KnowledgeDocumentDetail } from './KnowledgeDocumentDetail';
 import { CHUNK_PAGE_SIZE } from './knowledgeView';
 import './knowledge.css';
@@ -26,8 +26,8 @@ export function KnowledgeBaseView({ role, draft }: { role: UserRole; draft?: Art
   useLayoutEffect(() => {
     if (!isAdmin || screen !== 'EDITOR' || view.editorDraftKey) return;
     // A draft can be flushed even after Back changes the current history entry.
-    const editorDraftKey = `kb-article-draft:${crypto.getRandomValues(new Uint32Array(4)).join('-')}`;
-    if (view.unsaved) sessionStorage.setItem(editorDraftKey, JSON.stringify(view.unsaved));
+    const editorDraftKey = newArticleDraftKey();
+    if (view.unsaved) writeArticleDraft(editorDraftKey, view.unsaved);
     setView({ ...view, editorDraftKey, unsaved: undefined }, true);
   }, [isAdmin, screen, view, setView]);
   const [notice, setNotice] = useState('');

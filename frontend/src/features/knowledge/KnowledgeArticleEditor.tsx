@@ -6,6 +6,30 @@ import { CHUNK_PAGE_SIZE, isProcessing, KnowledgeMarkdown, LoadError, MAX_TITLE_
 
 export type UnsavedArticle = { title: string; category: string; tags: string; content: string };
 
+const DRAFT_PREFIX = 'kb-article-draft:';
+
+// Storage can be blocked, full or hold a corrupt value; a lost draft must never break the editor.
+function readDraft(key: string): UnsavedArticle | null {
+  try { return JSON.parse(sessionStorage.getItem(key) ?? 'null'); } catch { return null; }
+}
+
+export function writeArticleDraft(key: string, draft: UnsavedArticle) {
+  try { sessionStorage.setItem(key, JSON.stringify(draft)); } catch { /* keep editing without a saved draft */ }
+}
+
+function removeDraft(key: string) {
+  try { sessionStorage.removeItem(key); } catch { /* nothing to remove */ }
+}
+
+/** Called when the session ends so a shared browser keeps no article text. */
+export function clearArticleDrafts() {
+  try {
+    Object.keys(sessionStorage).filter(key => key.startsWith(DRAFT_PREFIX)).forEach(key => sessionStorage.removeItem(key));
+  } catch { /* storage unavailable */ }
+}
+
+export const newArticleDraftKey = () => `${DRAFT_PREFIX}${crypto.getRandomValues(new Uint32Array(4)).join('-')}`;
+
 type EditorProps = {
   draft?: ArticleDraft;
   draftKey: string;
@@ -33,7 +57,7 @@ function ArticleForm({ article, draft, draftKey, onCancel, onSaved }: EditorProp
   const initialCategory = article?.category ?? '';
   const initialTags = article?.tags?.join(', ') ?? '';
   const initialContent = article?.content ?? draft?.content ?? '';
-  const [unsaved] = useState<UnsavedArticle | null>(() => JSON.parse(sessionStorage.getItem(draftKey) ?? 'null'));
+  const [unsaved] = useState<UnsavedArticle | null>(() => readDraft(draftKey));
   const [title, setTitle] = useState(unsaved?.title ?? initialTitle);
   const [category, setCategory] = useState(unsaved?.category ?? initialCategory);
   const [tags, setTags] = useState(unsaved?.tags ?? initialTags);
@@ -55,12 +79,12 @@ function ArticleForm({ article, draft, draftKey, onCancel, onSaved }: EditorProp
   const pending = useRef<UnsavedArticle>();
   const flushDraft = useCallback(() => {
     if (!pending.current) return;
-    sessionStorage.setItem(draftKey, JSON.stringify(pending.current));
+    writeArticleDraft(draftKey, pending.current);
     pending.current = undefined;
   }, [draftKey]);
   const clearDraft = useCallback(() => {
     pending.current = undefined;
-    sessionStorage.removeItem(draftKey);
+    removeDraft(draftKey);
   }, [draftKey]);
   useLayoutEffect(() => {
     window.addEventListener('pagehide', flushDraft);

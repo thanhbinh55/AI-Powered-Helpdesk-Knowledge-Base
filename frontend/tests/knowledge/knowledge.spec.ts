@@ -498,3 +498,25 @@ test('UPLOAD with V7 metadata keeps its indexed sections without web article his
   await expect(page.getByRole('button', { name: 'Sửa bài', exact: true })).toHaveCount(0);
   expect(state.calls.some(call => /\/(versions|feedback)$/.test(call.url.pathname))).toBe(false);
 });
+
+test('logging out from the editor leaves no article draft in session storage', async ({ page }) => {
+  await knowledgeFixture(page);
+  await page.route('**/api/v1/auth/logout', route => route.fulfill({ status: 204 }));
+  await page.getByRole('button', { name: 'Soạn bài mới' }).click();
+  await page.getByLabel('Nội dung Markdown', { exact: true }).fill('## Nội dung chưa lưu');
+  await expect.poll(() => page.evaluate(() => sessionStorage.getItem(history.state.knowledge.editorDraftKey))).toContain('Nội dung chưa lưu');
+  const menu = page.getByRole('button', { name: 'Mở menu', exact: true });
+  if (await menu.isVisible()) await menu.click();
+  await page.getByRole('button', { name: 'Đăng xuất' }).first().click();
+  await expect.poll(() => page.evaluate(() => Object.keys(sessionStorage).filter(key => key.startsWith('kb-article-draft:')))).toEqual([]);
+});
+
+test('a corrupt stored draft opens an empty editor instead of crashing', async ({ page }) => {
+  await knowledgeFixture(page);
+  await page.getByRole('button', { name: 'Soạn bài mới' }).click();
+  await page.getByLabel('Nội dung Markdown', { exact: true }).fill('## Bản nháp');
+  await expect.poll(() => page.evaluate(() => sessionStorage.getItem(history.state.knowledge.editorDraftKey))).toContain('Bản nháp');
+  await page.evaluate(() => sessionStorage.setItem(history.state.knowledge.editorDraftKey, '{hỏng'));
+  await page.reload();
+  await expect(page.getByLabel('Nội dung Markdown', { exact: true })).toHaveValue('');
+});

@@ -7,7 +7,7 @@ import { ticketApi } from './services/ticketApi';
 import { StaffTicketSelection, useLoad } from './features/ticket/ticketView';
 import { Navbar, Sidebar, NavTab } from './components/layout';
 import { TicketQueue, TicketWorkspace } from './features/ticket';
-import { KnowledgeBaseView } from './features/knowledge';
+import { clearArticleDrafts, KnowledgeBaseView } from './features/knowledge';
 import { QaView } from './features/qa';
 import { CustomerPortal, PortalView } from './features/customer';
 import { AdminUserView } from './features/admin';
@@ -55,6 +55,11 @@ export function App() {
   const [ticketRevision, setTicketRevision] = useState(0);
   const [qaVisit, setQaVisit] = useState(0);
   const collapseQueue = useCallback(() => setIsQueueCollapsed(true), []);
+
+  // Runs after the editor's unmount flush, so logging out or a failed restore leaves no article text behind.
+  useEffect(() => {
+    if (authScreen === 'LOGIN') clearArticleDrafts();
+  }, [authScreen]);
 
   // Silent session restore on F5/reload using HttpOnly Refresh Cookie
   useEffect(() => {
