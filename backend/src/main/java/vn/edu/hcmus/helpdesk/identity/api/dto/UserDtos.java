@@ -72,6 +72,8 @@ public final class UserDtos {
             String fullName,
             UserRole role,
             boolean enabled,
+            boolean locked,
+            Instant lockedUntil,
             Instant createdAt,
             Instant updatedAt,
             long openTicketCount
@@ -81,12 +83,15 @@ public final class UserDtos {
         }
 
         public static AgentSummaryDto from(User agent, long openTicketCount) {
+            boolean isLocked = agent.isLocked(Instant.now());
             return new AgentSummaryDto(
                     agent.getId(),
                     agent.getEmail(),
                     agent.getFullName(),
                     agent.getRole(),
                     agent.isEnabled(),
+                    isLocked,
+                    isLocked ? agent.getLockedUntil() : null,
                     agent.getCreatedAt(),
                     agent.getUpdatedAt(),
                     openTicketCount

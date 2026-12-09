@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { AlertCircle, Loader2, Search, UserPlus } from 'lucide-react';
+import { AlertCircle, CheckCircle2, Loader2, Lock, Search, Unlock, UserPlus } from 'lucide-react';
 import { AgentStatusFilter, AgentSummaryDto } from '../../types/api';
 import { User, UserRole } from '../../types';
 import { ApiClientError, identityApi } from '../../services';
@@ -24,6 +24,8 @@ export const AdminUserView: React.FC<AdminUserViewProps> = ({
   const [liveAgents, setLiveAgents] = useState<AgentSummaryDto[]>([]);
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [successMsg, setSuccessMsg] = useState<string | null>(null);
+  const [unlockingId, setUnlockingId] = useState<string | null>(null);
 
   const [statusFilter, setStatusFilter] = useState<AgentStatusFilter>('ALL');
   const [searchTerm, setSearchTerm] = useState('');
@@ -77,6 +79,8 @@ export const AdminUserView: React.FC<AdminUserViewProps> = ({
       fullName: string;
       email: string;
       enabled: boolean;
+      locked: boolean;
+      lockedUntil: string | null;
       openTicketCount: number;
       createdAt: string;
     }> = isLiveAuth
@@ -85,6 +89,8 @@ export const AdminUserView: React.FC<AdminUserViewProps> = ({
           fullName: a.fullName,
           email: a.email,
           enabled: a.enabled,
+          locked: Boolean(a.locked),
+          lockedUntil: a.lockedUntil ?? null,
           openTicketCount: a.openTicketCount ?? 0,
           createdAt: a.createdAt,
         }))
@@ -100,6 +106,8 @@ export const AdminUserView: React.FC<AdminUserViewProps> = ({
             fullName: u.name,
             email: u.email,
             enabled: u.active,
+            locked: false,
+            lockedUntil: null,
             openTicketCount: 0,
             createdAt: new Date().toISOString(),
           }));
@@ -167,6 +175,29 @@ export const AdminUserView: React.FC<AdminUserViewProps> = ({
     } finally {
       setSubmitting(false);
     }
+  };
+
+  const handleUnlockAgent = async (agentId: string, agentName: string) => {
+    if (!isLiveAuth || unlockingId) return;
+    setUnlockingId(agentId);
+    setErrorMsg(null);
+    setSuccessMsg(null);
+    try {
+      await identityApi.unlockUser(agentId);
+      await fetchLiveAgents();
+      setSuccessMsg(`Đã mở khóa tài khoản "${agentName}".`);
+    } catch (err) {
+      setErrorMsg(err instanceof ApiClientError ? err.message : 'Không thể mở khóa tài khoản.');
+    } finally {
+      setUnlockingId(null);
+    }
+  };
+
+  const formatLockUntil = (iso: string | null) => {
+    if (!iso) return null;
+    const d = new Date(iso);
+    if (Number.isNaN(d.getTime())) return null;
+    return d.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' });
   };
 
   const handleConfirmToggle = async () => {
@@ -261,6 +292,13 @@ export const AdminUserView: React.FC<AdminUserViewProps> = ({
         </div>
       )}
 
+      {successMsg && (
+        <div className="p-3 rounded-[6px] bg-[#eaf7f0] border border-[#b7e4cb] text-[#145334] text-[13px] flex items-center gap-2">
+          <CheckCircle2 className="w-4 h-4 shrink-0" />
+          <span>{successMsg}</span>
+        </div>
+      )}
+
       {loading ? (
         <div className="py-12 flex items-center justify-center text-[#4f5a73] text-[13px] gap-2">
           <Loader2 className="w-4 h-4 animate-spin text-[#1d3fa8]" />
@@ -325,6 +363,33 @@ export const AdminUserView: React.FC<AdminUserViewProps> = ({
                     </p>
                   </div>
                 </div>
+
+                {/* Lockout Banner & Manual Unlock (SCRUM-68) */}
+                {agent.locked && (
+                  <div className="rounded-[6px] bg-[#fff4e5] border border-[#f3c68f] px-3 py-2 flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-1.5 text-[12px] font-medium text-[#8a4b08] min-w-0">
+                      <Lock className="w-3.5 h-3.5 shrink-0" />
+                      <span className="truncate">
+                        {formatLockUntil(agent.lockedUntil)
+                          ? `Bị khóa đến ${formatLockUntil(agent.lockedUntil)}`
+                          : 'Đang bị khóa tạm thời'}
+                      </span>
+                    </div>
+                    <button
+                      type="button"
+                      disabled={unlockingId === agent.id}
+                      onClick={() => handleUnlockAgent(agent.id, agent.fullName)}
+                      className="inline-flex items-center gap-1 px-2 py-1 rounded-[4px] bg-[#1d3fa8] hover:bg-[#16338a] disabled:opacity-60 text-white text-[11px] font-semibold shrink-0 transition"
+                    >
+                      {unlockingId === agent.id ? (
+                        <Loader2 className="w-3 h-3 animate-spin" />
+                      ) : (
+                        <Unlock className="w-3 h-3" />
+                      )}
+                      <span>Mở khóa</span>
+                    </button>
+                  </div>
+                )}
 
                 {/* Status Stamp + Action */}
                 <div className="flex items-center justify-between pt-2 gap-2">
