@@ -108,6 +108,7 @@ public class TicketApplicationService implements TicketContextProvider {
         return transitionTicket(actor, id, action, version, null);
     }
 
+    @Transactional
     public TicketDto transitionTicket(ActorPrincipal actor, UUID id, TicketAction action, long version, String question) {
         Ticket ticket = visibleTicket(actor, id);
         checkVersion(ticket, version);

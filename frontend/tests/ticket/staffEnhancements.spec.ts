@@ -299,7 +299,7 @@ test('staff transition dialogs send the public question and allow an admin to cl
   await openLedger(page);
   await row(page, '1').click();
   await page.getByRole('button', { name: 'Yêu cầu thêm thông tin' }).click();
-  const dialog = page.getByRole('dialog');
+  const dialog = page.getByRole('dialog', { name: 'Yêu cầu thêm thông tin', exact: true });
   await expect(dialog.getByRole('button', { name: 'Gửi câu hỏi' })).toBeDisabled();
   await dialog.getByLabel('Câu hỏi gửi cho khách hàng').fill('  TV đang dùng cổng nào?  ');
   await dialog.getByRole('button', { name: 'Gửi câu hỏi' }).click();
