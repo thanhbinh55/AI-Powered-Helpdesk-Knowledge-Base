@@ -10,7 +10,8 @@ const commonWords = new Set(['bị', 'cho', 'có', 'của', 'các', 'đã', 'đ�
 /** Renders matched text as React nodes so source content never becomes executable HTML. */
 function Highlight({ text, query }: { text: string; query: string }) {
   const words = [...new Set(query.normalize().toLocaleLowerCase('vi').match(/[\p{L}\p{N}][\p{L}\p{M}\p{N}]*/gu))]
-    .filter(word => !commonWords.has(word) && [...word].filter(letter => !/\p{M}/u.test(letter)).length > 1);
+    .filter(word => !commonWords.has(word) && [...word].filter(letter => !/\p{M}/u.test(letter)).length > 1)
+    .slice(0, 20);
   if (!words.length) return <>{text}</>;
   const pattern = new RegExp(`(?<![\\p{L}\\p{M}\\p{N}])(${words.join('|')})(?![\\p{L}\\p{M}\\p{N}])`, 'giu');
   return <>{text.normalize().split(pattern).map((part, index) => index % 2 ? <strong key={index}>{part}</strong> : part)}</>;

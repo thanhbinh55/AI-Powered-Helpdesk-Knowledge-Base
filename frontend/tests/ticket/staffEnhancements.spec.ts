@@ -211,6 +211,16 @@ for (const width of [820, 1366, 1920]) {
   });
 }
 
+test('an agent restoring the admin tab opens the default ticket queue', async ({ page }) => {
+  await ticketRoutes(page, 'AGENT');
+  await page.addInitScript(() => {
+    history.replaceState({ app: { userId: 'agent', tab: 'ADMIN_USERS', profile: false, selection: null, portal: { screen: 'list' } } }, '');
+  });
+  await page.goto('/');
+  await expect(page.locator('.tk-row').filter({ hasText: 'HD-0001' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Nhân viên' })).toHaveCount(0);
+});
+
 test('agents see category and priority labels, with no recommendation or assignment', async ({ page }) => {
   await ticketRoutes(page, 'AGENT', [
     ticketFixture('1', { priority: 'LOW', recommendedAgentId: 'agent', recommendedAgentName: longAgent }),

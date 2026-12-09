@@ -41,7 +41,8 @@ export function App() {
   const [registeredEmail, setRegisteredEmail] = useState('');
 
   const [stored, navigate] = useHistoryState<Navigation | null>('app', null, true);
-  const nav = stored && stored.userId === authUser?.id ? stored : startAt(authUser);
+  const nav = stored && stored.userId === authUser?.id && (stored.tab !== 'ADMIN_USERS' || authUser?.role === 'ADMIN')
+    ? stored : startAt(authUser);
   const { tab: activeTab, profile: showProfile, selection } = nav;
   const go = (change: Partial<Navigation>, replace = false) => navigate({ ...nav, ...change }, replace);
   const shell = useRef<HTMLDivElement>(null);

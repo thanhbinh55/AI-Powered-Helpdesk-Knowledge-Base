@@ -481,6 +481,17 @@ test('K01 highlights separate Vietnamese words in server order and jumps to the 
   await expect(page.getByRole('button', { name: 'Sửa bài', exact: true })).toHaveCount(0);
 });
 
+test('staff search highlights only the first 20 distinct query words', async ({ page }) => {
+  const words = Array.from({ length: 21 }, (_, index) => `mục${index + 1}`);
+  const document = documentFixture('article', { published: true });
+  const state = await knowledgeFixture(page, 'AGENT', [document]);
+  state.searchResults = [{ ...searchFixture(document), excerpt: words.join(' ') }];
+  const query = [words[0].toUpperCase(), words[0], ...words.slice(1)].join(' | ');
+  await page.getByRole('textbox', { name: 'Câu hỏi hoặc từ khóa' }).fill(query);
+  await page.getByRole('button', { name: 'Tìm kiếm', exact: true }).click();
+  await expect(page.locator('.kb-excerpt strong')).toHaveText(words.slice(0, 20));
+});
+
 test('K06 loads versions lazily, recovers from errors and expands Markdown in newest-first order', async ({ page }) => {
   const state = await knowledgeFixture(page, 'ADMIN', [documentFixture('article', { content: 'Nội dung mới', viewCount: 0 })]);
   const versionsCalls = () => state.calls.filter(call => call.url.pathname.endsWith('/versions'));
