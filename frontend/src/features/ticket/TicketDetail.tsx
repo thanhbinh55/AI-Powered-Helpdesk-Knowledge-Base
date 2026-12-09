@@ -73,7 +73,7 @@ export function TicketDetail({ id, role, actorId, openAssignment, copilotSlot, o
   const customer = role === 'CUSTOMER';
   const assigned = !!ticket && (role === 'ADMIN' || ticket.assignedAgentId === actorId);
   const writable = ticket && ticket.status !== 'RESOLVED' && ticket.status !== 'CLOSED';
-  async function change(action: () => Promise<unknown>, claiming = false) {
+  async function change(action: () => Promise<unknown>, { claiming = false, suggestionId }: { claiming?: boolean; suggestionId?: string } = {}) {
     if (busy) return false;
     setBusy(true);
     setError('');
@@ -85,8 +85,12 @@ export function TicketDetail({ id, role, actorId, openAssignment, copilotSlot, o
       return true;
     } catch (e) {
       if (e instanceof ApiClientError && e.status === 409 && ['TICKET_VERSION_CONFLICT', 'TICKET_ALREADY_CLAIMED'].includes(e.code)) {
-        setClaimConflict(claiming);
-        setDialog('conflict');
+        if (suggestionId && e.code === 'TICKET_VERSION_CONFLICT') {
+          setError('Phiếu vừa thay đổi. Vui lòng xem lại bản nháp trước khi gửi.');
+        } else {
+          setClaimConflict(claiming);
+          setDialog('conflict');
+        }
         setRevision(n => n + 1);
         onChange();
       } else {
@@ -133,7 +137,7 @@ export function TicketDetail({ id, role, actorId, openAssignment, copilotSlot, o
         {!customer && <div className="tk-actions">
           {role === 'AGENT' && ticket.status === 'OPEN' && <button className="tk-primary" disabled={busy}
             onClick={() => change(() => ticketApi.claimTicket(id, { version: ticket.version })
-              .then(async claimed => setData({ ...data, ticket: claimed, events: await ticketApi.listEvents(id).catch(() => []) })), true)}>Nhận xử lý</button>}
+              .then(async claimed => setData({ ...data, ticket: claimed, events: await ticketApi.listEvents(id).catch(() => []) })), { claiming: true })}>Nhận xử lý</button>}
           {role === 'AGENT' && ticket.status === 'OPEN' && <small>Nhận phiếu để trả lời khách hoặc dùng trợ lý AI.</small>}
           {role === 'ADMIN' && writable && <button className={ticket.status === 'IN_PROGRESS' ? undefined : 'tk-primary'} disabled={busy} onClick={() => setDialog('assign')}>
             {ticket.assignedAgentId ? 'Chuyển người phụ trách' : 'Phân công'}</button>}
@@ -150,7 +154,7 @@ export function TicketDetail({ id, role, actorId, openAssignment, copilotSlot, o
             ? 'Nhân viên đang chờ bạn bổ sung thông tin.' : 'Đang chờ khách hàng phản hồi.'}</p>}
           {(assigned || (customer && writable)) && <Composer id={id} ticketNumber={ticket.ticketNumber} staff={!customer} busy={busy} readOnly={!writable}
             draft={draft} setDraft={setDraft} copilotSlot={copilotSlot}
-            onSend={(body, visibility, suggestionId) => change(() => onSend(body, visibility, suggestionId))} />}
+            onSend={(body, visibility, suggestionId) => change(() => onSend(body, visibility, suggestionId), { suggestionId })} />}
           {ticket.status === 'RESOLVED' && <section className="tk-notice"><h3>Phiếu đã giải quyết · Chờ xác nhận</h3>
             <p>{customer ? 'Vấn đề đã ổn chưa? Đóng phiếu nếu xong, hoặc mở lại để nhân viên xử lý tiếp.'
               : 'Khách hàng sẽ xác nhận đóng phiếu, hoặc mở lại nếu vấn đề vẫn còn.'}</p>
