@@ -37,6 +37,7 @@ export type BackendErrorCode =
   | 'REFRESH_TOKEN_REVOKED'
   | 'FORBIDDEN'
   | 'ACCOUNT_DISABLED'
+  | 'ACCOUNT_LOCKED'
   | 'RESOURCE_NOT_FOUND'
   | 'METHOD_NOT_ALLOWED'
   | 'UNSUPPORTED_MEDIA_TYPE'
@@ -113,6 +114,8 @@ export type AgentStatusFilter = 'ACTIVE' | 'INACTIVE' | 'ALL';
 
 export interface AgentSummaryDto extends UserProfileDto {
   openTicketCount?: number;
+  locked?: boolean;
+  lockedUntil?: string | null;
 }
 
 export interface CreateAgentRequest {

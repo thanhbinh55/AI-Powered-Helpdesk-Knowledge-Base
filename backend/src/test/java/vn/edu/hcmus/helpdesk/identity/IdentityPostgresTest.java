@@ -351,6 +351,58 @@ class IdentityPostgresTest {
         assertThat(candidate.get().openTicketCount()).isGreaterThanOrEqualTo(0L);
     }
 
+    @Test
+    void adminAgentListExposesLockedStatusAndClearsAfterUnlock() throws Exception {
+        String adminPass = randomPassword();
+        String agentPass = randomPassword();
+        String wrongPass = randomPassword();
+        String adminEmail = createDirectUser(uniqueEmail("admin-listlock"), adminPass, "ADMIN");
+        String agentEmail = createDirectUser(uniqueEmail("agent-listlock"), agentPass, "AGENT");
+        UUID agentId = db.queryForObject("select id from users where email = ?", UUID.class, agentEmail);
+        String adminToken = login(adminEmail, adminPass).accessToken();
+
+        for (int i = 1; i <= 5; i++) {
+            mvc.perform(post("/api/v1/auth/login")
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("""
+                                    {"email":"%s","password":"%s"}
+                                    """.formatted(agentEmail, wrongPass)))
+                    .andExpect(i < 5 ? status().isUnauthorized() : status().isLocked());
+        }
+
+        MvcResult listLocked = mvc.perform(get("/api/v1/admin/agents?status=ALL&size=100")
+                        .header("Authorization", "Bearer " + adminToken))
+                .andExpect(status().isOk())
+                .andReturn();
+        JsonNode lockedEntry = findAgentInPage(listLocked, agentId.toString());
+        assertThat(lockedEntry).isNotNull();
+        assertThat(lockedEntry.path("locked").asBoolean()).isTrue();
+        assertThat(lockedEntry.path("lockedUntil").asText()).isNotBlank();
+
+        mvc.perform(post("/api/v1/admin/users/{id}/unlock", agentId)
+                        .header("Authorization", "Bearer " + adminToken))
+                .andExpect(status().isOk());
+
+        MvcResult listUnlocked = mvc.perform(get("/api/v1/admin/agents?status=ALL&size=100")
+                        .header("Authorization", "Bearer " + adminToken))
+                .andExpect(status().isOk())
+                .andReturn();
+        JsonNode unlockedEntry = findAgentInPage(listUnlocked, agentId.toString());
+        assertThat(unlockedEntry).isNotNull();
+        assertThat(unlockedEntry.path("locked").asBoolean()).isFalse();
+        assertThat(unlockedEntry.path("lockedUntil").isNull()).isTrue();
+    }
+
+    private JsonNode findAgentInPage(MvcResult result, String agentId) throws Exception {
+        JsonNode items = objectMapper.readTree(result.getResponse().getContentAsString()).path("data");
+        for (JsonNode item : items) {
+            if (agentId.equals(item.path("id").asText())) {
+                return item;
+            }
+        }
+        return null;
+    }
+
     private String randomPassword() {
         return "Test-" + UUID.randomUUID();
     }
