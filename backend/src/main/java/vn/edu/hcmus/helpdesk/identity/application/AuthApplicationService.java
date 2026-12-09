@@ -94,13 +94,6 @@ public class AuthApplicationService {
                         "Email hoặc mật khẩu không chính xác"
                 ));
 
-        if (!user.isEnabled()) {
-            throw AppException.forbidden(
-                    ErrorCode.ACCOUNT_DISABLED,
-                    "Tài khoản đã bị vô hiệu hóa"
-            );
-        }
-
         if (user.isLocked(now)) {
             throw accountLockedException(user.getLockedUntil());
         }
@@ -114,6 +107,13 @@ public class AuthApplicationService {
             throw AppException.unauthorized(
                     ErrorCode.INVALID_CREDENTIALS,
                     "Email hoặc mật khẩu không chính xác"
+            );
+        }
+
+        if (!user.isEnabled()) {
+            throw AppException.forbidden(
+                    ErrorCode.ACCOUNT_DISABLED,
+                    "Tài khoản đã bị vô hiệu hóa"
             );
         }
 

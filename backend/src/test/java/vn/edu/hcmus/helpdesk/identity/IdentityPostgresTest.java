@@ -237,7 +237,8 @@ class IdentityPostgresTest {
         String wrongPass = randomPassword();
         String newPass = randomPassword();
         String email = registerCustomer(uniqueEmail("tc06"), oldPass);
-        String token = login(email, oldPass).accessToken();
+        LoginSession oldSession = login(email, oldPass);
+        String token = oldSession.accessToken();
 
         mvc.perform(patch("/api/v1/users/me")
                         .header("Authorization", "Bearer " + token)
@@ -261,6 +262,10 @@ class IdentityPostgresTest {
                                 {"currentPassword":"%s","newPassword":"%s","confirmPassword":"%s"}
                                 """.formatted(oldPass, newPass, newPass)))
                 .andExpect(status().isNoContent());
+
+        mvc.perform(post("/api/v1/auth/refresh").cookie(oldSession.refreshCookie()))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.error.code").value("REFRESH_TOKEN_REVOKED"));
 
         login(email, newPass);
     }

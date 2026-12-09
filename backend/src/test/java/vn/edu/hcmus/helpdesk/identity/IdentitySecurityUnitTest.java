@@ -292,6 +292,41 @@ class IdentitySecurityUnitTest {
         assertThat(resp.getHeaders().getFirst("Set-Cookie")).contains("HttpOnly").contains("Secure");
     }
 
+    @Test
+    void unauthenticatedApiRequestIsRejectedByJwtFilter() throws Exception {
+        UserPrincipalPort principalPort = mock(UserPrincipalPort.class);
+        JwtAuthenticationFilter filter = new JwtAuthenticationFilter(
+                jwtTokenProvider, principalPort, new ObjectMapper().findAndRegisterModules());
+        MockHttpServletRequest request = new MockHttpServletRequest("GET", "/api/v1/users/me");
+        MockHttpServletResponse response = new MockHttpServletResponse();
+        FilterChain chain = mock(FilterChain.class);
+
+        filter.doFilter(request, response, chain);
+
+        assertThat(response.getStatus()).isEqualTo(401);
+        assertThat(response.getContentAsString()).contains("UNAUTHORIZED");
+        verifyNoInteractions(chain);
+    }
+
+    @Test
+    void disabledUserWithWrongPasswordReturnsInvalidCredentials() {
+        User disabled = User.createCustomer(
+                "off@example.com", passwordEncoder.encode("Right@123"), "Disabled User", Instant.now());
+        disabled.setEnabled(false, Instant.now());
+        when(userRepository.findByEmailIgnoreCaseForUpdate("off@example.com")).thenReturn(Optional.of(disabled));
+        when(userRepository.save(any(User.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        AppException wrongEx = catchAppException(() ->
+                authService.login(new LoginRequest("off@example.com", "Wrong@123")));
+        assertThat(wrongEx.getHttpStatus().value()).isEqualTo(401);
+        assertThat(wrongEx.getErrorCode()).isEqualTo(ErrorCode.INVALID_CREDENTIALS);
+
+        AppException rightEx = catchAppException(() ->
+                authService.login(new LoginRequest("off@example.com", "Right@123")));
+        assertThat(rightEx.getHttpStatus().value()).isEqualTo(403);
+        assertThat(rightEx.getErrorCode()).isEqualTo(ErrorCode.ACCOUNT_DISABLED);
+    }
+
     private AppException catchAppException(Runnable action) {
         try {
             action.run();
