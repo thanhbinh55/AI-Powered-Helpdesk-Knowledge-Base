@@ -8,13 +8,14 @@ import { KNOWLEDGE_CATEGORIES, KnowledgeVotesDto, PublicArticleDto } from '../..
 import { KnowledgeMarkdown, LoadError, useKnowledgeAction, useKnowledgeResource } from '../knowledge/knowledgeView';
 import './qa.css';
 
-type View = { query: string; article?: PublicArticleDto; scrollTop?: number };
+type Category = typeof KNOWLEDGE_CATEGORIES[number];
+type View = { query: string; category?: Category; article?: PublicArticleDto; scrollTop?: number };
 type CreateTicket = (subject: string) => void;
 
 const count = (value: number) => value.toLocaleString('vi-VN');
 
 export function QaView({ onCreateTicket }: { onCreateTicket?: CreateTicket }) {
-  const [{ query, article, scrollTop = 0 }, navigate] = useHistoryState<View>('qa', { query: '' });
+  const [{ query, category, article, scrollTop = 0 }, navigate] = useHistoryState<View>('qa', { query: '' });
   const [unavailableIds, setUnavailableIds] = useState(new Set<string>());
   const markUnavailable = useCallback((id: string) => {
     setUnavailableIds(previous => new Set(previous).add(id));
@@ -22,38 +23,40 @@ export function QaView({ onCreateTicket }: { onCreateTicket?: CreateTicket }) {
   const pane = useRef<HTMLElement>(null);
   // Staff scroll this pane; customers scroll the whole page.
   const scroller = useCallback(() => pane.current?.closest('.shell:not(.shell-staff)') ?? pane.current, []);
-  useLayoutEffect(() => { scroller()?.scrollTo(0, 0); }, [article, query, scroller]);
+  useLayoutEffect(() => { scroller()?.scrollTo(0, 0); }, [article, category, query, scroller]);
   const restoreListScroll = useCallback((results: HTMLElement | null) => {
     if (results) scroller()?.scrollTo(0, scrollTop);
   }, [scrollTop, scroller]);
-  const search = (next: string) => navigate({ query: next });
+  const search = (next: string, category?: Category) => navigate({ query: next, category });
   const open = (article: PublicArticleDto) => {
-    navigate({ query, scrollTop: scroller()?.scrollTop }, true);
-    navigate({ query, article });
+    navigate({ query, category, scrollTop: scroller()?.scrollTop }, true);
+    navigate({ query, category, article });
   };
   return <main ref={pane} className="tk tk-customer qa" aria-label="Hỏi đáp" data-ui>
     <div className="tk-container">
       {article ? <QaArticle key={article.documentId} article={article} query={query} onSearch={search}
         onUnavailable={markUnavailable} onCreateTicket={onCreateTicket} />
-        : <QaHome key={query} query={query} onSearch={search} onOpen={open} unavailableIds={unavailableIds}
+        : <QaHome key={`${category ?? ''}:${query}`} query={query} category={category} onSearch={search} onOpen={open} unavailableIds={unavailableIds}
           onCreateTicket={onCreateTicket} restoreListScroll={restoreListScroll} />}
     </div>
   </main>;
 }
 
-function QaHome({ query, onSearch, onOpen, unavailableIds, onCreateTicket, restoreListScroll }: {
-  query: string; onSearch: (query: string) => void; onOpen: (article: PublicArticleDto) => void; onCreateTicket?: CreateTicket;
+function QaHome({ query, category, onSearch, onOpen, unavailableIds, onCreateTicket, restoreListScroll }: {
+  query: string; category?: Category; onSearch: (query: string, category?: Category) => void;
+  onOpen: (article: PublicArticleDto) => void; onCreateTicket?: CreateTicket;
   unavailableIds: Set<string>;
   restoreListScroll: (results: HTMLElement | null) => void;
 }) {
   const [draft, setDraft] = useState(query);
   const load = useCallback((signal: AbortSignal) => knowledgeApi.searchPublic(query, 20, signal), [query]);
   const { data, error, loading, reload } = useKnowledgeResource(load);
-  const articles = data?.filter(article => !unavailableIds.has(article.documentId));
-  const search = (value: string) => {
+  // shortcut: filters only the returned top results; move to a backend category param when /public-search gets one
+  const articles = data?.filter(article => !unavailableIds.has(article.documentId) && (!category || article.category === category));
+  const search = (value: string, nextCategory?: Category) => {
     const next = value.trim();
     setDraft(next);
-    if (next !== query) onSearch(next);
+    if (next !== query || nextCategory !== category) onSearch(next, nextCategory);
     else if (error) reload();
   };
   return <>
@@ -72,8 +75,8 @@ function QaHome({ query, onSearch, onOpen, unavailableIds, onCreateTicket, resto
       <div>
         <div className="tk-tabs tk-status-tabs" aria-label="Tìm theo danh mục" role="group">
           <button type="button" aria-pressed={!query} onClick={() => search('')}>Tất cả</button>
-          {KNOWLEDGE_CATEGORIES.filter(category => category !== 'Khác').map(category =>
-            <button key={category} type="button" aria-pressed={query === category} onClick={() => search(category)}>{category}</button>)}
+          {KNOWLEDGE_CATEGORIES.filter(item => item !== 'Khác').map(item =>
+            <button key={item} type="button" aria-pressed={category === item} onClick={() => search(item, item)}>{item}</button>)}
         </div>
         {loading ? <p className="qa-state" role="status">Đang tải bài viết…</p>
           : error && query ? <LoadError error="Không thể tìm bài viết. Vui lòng thử lại." onRetry={reload} />

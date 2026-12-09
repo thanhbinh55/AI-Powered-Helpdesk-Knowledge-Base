@@ -67,7 +67,7 @@ for (const width of [390, 1366]) {
       if (url.pathname.endsWith('/public-search')) {
         const q = url.searchParams.get('q');
         if (!q) await homeGate;
-        await payload(route, q ? [article] : [article, warranty, returns]);
+        await payload(route, !q || q === 'TV' ? [article, warranty, returns] : [article]);
       } else if (url.pathname.endsWith('/documents/hdmi')) {
         expect([...url.searchParams]).toEqual([['chunkPage', '0'], ['chunkSize', '1']]);
         await articleGate;
@@ -99,6 +99,10 @@ for (const width of [390, 1366]) {
 
     await page.getByRole('group', { name: 'Tìm theo danh mục' }).getByRole('button', { name: 'TV', exact: true }).click();
     await expect(page.getByRole('searchbox')).toHaveValue('TV');
+    const results = page.getByRole('region', { name: 'Kết quả tìm kiếm' });
+    await expect(results.getByRole('heading', { level: 3 })).toHaveText([article.title]);
+    await search(page, 'TV');
+    await expect(results.getByRole('heading', { level: 3 })).toHaveText([article.title, warranty.title, returns.title]);
     await page.getByRole('button', { name: 'HDMI', exact: true }).click();
     await expect(page.getByRole('searchbox')).toHaveValue('HDMI');
     expect(fixture.calls.some(call => call.url.searchParams.get('q') === 'TV')).toBe(true);
