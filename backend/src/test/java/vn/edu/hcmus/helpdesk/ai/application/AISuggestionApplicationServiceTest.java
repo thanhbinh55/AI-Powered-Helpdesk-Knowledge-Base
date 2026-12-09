@@ -311,6 +311,17 @@ class AISuggestionApplicationServiceTest {
         verifyNoInteractions(knowledge);
     }
 
+    @Test
+    void resolvedTicketCannotStartCopilotGeneration() {
+        when(tickets.getForSuggestion(ticketId, agent)).thenReturn(context(TicketStatus.RESOLVED, 3, "Tivi hỏng"));
+        LLMChatProviderPort llm = mock(LLMChatProviderPort.class);
+
+        assertError(() -> service(llm).generateSuggestion(agent, ticketId), ErrorCode.INVALID_TICKET_TRANSITION);
+
+        verifyNoInteractions(knowledge, llm);
+        verify(repository, never()).save(any());
+    }
+
     /** MVP_CONTRACTS Section 7: discard locks the ticket before the suggestion, like apply. */
     @Test
     void discardLocksTicketBeforeSuggestion() {

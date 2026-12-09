@@ -300,6 +300,9 @@ public class AISuggestionApplicationService implements AISuggestionCommandPort {
         if (context.status() == TicketStatus.CLOSED) {
             throw AppException.conflict(ErrorCode.INVALID_TICKET_TRANSITION, "Phiếu đã đóng.");
         }
+        if (context.status() == TicketStatus.RESOLVED) {
+            throw AppException.conflict(ErrorCode.INVALID_TICKET_TRANSITION, "Phiếu đã ngừng nhận tin nhắn.");
+        }
     }
 
     private static AppException notFound() {
