@@ -17,6 +17,13 @@ public class Ticket {
     private String ticketNumber;
     private UUID requesterId;
     private UUID assignedAgentId;
+    private UUID recommendedAgentId;
+    @Column(length = 60)
+    private String category;
+    @Column(columnDefinition = "text", insertable = false, updatable = false)
+    private String aiSummary;
+    @Column(insertable = false, updatable = false)
+    private Long aiSummaryVersion;
     private String subject;
     @Enumerated(EnumType.STRING)
     private TicketStatus status;
@@ -31,13 +38,16 @@ public class Ticket {
 
     protected Ticket() {}
 
-    public static Ticket createNew(String ticketNumber, UUID requesterId, String subject, Instant now) {
+    public static Ticket createNew(String ticketNumber, UUID requesterId, String subject, String category,
+                                   TicketPriority priority, UUID recommendedAgentId, Instant now) {
         Ticket ticket = new Ticket();
         ticket.ticketNumber = ticketNumber;
         ticket.requesterId = requesterId;
         ticket.subject = subject;
         ticket.status = TicketStatus.OPEN;
-        ticket.priority = TicketPriority.NORMAL;
+        ticket.category = category;
+        ticket.priority = priority;
+        ticket.recommendedAgentId = recommendedAgentId;
         ticket.createdAt = ticket.updatedAt = now;
         return ticket;
     }

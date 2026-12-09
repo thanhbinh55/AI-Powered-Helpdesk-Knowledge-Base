@@ -10,6 +10,7 @@ import org.springframework.transaction.annotation.*;
 import vn.edu.hcmus.helpdesk.common.api.PageResponse;
 import vn.edu.hcmus.helpdesk.common.error.*;
 import vn.edu.hcmus.helpdesk.common.security.ActorPrincipal;
+import vn.edu.hcmus.helpdesk.identity.port.UserPrincipalPort;
 import vn.edu.hcmus.helpdesk.ticket.domain.*;
 import vn.edu.hcmus.helpdesk.ticket.infrastructure.*;
 import vn.edu.hcmus.helpdesk.ticket.infrastructure.TicketMessageRepository.MessageView;
@@ -22,12 +23,17 @@ public class TicketApplicationService implements TicketContextProvider {
     private final TicketRepository tickets;
     private final TicketMessageRepository messages;
     private final TicketEventRepository events;
+    private final TicketTriage triage;
+    private final UserPrincipalPort principals;
 
     public TicketDto createTicket(ActorPrincipal actor, String subject, String description) {
         require(actor.isCustomer());
+        var classification = triage.classify(subject, description);
+        UUID recommendation = principals.findLeastLoadedEnabledAgent().map(UserPrincipalPort.AgentCandidate::id).orElse(null);
         Instant now = Instant.now();
         String number = "HD-" + UUID.randomUUID().toString().replace("-", "").substring(0, 6).toUpperCase(Locale.ROOT);
-        Ticket ticket = tickets.save(Ticket.createNew(number, actor.userId(), subject, now));
+        Ticket ticket = tickets.save(Ticket.createNew(number, actor.userId(), subject, classification.category(),
+                classification.priority(), recommendation, now));
         messages.save(TicketMessage.createPublic(ticket.getId(), actor.userId(), description, null, now));
         record(ticket, actor, TicketEventType.TICKET_CREATED, null, state(ticket.getStatus()), now);
         return toDto(ticket);
@@ -151,6 +157,7 @@ public class TicketApplicationService implements TicketContextProvider {
         for (Ticket t : list) {
             ids.add(t.getRequesterId());
             if (t.getAssignedAgentId() != null) ids.add(t.getAssignedAgentId());
+            if (t.getRecommendedAgentId() != null) ids.add(t.getRecommendedAgentId());
         }
         return userNames(ids);
     }

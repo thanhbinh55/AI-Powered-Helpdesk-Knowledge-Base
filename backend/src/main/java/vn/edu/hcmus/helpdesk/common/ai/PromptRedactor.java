@@ -1,11 +1,11 @@
-package vn.edu.hcmus.helpdesk.ai.application;
+package vn.edu.hcmus.helpdesk.common.ai;
 
 import java.text.Normalizer;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /** Masks secrets, OTP/PIN, emails and phone numbers before ticket text or excerpts reach the LLM or the database. */
-final class PromptRedactor {
+public final class PromptRedactor {
     private static final String HIDDEN_SECRET = "[đã ẩn]";
     private static final String HIDDEN_EMAIL = "[email]";
     private static final Pattern EMAIL = Pattern.compile("[\\p{L}\\p{N}._%+-]+@[\\p{L}\\p{N}.-]+\\.[\\p{L}]{2,}");
@@ -49,7 +49,7 @@ final class PromptRedactor {
     private PromptRedactor() {
     }
 
-    static String redact(String text, int limit) {
+    public static String redact(String text, int limit) {
         String normalized = Normalizer.normalize(text, Normalizer.Form.NFC);
         String redacted = SECRET.matcher(normalized).replaceAll(HIDDEN_SECRET);
         redacted = ACCESS_CODE.matcher(redacted).replaceAll(HIDDEN_SECRET);
@@ -61,7 +61,7 @@ final class PromptRedactor {
         return redacted.substring(0, redacted.offsetByCodePoints(0, Math.min(length, limit)));
     }
 
-    static boolean hasUnmaskedText(String text) {
+    public static boolean hasUnmaskedText(String text) {
         return text.replace(HIDDEN_SECRET, "").replace(HIDDEN_EMAIL, "").codePoints().anyMatch(Character::isLetterOrDigit);
     }
 }

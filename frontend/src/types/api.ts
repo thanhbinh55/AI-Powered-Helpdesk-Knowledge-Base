@@ -136,7 +136,7 @@ export type TicketBackendStatus =
   | 'RESOLVED'
   | 'CLOSED';
 
-export type TicketBackendPriority = 'LOW' | 'NORMAL' | 'HIGH';
+export type TicketBackendPriority = 'LOW' | 'NORMAL' | 'HIGH' | 'URGENT';
 
 export type TicketAction = 'REQUEST_INFO' | 'RESOLVE' | 'CLOSE' | 'REOPEN';
 

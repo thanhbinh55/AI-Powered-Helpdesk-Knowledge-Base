@@ -38,8 +38,8 @@ import java.util.concurrent.TimeUnit;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-import static vn.edu.hcmus.helpdesk.ai.application.PromptRedactor.hasUnmaskedText;
-import static vn.edu.hcmus.helpdesk.ai.application.PromptRedactor.redact;
+import static vn.edu.hcmus.helpdesk.common.ai.PromptRedactor.hasUnmaskedText;
+import static vn.edu.hcmus.helpdesk.common.ai.PromptRedactor.redact;
 
 /**
  * RAG Copilot (Template 2 Section 3.3.4). generateSuggestion keeps the network call outside any DB transaction:

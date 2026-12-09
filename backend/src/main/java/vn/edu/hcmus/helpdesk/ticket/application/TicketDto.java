@@ -8,11 +8,13 @@ import vn.edu.hcmus.helpdesk.ticket.domain.*;
 public record TicketDto(UUID id, String ticketNumber, UUID requesterId, UUID assignedAgentId, String subject,
                         TicketStatus status, TicketPriority priority, long version, Instant createdAt,
                         Instant updatedAt, Instant resolvedAt, Instant closedAt,
-                        String requesterName, String assignedAgentName) {
+                        String requesterName, String assignedAgentName, String category,
+                        UUID recommendedAgentId, String recommendedAgentName) {
     static TicketDto from(Ticket t, Map<UUID, String> names) {
         return new TicketDto(t.getId(), t.getTicketNumber(), t.getRequesterId(), t.getAssignedAgentId(),
                 t.getSubject(), t.getStatus(), t.getPriority(), t.getVersion(), t.getCreatedAt(),
                 t.getUpdatedAt(), t.getResolvedAt(), t.getClosedAt(),
-                names.get(t.getRequesterId()), names.get(t.getAssignedAgentId()));
+                names.get(t.getRequesterId()), names.get(t.getAssignedAgentId()), t.getCategory(),
+                t.getRecommendedAgentId(), names.get(t.getRecommendedAgentId()));
     }
 }
