@@ -26,6 +26,14 @@ src/test/         # unit + integration/concurrency trên PostgreSQL
 
 Schema nền là PR phối hợp 09–10/11: Lãm điều phối, mỗi owner viết phần mình; V5 FK sau V4. CI Quý Phúc làm, Bình review; từng owner cung cấp command/test module. Gia Phúc điều phối E2E; Lãm chạy clean-environment smoke. Không thêm migration thứ tự thấp hoặc sửa checksum baseline đã dùng chung.
 
+### Phân loại và tóm tắt phiếu (V8)
+
+Triển khai migration V7 của Knowledge trước V8 của Ticket trên DB dùng chung. Flyway của dự án kiểm tra thứ tự migration khi khởi động.
+
+Ở `AI_MODE=live`, yêu cầu phân loại gửi tiêu đề và mô tả phiếu tới nhà cung cấp AI. Yêu cầu tóm tắt gửi tiêu đề, trạng thái và nội dung trao đổi PUBLIC. Bộ lọc che email, số điện thoại và các mẫu mã truy cập hoặc thông tin xác thực đã nhận diện. Tên người và địa chỉ viết tự do vẫn có thể xuất hiện trong prompt. Dùng dữ liệu giả lập khi demo.
+
+Quy tắc ưu tiên tìm các cụm “cháy nổ”, “rò điện”, “mất nguồn” trong tiêu đề và mô tả. Câu phủ định như “máy không bị rò điện” cũng nhận `URGENT`. Gợi ý định tuyến dựa trên số phiếu đang giao cho từng Agent. Nhiều phiếu `OPEN` liên tiếp có thể cùng gợi ý một người trước khi nhân viên nhận việc.
+
 Không repository/entity chéo module; workflow cùng DB/transaction qua ports, message và APPLIED nguyên tử. Worker nhận/hoàn tất job transaction ngắn với lease token; provider ngoài transaction. Test giữ nguyên TC IDs trong SRS, không suy chất lượng AI từ fake. Analytics/reset password là backlog P1, chưa cài đặt trong cam kết trước 22/11.
 
 Biến môi trường mẫu ở [`.env.example`](../.env.example). Chạy test từ backend bằng `AI_MODE=mock KNOWLEDGE_POLL_DELAY_MS=3600000 ./mvnw --batch-mode --no-transfer-progress verify` với Java 21 và DB_URL/DB_USERNAME/DB_PASSWORD/JWT_SECRET của DB test PostgreSQL có pgvector. Xem hồ sơ bàn giao cho cách tạo DB tạm, giới hạn upload/parser và expected output. Chưa có bằng chứng CI/review thì không coi kết quả cục bộ là đã được merge hoặc nghiệm thu nhóm.

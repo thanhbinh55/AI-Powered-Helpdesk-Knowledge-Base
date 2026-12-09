@@ -3,6 +3,21 @@
 > Ghi nhận các phiên làm việc với AI phục vụ cài đặt mã nguồn MVP & kiểm thử Template 3.
 > Mỗi phiên ghi đủ 7 trường: Thời gian, Tác giả, Công cụ/Model, Prompt đã khử dữ liệu nhạy cảm, Nội dung AI tạo, Nội dung tự kiểm chứng & hiệu chỉnh, Minh chứng/Commit.
 
+## Phiên V8 — Phân loại, gợi ý nhân viên và tóm tắt phiếu
+
+- **Thời gian** — 09/12/2026
+- **Tác giả** — Phan Gia Phúc
+- **Công cụ/Model** — OpenAI Codex (GPT-6)
+- **Prompt đã khử dữ liệu nhạy cảm** — Khi Customer tạo phiếu, phân loại theo bảy danh mục và gợi ý Agent ít tải nhất qua cổng Identity của PR #37. Giữ phiếu ở trạng thái `OPEN`. Bổ sung API tóm tắt cho Agent và Admin theo kiểu dữ liệu của PR #36, lưu cache theo phiên bản phiếu và viết kiểm thử PostgreSQL.
+- **Nội dung AI tạo** — Viết migration V8 và cập nhật luồng tạo phiếu. Lệnh gọi LLM để phân loại có thời hạn 3 giây, dùng quy tắc dự phòng khi hết hạn. Các từ khóa cháy nổ, rò điện và mất nguồn cho mức `URGENT`. Endpoint `POST /api/v1/tickets/{id}/ai-summary` tóm tắt trao đổi PUBLIC, trả về `summary`, `keyPoints` và `nextAction`, rồi lưu kết quả theo `ticket.version`.
+- **Nội dung tự kiểm chứng & hiệu chỉnh** — Đối chiếu ba trường tóm tắt với `frontend/src/types/api.ts` của PR #36 và bổ sung `URGENT` vào ràng buộc PostgreSQL cùng kiểu ưu tiên TypeScript. CI chạy PostgreSQL 16 với `AI_MODE=mock`, đạt 178/178 test backend. Các ca mới kiểm tra phiếu vẫn chưa được giao sau khi có gợi ý, cache được dùng lại ở cùng phiên bản và được tạo lại sau khi thêm tin nhắn. Kiểm tra quyền đọc cả khi đã có cache và xác nhận ghi chú INTERNAL không xuất hiện trong tóm tắt. Chưa chạy với nhà cung cấp AI thật.
+- **Minh chứng/Commit** — `921096c` (phân loại và gợi ý nhân viên), `578001e` (API tóm tắt và cache), `1a8b713` (kiểm thử). [PR #38](https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/pull/38) · [Kết quả kiểm thử backend](https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/actions/runs/48214812941/job/147999824885).
+
+### Hiệu chỉnh theo review của Shinkiisme
+
+- Tách bước phân loại khỏi giao dịch ghi phiếu. Chỉ Agent và Admin được thấy ID và tên nhân viên gợi ý. Hai yêu cầu tóm tắt đồng thời trên cùng máy chủ dùng chung kết quả cho phiên bản phiếu hiện tại.
+- Bổ sung ca PostgreSQL với pool chỉ có một kết nối để kiểm tra truy vấn khác vẫn chạy khi provider đang chờ. Kiểm tra hai lượt gọi tóm tắt đồng thời và quyền đọc gợi ý qua API. Minh chứng: `4141073`.
+
 ## Phiên 1 — Cài đặt và kiểm thử vòng đời ticket (SCRUM-36)
 
 - **Thời gian** — 03/12/2026
@@ -32,14 +47,4 @@
 - **Nội dung AI tạo** — Nối danh sách, phiếu đang chọn và số đếm với `ticketApi`. Handler trong `App.tsx` gọi `aiWorkflowApi.applySuggestionAndSendReply` cho phản hồi PUBLIC có gợi ý. Sau **Bỏ gợi ý → Tiếp tục soạn thủ công**, giao diện giữ phần văn bản đã sửa và gỡ liên kết đến gợi ý.
 - **Nội dung tự kiểm chứng & hiệu chỉnh** — Build frontend và chạy trình duyệt với backend, PostgreSQL cùng gợi ý `GENERATED` được tạo sẵn. Giả lập lỗi gửi rồi thử lại, đối chiếu DB thấy đúng một tin PUBLIC có `sourceSuggestionId` và gợi ý ở trạng thái `APPLIED`. Kiểm tra thao tác bỏ gợi ý chuyển sang `DISCARDED`, giữ nội dung để gửi thủ công. Ghi chú INTERNAL gửi riêng và không xuất hiện trong hội thoại của Customer.
 - **Minh chứng/Commit** — `8df4dfb` (bản nháp và thao tác Copilot), `617c3cb` (handler trong App và UUID từ API).
-
-## Phiên 4 — Phân loại, gợi ý nhân viên và tóm tắt phiếu (V8)
-
-- **Thời gian** — 09/12/2026
-- **Tác giả** — Phan Gia Phúc
-- **Công cụ/Model** — OpenAI Codex (GPT-6)
-- **Prompt đã khử dữ liệu nhạy cảm** — Khi Customer tạo phiếu, phân loại theo bảy danh mục và gợi ý Agent ít tải nhất qua cổng Identity của PR #37. Giữ phiếu ở trạng thái `OPEN`. Bổ sung API tóm tắt cho Agent và Admin theo kiểu dữ liệu của PR #36, lưu cache theo phiên bản phiếu và viết kiểm thử PostgreSQL.
-- **Nội dung AI tạo** — Viết migration V8 và cập nhật luồng tạo phiếu. Lệnh gọi LLM để phân loại có thời hạn 3 giây, dùng quy tắc dự phòng khi hết hạn. Các từ khóa cháy nổ, rò điện và mất nguồn cho mức `URGENT`. Endpoint `POST /api/v1/tickets/{id}/ai-summary` tóm tắt trao đổi PUBLIC, trả về `summary`, `keyPoints` và `nextAction`, rồi lưu kết quả theo `ticket.version`.
-- **Nội dung tự kiểm chứng & hiệu chỉnh** — Đối chiếu ba trường tóm tắt với `frontend/src/types/api.ts` của PR #36 và bổ sung `URGENT` vào ràng buộc PostgreSQL cùng kiểu ưu tiên TypeScript. CI chạy PostgreSQL 16 với `AI_MODE=mock`, đạt 178/178 test backend. Các ca mới kiểm tra phiếu vẫn chưa được giao sau khi có gợi ý, cache được dùng lại ở cùng phiên bản và được tạo lại sau khi thêm tin nhắn. Kiểm tra quyền đọc cả khi đã có cache và xác nhận ghi chú INTERNAL không xuất hiện trong tóm tắt. Chưa chạy với nhà cung cấp AI thật.
-- **Minh chứng/Commit** — `921096c` (phân loại và gợi ý nhân viên), `578001e` (API tóm tắt và cache), `1a8b713` (kiểm thử). [PR #38](https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/pull/38) · [Kết quả kiểm thử backend](https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/actions/runs/48214812941/job/147999824885).
 
