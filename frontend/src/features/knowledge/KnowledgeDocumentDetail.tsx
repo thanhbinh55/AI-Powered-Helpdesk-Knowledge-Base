@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { plainText } from '../../lib/plainText';
 import { formatTime } from '../../lib/formatTime';
 import { knowledgeApi } from '../../services/knowledgeApi';
@@ -138,20 +138,24 @@ function ArticleVersions({ versions }: { versions: KnowledgeVersionDto[] }) {
 function ArticleVersion({ label, content, older }: { label: JSX.Element; content: string; older?: string | null }) {
   const [open, setOpen] = useState(false);
   const [showFull, setShowFull] = useState(false);
+  const lines = useMemo(() => open && older != null ? diffLines(older, content) : [], [open, older, content]);
   return <details onToggle={event => setOpen(event.currentTarget.open)}>
     <summary className="kb-version-label">{label}</summary>
-    {open && <>
+    {open && (lines === null ? <div className="kb-markdown">
+      <p className="kb-caption">Hai phiên bản quá dài để so sánh theo dòng.</p>
+      <p><strong>Phiên bản trước</strong></p><pre>{older}</pre>
+      <p><strong>Phiên bản đang xem</strong></p><pre>{content}</pre>
+    </div> : <>
       {older != null && <button className="kb-version-toggle" onClick={() => setShowFull(value => !value)}>
         {showFull ? 'Xem thay đổi' : 'Xem toàn văn'}
       </button>}
-      {older != null && !showFull ? <VersionChanges older={older} content={content} />
+      {older != null && !showFull ? <VersionChanges lines={lines} />
         : <div className="kb-markdown"><KnowledgeMarkdown>{content}</KnowledgeMarkdown></div>}
-    </>}
+    </>)}
   </details>;
 }
 
-function VersionChanges({ older, content }: { older: string; content: string }) {
-  const lines = diffLines(older, content);
+function VersionChanges({ lines }: { lines: NonNullable<ReturnType<typeof diffLines>> }) {
   return lines.length ? <ol className="kb-diff" aria-label="Thay đổi so với phiên bản trước">
     {lines.map((line, index) => <li key={index} className={`kb-diff-${line.kind}`}>
       {line.kind === 'gap' ? <span aria-label="Đã thu gọn các dòng không đổi">…</span> : <>

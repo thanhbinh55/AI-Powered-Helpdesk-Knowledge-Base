@@ -1,10 +1,11 @@
 type Change = { kind: 'same' | 'added' | 'removed'; text: string };
 type DiffLine = Change | { kind: 'gap' };
 
-export function diffLines(older: string, content: string): DiffLine[] {
+export function diffLines(older: string, content: string): DiffLine[] | null {
   if (older === content) return [];
   const before = older ? older.split(/\r?\n/) : [];
   const after = content ? content.split(/\r?\n/) : [];
+  if ((before.length + 1) * (after.length + 1) > 4_000_000) return null;
   const lengths = Array.from({ length: before.length + 1 }, () => new Uint32Array(after.length + 1));
   for (let i = before.length - 1; i >= 0; i--) {
     for (let j = after.length - 1; j >= 0; j--) {

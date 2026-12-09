@@ -2,6 +2,22 @@ import { expect, test } from '@playwright/test';
 import { capture } from '../ticket/fixture';
 import { documentFixture, knowledgeFixture } from './fixture';
 
+test('large version comparisons show both full texts without a line diff', async ({ page }) => {
+  const state = await knowledgeFixture(page, 'ADMIN', [documentFixture('article', { content: current })]);
+  const lines = '\nDòng hướng dẫn'.repeat(2_000);
+  const date = '2026-12-06T08:00:00Z';
+  state.versions = [
+    { versionNumber: 1, title: 'Bản đầu', content: 'Mở đầu cũ' + lines + '\nKết thúc cũ', createdAt: date },
+    { versionNumber: 2, title: 'Bản sửa', content: 'Mở đầu mới' + lines + '\nKết thúc mới', createdAt: date },
+  ];
+  await page.getByRole('button', { name: 'Chính sách bảo hành tivi' }).click();
+  await page.getByRole('tab', { name: 'Lịch sử phiên bản' }).click();
+  await page.getByText('Phiên bản 2 · Bản sửa').click();
+  await expect(page.getByText('Hai phiên bản quá dài để so sánh theo dòng.')).toBeVisible();
+  await expect(page.locator('.kb-versions pre')).toHaveText(state.versions.map(version => version.content!));
+  await expect(page.getByRole('list', { name: 'Thay đổi so với phiên bản trước' })).toHaveCount(0);
+});
+
 const earlier = 'Mở đầu\nThông tin chung\nĐiều kiện áp dụng\nGiữ hóa đơn giấy\n'
   + 'Chuẩn bị số sê-ri\nPhạm vi bảo hành\nLưu ý cho khách hàng\nLiên hệ cửa hàng cũ';
 const current = 'Mở đầu\nThông tin chung\nĐiều kiện áp dụng\n**Dùng hóa đơn điện tử**\n'
