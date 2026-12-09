@@ -86,20 +86,29 @@ class TicketPostgresTest {
                 .andExpect(jsonPath("$.data.assignedAgentId").isEmpty())
                 .andExpect(jsonPath("$.data.category").value("Bảo hành"))
                 .andExpect(jsonPath("$.data.priority").value("URGENT"))
-                .andExpect(jsonPath("$.data.recommendedAgentId").value(otherAgent.userId().toString()))
-                .andExpect(jsonPath("$.data.recommendedAgentName").value("AGENT"));
+                .andExpect(jsonPath("$.data.recommendedAgentId").isEmpty())
+                .andExpect(jsonPath("$.data.recommendedAgentName").isEmpty());
         var saved = service.listTickets(customer, TicketStatus.OPEN, null, "Bảo hành", 0, 20).data();
         assertThat(saved).singleElement().satisfies(t -> {
-            assertThat(t.recommendedAgentId()).isEqualTo(otherAgent.userId());
-            assertThat(t.recommendedAgentName()).isEqualTo("AGENT");
+            assertThat(t.recommendedAgentId()).isNull();
+            assertThat(t.recommendedAgentName()).isNull();
+            var detail = service.getTicket(customer, t.id());
+            assertThat(detail.recommendedAgentId()).isNull();
+            assertThat(detail.recommendedAgentName()).isNull();
+            for (var staff : List.of(agent, admin)) {
+                var visible = service.getTicket(staff, t.id());
+                assertThat(visible.recommendedAgentId()).isEqualTo(otherAgent.userId());
+                assertThat(visible.recommendedAgentName()).isEqualTo("AGENT");
+            }
         });
         db.update("update users set enabled = false where id in (?, ?)", agent.userId(), otherAgent.userId());
         var noAgent = service.createTicket(customer, "Máy giặt kêu to", "Máy giặt bị rung lắc.");
         assertThat(noAgent.category()).isEqualTo("Máy giặt");
         assertThat(noAgent.priority()).isEqualTo(TicketPriority.NORMAL);
         assertThat(noAgent.status()).isEqualTo(TicketStatus.OPEN);
-        assertThat(noAgent.recommendedAgentId()).isNull();
-        assertThat(noAgent.recommendedAgentName()).isNull();
+        var staffView = service.getTicket(admin, noAgent.id());
+        assertThat(staffView.recommendedAgentId()).isNull();
+        assertThat(staffView.recommendedAgentName()).isNull();
     }
 
     @Test

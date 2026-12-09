@@ -4,6 +4,7 @@ import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.time.Duration;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -27,13 +28,39 @@ public class TicketSummaryService {
     private final TicketRepository tickets;
     private final Optional<JsonChatPort> liveChat;
     private final ObjectMapper mapper;
+    private final Map<UUID, SummaryLock> active = new HashMap<>();
+
+    private static class SummaryLock {
+        int callers;
+    }
 
     public TicketSummaryDto summarize(ActorPrincipal actor, UUID id) {
+        SummaryLock lock;
+        synchronized (active) {
+            lock = active.computeIfAbsent(id, unused -> new SummaryLock());
+            lock.callers++;
+        }
+        try {
+            synchronized (lock) {
+                // Each caller checks its own permissions and reads the cache after the preceding writer.
+                return summarizeCurrentVersion(actor, id);
+            }
+        } finally {
+            synchronized (active) {
+                if (--lock.callers == 0) active.remove(id);
+            }
+        }
+    }
+
+    private TicketSummaryDto summarizeCurrentVersion(ActorPrincipal actor, UUID id) {
         Snapshot snapshot = ticketService.summarySnapshot(actor, id);
         try {
             if (snapshot.cached() != null) return mapper.readValue(snapshot.cached(), TicketSummaryDto.class);
             var result = liveChat.map(chat -> generate(chat, snapshot)).orElseGet(() -> mockSummary(snapshot));
             if (tickets.cacheSummary(id, snapshot.version(), mapper.writeValueAsString(result)) != 1) {
+                // Another application instance may have published a summary for this same version.
+                var winner = tickets.cachedSummary(id, snapshot.version());
+                if (winner.isPresent()) return mapper.readValue(winner.get(), TicketSummaryDto.class);
                 throw AppException.conflict(ErrorCode.TICKET_VERSION_CONFLICT, "Phiếu đã thay đổi. Vui lòng tải lại.");
             }
             return result;

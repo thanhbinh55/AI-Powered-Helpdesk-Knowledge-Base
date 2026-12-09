@@ -7,6 +7,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.*;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.*;
+import org.springframework.transaction.support.TransactionTemplate;
 import vn.edu.hcmus.helpdesk.common.api.PageResponse;
 import vn.edu.hcmus.helpdesk.common.ai.PromptRedactor;
 import vn.edu.hcmus.helpdesk.common.error.*;
@@ -19,17 +20,21 @@ import vn.edu.hcmus.helpdesk.ticket.port.*;
 
 @Service
 @RequiredArgsConstructor
-@Transactional
 public class TicketApplicationService implements TicketContextProvider {
     private final TicketRepository tickets;
     private final TicketMessageRepository messages;
     private final TicketEventRepository events;
     private final TicketTriage triage;
+    private final TransactionTemplate transactions;
     private final UserPrincipalPort principals;
 
     public TicketDto createTicket(ActorPrincipal actor, String subject, String description) {
         require(actor.isCustomer());
         var classification = triage.classify(subject, description);
+        return transactions.execute(status -> persistTicket(actor, subject, description, classification));
+    }
+
+    private TicketDto persistTicket(ActorPrincipal actor, String subject, String description, TicketTriage.Result classification) {
         UUID recommendation = principals.findLeastLoadedEnabledAgent().map(UserPrincipalPort.AgentCandidate::id).orElse(null);
         Instant now = Instant.now();
         String number = "HD-" + UUID.randomUUID().toString().replace("-", "").substring(0, 6).toUpperCase(Locale.ROOT);
@@ -37,7 +42,7 @@ public class TicketApplicationService implements TicketContextProvider {
                 classification.priority(), recommendation, now));
         messages.save(TicketMessage.createPublic(ticket.getId(), actor.userId(), description, null, now));
         record(ticket, actor, TicketEventType.TICKET_CREATED, null, state(ticket.getStatus()), now);
-        return toDto(ticket);
+        return toDto(ticket, actor);
     }
 
     @Transactional(readOnly = true)
@@ -64,8 +69,8 @@ public class TicketApplicationService implements TicketContextProvider {
             }
             return cb.and(filters.toArray(Predicate[]::new));
         }, paging);
-        Map<UUID, String> names = userNames(result.getContent());
-        return PageResponse.from(result.map(t -> TicketDto.from(t, names)));
+        Map<UUID, String> names = userNames(result.getContent(), actor);
+        return PageResponse.from(result.map(t -> TicketDto.from(t, names, actor)));
     }
 
     private UUID parseAssignee(ActorPrincipal actor, String value) {
@@ -80,7 +85,7 @@ public class TicketApplicationService implements TicketContextProvider {
 
     @Transactional(readOnly = true)
     public TicketDto getTicket(ActorPrincipal actor, UUID id) {
-        return toDto(visibleTicket(actor, id));
+        return toDto(visibleTicket(actor, id), actor);
     }
 
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
@@ -97,6 +102,7 @@ public class TicketApplicationService implements TicketContextProvider {
                 ticket.getStatus(), conversation);
     }
 
+    @Transactional
     public TicketDto claimTicket(ActorPrincipal actor, UUID id, long version) {
         require(actor.isAgent());
         Instant now = Instant.now();
@@ -106,9 +112,10 @@ public class TicketApplicationService implements TicketContextProvider {
         }
         Ticket ticket = find(id);
         record(ticket, actor, TicketEventType.CLAIMED, state(TicketStatus.OPEN), assignment(ticket), now);
-        return toDto(ticket);
+        return toDto(ticket, actor);
     }
 
+    @Transactional
     public TicketDto assignTicket(ActorPrincipal actor, UUID id, UUID agentId, long version) {
         require(actor.isAdmin());
         Ticket ticket = find(id);
@@ -122,9 +129,10 @@ public class TicketApplicationService implements TicketContextProvider {
         ticket.assignToAgent(agentId, now);
         tickets.flush();
         record(ticket, actor, type, before, assignment(ticket), now);
-        return toDto(ticket);
+        return toDto(ticket, actor);
     }
 
+    @Transactional
     public TicketDto transitionTicket(ActorPrincipal actor, UUID id, TicketAction action, long version) {
         Ticket ticket = visibleTicket(actor, id);
         checkVersion(ticket, version);
@@ -136,7 +144,7 @@ public class TicketApplicationService implements TicketContextProvider {
         ticket.applyTransition(action, actor.role(), now);
         tickets.flush();
         statusChanged(ticket, actor, before, now);
-        return toDto(ticket);
+        return toDto(ticket, actor);
     }
 
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
@@ -163,16 +171,16 @@ public class TicketApplicationService implements TicketContextProvider {
         return raw.stream().map(e -> TicketEventDto.from(e, names)).toList();
     }
 
-    private TicketDto toDto(Ticket ticket) {
-        return TicketDto.from(ticket, userNames(List.of(ticket)));
+    private TicketDto toDto(Ticket ticket, ActorPrincipal actor) {
+        return TicketDto.from(ticket, userNames(List.of(ticket), actor), actor);
     }
 
-    private Map<UUID, String> userNames(List<Ticket> list) {
+    private Map<UUID, String> userNames(List<Ticket> list, ActorPrincipal actor) {
         Set<UUID> ids = new HashSet<>();
         for (Ticket t : list) {
             ids.add(t.getRequesterId());
             if (t.getAssignedAgentId() != null) ids.add(t.getAssignedAgentId());
-            if (t.getRecommendedAgentId() != null) ids.add(t.getRecommendedAgentId());
+            if (!actor.isCustomer() && t.getRecommendedAgentId() != null) ids.add(t.getRecommendedAgentId());
         }
         return userNames(ids);
     }
@@ -201,6 +209,7 @@ public class TicketApplicationService implements TicketContextProvider {
         }
     }
 
+    @Transactional
     public TicketMessageDto addMessage(ActorPrincipal actor, UUID id, String body, MessageVisibility visibility) {
         Ticket ticket = locked(id);
         if (actor.isCustomer()) {

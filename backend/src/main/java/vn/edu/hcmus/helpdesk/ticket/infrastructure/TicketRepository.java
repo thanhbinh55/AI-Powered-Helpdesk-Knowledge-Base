@@ -15,9 +15,14 @@ public interface TicketRepository extends JpaRepository<Ticket, UUID>, JpaSpecif
 
     @Transactional
     @Modifying
-    @Query(value = "update tickets set ai_summary = :summary, ai_summary_version = :version where id = :id and version = :version",
-            nativeQuery = true)
+    @Query(value = """
+            update tickets set ai_summary = :summary, ai_summary_version = :version
+            where id = :id and version = :version and (ai_summary is null or ai_summary_version is distinct from :version)
+            """, nativeQuery = true)
     int cacheSummary(UUID id, long version, String summary);
+
+    @Query("select t.aiSummary from Ticket t where t.id = :id and t.version = :version and t.aiSummaryVersion = :version")
+    Optional<String> cachedSummary(UUID id, long version);
 
     @Modifying(flushAutomatically = true, clearAutomatically = true)
     @Query("""
