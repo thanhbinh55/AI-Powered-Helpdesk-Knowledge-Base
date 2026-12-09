@@ -281,6 +281,44 @@ test('K04 creates a Markdown article with normalized tags and replaces the edito
   await expect(page.getByRole('heading', { name: 'Hướng dẫn bảo hành' })).toBeVisible();
 });
 
+const twentyTags = Array.from({ length: 20 }, (_, index) => `Thẻ ${index + 1}`);
+const tagLimitError = 'Tối đa 20 thẻ, mỗi thẻ tối đa 50 ký tự.';
+
+for (const { name, tags } of [
+  { name: '21 unique tags', tags: [...twentyTags, 'Thẻ 21'].join(', ') },
+  { name: 'a 51-character tag', tags: 'a'.repeat(51) },
+]) {
+  test(`article editor blocks saving with ${name}`, async ({ page }) => {
+    const state = await knowledgeFixture(page);
+    await page.getByRole('button', { name: 'Soạn bài mới' }).click();
+    await page.getByLabel('Tiêu đề', { exact: true }).fill('Hướng dẫn bảo hành');
+    await page.getByLabel('Danh mục', { exact: true }).selectOption('Bảo hành');
+    await page.getByLabel('Nội dung Markdown', { exact: true }).fill('Điều kiện bảo hành');
+    const input = page.getByLabel('Thẻ', { exact: true });
+    await input.fill(tags);
+    await expect(page.getByText(tagLimitError, { exact: true })).toBeVisible();
+    await expect(input).toHaveAccessibleDescription(tagLimitError);
+    await expect(input).toHaveAttribute('aria-invalid', 'true');
+    await expect(page.getByRole('button', { name: 'Lưu bài viết' })).toBeDisabled();
+    await input.press('Enter');
+    expect(state.calls.some(call => call.method === 'POST' && call.url.pathname.endsWith('/articles'))).toBe(false);
+  });
+}
+
+test('article editor saves 20 unique tags after removing case-insensitive duplicates', async ({ page }) => {
+  const state = await knowledgeFixture(page);
+  await page.getByRole('button', { name: 'Soạn bài mới' }).click();
+  await page.getByLabel('Tiêu đề', { exact: true }).fill('Hướng dẫn bảo hành');
+  await page.getByLabel('Danh mục', { exact: true }).selectOption('Bảo hành');
+  await page.getByLabel('Nội dung Markdown', { exact: true }).fill('Điều kiện bảo hành');
+  await page.getByLabel('Thẻ', { exact: true }).fill([...twentyTags, ' THẺ 1 ', 'thẻ 20'].join(', '));
+  await expect(page.getByText(tagLimitError, { exact: true })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Lưu bài viết' }).click();
+  await expect(page.getByRole('heading', { name: 'Hướng dẫn bảo hành' })).toBeVisible();
+  const writes = state.calls.filter(call => call.method === 'POST' && call.url.pathname.endsWith('/articles'));
+  expect(writes.map(call => JSON.parse(call.body).tags)).toEqual([twentyTags]);
+});
+
 test('article save failure keeps the draft and both editor exit controls confirm discard', async ({ page }) => {
   const state = await knowledgeFixture(page);
   let release!: () => void;

@@ -65,7 +65,15 @@ function ArticleForm({ article, draft, draftKey, onCancel, onSaved }: EditorProp
   const [preview, setPreview] = useState(false);
   const discard = useRef<HTMLDialogElement>(null);
   const action = useKnowledgeAction();
-  const valid = title.trim() && category.trim() && content.trim();
+  const seen = new Set<string>();
+  const uniqueTags = tags.split(',').map(tag => tag.trim()).filter(tag => {
+    const key = tag.toLocaleLowerCase('vi');
+    if (!key || seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+  const invalidTags = uniqueTags.length > 20 || uniqueTags.some(tag => tag.length > 50);
+  const valid = title.trim() && category.trim() && content.trim() && !invalidTags;
   const dirty = title !== initialTitle || category !== initialCategory || tags !== initialTags || content !== initialContent;
   useEffect(() => {
     if (!dirty) return;
@@ -106,13 +114,6 @@ function ArticleForm({ article, draft, draftKey, onCancel, onSaved }: EditorProp
   const submit = (event: FormEvent) => {
     event.preventDefault();
     if (!valid) return;
-    const seen = new Set<string>();
-    const uniqueTags = tags.split(',').map(tag => tag.trim()).filter(tag => {
-      const key = tag.toLocaleLowerCase('vi');
-      if (!key || seen.has(key)) return false;
-      seen.add(key);
-      return true;
-    });
     const payload = { title: title.trim(), category, tags: uniqueTags, content };
     void action.run(signal => article ? knowledgeApi.updateArticle(article.id, payload, signal)
       : knowledgeApi.createArticle(payload, signal), document => {
@@ -135,7 +136,10 @@ function ArticleForm({ article, draft, draftKey, onCancel, onSaved }: EditorProp
           {KNOWLEDGE_CATEGORIES.map(item => <option key={item}>{item}</option>)}
         </select></div>
         <div><label htmlFor="kb-editor-tags">Thẻ</label>
-          <input id="kb-editor-tags" value={tags} onChange={event => setTags(event.target.value)} placeholder="Ví dụ: HDMI, TV" /></div>
+          <input id="kb-editor-tags" value={tags} onChange={event => setTags(event.target.value)} placeholder="Ví dụ: HDMI, TV"
+            aria-invalid={invalidTags || undefined} aria-describedby={invalidTags ? 'kb-editor-tags-error' : undefined} />
+          {invalidTags && <p id="kb-editor-tags-error" className="kb-alert" role="alert">Tối đa 20 thẻ, mỗi thẻ tối đa 50 ký tự.</p>}
+        </div>
       </fieldset>
       <div className="kb-nav kb-editor-switch" role="group" aria-label="Chế độ soạn bài">
         <button type="button" aria-pressed={!preview} onClick={() => setPreview(false)}>Soạn</button>
