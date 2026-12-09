@@ -387,6 +387,10 @@ class AISuggestionApplicationServiceTest {
     /** FR-AI-09: provider calls beyond app.ai.concurrency are refused instead of queued. */
     @Test
     void frAi09ConcurrentCallsBeyondTheLimitAreRefused() throws Exception {
+        var otherAgent = new ActorPrincipal(UUID.randomUUID(), "other@clarune.local", UserRole.AGENT, true);
+        when(principals.loadActiveActor(otherAgent.userId())).thenReturn(otherAgent);
+        when(tickets.getForSuggestion(ticketId, otherAgent)).thenReturn(context(TicketStatus.IN_PROGRESS, 3, "Tivi hỏng"));
+        when(knowledge.search(anyString(), eq(otherAgent), anyInt(), anyDouble())).thenReturn(List.of(warranty));
         when(knowledge.search(anyString(), eq(agent), anyInt(), anyDouble())).thenReturn(List.of(warranty));
         var inProvider = new CountDownLatch(1);
         var release = new CountDownLatch(1);
@@ -401,9 +405,41 @@ class AISuggestionApplicationServiceTest {
         try (var pool = Executors.newSingleThreadExecutor()) {
             var first = pool.submit(() -> service.generateSuggestion(agent, ticketId));
             assertThat(inProvider.await(5, TimeUnit.SECONDS)).isTrue();
-            assertError(() -> service.generateSuggestion(agent, ticketId), ErrorCode.AI_RATE_LIMITED);
+            assertError(() -> service.generateSuggestion(otherAgent, ticketId), ErrorCode.AI_RATE_LIMITED);
             release.countDown();
             assertThat(first.get(5, TimeUnit.SECONDS).status()).isEqualTo(AISuggestionStatus.GENERATED);
+            assertThat(service.generateSuggestion(otherAgent, ticketId).status()).isEqualTo(AISuggestionStatus.GENERATED);
+        }
+    }
+
+    @Test
+    void frAi09AllowsOnlyOneInFlightGenerationPerAgent() throws Exception {
+        var otherAgent = new ActorPrincipal(UUID.randomUUID(), "other@clarune.local", UserRole.AGENT, true);
+        when(principals.loadActiveActor(otherAgent.userId())).thenReturn(otherAgent);
+        when(tickets.getForSuggestion(ticketId, otherAgent)).thenReturn(context(TicketStatus.IN_PROGRESS, 3, "Tivi hỏng"));
+        when(knowledge.search(anyString(), any(ActorPrincipal.class), anyInt(), anyDouble())).thenReturn(List.of(warranty));
+        var inProvider = new CountDownLatch(1);
+        var release = new CountDownLatch(1);
+        var draft = new LLMChatProviderPort.Draft("Bảo hành [1].", List.of(warranty.chunkId().toString()), "m");
+        LLMChatProviderPort llm = mock(LLMChatProviderPort.class);
+        when(llm.generateDraft(any(), any())).thenAnswer(call -> {
+            inProvider.countDown();
+            assertThat(release.await(5, TimeUnit.SECONDS)).isTrue();
+            return draft;
+        }).thenReturn(draft);
+        var service = service(llm, Duration.ofSeconds(10), 100);
+
+        try (var pool = Executors.newSingleThreadExecutor()) {
+            var first = pool.submit(() -> service.generateSuggestion(agent, ticketId));
+            try {
+                assertThat(inProvider.await(5, TimeUnit.SECONDS)).isTrue();
+                assertError(() -> service.generateSuggestion(agent, ticketId), ErrorCode.AI_RATE_LIMITED);
+                assertThat(service.generateSuggestion(otherAgent, ticketId).status()).isEqualTo(AISuggestionStatus.GENERATED);
+            } finally {
+                release.countDown();
+            }
+            assertThat(first.get(5, TimeUnit.SECONDS).status()).isEqualTo(AISuggestionStatus.GENERATED);
+            assertThat(service.generateSuggestion(agent, ticketId).status()).isEqualTo(AISuggestionStatus.GENERATED);
         }
     }
 

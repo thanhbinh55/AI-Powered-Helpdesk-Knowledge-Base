@@ -33,7 +33,9 @@ import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Semaphore;
 import java.util.concurrent.TimeUnit;
 import java.util.regex.Matcher;
@@ -69,6 +71,7 @@ public class AISuggestionApplicationService implements AISuggestionCommandPort {
     private final double minSimilarity;
     private final Duration providerTimeout;
     private final Semaphore slots;
+    private final Set<UUID> inFlight = ConcurrentHashMap.newKeySet();
     private final int requestsPerMinute;
     private final Map<UUID, ArrayDeque<Long>> recentRequests = new HashMap<>();
 
@@ -104,12 +107,18 @@ public class AISuggestionApplicationService implements AISuggestionCommandPort {
     @Transactional(propagation = Propagation.NEVER)
     public AISuggestionDto generateSuggestion(ActorPrincipal actor, UUID ticketId) {
         requireStaff(actor);
-        // FR-AI-09: cap concurrent provider calls and per-agent requests.
-        if (!slots.tryAcquire()) throw failure(ErrorCode.AI_RATE_LIMITED.name());
+        // FR-AI-09: cap concurrent generations globally and per agent, plus requests per agent per minute.
+        UUID agentId = actor.userId();
+        if (!inFlight.add(agentId)) throw failure(ErrorCode.AI_RATE_LIMITED.name());
+        if (!slots.tryAcquire()) {
+            inFlight.remove(agentId);
+            throw failure(ErrorCode.AI_RATE_LIMITED.name());
+        }
         try {
             return generate(actor, ticketId);
         } finally {
             slots.release();
+            inFlight.remove(agentId);
         }
     }
 
