@@ -30,7 +30,7 @@ for (const width of [390, 1366]) {
         return true;
       }
       if (url.pathname.endsWith('/documents/hdmi')) {
-        await fail(route, 403, 'FORBIDDEN');
+        await fail(route, 500, 'INTERNAL_SERVER_ERROR');
         return true;
       }
       return false;
@@ -70,9 +70,9 @@ for (const width of [390, 1366]) {
     await expect(article).toHaveAttribute('aria-expanded', 'false');
     const chevron = article.locator('.lucide-chevron-down');
     await expect(chevron).toBeVisible();
-    const forbidden = page.waitForResponse(response => new URL(response.url()).pathname.endsWith('/documents/hdmi'));
+    const read = page.waitForResponse(response => new URL(response.url()).pathname.endsWith('/documents/hdmi'));
     await article.click();
-    expect((await forbidden).status()).toBe(403);
+    expect((await read).status()).toBe(500);
     await expect(article).toHaveAttribute('aria-expanded', 'true');
     await expect(chevron).toHaveCSS('rotate', '180deg');
     await expect(page.getByText('Kiểm tra dây cáp trước khi khởi động lại.')).toBeVisible();
@@ -108,6 +108,33 @@ for (const width of [390, 1366]) {
     ]);
   });
 }
+
+test('customer suggestions remove a revoked article and reload the results', async ({ page }) => {
+  const fixture = await ticketRoutes(page, 'CUSTOMER', []);
+  let searches = 0;
+  fixture.handle = async (route, url) => {
+    if (url.pathname.endsWith('/public-search')) {
+      searches++;
+      await payload(route, [
+        { documentId: 'revoked', title: 'Bài viết đã thu hồi', excerpt: 'Đoạn trích cũ.' },
+        { documentId: 'available', title: 'Bài viết còn khả dụng', excerpt: 'Đoạn trích mới.' },
+      ]);
+    } else if (url.pathname.endsWith('/documents/revoked')) await fail(route, 403, 'FORBIDDEN');
+    else return false;
+    return true;
+  };
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Tạo yêu cầu mới' }).click();
+  await page.getByLabel('Tiêu đề', { exact: true }).fill('Lỗi âm thanh');
+  const revoked = page.getByRole('button', { name: 'Bài viết đã thu hồi' });
+  await revoked.click();
+  await expect(page.getByRole('alert')).toHaveText('Bài viết không còn khả dụng');
+  await expect.poll(() => searches).toBe(2);
+  await expect(page.getByRole('button', { name: 'Bài viết còn khả dụng' })).toBeVisible();
+  await expect(revoked).toHaveCount(0);
+  await expect(page.getByText('Đoạn trích cũ.')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Hữu ích', exact: true })).toHaveCount(0);
+});
 
 test('customer suggestions abort an older search and ignore its result', async ({ page }) => {
   const fixture = await ticketRoutes(page, 'CUSTOMER', []);

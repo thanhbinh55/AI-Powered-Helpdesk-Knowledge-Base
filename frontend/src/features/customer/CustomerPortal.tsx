@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { ArrowLeft, ChevronDown, Plus, ThumbsUp } from 'lucide-react';
 import { plainText } from '../../lib/plainText';
-import { knowledgeApi } from '../../services/knowledgeApi';
+import { isArticleUnavailable, knowledgeApi } from '../../services/knowledgeApi';
 import { ticketApi } from '../../services/ticketApi';
 import { KnowledgeDocumentDetailDto, PublicArticleDto, TicketBackendStatus } from '../../types/api';
 import { KnowledgeMarkdown } from '../knowledge/knowledgeView';
@@ -66,11 +66,12 @@ function CreateTicket({ initialSubject = '', onCreated, onBack }: { initialSubje
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [suggestions, setSuggestions] = useState<{ query: string; articles: PublicArticleDto[] }>();
+  const [unavailable, setUnavailable] = useState<{ query: string; ids: Set<string> }>();
   const [documents, setDocuments] = useState(new Map<string, KnowledgeDocumentDetailDto | null>());
   const articleRequests = useRef(new Map<string, AbortController>());
   const descriptionField = useRef<HTMLTextAreaElement>(null);
   const query = subject.trim();
-  const articles = suggestions?.query === query ? suggestions.articles : [];
+  const articles = suggestions?.query === query ? suggestions.articles.filter(article => !unavailable?.ids.has(article.documentId)) : [];
   useEffect(() => {
     if (initialSubject.trim()) descriptionField.current?.focus();
   }, [initialSubject]);
@@ -82,11 +83,16 @@ function CreateTicket({ initialSubject = '', onCreated, onBack }: { initialSubje
     if (articleRequests.current.has(id)) return;
     const request = new AbortController();
     articleRequests.current.set(id, request);
-    const document = await knowledgeApi.getDocument(id, 0, 1, request.signal).catch(() => null);
+    const document = await knowledgeApi.getDocument(id, 0, 1, request.signal).catch(error => {
+      if (!request.signal.aborted && isArticleUnavailable(error)) {
+        setUnavailable(previous => ({ query, ids: new Set(previous?.ids).add(id) }));
+      }
+      return null;
+    });
     if (!request.signal.aborted) setDocuments(previous => new Map(previous).set(id, document));
   }
   useEffect(() => {
-    setSuggestions(undefined);
+    setSuggestions(previous => previous?.query === query ? previous : undefined);
     if (query.length < 5) return;
     const request = new AbortController();
     const timer = window.setTimeout(async () => {
@@ -98,7 +104,7 @@ function CreateTicket({ initialSubject = '', onCreated, onBack }: { initialSubje
       }
     }, 500);
     return () => { window.clearTimeout(timer); request.abort(); };
-  }, [query]);
+  }, [query, unavailable]);
   return <>
     <button className="tk-back" onClick={onBack} disabled={busy}><ArrowLeft size={16} aria-hidden="true" />Về danh sách</button>
     <div className="tk-columns"><form className="tk-sheet" onSubmit={async e => {
@@ -114,6 +120,7 @@ function CreateTicket({ initialSubject = '', onCreated, onBack }: { initialSubje
       <label>Tiêu đề<input required minLength={5} maxLength={150} value={subject} disabled={busy}
         onChange={e => setSubject(e.target.value)} placeholder="Ví dụ: TV mất tiếng khi kết nối HDMI" /></label>
       <div className="sr-only" role="status">{articles.length > 0 ? `Có ${articles.length} bài viết có thể hữu ích.` : ''}</div>
+      {unavailable?.query === query && <p className="qa-state" role="alert">Bài viết không còn khả dụng</p>}
       {articles.length > 0 && <section className="tk-article-suggestions">
         <h2>Có thể bạn cần</h2>
         <ul>{articles.map(article => <ArticleSuggestion key={article.documentId} article={article}

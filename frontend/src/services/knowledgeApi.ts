@@ -1,4 +1,4 @@
-import { apiClient } from '../lib/apiClient';
+import { apiClient, ApiClientError } from '../lib/apiClient';
 import {
   KnowledgeArticleRequest,
   KnowledgeDocumentDto,
@@ -9,6 +9,9 @@ import {
   PublicArticleDto,
   RetrievedChunkDto,
 } from '../types/api';
+
+export const isArticleUnavailable = (error: unknown) =>
+  error instanceof ApiClientError && (error.status === 403 || error.status === 404);
 
 /**
  * Module 3: Knowledge Base API Service (SCRUM-37 - Nguyễn Đức Lãm)

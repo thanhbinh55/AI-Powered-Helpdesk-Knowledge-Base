@@ -3,7 +3,7 @@ import { ArrowDown, ArrowLeft, ArrowUp, Eye, Search, ThumbsUp } from 'lucide-rea
 import { formatTime } from '../../lib/formatTime';
 import { plainText } from '../../lib/plainText';
 import { useHistoryState } from '../../lib/useHistoryState';
-import { knowledgeApi } from '../../services/knowledgeApi';
+import { isArticleUnavailable, knowledgeApi } from '../../services/knowledgeApi';
 import { KNOWLEDGE_CATEGORIES, KnowledgeVotesDto, PublicArticleDto } from '../../types/api';
 import { KnowledgeMarkdown, LoadError, useKnowledgeAction, useKnowledgeResource } from '../knowledge/knowledgeView';
 import './qa.css';
@@ -15,6 +15,10 @@ const count = (value: number) => value.toLocaleString('vi-VN');
 
 export function QaView({ onCreateTicket }: { onCreateTicket?: CreateTicket }) {
   const [{ query, article, scrollTop = 0 }, navigate] = useHistoryState<View>('qa', { query: '' });
+  const [unavailableIds, setUnavailableIds] = useState(new Set<string>());
+  const markUnavailable = useCallback((id: string) => {
+    setUnavailableIds(previous => new Set(previous).add(id));
+  }, []);
   const pane = useRef<HTMLElement>(null);
   // Staff scroll this pane; customers scroll the whole page.
   const scroller = useCallback(() => pane.current?.closest('.shell:not(.shell-staff)') ?? pane.current, []);
@@ -29,19 +33,23 @@ export function QaView({ onCreateTicket }: { onCreateTicket?: CreateTicket }) {
   };
   return <main ref={pane} className="tk tk-customer qa" aria-label="Hỏi đáp" data-ui>
     <div className="tk-container">
-      {article ? <QaArticle key={article.documentId} article={article} query={query} onSearch={search} onCreateTicket={onCreateTicket} />
-        : <QaHome key={query} query={query} onSearch={search} onOpen={open} onCreateTicket={onCreateTicket} restoreListScroll={restoreListScroll} />}
+      {article ? <QaArticle key={article.documentId} article={article} query={query} onSearch={search}
+        onUnavailable={markUnavailable} onCreateTicket={onCreateTicket} />
+        : <QaHome key={query} query={query} onSearch={search} onOpen={open} unavailableIds={unavailableIds}
+          onCreateTicket={onCreateTicket} restoreListScroll={restoreListScroll} />}
     </div>
   </main>;
 }
 
-function QaHome({ query, onSearch, onOpen, onCreateTicket, restoreListScroll }: {
+function QaHome({ query, onSearch, onOpen, unavailableIds, onCreateTicket, restoreListScroll }: {
   query: string; onSearch: (query: string) => void; onOpen: (article: PublicArticleDto) => void; onCreateTicket?: CreateTicket;
+  unavailableIds: Set<string>;
   restoreListScroll: (results: HTMLElement | null) => void;
 }) {
   const [draft, setDraft] = useState(query);
   const load = useCallback((signal: AbortSignal) => knowledgeApi.searchPublic(query, 20, signal), [query]);
   const { data, error, loading, reload } = useKnowledgeResource(load);
+  const articles = data?.filter(article => !unavailableIds.has(article.documentId));
   const search = (value: string) => {
     const next = value.trim();
     setDraft(next);
@@ -69,11 +77,11 @@ function QaHome({ query, onSearch, onOpen, onCreateTicket, restoreListScroll }: 
         </div>
         {loading ? <p className="qa-state" role="status">Đang tải bài viết…</p>
           : error && query ? <LoadError error="Không thể tìm bài viết. Vui lòng thử lại." onRetry={reload} />
-          : !data?.length ? <p className="qa-state qa-empty" role="status">{query ? 'Không tìm thấy bài viết phù hợp.'
+          : !articles?.length ? <p className="qa-state qa-empty" role="status">{query ? 'Không tìm thấy bài viết phù hợp.'
             : 'Hiện chưa có bài viết để bắt đầu. Bạn có thể thử tìm kiếm.'}</p>
           : <section ref={restoreListScroll} aria-labelledby="qa-results-title">
             <h2 id="qa-results-title" className="tk-kicker">{query ? 'Kết quả tìm kiếm' : 'Bài viết để bắt đầu'}</h2>
-            <ul className="qa-list">{data.map(article => <li key={article.documentId}>
+            <ul className="qa-list">{articles.map(article => <li key={article.documentId}>
               <h3><button className="qa-title" onClick={() => onOpen(article)}>{article.title}</button></h3>
               {article.excerpt && <p>{plainText(article.excerpt)}</p>}
               <div className="qa-row-foot">
@@ -104,16 +112,23 @@ function TicketPrompt({ label, onCreate }: { label: string; onCreate: () => void
     <button className="tk-primary" onClick={onCreate}>Tạo yêu cầu hỗ trợ</button></section></aside>;
 }
 
-function QaArticle({ article, query, onSearch, onCreateTicket }: {
+function QaArticle({ article, query, onSearch, onUnavailable, onCreateTicket }: {
   article: PublicArticleDto; query: string; onSearch: (query: string) => void; onCreateTicket?: CreateTicket;
+  onUnavailable: (id: string) => void;
 }) {
   const { documentId } = article;
   const load = useCallback(async (signal: AbortSignal) => {
     // Skip the read if the effect was cleaned up before the request could start.
     await Promise.resolve();
     signal.throwIfAborted();
-    return knowledgeApi.getDocument(documentId, 0, 1, signal);
-  }, [documentId]);
+    try {
+      return await knowledgeApi.getDocument(documentId, 0, 1, signal);
+    } catch (error) {
+      if (signal.aborted || !isArticleUnavailable(error)) throw error;
+      onUnavailable(documentId);
+      return null;
+    }
+  }, [documentId, onUnavailable]);
   const { data, loading, reload } = useKnowledgeResource(load);
   const title = data?.title ?? article.title;
   const updatedAt = data?.updatedAt ?? article.updatedAt;
@@ -134,7 +149,8 @@ function QaArticle({ article, query, onSearch, onCreateTicket }: {
             {views != null && <span>Đã xem {count(views)} lần</span>}
           </p>}
         </header>
-        {loading ? <p className="qa-state" role="status">Đang tải bài viết…</p>
+        {data === null ? <p className="qa-state" role="alert">Bài viết không còn khả dụng</p>
+          : loading ? <p className="qa-state" role="status">Đang tải bài viết…</p>
           : content == null && !excerpt ? <LoadError error="Không thể mở bài viết. Vui lòng thử lại." onRetry={reload} />
           : <div className="qa-article-body">
             <ArticleVotes id={documentId} initial={{

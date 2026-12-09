@@ -167,14 +167,13 @@ for (const width of [390, 1366]) {
     const fixture = await ticketRoutes(page, 'CUSTOMER', []);
     let homeFails = true;
     let searchFails = true;
-    let articleStatus = 403;
-    const unavailable = { ...returns, excerpt: '' };
+    let articleStatus = 500;
     fixture.handle = async (route, url) => {
       if (url.pathname.endsWith('/public-search')) {
         const q = url.searchParams.get('q');
         if (!q && homeFails) await fail(route, 404, 'RESOURCE_NOT_FOUND');
         else if (q === 'Tủ lạnh mất nguồn' && searchFails) await fail(route, 500, 'INTERNAL_SERVER_ERROR');
-        else await payload(route, q === 'HDMI' ? [article, unavailable] : []);
+        else await payload(route, q === 'HDMI' ? [article, returns, warranty] : []);
       } else if (url.pathname.endsWith('/documents/hdmi')) {
         if (articleStatus) await fail(route, articleStatus, 'FORBIDDEN');
         else await payload(route, { ...detail, content: null });
@@ -216,13 +215,19 @@ for (const width of [390, 1366]) {
     await page.reload();
     await expect(fallback).toBeVisible();
     await page.getByRole('button', { name: 'Quay lại Hỏi đáp' }).click();
+    const searches = () => fixture.calls.filter(call => call.url.pathname.endsWith('/public-search')).length;
     await page.getByRole('button', { name: returns.title }).click();
-    await expect(page.getByRole('alert')).toContainText('Không thể mở bài viết.');
+    const beforeRevocation = searches();
+    const unavailable = page.getByRole('alert').filter({ hasText: 'Bài viết không còn khả dụng' });
+    await expect(unavailable).toBeVisible();
+    await expect(page.getByText(returns.excerpt, { exact: true })).toHaveCount(0);
+    await expect(page.getByRole('group', { name: 'Bài viết có hữu ích?' })).toHaveCount(0);
     await capture(page, 'qa-article-error', width);
-    await page.getByRole('button', { name: 'Tải lại' }).click();
-    await expect(page.getByRole('alert')).toBeVisible();
     await page.getByRole('button', { name: 'Quay lại Hỏi đáp' }).click();
     await expect(page.getByRole('searchbox')).toHaveValue('HDMI');
+    await expect(page.getByRole('button', { name: warranty.title })).toBeVisible();
+    await expect(page.getByRole('button', { name: returns.title })).toHaveCount(0);
+    expect(searches()).toBeGreaterThan(beforeRevocation);
   });
 }
 
