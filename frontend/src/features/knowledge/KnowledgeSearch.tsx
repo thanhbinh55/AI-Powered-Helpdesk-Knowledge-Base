@@ -47,7 +47,7 @@ export function KnowledgeSearch({ query, onSearch, onOpen }: {
         : !query ? <div className="kb-empty"><h2>Bạn cần tra cứu điều gì?</h2>
           <p>Nhập câu hỏi như cách khách hàng hỏi, hoặc thử một câu mẫu.</p>{tryExamples}</div>
         : !data?.length ? <div className="kb-empty" role="status"><h2>Không có kết quả phù hợp</h2>
-          <p>Kho tìm theo cả ý nghĩa và từ khóa. Hãy thử câu hỏi khác hoặc từ khóa cụ thể hơn.</p>{tryExamples}</div>
+          <p>Kho tìm theo ý nghĩa của câu hỏi. Hãy thử diễn đạt khác hoặc mô tả cụ thể hơn.</p>{tryExamples}</div>
         : <><p className="kb-caption" role="status">{data.length} đoạn phù hợp trong {documents.length} tài liệu</p>
           <div className="kb-cards">{data.map(chunk => <DocumentCard key={chunk.chunkId} number={chunk.chunkIndex + 1} pageNumber={chunk.pageNumber}>
             <h2>{chunk.documentTitle}</h2><p className="kb-caption">Đã công bố · Độ phù hợp {Math.round(chunk.similarityScore * 100)}%</p>
