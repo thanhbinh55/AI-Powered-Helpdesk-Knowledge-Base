@@ -141,14 +141,14 @@ class AISuggestionPostgresTest {
         var firstHoldsLock = new CountDownLatch(1);
         try (var pool = Executors.newFixedThreadPool(2)) {
             Future<?> first = pool.submit(() -> tx.executeWithoutResult(status -> {
-                service.lockGenerated(suggestionId, ticketId);
+                service.lockGenerated(suggestionId, ticketId, 0L);
                 firstHoldsLock.countDown();
                 pause();
                 service.markApplied(suggestionId, Instant.now());
             }));
             assertThat(firstHoldsLock.await(5, TimeUnit.SECONDS)).isTrue();
             Future<?> second = pool.submit(() -> tx.executeWithoutResult(status -> {
-                service.lockGenerated(suggestionId, ticketId);
+                service.lockGenerated(suggestionId, ticketId, 0L);
                 service.markApplied(suggestionId, Instant.now());
             }));
             first.get(10, TimeUnit.SECONDS);
@@ -170,7 +170,7 @@ class AISuggestionPostgresTest {
         assertThatThrownBy(() -> service.discard(suggestionId, agent)).isInstanceOfSatisfying(AppException.class,
                 error -> assertThat(error.getErrorCode()).isEqualTo(ErrorCode.SUGGESTION_NOT_APPLICABLE));
         assertThatThrownBy(() -> new TransactionTemplate(transactions).executeWithoutResult(
-                status -> service.lockGenerated(suggestionId, ticketId)))
+                status -> service.lockGenerated(suggestionId, ticketId, 0L)))
                 .isInstanceOfSatisfying(AppException.class,
                         error -> assertThat(error.getErrorCode()).isEqualTo(ErrorCode.SUGGESTION_NOT_APPLICABLE));
     }
@@ -229,7 +229,7 @@ class AISuggestionPostgresTest {
         UUID suggestionId = service.generateSuggestion(agent, ticketId).id();
 
         assertThatThrownBy(() -> new TransactionTemplate(transactions).executeWithoutResult(
-                status -> service.lockGenerated(suggestionId, UUID.randomUUID())))
+                status -> service.lockGenerated(suggestionId, UUID.randomUUID(), 0L)))
                 .isInstanceOfSatisfying(AppException.class,
                         error -> assertThat(error.getErrorCode()).isEqualTo(ErrorCode.RESOURCE_NOT_FOUND));
     }
@@ -242,7 +242,7 @@ class AISuggestionPostgresTest {
         var sendHoldsLock = new CountDownLatch(1);
         try (var pool = Executors.newFixedThreadPool(2)) {
             Future<?> send = pool.submit(() -> tx.executeWithoutResult(status -> {
-                service.lockGenerated(suggestionId, ticketId);
+                service.lockGenerated(suggestionId, ticketId, 0L);
                 sendHoldsLock.countDown();
                 pause();
                 service.markApplied(suggestionId, Instant.now());
@@ -264,7 +264,7 @@ class AISuggestionPostgresTest {
         UUID suggestionId = service.generateSuggestion(agent, ticketId).id();
 
         new TransactionTemplate(transactions).executeWithoutResult(status -> {
-            service.lockGenerated(suggestionId, ticketId);
+            service.lockGenerated(suggestionId, ticketId, 0L);
             service.markApplied(suggestionId, Instant.now());
             status.setRollbackOnly();
         });
@@ -280,7 +280,7 @@ class AISuggestionPostgresTest {
     void applyStepsOutsideATransactionAreRefused() {
         UUID suggestionId = service.generateSuggestion(agent, ticketId).id();
 
-        assertThatThrownBy(() -> service.lockGenerated(suggestionId, ticketId))
+        assertThatThrownBy(() -> service.lockGenerated(suggestionId, ticketId, 0L))
                 .isInstanceOf(IllegalTransactionStateException.class);
         assertThatThrownBy(() -> service.markApplied(suggestionId, Instant.now()))
                 .isInstanceOf(IllegalTransactionStateException.class);

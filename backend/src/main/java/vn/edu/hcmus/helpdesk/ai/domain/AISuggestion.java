@@ -30,6 +30,8 @@ import java.util.UUID;
 @Getter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class AISuggestion {
+    private static final String TICKET_VERSION_SEPARATOR = "@";
+
     @Id
     @GeneratedValue(strategy = GenerationType.UUID)
     private UUID id;
@@ -51,7 +53,7 @@ public class AISuggestion {
     private String modelName;
 
     @Column(name = "prompt_version", nullable = false, length = 50)
-    private String promptVersion;
+    private String promptContext;
 
     @Column(name = "latency_ms")
     private Integer latencyMs;
@@ -74,20 +76,21 @@ public class AISuggestion {
         this.ticketId = ticketId;
         this.requestedBy = requestedBy;
         this.status = status;
-        this.promptVersion = promptVersion;
+        this.promptContext = promptVersion;
         this.latencyMs = latencyMs;
         this.createdAt = now;
     }
 
     /** Cited chunks are copied as immutable snapshots, in citation order [1], [2], ... */
     public static AISuggestion generated(UUID ticketId, UUID requestedBy, String suggestedText, String modelName,
-                                         String promptVersion, int latencyMs, Instant now,
+                                         String promptVersion, long ticketVersion, int latencyMs, Instant now,
                                          List<RetrievedChunk> citedChunks) {
         if (suggestedText == null || suggestedText.isBlank() || citedChunks.isEmpty()) {
             throw new IllegalArgumentException("A generated suggestion needs text and at least one citation");
         }
-        var suggestion = new AISuggestion(ticketId, requestedBy, AISuggestionStatus.GENERATED, promptVersion,
-                latencyMs, now);
+        // shortcut: keep both versions in prompt_version until a dedicated ticket version column is available.
+        var suggestion = new AISuggestion(ticketId, requestedBy, AISuggestionStatus.GENERATED,
+                promptVersion + TICKET_VERSION_SEPARATOR + ticketVersion, latencyMs, now);
         suggestion.suggestedText = suggestedText;
         suggestion.modelName = modelName;
         for (int i = 0; i < citedChunks.size(); i++) {
@@ -130,12 +133,24 @@ public class AISuggestion {
         }
     }
 
+    public void requireTicketVersion(long ticketVersion) {
+        if (!promptContext.equals(getPromptVersion() + TICKET_VERSION_SEPARATOR + ticketVersion)) {
+            throw AppException.conflict(ErrorCode.TICKET_VERSION_CONFLICT,
+                    "Phiếu vừa thay đổi. Vui lòng tải lại hội thoại và kiểm tra bản nháp.");
+        }
+    }
+
+    public String getPromptVersion() {
+        int separator = promptContext.lastIndexOf(TICKET_VERSION_SEPARATOR);
+        return separator < 0 ? promptContext : promptContext.substring(0, separator);
+    }
+
     public AISuggestionDto toDto() {
         var citations = sources.stream().map(source -> new AISuggestionDto.CitationDto(
                 source.getId(), source.getChunkId(), source.getCitationOrder(), source.getScore(),
                 source.getDocumentTitleSnapshot(), source.getExcerptSnapshot(), source.getPageNumberSnapshot()))
                 .toList();
-        return new AISuggestionDto(id, ticketId, requestedBy, status, suggestedText, modelName, promptVersion,
+        return new AISuggestionDto(id, ticketId, requestedBy, status, suggestedText, modelName, getPromptVersion(),
                 latencyMs, errorCode, createdAt, appliedAt, citations);
     }
 }

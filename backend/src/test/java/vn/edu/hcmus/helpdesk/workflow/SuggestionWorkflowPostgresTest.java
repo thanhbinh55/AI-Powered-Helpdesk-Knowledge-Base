@@ -1,5 +1,6 @@
 package vn.edu.hcmus.helpdesk.workflow;
 
+import com.jayway.jsonpath.JsonPath;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
 import java.time.Instant;
@@ -74,7 +75,7 @@ class SuggestionWorkflowPostgresTest {
         }
         db.update("""
                 insert into ai_suggestions (id,ticket_id,requested_by,status,suggested_text,prompt_version)
-                values (?,?,?,'GENERATED','Original draft','test')
+                values (?,?,?,'GENERATED','Original draft','test@0')
                 """, suggestion, ticket, agent);
     }
 
@@ -95,9 +96,13 @@ class SuggestionWorkflowPostgresTest {
     }
 
     private MockHttpServletRequestBuilder apply(UUID id) {
+        return apply(id, suggestion);
+    }
+
+    private MockHttpServletRequestBuilder apply(UUID id, UUID suggestionId) {
         return post("/api/v1/tickets/{id}/messages", id).contentType("application/json").content("""
                 {"visibility":"PUBLIC","body":"Edited reply","suggestionId":"%s"}
-                """.formatted(suggestion));
+                """.formatted(suggestionId));
     }
 
     private MockHttpServletRequestBuilder discard() {
@@ -154,6 +159,43 @@ class SuggestionWorkflowPostgresTest {
                 .andExpect(content().string(not(containsString(EXCERPT))));
         assertThat(db.queryForList("select id from ai_suggestions where ticket_id = ?", UUID.class, ticket))
                 .containsExactly(suggestion);
+    }
+
+    @Test
+    void customerReplyMakesGeneratedSuggestionStale() throws Exception {
+        stubEvidence();
+        when(llm.generateDraft(any(), any())).thenReturn(new Draft("Có bảo hành [1].", List.of(chunk.toString()), "mock"));
+        var generated = mvc.perform(asAgent(post("/api/v1/tickets/{id}/ai-suggestions", ticket)))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.data.status").value("GENERATED"))
+                .andExpect(jsonPath("$.data.promptVersion").value(LLMChatProviderPort.PROMPT_VERSION));
+        UUID generatedId = UUID.fromString(JsonPath.read(
+                generated.andReturn().getResponse().getContentAsString(), "$.data.id"));
+
+        mvc.perform(post("/api/v1/tickets/{id}/messages", ticket)
+                        .header("X-Actor-Id", customer).header("X-Actor-Role", "CUSTOMER")
+                        .contentType("application/json").content("""
+                                {"visibility":"PUBLIC","body":"Khách hàng bổ sung thông tin"}
+                                """))
+                .andExpect(status().isCreated());
+        assertThat(db.queryForObject("select version from tickets where id = ?", Long.class, ticket)).isEqualTo(1L);
+
+        mvc.perform(asAgent(apply(ticket, generatedId))).andExpect(status().isConflict())
+                .andExpect(jsonPath("$.error.code").value("TICKET_VERSION_CONFLICT"));
+        assertThat(db.queryForList("select author_id from ticket_messages where ticket_id = ?", UUID.class, ticket))
+                .containsExactly(customer);
+        assertThat(db.queryForObject("select status from ai_suggestions where id = ?", String.class, generatedId))
+                .isEqualTo("GENERATED");
+    }
+
+    @Test
+    void legacySuggestionWithUnknownTicketVersionRequiresReview() throws Exception {
+        db.update("update ai_suggestions set prompt_version = 'test' where id = ?", suggestion);
+
+        mvc.perform(asAgent(apply(ticket))).andExpect(status().isConflict())
+                .andExpect(jsonPath("$.error.code").value("TICKET_VERSION_CONFLICT"));
+        assertThat(storedStatus()).isEqualTo("GENERATED");
+        assertMessages(0);
     }
 
     @Test

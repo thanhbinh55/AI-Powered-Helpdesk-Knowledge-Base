@@ -46,6 +46,7 @@ class WorkflowMessageTest {
 
     @Test
     void publicSuggestionLocksTicketThenSuggestionBeforeAppendingAndMarkingApplied() throws Exception {
+        when(tickets.lockTicket(ticketId, agent)).thenReturn(4L);
         when(tickets.appendSuggestionReply(eq(ticketId), eq(agent), eq(suggestion), eq("Edited"), any()))
                 .thenReturn(reply("Edited", MessageVisibility.PUBLIC, suggestion));
         mvc.perform(message("""
@@ -55,7 +56,7 @@ class WorkflowMessageTest {
                 .andExpect(jsonPath("$.data.sourceSuggestionId").value(suggestion.toString()));
         var order = inOrder(tickets, ai);
         order.verify(tickets).lockTicket(ticketId, agent);
-        order.verify(ai).lockGenerated(suggestion, ticketId);
+        order.verify(ai).lockGenerated(suggestion, ticketId, 4L);
         var now = ArgumentCaptor.forClass(Instant.class);
         order.verify(tickets).appendSuggestionReply(eq(ticketId), eq(agent), eq(suggestion), eq("Edited"), now.capture());
         order.verify(ai).markApplied(suggestion, now.getValue());

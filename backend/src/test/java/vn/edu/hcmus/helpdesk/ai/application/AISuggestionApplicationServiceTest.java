@@ -267,7 +267,7 @@ class AISuggestionApplicationServiceTest {
     @Test
     void discardLocksTicketBeforeSuggestion() {
         AISuggestion suggestion = AISuggestion.generated(ticketId, agent.userId(), "Bảo hành 24 tháng [1].", "m",
-                "v1", 5, Instant.now(), List.of(warranty));
+                "v1", 0L, 5, Instant.now(), List.of(warranty));
         UUID suggestionId = UUID.randomUUID();
         when(repository.findTicketIdById(suggestionId)).thenReturn(Optional.of(ticketId));
         when(repository.findByIdAndTicketIdForUpdate(suggestionId, ticketId)).thenReturn(Optional.of(suggestion));

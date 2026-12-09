@@ -204,10 +204,11 @@ public class TicketApplicationService implements TicketContextProvider {
 
     @Override
     @Transactional(propagation = Propagation.MANDATORY)
-    public void lockTicket(UUID id, ActorPrincipal actor) {
+    public long lockTicket(UUID id, ActorPrincipal actor) {
         Ticket ticket = locked(id);
         staffAccess(ticket, actor);
         ensureWritable(ticket, actor, MessageVisibility.PUBLIC);
+        return ticket.getVersion();
     }
 
     @Override

@@ -30,13 +30,13 @@ class AISuggestionTest {
 
     @Test
     void generatedSuggestionNeedsTextAndCitations() {
-        assertThatThrownBy(() -> AISuggestion.generated(UUID.randomUUID(), UUID.randomUUID(), "Trả lời", "m", "v1", 5,
+        assertThatThrownBy(() -> AISuggestion.generated(UUID.randomUUID(), UUID.randomUUID(), "Trả lời", "m", "v1", 0L, 5,
                 now, List.of())).isInstanceOf(IllegalArgumentException.class);
     }
 
     private AISuggestion generated() {
         var chunk = new RetrievedChunk(UUID.randomUUID(), UUID.randomUUID(), "Bảo hành", 0, null, "24 tháng.", 0.9);
-        return AISuggestion.generated(UUID.randomUUID(), UUID.randomUUID(), "Bảo hành 24 tháng [1].", "m", "v1", 5,
+        return AISuggestion.generated(UUID.randomUUID(), UUID.randomUUID(), "Bảo hành 24 tháng [1].", "m", "v1", 0L, 5,
                 now, List.of(chunk));
     }
 
