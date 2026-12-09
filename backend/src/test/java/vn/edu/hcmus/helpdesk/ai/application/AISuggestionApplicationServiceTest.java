@@ -95,6 +95,14 @@ class AISuggestionApplicationServiceTest {
     /** FR-AI-02: only public messages from TicketContext, with PII masked, reach retrieval and the model. */
     @Test
     void frAi02OnlyRedactedPublicMessagesReachRetrievalAndTheModel() {
+        var customerId = UUID.randomUUID();
+        var customerMessage = new TicketContext.PublicMessageItem(UUID.randomUUID(), customerId, UserRole.CUSTOMER,
+                "Tivi không lên nguồn, số điện thoại của tôi là 0901234567", Instant.EPOCH);
+        var agentMessage = new TicketContext.PublicMessageItem(UUID.randomUUID(), agent.userId(), UserRole.AGENT,
+                "Bạn vui lòng kiểm tra dây nguồn.", Instant.EPOCH.plusSeconds(1));
+        when(tickets.getForSuggestion(ticketId, agent)).thenReturn(new TicketContext(ticketId, "TK-0001",
+                "Tivi Sony không lên nguồn", TicketStatus.IN_PROGRESS, customerId, agent.userId(), 3,
+                List.of(customerMessage, agentMessage)));
         when(knowledge.search(anyString(), eq(agent), anyInt(), anyDouble())).thenReturn(List.of(warranty));
         LLMChatProviderPort llm = mock(LLMChatProviderPort.class);
         when(llm.generateDraft(any(), any())).thenReturn(
@@ -104,11 +112,11 @@ class AISuggestionApplicationServiceTest {
 
         var input = ArgumentCaptor.forClass(LLMChatProviderPort.Input.class);
         verify(llm).generateDraft(input.capture(), any());
-        assertThat(input.getValue().messages()).singleElement().asString()
-                .contains("Tivi không lên nguồn").doesNotContain("0901234567");
+        assertThat(input.getValue().messages()).containsExactly(
+                "Khách hàng: Tivi không lên nguồn, [đã ẩn]", "Nhân viên: Bạn vui lòng kiểm tra dây nguồn.");
         var query = ArgumentCaptor.forClass(String.class);
         verify(knowledge).search(query.capture(), eq(agent), anyInt(), anyDouble());
-        assertThat(query.getValue()).doesNotContain("0901234567");
+        assertThat(query.getValue()).doesNotContain("0901234567", "Khách hàng:", "Nhân viên:");
     }
 
     /** Six long customer messages must not push the retrieval query past the Knowledge 4000-character limit. */

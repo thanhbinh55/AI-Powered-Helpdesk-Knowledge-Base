@@ -17,6 +17,7 @@ import vn.edu.hcmus.helpdesk.ai.port.AISuggestionDto;
 import vn.edu.hcmus.helpdesk.common.error.AppException;
 import vn.edu.hcmus.helpdesk.common.error.ErrorCode;
 import vn.edu.hcmus.helpdesk.common.security.ActorPrincipal;
+import vn.edu.hcmus.helpdesk.common.security.UserRole;
 import vn.edu.hcmus.helpdesk.identity.port.UserPrincipalPort;
 import vn.edu.hcmus.helpdesk.knowledge.port.KnowledgeRetriever;
 import vn.edu.hcmus.helpdesk.knowledge.port.RetrievedChunk;
@@ -28,6 +29,7 @@ import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayDeque;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -198,8 +200,8 @@ public class AISuggestionApplicationService implements AISuggestionCommandPort {
     private Outcome draft(ActorPrincipal actor, TicketContext context, long deadline) {
         var messages = context.publicMessages();
         String subject = redact(context.subject(), 150);
-        List<String> recent = messages.subList(Math.max(0, messages.size() - RECENT_MESSAGES), messages.size())
-                .stream().map(message -> redact(message.body(), 1200)).toList();
+        var recentMessages = messages.subList(Math.max(0, messages.size() - RECENT_MESSAGES), messages.size());
+        List<String> recent = recentMessages.stream().map(message -> redact(message.body(), 1200)).toList();
         String threadQuery = subject + "\n" + String.join("\n", recent.stream().distinct().toList());
         String issueQuery = subject + "\n" + (messages.isEmpty() ? "" : redact(messages.getFirst().body(), 1200));
         try {
@@ -207,8 +209,13 @@ public class AISuggestionApplicationService implements AISuggestionCommandPort {
             if (evidence.isEmpty() && !issueQuery.equals(threadQuery)) evidence = retrieve(issueQuery, actor);
             if (evidence.isEmpty()) return Outcome.insufficient();
 
-            var draft = llm.generateDraft(
-                    new LLMChatProviderPort.Input(subject, recent, List.copyOf(evidence.values())), timeLeft(deadline));
+            var promptMessages = new ArrayList<String>(recent.size());
+            for (int i = 0; i < recent.size(); i++) {
+                String role = recentMessages.get(i).authorRole() == UserRole.CUSTOMER ? "Khách hàng: " : "Nhân viên: ";
+                promptMessages.add(role + recent.get(i));
+            }
+            var draft = llm.generateDraft(new LLMChatProviderPort.Input(subject, promptMessages,
+                    List.copyOf(evidence.values())), timeLeft(deadline));
             timeLeft(deadline);
             if (draft == null || draft.citedChunkIds() == null) return Outcome.failed(INVALID_OUTPUT);
             String raw = draft.answer();
