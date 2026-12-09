@@ -10,7 +10,7 @@
 
 **Nhánh triển khai:** `feat/knowledge-authoring-hybrid`, tách từ main mới nhất có V6. **Migration:** `V7__kb_authoring_and_metrics.sql`.
 
-**Trạng thái:** Phase 1–6 đã hoàn tất chuẩn bị, schema/mapping, API authoring/history, worker có kiểm tra phiên bản, bộ lọc/detail/quyền Customer/lượt xem và HTTP feedback. Phase 7–8 chưa triển khai. Backend verify cuối Phase 6 đạt 212/212 test; public search và UI tích hợp chưa được nghiệm thu. Jira backend là SCRUM-69; SCRUM-67 thuộc frontend PR #36, không dùng thay cho task backend.
+**Trạng thái:** Phase 1–7 đã hoàn tất backend authoring/history/worker/reader/feedback và public hybrid search. Backend verify cuối Phase 7 đạt 221/221 test. Phase 8 (tích hợp UI PR #36, smoke và hồ sơ nghiệm thu cuối) chưa triển khai. Jira backend là SCRUM-69; SCRUM-67 thuộc frontend PR #36, không dùng thay cho task backend.
 
 ## Baseline đã đọc khi lập kế hoạch
 
@@ -358,9 +358,23 @@ AI_MODE=mock KNOWLEDGE_POLL_DELAY_MS=3600000 ./mvnw --batch-mode --no-transfer-p
 
 ## Phase 7 · Public Hybrid Search và danh sách bài mới
 
-**Tệp tạo:** `knowledge/api/PublicArticleDto.java`; có thể tách truy vấn SQL vào `knowledge/infrastructure/KnowledgePublicSearchRepository.java` nếu giúp giữ repository hiện có rõ ràng.
+**Hoàn tất ngày 09/12/2026** — Baseline `f2f3cc3` trên `feat/knowledge-authoring-hybrid`. GET public-search trả đúng PublicArticleDto, giới hạn public và công thức đã chốt. Thêm **9 test HTTP/PostgreSQL**; focused public/publication đạt **20/20**, full Maven verify đạt **BUILD SUCCESS, 221/221 test trong 32 suite, 0 failure/error/skip**. Không đổi migration/index/dependency/frontend hoặc port KnowledgeRetriever.
 
-**Tệp sửa:** `KnowledgeController.java`, `KnowledgeApplicationService.java`, `KnowledgeChunkRepository.java`/public-search repository.
+**Kết quả kiểm chứng và lựa chọn triển khai:**
+
+- [x] q thiếu/rỗng/whitespace lấy bài WEB_EDITOR/READY/published theo updatedAt giảm dần, documentId tăng dần; không embed/tăng view/đổi timestamp. Test timestamp trùng có tie-break ổn định, UPLOAD/unpublished mới hơn vẫn bị loại trước limit, không có bài thì data=[]. Excerpt từ chunk đầu phiên bản hiện hành; trường hợp chưa có chunk trả chuỗi rỗng, không lấy chunk lịch sử.
+- [x] q có nội dung được trim, embed một lần ngoài DB transaction; query ngắn qua NamedParameterJdbcTemplate với q/vector/user/limit bind. Vector kiểm tra chung với search nội bộ: model, dimension=768, length, finite, nonzero. Public limit 1–20/default 10, q tối đa 4000 và không NUL; validation/auth trước provider.
+- [x] Score đúng 0.7 vector clamp + 0.3 ts_rank_cd(simple/websearch, normalization=32), chỉ nhận >0, không áp ngưỡng nội bộ 0.72. Dataset kiểm soát cho thứ hạng phân biệt công thức này với vector-only, keyword-only, 0.5/0.5 và 0.8/0.2. Vector thấp 0.2 vẫn có kết quả; vector -1 có keyword vẫn tìm được nhờ clamp 0, còn không có keyword thì bị loại. Không dùng semantic của mock hash làm oracle hoặc coi đó là chất lượng RAG thực tế.
+- [x] Lọc nguồn/trạng thái/công bố và current_version trước ranking; chọn chunk tốt nhất mỗi document trước LIMIT. Một bài hai chunk điểm cao không chiếm mất bài thứ hai. Hòa điểm chọn chunk_index/id của cùng phiên bản; JSON public không trả chunkIndex. Excerpt tối đa 500 ký tự Unicode, emoji không bị cắt nửa, không tạo HTML highlight.
+- [x] Public DTO đúng 10 field, tags Unicode array, viewCount/updatedAt và counts/myVote đúng từng actor, null nếu chưa vote; không lộ id thay documentId, chunk/vector/storage/metadata nội bộ. Votes aggregate một SQL sau top-k, không N+1 hoặc nhân theo số chunk; SQL array được copy và free. Chỉ đọc projection metadata/chunk, không tải toàn bộ Markdown bài vào entity.
+- [x] Public search loại UPLOAD điểm cao hơn và UPLOADED/PROCESSING/FAILED published=true, READY-unpublished, ARCHIVED. Internal search của staff vẫn tìm UPLOAD, Customer /search vẫn 403. Sửa/re-index/công bố lại chỉ tìm chunk v2; chunk v1 còn nguyên, archive làm cả query/nhánh mới nhất rỗng. FTS simple giữ dấu tiếng Việt, cú pháp phrase/websearch và chuỗi giống SQL injection được xử lý như dữ liệu bind.
+- [x] Missing/disabled JWT và invalid limit/q không gọi provider. Null/model rỗng/dimension sai/vector sai độ dài/zero/NaN/Infinity trả 502; quota/provider/timeout giữ 429/502/504, không fallback keyword-only khi q có nội dung. Q rỗng vẫn dùng được khi provider bị stub lỗi.
+
+Lượt red trước route trả 404 thay 200: `/tmp/clarune-ka-tools/phase7-before-search.log`. Log focused `/tmp/clarune-ka-tools/phase7-focused.log`, full `/tmp/clarune-ka-tools/phase7-verify.log`; XML ở backend/target/surefire-reports (gitignore). Source env Phase 1, từ backend chạy `./mvnw --offline --batch-mode --no-transfer-progress verify`, Java 21.0.11/Maven 3.10.1, AI_MODE=mock, poll một giờ, PostgreSQL/pgvector riêng clarune_ka_test. Đây là kiểm tra bằng công cụ của Codex, chưa thay review owner phía nhận, UI/Gemini live/CI hoặc benchmark quy mô lớn; không khẳng định planner luôn dùng GIN khi xếp hạng toàn corpus. Giữ DB cho Phase 8; chưa commit/push.
+
+**Tệp tạo:** `knowledge/api/PublicArticleDto.java`, `knowledge/infrastructure/KnowledgePublicSearchRepository.java` (JDBC read projection một SQL/request, không tải toàn bộ Markdown hoặc metadata nội bộ).
+
+**Tệp sửa:** `KnowledgeController.java`, `KnowledgeApplicationService.java`, constructor mock trong `KnowledgeUploadTest.java`. Dùng chung helper embed/validate với semantic search nội bộ; giữ nguyên query KnowledgeChunkRepository.
 
 **Tệp test:** `backend/src/test/java/vn/edu/hcmus/helpdesk/knowledge/KnowledgePublicSearchPostgresTest.java`.
 
@@ -377,7 +391,7 @@ hybridScore  = 0.7 * vectorScore + 0.3 * keywordScore
 ```
 
 5. Dùng đúng FTS expression được GIN index; parameterize q/vector. Không nội suy chuỗi vào SQL hoặc trả HTML highlight chưa được xử lý an toàn trong excerpt.
-6. Lọc source_type=WEB_EDITOR/status=READY/published=true và document_version=current_version **trước ranking/top-k**. Thứ tự đoạn hiện hành được tính trước điều kiện điểm; chọn chunk tốt nhất mỗi document trước LIMIT để một bài nhiều chunk không chiếm hết kết quả.
+6. Lọc source_type=WEB_EDITOR/status=READY/published=true và document_version=current_version **trước ranking/top-k**. Chọn chunk tốt nhất mỗi document trước LIMIT để một bài nhiều chunk không chiếm hết kết quả; hòa điểm dùng chunk_index/id của cùng phiên bản. Public DTO không trả chunkIndex; quy tắc JSON ordinal của search/detail nội bộ vẫn giữ nguyên.
 7. Trả đầy đủ PublicArticleDto; documentId không đổi thành id, excerpt từ nội dung hiện hành, tags array, counts/myVote đúng actor. Không lộ versions, storageKey, vector hoặc chunk cũ.
 8. Test vector kiểm soát được và keyword khác nhau để chứng minh tỷ trọng 0.7/0.3; không dùng chất lượng semantic của mock hash làm oracle.
 9. Test UPLOAD có điểm cao hơn vẫn bị loại; draft/archive/not-READY bị loại trước LIMIT; một bài nhiều chunk chỉ một kết quả; q rỗng không embed; lỗi provider/limit/q dài có envelope đã chốt.
@@ -447,7 +461,7 @@ Các command PostgreSQL ở mọi phase đều cần DB_URL/DB_USERNAME/DB_PASSW
 - [x] Phase 4: worker WEB_EDITOR, re-index/version guard/citation cũ, 7 test mới; full verify 193 test PASS.
 - [x] Phase 5: filter/detail/permission/view count, 9 test mới; full verify 202 test PASS.
 - [x] Phase 6: feedback upsert, totals/myVote/concurrency, 10 test mới; full verify 212 test PASS.
-- [ ] Phase 7: public hybrid search và q rỗng.
+- [x] Phase 7: public hybrid search/q rỗng/DTO/visibility, 9 test mới; full verify 221 test PASS.
 - [ ] Phase 8: tích hợp PR #36, full verify, UI smoke, báo cáo/AI log và hồ sơ review.
 
 ## Chia commit dự kiến

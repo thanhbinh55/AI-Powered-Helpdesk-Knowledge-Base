@@ -94,6 +94,13 @@ public class KnowledgeController {
         return ApiResponse.of(service.retry(authenticatedActor(request), id));
     }
 
+    /** Lists or ranks public web articles without exposing the staff-only upload corpus. */
+    @GetMapping("/public-search")
+    public ApiResponse<List<PublicArticleDto>> searchPublic(HttpServletRequest request,
+            @RequestParam(required = false) String q, @RequestParam(defaultValue = "10") int limit) {
+        return ApiResponse.of(service.searchPublic(authenticatedActor(request), q, limit));
+    }
+
     /** Searches only READY and published sources through the shared retrieval implementation. */
     @GetMapping("/search")
     public ApiResponse<List<SearchResultDto>> search(HttpServletRequest request, @RequestParam String q,

@@ -20,6 +20,7 @@ import vn.edu.hcmus.helpdesk.knowledge.api.KnowledgeArticleRequest;
 import vn.edu.hcmus.helpdesk.knowledge.api.KnowledgeVersionDto;
 import vn.edu.hcmus.helpdesk.knowledge.api.KnowledgeVotesDto;
 import vn.edu.hcmus.helpdesk.knowledge.api.KnowledgeFeedbackRequest;
+import vn.edu.hcmus.helpdesk.knowledge.api.PublicArticleDto;
 import vn.edu.hcmus.helpdesk.knowledge.api.KnowledgeDocumentDetailDto.ChunkDto;
 import vn.edu.hcmus.helpdesk.common.api.PageResponse.PageMetadata;
 import vn.edu.hcmus.helpdesk.knowledge.domain.KnowledgeDocument;
@@ -63,12 +64,13 @@ public class KnowledgeApplicationService implements KnowledgeRetriever {
     private final EmbeddingProvider embedding;
     private final KnowledgeDocumentVersionRepository versions;
     private final KnowledgeFeedbackRepository feedback;
+    private final KnowledgePublicSearchRepository publicSearch;
     private final double minSimilarity;
 
     public KnowledgeApplicationService(KnowledgeDocumentRepository documents, KnowledgeIngestionJobRepository jobs,
             FileStoragePort storage, KnowledgeFileValidator validator, PlatformTransactionManager manager,
             KnowledgeChunkRepository chunks, EmbeddingProvider embedding, KnowledgeDocumentVersionRepository versions,
-            KnowledgeFeedbackRepository feedback,
+            KnowledgeFeedbackRepository feedback, KnowledgePublicSearchRepository publicSearch,
             @Value("${app.ai.min-similarity:0.72}") double minSimilarity) {
         this.documents = documents;
         this.jobs = jobs;
@@ -78,6 +80,7 @@ public class KnowledgeApplicationService implements KnowledgeRetriever {
         this.embedding = embedding;
         this.versions = versions;
         this.feedback = feedback;
+        this.publicSearch = publicSearch;
         this.minSimilarity = minSimilarity;
         transactions = new TransactionTemplate(manager);
         transactions.setPropagationBehavior(TransactionTemplate.PROPAGATION_REQUIRES_NEW);
@@ -311,6 +314,19 @@ public class KnowledgeApplicationService implements KnowledgeRetriever {
         return KnowledgeDocumentDto.from(document);
     }
 
+    /** Embeds nonempty queries outside transactions; blank queries only list recent public articles. */
+    @Transactional(propagation = Propagation.NEVER)
+    public List<PublicArticleDto> searchPublic(ActorPrincipal actor, String query, int limit) {
+        requireEnabledActor(actor);
+        if (limit < 1 || limit > 20 || (query != null && (query.length() > 4000 || query.indexOf('\0') >= 0))) {
+            throw AppException.badRequest(ErrorCode.INVALID_REQUEST, "Truy vấn tối đa 4000 ký tự, không chứa NUL; limit 1–20");
+        }
+        String normalized = query == null ? "" : query.strip();
+        if (normalized.isEmpty()) return transactions.execute(transaction -> publicSearch.newest(actor.userId(), limit));
+        float[] vector = embedQuery(normalized);
+        return transactions.execute(transaction -> publicSearch.search(actor.userId(), normalized, vector, limit));
+    }
+
     /** Uses the same retrieval contract for the HTTP endpoint and Module AI. */
     @Transactional(propagation = Propagation.NEVER)
     public List<RetrievedChunk> searchPublished(ActorPrincipal actor, String query, int limit) {
@@ -326,14 +342,20 @@ public class KnowledgeApplicationService implements KnowledgeRetriever {
                 || !Double.isFinite(threshold) || threshold < 0 || threshold > 1) {
             throw AppException.badRequest(ErrorCode.INVALID_REQUEST, "Truy vấn tối đa 4000 ký tự, limit 1–20, similarity 0–1");
         }
-        var vector = embedding.embed(query.strip());
-        if (vector == null || !vector.isValid()) {
-            throw new AppException(ErrorCode.AI_PROVIDER_ERROR, "Vector tìm kiếm không hợp lệ", HttpStatus.BAD_GATEWAY);
-        }
-        return transactions.execute(transaction -> chunks.searchPublished(Arrays.toString(vector.vector()),
+        float[] vector = embedQuery(query.strip());
+        return transactions.execute(transaction -> chunks.searchPublished(Arrays.toString(vector),
                 actor.role().name(), limit, threshold).stream().map(row -> new RetrievedChunk(row.getChunkId(),
                 row.getDocumentId(), row.getDocumentTitle(), row.getChunkIndex(), row.getPageNumber(),
                 row.getContent(), row.getSimilarityScore())).toList());
+    }
+
+    /** Applies the same fixed-dimensional provider validation to internal and public retrieval. */
+    private float[] embedQuery(String query) {
+        var vector = embedding.embed(query);
+        if (vector == null || !vector.isValid()) {
+            throw new AppException(ErrorCode.AI_PROVIDER_ERROR, "Vector tìm kiếm không hợp lệ", HttpStatus.BAD_GATEWAY);
+        }
+        return vector.vector();
     }
 
     /** Holds shared document locks through the caller's AI-save transaction, preventing archive races. */

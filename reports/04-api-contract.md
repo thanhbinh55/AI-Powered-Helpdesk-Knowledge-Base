@@ -31,7 +31,7 @@ Port KnowledgeRetriever giữ chữ ký đã chốt. Search gọi ngoài DB tran
 
 SCRUM-47, chốt ngày 07/12/2026: upload sai extension/MIME thực tế/magic bytes/nội dung trả **415 UNSUPPORTED_FILE_TYPE**; tệp vượt 10 MiB giữ **413 FILE_TOO_LARGE**. Thiếu/rỗng/tên tệp không hợp lệ trả **400 VALIDATION_FAILED**. MIME từ client không được dùng thay kiểm chứng nội dung. PDF chỉ có ảnh nhưng có cấu trúc hợp lệ vẫn nhận 202 rồi worker đánh FAILED/UNSUPPORTED_SCANNED_PDF. Mã TC giữ theo SRS 14.2; nhóm validation upload thuộc TC-KB-02.
 
-## Knowledge authoring · SCRUM-69, Phase 3–6
+## Knowledge authoring · SCRUM-69, Phase 3–7
 
 | Method | Endpoint | Quyền / kết quả |
 | --- | --- | --- |
@@ -41,6 +41,7 @@ SCRUM-47, chốt ngày 07/12/2026: upload sai extension/MIME thực tế/magic b
 | GET | `/api/v1/knowledge/documents?category=&tag=&status=&q=` | Admin enabled; PageResponse metadata, AND các bộ lọc, giữ page/size |
 | GET | `/api/v1/knowledge/documents/{id}` | Admin mọi trạng thái; Agent chỉ READY/published; Customer chỉ WEB_EDITOR/READY/published. 200 + detail và tăng viewCount |
 | POST | `/api/v1/knowledge/documents/{id}/feedback` | Customer chỉ WEB_EDITOR/READY/published; Agent/Admin tài liệu READY/published được đọc, gồm UPLOAD nội bộ. 200 + `data: KnowledgeVotesDto` |
+| GET | `/api/v1/knowledge/public-search?q=&limit=` | Customer/Agent/Admin enabled; chỉ WEB_EDITOR/READY/published. 200 + `data: PublicArticleDto[]`; q rỗng trả bài mới nhất |
 
 POST/PUT dùng JSON đúng tên trường `{ title, content, category, tags }`; `content` là Markdown, không đổi tên thành markdownContent. Title 1–200, content không rỗng/tối đa 2.000.000 ký tự và 10 MiB UTF-8, category 1–100; tags bắt buộc là array, tối đa 20 phần tử, mỗi phần tử tối đa 50 ký tự và không null. Trim title/category/tags, bỏ tag rỗng và trùng không phân biệt hoa/thường; giữ nguyên Markdown source. Validation trả 400 theo envelope chung; không chấp nhận ký tự NUL trong các trường văn bản.
 
@@ -64,4 +65,12 @@ Transaction feedback lấy khóa ghi document trước kiểm tra visibility, up
 
 Khóa document được giữ đến commit, serialize vote với edit/archive và các vote khác trên cùng tài liệu. Nếu edit/archive commit trước, request đang chờ phải xét lại trạng thái và từ chối mà không đổi phiếu cũ. Nếu vote giữ khóa trước thì vote có thể commit hợp lệ, sau đó archive giữ nguyên feedback. Tổng trong response đúng tại thời điểm transaction đọc; không cam kết bất biến sau các lượt vote tiếp theo. Lỗi sau SQL upsert rollback cả insert/update và timestamp phiếu.
 
-**Phạm vi đã triển khai đến Phase 6:** API ghi/history/job/metadata, worker và reader/guard phiên bản, ledger filter, detail content/votes/quyền Customer/counter và HTTP upsert feedback. Public hybrid thuộc Phase 7. Chưa coi UI PR #36 đã tích hợp hoàn chỉnh từ kết quả kiểm thử backend.
+Public search nhận q tùy chọn, tối đa 4000 ký tự, không chứa NUL; limit 1–20, mặc định 10. Sai q/range trả 400/INVALID_REQUEST; sai kiểu limit trả envelope validation chung. Thiếu JWT 401, disabled 403. Q thiếu/rỗng/whitespace: không gọi embedding, lấy bài theo updatedAt giảm dần rồi documentId tăng dần, excerpt từ chunk đầu tiên của phiên bản hiện hành (rỗng nếu chưa có chunk), không tăng lượt xem.
+
+Q có nội dung được trim và embed một lần ngoài DB transaction; kiểm tra model không rỗng/vector đúng 768 chiều, hữu hạn và khác zero. Query DB trong transaction ngắn, lọc source/status/published/current_version trước ranking. Điểm chunk = `0.7 * clamp(1 - cosine_distance, 0, 1) + 0.3 * ts_rank_cd(to_tsvector('simple'::regconfig, content), websearch_to_tsquery('simple'::regconfig, q), 32)`; chỉ nhận điểm >0. Không áp ngưỡng vector nội bộ 0.72; không tự bỏ dấu tiếng Việt/OCR. GIN V7 giữ nguyên expression simple; việc chọn index do PostgreSQL planner quyết định.
+
+Chọn chunk điểm cao nhất mỗi document trước LIMIT, hòa điểm ưu tiên chunk_index/id, rồi xếp bài theo điểm giảm dần/updatedAt giảm dần/documentId tăng dần. Public DTO không có chunkIndex; thứ tự chunk trong cùng phiên bản dùng để chọn excerpt khi hòa điểm. Excerpt tối đa 500 ký tự Unicode, không tạo HTML highlight. PublicArticleDto chỉ có `{ documentId, title, excerpt, category, tags, viewCount, updatedAt, helpfulCount, notHelpfulCount, myVote }`; tags luôn array, counts 0/0 và myVote null nếu chưa vote. Aggregate vote theo principal trong cùng SQL sau top-k, không nhân totals theo chunk hoặc trả user_id.
+
+Vector sai trả 502/AI_PROVIDER_ERROR; lỗi quota/provider/timeout giữ 429/502/504 và mã hiện có. Không fallback keyword-only hoặc danh sách mới nhất khi q không rỗng gặp lỗi embedding; nhánh q rỗng vẫn dùng được khi provider lỗi. Public search không mở quyền Customer gọi /search và không bỏ UPLOAD khỏi KnowledgeRetriever nội bộ.
+
+**Phạm vi đã triển khai đến Phase 7:** các API authoring/history/detail/filter/feedback và public hybrid. Tích hợp UI PR #36, smoke và hồ sơ nghiệm thu cuối thuộc Phase 8; chưa coi UI đã tích hợp hoàn chỉnh từ kết quả kiểm thử backend.
