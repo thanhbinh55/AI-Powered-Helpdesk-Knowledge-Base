@@ -18,6 +18,7 @@ import vn.edu.hcmus.helpdesk.knowledge.api.KnowledgeDocumentDto;
 import vn.edu.hcmus.helpdesk.knowledge.api.KnowledgeDocumentDetailDto;
 import vn.edu.hcmus.helpdesk.knowledge.api.KnowledgeArticleRequest;
 import vn.edu.hcmus.helpdesk.knowledge.api.KnowledgeVersionDto;
+import vn.edu.hcmus.helpdesk.knowledge.api.KnowledgeVotesDto;
 import vn.edu.hcmus.helpdesk.knowledge.api.KnowledgeDocumentDetailDto.ChunkDto;
 import vn.edu.hcmus.helpdesk.common.api.PageResponse.PageMetadata;
 import vn.edu.hcmus.helpdesk.knowledge.domain.KnowledgeDocument;
@@ -60,11 +61,13 @@ public class KnowledgeApplicationService implements KnowledgeRetriever {
     private final KnowledgeChunkRepository chunks;
     private final EmbeddingProvider embedding;
     private final KnowledgeDocumentVersionRepository versions;
+    private final KnowledgeFeedbackRepository feedback;
     private final double minSimilarity;
 
     public KnowledgeApplicationService(KnowledgeDocumentRepository documents, KnowledgeIngestionJobRepository jobs,
             FileStoragePort storage, KnowledgeFileValidator validator, PlatformTransactionManager manager,
             KnowledgeChunkRepository chunks, EmbeddingProvider embedding, KnowledgeDocumentVersionRepository versions,
+            KnowledgeFeedbackRepository feedback,
             @Value("${app.ai.min-similarity:0.72}") double minSimilarity) {
         this.documents = documents;
         this.jobs = jobs;
@@ -73,6 +76,7 @@ public class KnowledgeApplicationService implements KnowledgeRetriever {
         this.chunks = chunks;
         this.embedding = embedding;
         this.versions = versions;
+        this.feedback = feedback;
         this.minSimilarity = minSimilarity;
         transactions = new TransactionTemplate(manager);
         transactions.setPropagationBehavior(TransactionTemplate.PROPAGATION_REQUIRES_NEW);
@@ -179,12 +183,32 @@ public class KnowledgeApplicationService implements KnowledgeRetriever {
 
     /** Returns the administrator document ledger with bounded and stable pagination. */
     @Transactional(readOnly = true)
-    public PageResponse<KnowledgeDocumentDto> listDocuments(ActorPrincipal actor, int page, int size) {
+    public PageResponse<KnowledgeDocumentDto> listDocuments(ActorPrincipal actor, int page, int size,
+            String category, String tag, String status, String query) {
         requireStaff(actor);
         requireAdmin(actor);
-        var pageable = PageRequest.of(Math.max(page, 0), Math.min(Math.max(size, 1), 100),
-                Sort.by(Sort.Direction.DESC, "createdAt").and(Sort.by("id")));
-        return PageResponse.from(documents.findAll(pageable).map(KnowledgeDocumentDto::from));
+        category = normalizedFilter(category, 100);
+        tag = normalizedFilter(tag, 50);
+        status = normalizedFilter(status, 20);
+        query = normalizedFilter(query, 4000);
+        if (status != null) {
+            try { DocumentStatus.valueOf(status); }
+            catch (IllegalArgumentException exception) {
+                throw AppException.badRequest(ErrorCode.VALIDATION_FAILED, "Trạng thái tài liệu không hợp lệ");
+            }
+        }
+        String pattern = query == null ? null : "%" + query.replace("!", "!!").replace("%", "!%").replace("_", "!_") + "%";
+        var pageable = PageRequest.of(Math.max(page, 0), Math.min(Math.max(size, 1), 100));
+        return PageResponse.from(documents.findLedger(category, tag, status, pattern, pageable).map(KnowledgeDocumentDto::from));
+    }
+
+    private static String normalizedFilter(String value, int maxLength) {
+        if (value == null || value.isBlank()) return null;
+        String normalized = value.strip();
+        if (normalized.length() > maxLength || normalized.indexOf('\0') >= 0) {
+            throw AppException.badRequest(ErrorCode.VALIDATION_FAILED, "Bộ lọc tài liệu không hợp lệ");
+        }
+        return normalized;
     }
 
     /** Hides unpublished or archived metadata from agents, including after a stale search click. */
@@ -192,21 +216,22 @@ public class KnowledgeApplicationService implements KnowledgeRetriever {
     public KnowledgeDocumentDto getDocument(ActorPrincipal actor, UUID id) {
         requireStaff(actor);
         var document = documents.findById(id).orElseThrow(() -> AppException.notFound("Tài liệu không còn khả dụng"));
-        if (!actor.isAdmin() && !document.isQueryableByAgent()) {
-            throw AppException.notFound("Tài liệu không còn khả dụng");
-        }
+        requireDocumentAccess(actor, document);
         return KnowledgeDocumentDto.from(document);
     }
 
-    /** Returns metadata and a bounded section page while holding the document's visibility stable. */
+    /** Counts each valid read under a write lock so visibility and metrics commit together. */
     @Transactional(timeout = 10)
     public KnowledgeDocumentDetailDto getDocumentDetail(ActorPrincipal actor, UUID id, int page, int size) {
-        requireStaff(actor);
-        var document = documents.lockForRead(id).orElseThrow(() -> AppException.notFound("Tài liệu không còn khả dụng"));
-        if (!actor.isAdmin() && !document.isQueryableByAgent()) throw AppException.notFound("Tài liệu không còn khả dụng");
+        requireEnabledActor(actor);
+        if (page < 0 || size < 1 || size > 100) {
+            throw AppException.badRequest(ErrorCode.VALIDATION_FAILED, "chunkPage phải ≥ 0, chunkSize từ 1–100");
+        }
+        var document = documents.lockById(id).orElseThrow(() -> AppException.notFound("Tài liệu không còn khả dụng"));
+        requireDocumentAccess(actor, document);
+        document.recordView();
         var sections = chunks.findByDocumentIdAndDocumentVersion(id, document.getCurrentVersion(),
-                PageRequest.of(Math.max(0, page), Math.max(1, Math.min(size, 100)),
-                Sort.by("chunkIndex")));
+                PageRequest.of(page, size, Sort.by("chunkIndex")));
         var sectionDtos = new ArrayList<ChunkDto>();
         for (int index = 0; index < sections.getNumberOfElements(); index++) {
             var section = sections.getContent().get(index);
@@ -214,11 +239,13 @@ public class KnowledgeApplicationService implements KnowledgeRetriever {
                     section.getPageNumber(), section.getContent()));
         }
         var job = jobs.findFirstByDocumentIdOrderByCreatedAtDesc(id);
+        var votes = feedback.readVotes(id, actor.userId());
         return new KnowledgeDocumentDetailDto(KnowledgeDocumentDto.from(document),
                 sectionDtos, sections.getTotalElements(),
                 new PageMetadata(sections.getNumber(), sections.getSize(), sections.getTotalElements(), sections.getTotalPages()),
                 job.map(KnowledgeIngestionJob::getAttempts).orElse(0),
-                job.map(KnowledgeIngestionJob::getMaxAttempts).orElse(3));
+                job.map(KnowledgeIngestionJob::getMaxAttempts).orElse(3), document.getMarkdownContent(),
+                new KnowledgeVotesDto(votes.helpfulCount(), votes.notHelpfulCount(), votes.myVote()));
     }
 
     /** Publishes a locked READY document. */
@@ -304,9 +331,19 @@ public class KnowledgeApplicationService implements KnowledgeRetriever {
         return chunks.countPublishable(ids) == ids.size();
     }
 
-    private static void requireStaff(ActorPrincipal actor) {
+    private static void requireEnabledActor(ActorPrincipal actor) {
         if (actor == null) throw AppException.unauthorized(ErrorCode.UNAUTHORIZED, "Vui lòng đăng nhập");
         if (!actor.enabled()) throw AppException.forbidden(ErrorCode.ACCOUNT_DISABLED, "Tài khoản đã bị vô hiệu hóa");
+    }
+
+    private static void requireDocumentAccess(ActorPrincipal actor, KnowledgeDocument document) {
+        boolean readable = actor.isAdmin() || (actor.isAgent() && document.isQueryableByAgent())
+                || (actor.isCustomer() && document.isQueryableByCustomer());
+        if (!readable) throw AppException.notFound("Tài liệu không còn khả dụng");
+    }
+
+    private static void requireStaff(ActorPrincipal actor) {
+        requireEnabledActor(actor);
         if (!actor.isAdmin() && !actor.isAgent()) {
             throw AppException.forbidden(ErrorCode.FORBIDDEN, "Chức năng dành cho Nhân viên và Quản trị viên");
         }

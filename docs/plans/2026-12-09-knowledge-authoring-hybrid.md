@@ -10,7 +10,7 @@
 
 **Nhánh triển khai:** `feat/knowledge-authoring-hybrid`, tách từ main mới nhất có V6. **Migration:** `V7__kb_authoring_and_metrics.sql`.
 
-**Trạng thái:** Phase 1–4 đã hoàn tất chuẩn bị, schema/mapping, API authoring/history và worker WEB_EDITOR/re-index có kiểm tra phiên bản; Phase 5–8 chưa triển khai. Backend verify cuối Phase 4 đạt 193/193 test; public search và UI tích hợp chưa được nghiệm thu. Jira backend là SCRUM-69; SCRUM-67 thuộc frontend PR #36, không dùng thay cho task backend.
+**Trạng thái:** Phase 1–5 đã hoàn tất chuẩn bị, schema/mapping, API authoring/history, worker có kiểm tra phiên bản và bộ lọc/detail/quyền Customer/lượt xem. Phase 6–8 chưa triển khai. Backend verify cuối Phase 5 đạt 202/202 test; HTTP ghi feedback, public search và UI tích hợp chưa được nghiệm thu. Jira backend là SCRUM-69; SCRUM-67 thuộc frontend PR #36, không dùng thay cho task backend.
 
 ## Baseline đã đọc khi lập kế hoạch
 
@@ -280,21 +280,34 @@ AI_MODE=mock KNOWLEDGE_POLL_DELAY_MS=3600000 ./mvnw --batch-mode --no-transfer-p
 
 ## Phase 5 · Filter, detail, quyền đọc và lượt xem
 
-**Tệp sửa:** `KnowledgeController.java`, `KnowledgeApplicationService.java`, `KnowledgeDocumentDto.java`, `KnowledgeDocumentDetailDto.java`, `KnowledgeDocumentRepository.java`, `KnowledgeChunkRepository.java`.
+**Hoàn tất ngày 09/12/2026** — Baseline `f8e72e3` trên `feat/knowledge-authoring-hybrid`. Tạo **9 test đọc HTTP/PostgreSQL**. Lượt focused ban đầu (8 test mới + upload unit/HTTP) đạt **18/18**; sau bổ sung ca archive cạnh tranh và assertion pagination/null filters, full Maven verify đạt **BUILD SUCCESS, 202/202 test trong 30 suite, 0 failure/error/skip**. Không đổi migration/dependency/frontend hoặc triển khai endpoint feedback/public search.
+
+**Kết quả và lựa chọn triển khai:**
+
+- [x] Ledger vẫn Admin-only, hỗ trợ AND category/tag/status/q trước count/phân trang. Category/tag khớp chính xác sau trim; q tìm title/originalFilename không phân biệt hoa/thường, escape `%`, `_`, `!` thành ký tự thường và bind parameter. Bộ lọc trống được bỏ qua; sai status, quá giới hạn hoặc NUL trả 400. Sort createdAt giảm dần rồi id tăng dần, giữ clamp page/size của ledger cũ. Test hai row cùng createdAt qua page 0/1, trang vượt cuối còn totalElements đúng, không filter/blank filter và không kết quả.
+- [x] Detail có content và helpfulCount/notHelpfulCount/myVote ở data, cùng metadata/chunks cũ; không tạo tầng document/votes. WEB_EDITOR trả Markdown gốc tiếng Việt; UPLOAD content=null. Dùng aggregate vote đã có ở Phase 2, counts không bị nhân đôi bởi hai chunk, myVote đúng actor và null khi chưa vote.
+- [x] Admin đọc mọi trạng thái; Agent chỉ READY/published; Customer thêm điều kiện WEB_EDITOR. Matrix gồm UPLOADED/PROCESSING/FAILED/READY-unpublished/READY-published/ARCHIVED cho cả hai nguồn, cố tình giữ published=true ở PROCESSING/FAILED để kiểm tra độc lập hai trục. UPLOAD đã công bố vẫn 404 với Customer; ledger/history/semantic search không bị mở quyền theo detail.
+- [x] Lấy khóa ghi document ngay từ đầu, kiểm tra quyền rồi gọi recordView trên entity đã khóa; transaction persist counter và response nhất quán, không nâng khóa đọc lên ghi. 12 GET cạnh tranh trả đúng bộ counter 1..12, DB cuối 12, không đổi updatedAt/publishedAt/version. Helper metadata/history và ledger không tăng lượt; GET polling/phân trang hợp lệ vẫn tính một lượt theo quyết định Phase 1.
+- [x] JWT thiếu/disabled, UUID không tồn tại, pagination sai hoặc tài liệu không có quyền đều không tăng view. Fault injection flush SQL counter=1 thật rồi gây lỗi đọc chunk: HTTP 500 và DB rollback về 0. Detail chunkPage <0 hoặc chunkSize ngoài 1–100 nay trả 400 thay vì clamp như detail cũ; API contract đã ghi rõ, frontend đang dùng tham số hợp lệ.
+- [x] Test archive giữ transaction chưa commit rồi Customer GET: quan sát pg_locks/pg_stat_activity có request chờ document, sau release trả 404 và view=0. Link cũ sau edit, sau xử lý nhưng chưa publish, hoặc sau archive bị chặn; republish chỉ trả nội dung/chunk phiên bản mới.
+
+Lượt test trước sửa thất bại vì JSON detail chưa có content (`phase5-before-read.log`). Log focused `/tmp/clarune-ka-tools/phase5-focused.log`, full `/tmp/clarune-ka-tools/phase5-verify.log`; XML ở backend/target/surefire-reports (gitignore). Source env Phase 1, từ backend chạy `./mvnw --offline --batch-mode --no-transfer-progress verify`, Java 21.0.11/Maven 3.10.1, AI_MODE=mock, poll một giờ, PostgreSQL/pgvector riêng clarune_ka_test. Kết quả do Codex kiểm tra bằng công cụ; chưa thay review thủ công/owner phía nhận, CI hoặc UI PR #36/Gemini live. Giữ DB cho Phase 6; chưa commit/push.
+
+**Tệp sửa:** `KnowledgeController.java`, `KnowledgeApplicationService.java`, `KnowledgeDocumentDetailDto.java`, `KnowledgeDocumentRepository.java`, `KnowledgeDocument.java` và constructor mock trong `KnowledgeUploadTest.java`. Category/tags/viewCount của metadata đã có từ Phase 3; dùng lại repository chunk hiện hành và aggregate vote của Phase 2.
 
 **Tệp tạo/test:** `knowledge/api/KnowledgeVotesDto.java` dùng chung với Phase 6; `backend/src/test/java/vn/edu/hcmus/helpdesk/knowledge/KnowledgeReadPostgresTest.java`.
 
 1. Mở rộng list category/tag/status/q theo điều kiện AND, giữ phân trang/count ổn định. Dùng bind parameters; category/tag rỗng không thành filter ngoài ý muốn; status sai trả validation error.
 2. Thêm category/tags/viewCount vào metadata; giữ các field cũ để không phá frontend upload/ledger hiện có. UPLOAD detail trả content=null; WEB_EDITOR trả Markdown hiện hành bằng field content.
 3. Tách kiểm tra quyền staff nội bộ và Customer public; Customer phải WEB_EDITOR + READY + published=true, kể cả đoán UUID hoặc theo link tìm kiếm cũ. Upload đã publish vẫn không được Customer đọc.
-4. GET detail thành công tăng view_count bằng SQL nguyên tử `view_count=view_count+1`, trong cùng transaction kiểm tra quyền/trạng thái. Dùng UPDATE có điều kiện/RETURNING hoặc khóa document FOR UPDATE ngay từ đầu; không để hai reader cùng FOR SHARE rồi nâng lên khóa ghi gây deadlock. Không dùng read→set(count+1) gây mất lượt khi đồng thời; helper đọc metadata nội bộ không tự tăng view.
+4. GET detail thành công tăng view_count trong cùng transaction kiểm tra quyền/trạng thái. Dùng SQL nguyên tử `view_count=view_count+1`/RETURNING hoặc tăng trên entity sau khi khóa document FOR UPDATE ngay từ đầu; không để hai reader cùng FOR SHARE rồi nâng lên khóa ghi gây deadlock. Không dùng read→set(count+1) thiếu khóa gây mất lượt khi đồng thời; helper đọc metadata nội bộ không tự tăng view.
 5. Request bị 401/403/404 hoặc validation lỗi không tăng view; thao tác view không làm đổi updatedAt nội dung và thứ tự bài mới nhất. Đảm bảo entity cache/DTO trả counter sau update.
 6. Trả helpfulCount/notHelpfulCount/myVote đúng actor; trước khi có vote dùng 0/0/null. Không lấy myVote của user khác; aggregate tránh nhân đôi counts khi JOIN nhiều chunk/tag/version.
 7. Test nhiều GET cạnh tranh có số tăng đúng; Customer UPLOAD/draft/PROCESSING/FAILED/ARCHIVED bị chặn, lịch sử vẫn staff-only; Admin/Agent giữ hành vi cũ đã chốt.
 
 ```bash
 AI_MODE=mock KNOWLEDGE_POLL_DELAY_MS=3600000 ./mvnw --batch-mode --no-transfer-progress \
-  -Dtest=KnowledgeReadPostgresTest,KnowledgeUploadPostgresTest,KnowledgeHttpPostgresTest test
+  -Dtest=KnowledgeReadPostgresTest,KnowledgeUploadTest,KnowledgeHttpPostgresTest test
 ```
 
 **Điều kiện qua phase:** filter/DTO đúng JSON, không lộ nội bộ qua detail và view_count không mất lượt hoặc bị tăng bởi request trái quyền.
@@ -417,7 +430,7 @@ Các command PostgreSQL ở mọi phase đều cần DB_URL/DB_USERNAME/DB_PASSW
 - [x] Phase 2: V7/mapping, 9 test mới; fresh/upgrade/constraint và full verify 177 test PASS.
 - [x] Phase 3: create/update/history, 9 test mới, full verify 186 test PASS.
 - [x] Phase 4: worker WEB_EDITOR, re-index/version guard/citation cũ, 7 test mới; full verify 193 test PASS.
-- [ ] Phase 5: filter/detail/permission/view count.
+- [x] Phase 5: filter/detail/permission/view count, 9 test mới; full verify 202 test PASS.
 - [ ] Phase 6: feedback upsert, totals/myVote và concurrency.
 - [ ] Phase 7: public hybrid search và q rỗng.
 - [ ] Phase 8: tích hợp PR #36, full verify, UI smoke, báo cáo/AI log và hồ sơ review.

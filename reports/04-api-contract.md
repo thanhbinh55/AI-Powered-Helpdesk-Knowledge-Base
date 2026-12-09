@@ -31,13 +31,15 @@ Port KnowledgeRetriever giữ chữ ký đã chốt. Search gọi ngoài DB tran
 
 SCRUM-47, chốt ngày 07/12/2026: upload sai extension/MIME thực tế/magic bytes/nội dung trả **415 UNSUPPORTED_FILE_TYPE**; tệp vượt 10 MiB giữ **413 FILE_TOO_LARGE**. Thiếu/rỗng/tên tệp không hợp lệ trả **400 VALIDATION_FAILED**. MIME từ client không được dùng thay kiểm chứng nội dung. PDF chỉ có ảnh nhưng có cấu trúc hợp lệ vẫn nhận 202 rồi worker đánh FAILED/UNSUPPORTED_SCANNED_PDF. Mã TC giữ theo SRS 14.2; nhóm validation upload thuộc TC-KB-02.
 
-## Knowledge authoring · SCRUM-69, Phase 3–4
+## Knowledge authoring · SCRUM-69, Phase 3–5
 
 | Method | Endpoint | Quyền / kết quả |
 | --- | --- | --- |
 | POST | `/api/v1/knowledge/articles` | Admin enabled; 202 + `data: KnowledgeDocumentDto`; tạo WEB_EDITOR, version 1 và job PENDING nguyên tử |
 | PUT | `/api/v1/knowledge/articles/{id}` | Admin enabled; 202 + metadata; chỉ WEB_EDITOR chưa archive, tăng version, hủy lease/job đang hoạt động và tạo job mới |
 | GET | `/api/v1/knowledge/documents/{id}/versions` | Admin xem history bài WEB_EDITOR mọi trạng thái; Agent chỉ bài READY/published; Customer 403. Trả `data: KnowledgeVersionDto[]` theo version giảm dần |
+| GET | `/api/v1/knowledge/documents?category=&tag=&status=&q=` | Admin enabled; PageResponse metadata, AND các bộ lọc, giữ page/size |
+| GET | `/api/v1/knowledge/documents/{id}` | Admin mọi trạng thái; Agent chỉ READY/published; Customer chỉ WEB_EDITOR/READY/published. 200 + detail và tăng viewCount |
 
 POST/PUT dùng JSON đúng tên trường `{ title, content, category, tags }`; `content` là Markdown, không đổi tên thành markdownContent. Title 1–200, content không rỗng/tối đa 2.000.000 ký tự và 10 MiB UTF-8, category 1–100; tags bắt buộc là array, tối đa 20 phần tử, mỗi phần tử tối đa 50 ký tự và không null. Trim title/category/tags, bỏ tag rỗng và trùng không phân biệt hoa/thường; giữ nguyên Markdown source. Validation trả 400 theo envelope chung; không chấp nhận ký tự NUL trong các trường văn bản.
 
@@ -49,4 +51,10 @@ Worker xử lý WEB_EDITOR từ snapshot Markdown/current_version lấy trong tr
 
 Chunk mới được gắn document_version và nối tiếp MAX(chunk_index)+1 trong khóa ghi document; giữ UNIQUE(document_id,chunk_index), UUID/nội dung/vector và snapshot trích dẫn cũ. Detail/count và tìm kiếm nội bộ chỉ đọc chunk của current_version. JSON chunkIndex luôn là thứ tự 0..n−1 của phiên bản hiện hành, tính trước phân trang/lọc điểm/top-k, không trả index vật lý tăng tiếp trong DB. Guard AI từ chối chunk phiên bản cũ kể cả khi bài đã READY/published lại; lịch sử suggestion đã lưu vẫn giữ citation snapshot gốc.
 
-**Phạm vi đã triển khai đến Phase 4:** API ghi/history/job/metadata và worker WEB_EDITOR cùng các reader/guard phiên bản. Detail content/Customer/view counter thuộc Phase 5, feedback/public hybrid thuộc Phase 6–7. Chưa coi UI PR #36 đã tích hợp hoàn chỉnh từ kết quả kiểm thử backend.
+Ledger so khớp category/tag chính xác sau trim, status thuộc UPLOADED/PROCESSING/READY/FAILED/ARCHIVED; q tìm chuỗi con không phân biệt hoa/thường trên title/originalFilename. Các điều kiện được bind và áp dụng trước count/phân trang; ký tự `%`, `_`, `!` trong q là ký tự thường. Bộ lọc trống được bỏ qua; category tối đa 100, tag 50, q 4000, không nhận NUL. Sai bộ lọc/status trả 400/VALIDATION_FAILED. Thứ tự createdAt giảm dần rồi id tăng dần; giữ clamp page ≥0 và size 1–100 của ledger cũ.
+
+Detail thêm `content`, `helpfulCount`, `notHelpfulCount`, `myVote` ngay dưới data, cùng cấp metadata/chunks hiện có; không tạo tầng document/votes. Content là Markdown gốc của phiên bản hiện tại, null với UPLOAD; counts 0/0 và myVote null nếu chưa bình chọn. myVote chỉ lấy theo principal hiện tại. History vẫn cấm Customer; ledger và semantic /search giữ quyền staff đã quy định, không mở theo quyền detail mới.
+
+Mỗi GET detail thành công, kể cả polling hoặc đọc trang chunk tiếp theo, tăng đúng một view cho cả Customer/staff; đây không phải số người đọc duy nhất. Transaction lấy khóa ghi document từ đầu, kiểm tra quyền/trạng thái rồi tăng counter và tạo response; không nâng khóa FOR SHARE lên ghi. updatedAt/createdAt/publishedAt nội dung, version, vote không đổi. Không tăng view trên request bị từ chối, validation lỗi hoặc transaction lỗi; helper metadata/history/ledger không đếm view. chunkPage phải ≥0, chunkSize 1–100, ngoài khoảng trả 400 thay vì clamp như implementation detail cũ.
+
+**Phạm vi đã triển khai đến Phase 5:** API ghi/history/job/metadata, worker và reader/guard phiên bản, ledger filter, detail content/votes/quyền Customer/counter. HTTP ghi feedback và public hybrid thuộc Phase 6–7. Chưa coi UI PR #36 đã tích hợp hoàn chỉnh từ kết quả kiểm thử backend.

@@ -56,11 +56,13 @@ public class KnowledgeController {
     /** Reads the administrator ledger. */
     @GetMapping("/documents")
     public PageResponse<KnowledgeDocumentDto> listDocuments(HttpServletRequest request,
-            @RequestParam(defaultValue = "0") int page, @RequestParam(defaultValue = "20") int size) {
-        return service.listDocuments(authenticatedActor(request), page, size);
+            @RequestParam(defaultValue = "0") int page, @RequestParam(defaultValue = "20") int size,
+            @RequestParam(required = false) String category, @RequestParam(required = false) String tag,
+            @RequestParam(required = false) String status, @RequestParam(required = false) String q) {
+        return service.listDocuments(authenticatedActor(request), page, size, category, tag, status, q);
     }
 
-    /** Rechecks document visibility when an agent opens a search result. */
+    /** Rechecks reader visibility and counts each successful detail request, including polling. */
     @GetMapping("/documents/{id}")
     public ApiResponse<KnowledgeDocumentDetailDto> getDocument(HttpServletRequest request, @PathVariable UUID id,
             @RequestParam(defaultValue = "0") int chunkPage, @RequestParam(defaultValue = "20") int chunkSize) {

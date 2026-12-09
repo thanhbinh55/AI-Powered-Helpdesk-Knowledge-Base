@@ -95,6 +95,16 @@ public class KnowledgeDocument {
         return status == DocumentStatus.READY && published;
     }
 
+    /** Only published web articles belong to the customer-facing knowledge base. */
+    public boolean isQueryableByCustomer() {
+        return sourceType == KnowledgeSourceType.WEB_EDITOR && isQueryableByAgent();
+    }
+
+    /** Called under the document write lock; reading does not change the content's updatedAt. */
+    public void recordView() {
+        viewCount = Math.incrementExact(viewCount);
+    }
+
     /** Starts or resumes ingestion while retaining the unpublished state. */
     public void markProcessing() {
         status = DocumentStatus.PROCESSING;

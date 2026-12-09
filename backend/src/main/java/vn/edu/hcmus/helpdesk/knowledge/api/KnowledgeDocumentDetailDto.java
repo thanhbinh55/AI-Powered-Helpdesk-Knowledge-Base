@@ -7,6 +7,7 @@ import java.util.UUID;
 
 /** Document metadata with a bounded page of source sections for K03/K06. */
 public record KnowledgeDocumentDetailDto(@JsonUnwrapped KnowledgeDocumentDto document,
-        List<ChunkDto> chunks, long chunkCount, PageMetadata chunkPage, int attempts, int maxAttempts) {
+        List<ChunkDto> chunks, long chunkCount, PageMetadata chunkPage, int attempts, int maxAttempts,
+        String content, @JsonUnwrapped KnowledgeVotesDto votes) {
     public record ChunkDto(UUID id, int chunkIndex, Integer pageNumber, String content) {}
 }
