@@ -186,7 +186,7 @@
   - Lê Quý Phúc chê sổ phiếu, sổ tài liệu và cuống nâu "Đoạn"; Claude đổi hai sổ sang một kiểu bảng chung, bỏ dải đầu màu, vạch đỏ đôi và số thứ tự, và đổi phiếu đoạn thành thẻ trắng phẳng.
   - AI chạy trong phiên: build thành công, 78/78 test giao diện đạt; 18 điểm kiểm tra với backend hiện tại đều đạt. Khi backend chưa có API mới, chỗ liên quan báo lỗi hoặc tự ẩn, các màn khác vẫn dùng được.
   - Chạy nối với backend V6 trên `main` (#37): khóa sau 5 lần sai, giờ mở khóa, tự mở khi hết giờ và Admin mở khóa bằng API đều đạt.
-  - Lê Quý Phúc yêu cầu thêm nút mở khóa cho Admin; Claude làm nút ở trang Nhân viên và thêm trường `lockedUntil` vào danh sách nhân viên ở nhánh riêng `feat/agent-locked-until` để Bình duyệt. Backend 168/168 test đạt, chạy thật hai phần với nhau đạt.
+  - Lê Quý Phúc yêu cầu thêm nút mở khóa cho Admin; Claude làm nút ở trang Nhân viên. Bình merge #40 có cùng chức năng trước, nên khi gộp `main` nhánh này giữ giao diện của mình và dùng trường `locked`, `lockedUntil` của #40. Sau khi gộp: backend 168/168, giao diện 78/78, chạy thật đạt.
   - Chạy nối với backend V7, V8: NOT RUN.
 - **Minh chứng/Commit:** `d87e505`..`3a23b51`.
 
