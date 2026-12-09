@@ -143,3 +143,10 @@ Hai biến `KNOWLEDGE_SMOKE_EMAIL`, `KNOWLEDGE_SMOKE_PASSWORD` phải lấy từ
 - Mỗi GET detail hợp lệ, kể cả polling và staff, tăng view theo quyết định Phase 1. Đây không phải số người đọc duy nhất. Sửa bài bỏ công bố; cần publish lại.
 - API không có expectedVersion nên hai PUT được serialize theo khóa, không có optimistic conflict UI. FTS simple giữ dấu, chưa cam kết tìm không dấu/OCR. Ranking toàn corpus có thể cần tối ưu khi dữ liệu tăng; GIN hiện có không chứng minh planner luôn chọn index.
 - Chưa commit/push hoặc gửi thông báo ngoài repo trong phiên; reviewer mặc định Bình review Lãm, reviewer/người merge xác nhận bằng kết quả thực tế.
+
+## Bổ sung sau kiểm toán bảo mật & hiệu năng (09/12/2026)
+
+- **Phạm vi PR #42:** Đã revert toàn bộ thay đổi `frontend/` khỏi nhánh `feat/knowledge-authoring-hybrid` để tránh xung đột với `PR #36`; chuyển migration sang `V9__kb_authoring_and_metrics.sql` (kèm `published_at` trên `knowledge_document_versions` và các index FTS/job/chunk/HNSW).
+- **Bảo mật & khóa DB:** Tách projection chi tiết theo vai trò (`CustomerArticleDetailDto`, `AgentDocumentDetailDto`, `KnowledgeDocumentDetailDto`), chuyển `GET /documents/{id}` và `POST /feedback` sang `FOR SHARE` + đếm `viewCount` nguyên tử trong transaction riêng (chỉ đếm với `CUSTOMER`/`AGENT` khi `chunkPage=0` trên bài đã công bố), ẩn các version chưa từng công bố khỏi `AGENT`, áp `@CurrentActor` ở đầu mọi endpoint `KnowledgeController`.
+- **Tìm kiếm & Ingestion:** `/public-search` giới hạn `q <= 500`, bổ sung lọc `category`, 2 nhánh top-K (`vector >= 0.55` + GIN FTS `@@` trên `content`/`title`/`tags`), rate limit 30 req/phút/user, `Semaphore` đồng thời và cache embedding ngắn hạn; thêm `batchEmbedContents` (`LiveEmbeddingProviderAdapter`), `JdkClientHttpRequestFactory`, giới hạn trang PDF trong `KnowledgeFileValidator` và chống treo `KnowledgeIngestionWorker`.
+- **Kiểm chứng mới nhất (PostgreSQL 16 + pgvector tạm `clarune-audit-test-db`):** `AI_MODE=mock KNOWLEDGE_POLL_DELAY_MS=3600000 ./mvnw --batch-mode --no-transfer-progress clean verify` đạt **226/226 PASS, 0 failure, 0 error, 0 skip, BUILD SUCCESS**.

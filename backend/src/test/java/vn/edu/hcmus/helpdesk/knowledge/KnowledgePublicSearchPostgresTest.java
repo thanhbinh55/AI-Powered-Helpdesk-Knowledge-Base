@@ -65,6 +65,7 @@ class KnowledgePublicSearchPostgresTest {
 
     @BeforeEach
     void setup() {
+        service.resetPublicSearchState();
         admin = account(UserRole.ADMIN);
         agent = account(UserRole.AGENT);
         customer = account(UserRole.CUSTOMER);
@@ -189,15 +190,17 @@ class KnowledgePublicSearchPostgresTest {
         double keyword = db.queryForObject("select ts_rank_cd(to_tsvector('simple'::regconfig,repeat('warranty ',40)),websearch_to_tsquery('simple'::regconfig,'warranty'),32)", Double.class);
         assertThat(keyword).isCloseTo(0.8, within(0.000001));
         // 0.5/0.5 would move Below above Vector; 0.8/0.2 would move Keyword boost below Vector.
+        // Low vector (0.2 < 0.55) with no keyword match is excluded by the relevance threshold.
         clearInvocations(embedding);
         var rows = data(search(customer, " warranty ", 20));
-        assertThat(ids(rows)).containsExactly(balanced, keywordBoost, vectorOnly, belowVectorOnly, keywordOnly, lowVector, negativeButKeyword);
+        assertThat(ids(rows)).containsExactly(balanced, keywordBoost, vectorOnly, belowVectorOnly, keywordOnly, negativeButKeyword);
+        assertThat(ids(rows)).doesNotContain(lowVector);
         verify(embedding, times(1)).embed("warranty");
     }
 
     @Test
     void excludesUploadsAndEveryHiddenStateBeforeTopKWhileStaffRetrievalStillFindsUploads() throws Exception {
-        UUID visible = article("Visible low score", "Public power guide", 0.3f);
+        UUID visible = article("Visible", "Public power guide", 0.6f);
         UUID internal = upload();
         for (String state : List.of("UPLOADED", "PROCESSING", "FAILED", "READY", "ARCHIVED")) {
             UUID hidden = article("Hidden " + state, "warranty ".repeat(100), 1);
@@ -263,7 +266,7 @@ class KnowledgePublicSearchPostgresTest {
         var newest = data(search(customer, null, 20));
         assertThat(ids(newest)).containsExactly(id);
         assertThat(newest.get(0).get("excerpt").asText()).isEqualTo("# Current\nNew instructions");
-        setVector(id, 2, 0.4f);
+        setVector(id, 2, 0.6f);
         var current = data(search(customer, "warranty", 20));
         assertThat(ids(current)).containsExactly(id);
         assertThat(current.get(0).get("title").asText()).isEqualTo("Revised");
@@ -278,7 +281,10 @@ class KnowledgePublicSearchPostgresTest {
     @Test
     void simpleKeywordSearchPreservesVietnameseAccentsAndHandlesWebsearchSyntaxAsData() throws Exception {
         UUID accented = article("Có dấu", "Bảo hành TV chính hãng", 0);
-        UUID ascii = article("Không dấu", "Bao hanh TV chinh hang", 0);
+        UUID ascii = service.createArticle(admin, new KnowledgeArticleRequest("Khong dau", "Bao hanh TV chinh hang", "TV", List.of("TV", "Bao hanh"))).id();
+        worker.pollAndProcessNextJob();
+        service.publish(admin, ascii);
+        setVector(ascii, 1, 0);
         clearInvocations(embedding);
         assertThat(ids(data(search(customer, "\"bảo hành\"", 20)))).containsExactly(accented);
         assertThat(ids(data(search(customer, "\"bao hanh\"", 20)))).containsExactly(ascii);
@@ -294,7 +300,7 @@ class KnowledgePublicSearchPostgresTest {
         mvc.perform(get(URL).param("q", "warranty")).andExpect(status().isUnauthorized());
         for (int limit : List.of(-1, 0, 21)) search(customer, "warranty", limit).andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.error.code").value("INVALID_REQUEST"));
-        search(customer, "x".repeat(4001), 1).andExpect(status().isBadRequest());
+        search(customer, "x".repeat(501), 1).andExpect(status().isBadRequest());
         search(customer, "bad\u0000query", 1).andExpect(status().isBadRequest());
         mvc.perform(get(URL).header("Authorization", token(customer)).param("limit", "invalid")).andExpect(status().isBadRequest());
         String disabled = token(customer);
@@ -328,5 +334,33 @@ class KnowledgePublicSearchPostgresTest {
             search(customer, "warranty", 20).andExpect(status().is(error.getValue().value())).andExpect(jsonPath("$.error.code").value(error.getKey().name()));
             assertThat(ids(data(search(customer, "", 20)))).containsExactly(id);
         }
+    }
+
+    @Test
+    void filtersByCategoryMatchesTitleAndTagsCachesEmbeddingsAndRateLimits() throws Exception {
+        UUID tvId = article("Hướng dẫn HDMI", "Nội dung chung", -1);
+        UUID fridgeId = service.createArticle(admin, new KnowledgeArticleRequest("Bảo hành tủ lạnh", "Nội dung tủ lạnh", "Tủ lạnh", List.of("LG", "Inverter"))).id();
+        worker.pollAndProcessNextJob();
+        service.publish(admin, fridgeId);
+        setVector(fridgeId, 1, -1);
+
+        var tvNewest = data(mvc.perform(get(URL).header("Authorization", token(customer)).param("category", "tv")));
+        assertThat(ids(tvNewest)).containsExactly(tvId);
+
+        var byTitle = data(search(customer, "HDMI", 10));
+        assertThat(ids(byTitle)).containsExactly(tvId);
+
+        clearInvocations(embedding);
+        var byTag = data(search(customer, "inverter", 10));
+        assertThat(ids(byTag)).containsExactly(fridgeId);
+        data(search(otherCustomer, "INVERTER", 10));
+        verify(embedding, times(1)).embed("inverter");
+
+        for (int i = 0; i < 28; i++) {
+            search(customer, "query-" + i, 10).andExpect(status().isOk());
+        }
+        search(customer, "query-overflow", 10)
+                .andExpect(status().isTooManyRequests())
+                .andExpect(jsonPath("$.error.code").value("AI_RATE_LIMITED"));
     }
 }

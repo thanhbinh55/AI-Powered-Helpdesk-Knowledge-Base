@@ -138,7 +138,7 @@ class KnowledgeReadPostgresTest {
         var expected = db.queryForList("select id::text from knowledge_documents where id in (?,?) order by id", String.class, first, second);
         for (int page = 0; page < 2; page++) {
             mvc.perform(get("/api/v1/knowledge/documents").header("Authorization", token(admin))
-                            .param("category", " TV ").param("tag", " HDMI ").param("status", "READY")
+                            .param("category", " tv ").param("tag", " hdmi ").param("status", "READY")
                             .param("q", prefix.toLowerCase(Locale.ROOT)).param("page", Integer.toString(page)).param("size", "1"))
                     .andExpect(status().isOk()).andExpect(jsonPath("$.page.totalElements").value(2))
                     .andExpect(jsonPath("$.page.totalPages").value(2)).andExpect(jsonPath("$.page.number").value(page))
@@ -187,6 +187,7 @@ class KnowledgeReadPostgresTest {
         assertThat(empty.get("helpfulCount").asLong()).isZero();
         assertThat(empty.get("notHelpfulCount").asLong()).isZero();
         assertThat(empty.get("myVote").isNull()).isTrue();
+        assertThat(empty.get("currentVersion").asInt()).isEqualTo(1);
         for (var vote : Map.of(customer.userId(), true, otherCustomer.userId(), false, agent.userId(), true).entrySet()) {
             db.update("insert into knowledge_document_feedback(document_id,user_id,helpful,updated_at) values(?,?,?,now())", id, vote.getKey(), vote.getValue());
         }
@@ -194,17 +195,35 @@ class KnowledgeReadPostgresTest {
             var body = data(detail(id, actor));
             assertThat(body.get("helpfulCount").asLong()).isEqualTo(2);
             assertThat(body.get("notHelpfulCount").asLong()).isEqualTo(1);
-            assertThat(body.get("chunkCount").asLong()).isEqualTo(2);
-            if (actor.isAdmin()) assertThat(body.get("myVote").isNull()).isTrue();
-            else assertThat(body.get("myVote").asBoolean()).isEqualTo(!actor.equals(otherCustomer));
+            if (actor.isAdmin()) {
+                assertThat(body.get("myVote").isNull()).isTrue();
+                assertThat(body.get("chunkCount").asLong()).isEqualTo(2);
+                assertThat(body.has("uploadedBy")).isTrue();
+            } else if (actor.isAgent()) {
+                assertThat(body.get("myVote").asBoolean()).isTrue();
+                assertThat(body.get("chunkCount").asLong()).isEqualTo(2);
+                for (String adminOnly : List.of("uploadedBy", "attempts", "maxAttempts", "failureCode", "archivedAt")) {
+                    assertThat(body.has(adminOnly)).as(adminOnly).isFalse();
+                }
+            } else {
+                assertThat(body.get("myVote").asBoolean()).isEqualTo(!actor.equals(otherCustomer));
+                var fields = new HashSet<String>();
+                body.fieldNames().forEachRemaining(fields::add);
+                assertThat(fields).containsExactlyInAnyOrder("id", "title", "content", "category", "tags",
+                        "viewCount", "updatedAt", "helpfulCount", "notHelpfulCount", "myVote");
+            }
             for (String hidden : List.of("document", "votes", "markdownContent", "storageKey", "contentHash", "embedding", "editedBy")) {
                 assertThat(body.has(hidden)).as(hidden).isFalse();
             }
         }
-        assertThat(views(id)).isEqualTo(5);
+        // Admin reads do not inflate viewCount; only customer/otherCustomer/agent reads with chunkPage == 0 count.
+        assertThat(views(id)).isEqualTo(3);
+        mvc.perform(get("/api/v1/knowledge/documents/{id}", id).param("chunkPage", "1").param("chunkSize", "1")
+                .header("Authorization", token(agent))).andExpect(status().isOk());
+        assertThat(views(id)).isEqualTo(3);
         service.getDocument(admin, id);
         service.listVersions(admin, id);
-        assertThat(views(id)).isEqualTo(5);
+        assertThat(views(id)).isEqualTo(3);
         assertThat(db.queryForMap("select created_at,updated_at,published_at from knowledge_documents where id=?", id)).isEqualTo(timestamps);
         verifyNoInteractions(embedding);
     }
@@ -222,7 +241,7 @@ class KnowledgeReadPostgresTest {
                 for (var actor : List.of(admin, agent, customer)) {
                     boolean allowed = actor.isAdmin() || (state.equals("READY_PUBLIC") && (actor.isAgent() || web));
                     detail(id, actor).andExpect(allowed ? status().isOk() : status().isNotFound());
-                    if (allowed) expectedViews++;
+                    if (allowed && !actor.isAdmin() && state.equals("READY_PUBLIC")) expectedViews++;
                     assertThat(views(id)).isEqualTo(expectedViews);
                 }
                 if (!web) assertThat(data(detail(id, admin)).get("content").isNull()).isTrue();
@@ -278,14 +297,12 @@ class KnowledgeReadPostgresTest {
     }
 
     @Test
-    void aDetailFailureRollsBackTheCounterWithTheRestOfTheReadTransaction() throws Exception {
+    void aDetailFailureDoesNotIncrementTheViewCounter() throws Exception {
         UUID id = publishedArticle();
         doAnswer(call -> {
-            documents.flush();
-            assertThat(views(id)).isEqualTo(1);
             throw new IllegalStateException("Fixture read failure");
         }).when(chunks).findByDocumentIdAndDocumentVersion(eq(id), anyInt(), any(Pageable.class));
-        detail(id, customer).andExpect(status().isInternalServerError());
+        detail(id, agent).andExpect(status().isInternalServerError());
         assertThat(views(id)).isZero();
     }
 
@@ -300,11 +317,45 @@ class KnowledgeReadPostgresTest {
         service.publish(admin, id);
         var current = data(detail(id, customer));
         assertThat(current.get("content").asText()).isEqualTo("# Revised\nNew source");
-        assertThat(current.get("chunkCount").asLong()).isEqualTo(1);
-        assertThat(current.get("chunks").get(0).get("chunkIndex").asInt()).isZero();
+        assertThat(current.has("chunks")).isFalse();
+        var agentCurrent = data(detail(id, agent));
+        assertThat(agentCurrent.get("chunkCount").asLong()).isEqualTo(1);
+        assertThat(agentCurrent.get("chunks").get(0).get("chunkIndex").asInt()).isZero();
         service.archive(admin, id);
         detail(id, customer).andExpect(status().isNotFound());
-        assertThat(views(id)).isEqualTo(2);
+        assertThat(views(id)).isEqualTo(3);
+    }
+
+    @Test
+    void concurrentDetailReadUsesForShareAndDoesNotBlockAiSourceLock() throws Exception {
+        UUID id = publishedArticle();
+        var held = new CountDownLatch(1);
+        var release = new CountDownLatch(1);
+        try (var executor = Executors.newFixedThreadPool(2)) {
+            var reader = executor.submit(() -> new TransactionTemplate(manager).execute(status -> {
+                documents.lockForRead(id);
+                held.countDown();
+                try {
+                    assertThat(release.await(10, TimeUnit.SECONDS)).isTrue();
+                } catch (InterruptedException ex) {
+                    Thread.currentThread().interrupt();
+                    throw new IllegalStateException(ex);
+                }
+                return true;
+            }));
+            assertThat(held.await(5, TimeUnit.SECONDS)).isTrue();
+            var aiLock = executor.submit(() -> new TransactionTemplate(manager).execute(status -> {
+                documents.lockForSources(List.of(id));
+                return true;
+            }));
+            assertThat(aiLock.get(1, TimeUnit.SECONDS)).isTrue();
+            var detailCall = executor.submit(() -> mvc.perform(get("/api/v1/knowledge/documents/{id}", id)
+                    .param("chunkPage", "1").param("chunkSize", "1")
+                    .header("Authorization", token(agent))).andReturn().getResponse().getStatus());
+            assertThat(detailCall.get(2, TimeUnit.SECONDS)).isEqualTo(200);
+            release.countDown();
+            assertThat(reader.get(5, TimeUnit.SECONDS)).isTrue();
+        }
     }
 
     @Test

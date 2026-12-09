@@ -23,7 +23,15 @@ public class KnowledgeDocumentVersion {
     @Column(nullable = false, updatable = false, length = 200) private String title;
     @Column(nullable = false, updatable = false, columnDefinition = "text") private String markdownContent;
     @Column(nullable = false, updatable = false) private UUID editedBy;
+    @Column private Instant publishedAt;
     @Column(nullable = false, updatable = false) private Instant createdAt;
+
+    /** Records the first timestamp this immutable snapshot became visible after publishing. */
+    public void markPublished(Instant now) {
+        if (publishedAt == null) {
+            publishedAt = now;
+        }
+    }
 
     /** Copies the current article content without retaining a mutable entity reference. */
     public static KnowledgeDocumentVersion snapshot(KnowledgeDocument document, UUID editorId, Instant now) {

@@ -70,6 +70,19 @@ class KnowledgeUploadTest {
                 assertThat(error.getErrorCode()).isEqualTo(ErrorCode.VALIDATION_FAILED);
             });
         }
+        try (var bigPdf = new PDDocument(); var output = new ByteArrayOutputStream()) {
+            for (int i = 0; i < PdfBoxDocumentParser.MAX_PAGES + 1; i++) {
+                bigPdf.addPage(new PDPage());
+            }
+            bigPdf.save(output);
+            var overLimit = new MockMultipartFile("file", "many.pdf", "application/pdf", output.toByteArray());
+            assertThatThrownBy(() -> validator.validate(overLimit)).isInstanceOfSatisfying(AppException.class, error -> {
+                assertThat(error.getHttpStatus().value()).isEqualTo(400);
+                assertThat(error.getErrorCode()).isEqualTo(ErrorCode.VALIDATION_FAILED);
+            });
+        } catch (IOException ex) {
+            throw new UncheckedIOException(ex);
+        }
     }
 
     @Test
@@ -151,6 +164,13 @@ class KnowledgeUploadTest {
         verify(storage).deleteQuietly(anyString());
         var agent = new ActorPrincipal(UUID.randomUUID(), "agent@example.test", UserRole.AGENT, true);
         assertThatThrownBy(() -> service.uploadDocument(agent, "No permission", file)).isInstanceOf(AppException.class);
+        for (String badTitle : List.of("bad\u0000title", "bad\uFEFFtitle")) {
+            assertThatThrownBy(() -> service.uploadDocument(admin, badTitle, file))
+                    .isInstanceOfSatisfying(AppException.class, error -> {
+                        assertThat(error.getHttpStatus().value()).isEqualTo(400);
+                        assertThat(error.getErrorCode()).isEqualTo(ErrorCode.VALIDATION_FAILED);
+                    });
+        }
         verify(storage, times(2)).store(anyString(), any());
     }
 }

@@ -13,23 +13,26 @@ import org.springframework.data.repository.query.Param;
 import jakarta.persistence.LockModeType;
 
 public interface KnowledgeDocumentRepository extends JpaRepository<KnowledgeDocument, UUID> {
-    /** Literal title/filename matching; all supplied ledger filters apply before pagination/count. */
+    /** Literal title/filename matching with case-insensitive category/tag filters before pagination/count. */
     @Query(value = """
             SELECT d.* FROM knowledge_documents d
-            WHERE (CAST(:category AS text) IS NULL OR d.category = :category)
-              AND (CAST(:tag AS text) IS NULL OR CAST(:tag AS text) = ANY(d.tags))
+            WHERE (CAST(:category AS text) IS NULL OR lower(d.category) = lower(CAST(:category AS text)))
+              AND (CAST(:tag AS text) IS NULL OR EXISTS (SELECT 1 FROM unnest(d.tags) AS t WHERE lower(t) = lower(CAST(:tag AS text))))
               AND (CAST(:status AS text) IS NULL OR d.status = :status)
               AND (CAST(:query AS text) IS NULL OR d.title ILIKE :query ESCAPE '!' OR d.original_filename ILIKE :query ESCAPE '!')
             ORDER BY d.created_at DESC, d.id
             """, countQuery = """
             SELECT count(*) FROM knowledge_documents d
-            WHERE (CAST(:category AS text) IS NULL OR d.category = :category)
-              AND (CAST(:tag AS text) IS NULL OR CAST(:tag AS text) = ANY(d.tags))
+            WHERE (CAST(:category AS text) IS NULL OR lower(d.category) = lower(CAST(:category AS text)))
+              AND (CAST(:tag AS text) IS NULL OR EXISTS (SELECT 1 FROM unnest(d.tags) AS t WHERE lower(t) = lower(CAST(:tag AS text))))
               AND (CAST(:status AS text) IS NULL OR d.status = :status)
               AND (CAST(:query AS text) IS NULL OR d.title ILIKE :query ESCAPE '!' OR d.original_filename ILIKE :query ESCAPE '!')
             """, nativeQuery = true)
     Page<KnowledgeDocument> findLedger(@Param("category") String category, @Param("tag") String tag,
             @Param("status") String status, @Param("query") String query, Pageable pageable);
+
+    @Query(value = "UPDATE knowledge_documents SET view_count = view_count + 1 WHERE id = :id AND status = 'READY' AND published = true RETURNING view_count", nativeQuery = true)
+    Optional<Long> incrementViewCount(@Param("id") UUID id);
 
     /** Serializes lifecycle writers before they read a job list that another edit may extend. */
     @Query(value = "SELECT 1 FROM pg_advisory_xact_lock(hashtextextended('knowledge-document:' || CAST(:id AS text), 0))", nativeQuery = true)

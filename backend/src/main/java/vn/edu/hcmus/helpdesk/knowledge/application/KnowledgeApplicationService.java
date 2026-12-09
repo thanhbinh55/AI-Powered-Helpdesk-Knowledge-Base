@@ -1,60 +1,81 @@
 package vn.edu.hcmus.helpdesk.knowledge.application;
 
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.transaction.PlatformTransactionManager;
-import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.multipart.MultipartFile;
 import vn.edu.hcmus.helpdesk.common.api.PageResponse;
+import vn.edu.hcmus.helpdesk.common.api.PageResponse.PageMetadata;
 import vn.edu.hcmus.helpdesk.common.error.AppException;
 import vn.edu.hcmus.helpdesk.common.error.ErrorCode;
 import vn.edu.hcmus.helpdesk.common.security.ActorPrincipal;
-import vn.edu.hcmus.helpdesk.knowledge.api.KnowledgeDocumentDto;
-import vn.edu.hcmus.helpdesk.knowledge.api.KnowledgeDocumentDetailDto;
+import vn.edu.hcmus.helpdesk.knowledge.api.AgentDocumentDetailDto;
+import vn.edu.hcmus.helpdesk.knowledge.api.CustomerArticleDetailDto;
 import vn.edu.hcmus.helpdesk.knowledge.api.KnowledgeArticleRequest;
+import vn.edu.hcmus.helpdesk.knowledge.api.KnowledgeDocumentDetailDto;
+import vn.edu.hcmus.helpdesk.knowledge.api.KnowledgeDocumentDetailDto.ChunkDto;
+import vn.edu.hcmus.helpdesk.knowledge.api.KnowledgeDocumentDetailView;
+import vn.edu.hcmus.helpdesk.knowledge.api.KnowledgeDocumentDto;
+import vn.edu.hcmus.helpdesk.knowledge.api.KnowledgeFeedbackRequest;
 import vn.edu.hcmus.helpdesk.knowledge.api.KnowledgeVersionDto;
 import vn.edu.hcmus.helpdesk.knowledge.api.KnowledgeVotesDto;
-import vn.edu.hcmus.helpdesk.knowledge.api.KnowledgeFeedbackRequest;
 import vn.edu.hcmus.helpdesk.knowledge.api.PublicArticleDto;
-import vn.edu.hcmus.helpdesk.knowledge.api.KnowledgeDocumentDetailDto.ChunkDto;
-import vn.edu.hcmus.helpdesk.common.api.PageResponse.PageMetadata;
+import vn.edu.hcmus.helpdesk.knowledge.domain.DocumentStatus;
 import vn.edu.hcmus.helpdesk.knowledge.domain.KnowledgeDocument;
+import vn.edu.hcmus.helpdesk.knowledge.domain.KnowledgeDocumentVersion;
 import vn.edu.hcmus.helpdesk.knowledge.domain.KnowledgeIngestionJob;
-import vn.edu.hcmus.helpdesk.knowledge.infrastructure.*;
-import vn.edu.hcmus.helpdesk.knowledge.port.FileStoragePort;
+import vn.edu.hcmus.helpdesk.knowledge.domain.KnowledgeIngestionJobStatus;
+import vn.edu.hcmus.helpdesk.knowledge.domain.KnowledgeSourceType;
+import vn.edu.hcmus.helpdesk.knowledge.infrastructure.KnowledgeChunkRepository;
+import vn.edu.hcmus.helpdesk.knowledge.infrastructure.KnowledgeDocumentRepository;
+import vn.edu.hcmus.helpdesk.knowledge.infrastructure.KnowledgeDocumentVersionRepository;
+import vn.edu.hcmus.helpdesk.knowledge.infrastructure.KnowledgeFeedbackRepository;
+import vn.edu.hcmus.helpdesk.knowledge.infrastructure.KnowledgeFileValidator;
+import vn.edu.hcmus.helpdesk.knowledge.infrastructure.KnowledgeIngestionJobRepository;
+import vn.edu.hcmus.helpdesk.knowledge.infrastructure.KnowledgePublicSearchRepository;
 import vn.edu.hcmus.helpdesk.knowledge.port.EmbeddingProvider;
+import vn.edu.hcmus.helpdesk.knowledge.port.FileStoragePort;
 import vn.edu.hcmus.helpdesk.knowledge.port.KnowledgeRetriever;
 import vn.edu.hcmus.helpdesk.knowledge.port.RetrievedChunk;
-import vn.edu.hcmus.helpdesk.knowledge.domain.DocumentStatus;
-import vn.edu.hcmus.helpdesk.knowledge.domain.KnowledgeIngestionJobStatus;
-import vn.edu.hcmus.helpdesk.knowledge.domain.KnowledgeDocumentVersion;
-import vn.edu.hcmus.helpdesk.knowledge.domain.KnowledgeSourceType;
+
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.time.Instant;
-import java.util.HexFormat;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
-import java.util.UUID;
-import java.util.List;
-import java.util.Collection;
-import java.util.HashSet;
 import java.util.Arrays;
+import java.util.Collection;
 import java.util.Comparator;
-import java.util.Objects;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.HexFormat;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Locale;
-import java.nio.charset.StandardCharsets;
+import java.util.Map;
+import java.util.Objects;
+import java.util.UUID;
+import java.util.concurrent.Semaphore;
+import java.util.concurrent.TimeUnit;
 
 /** Coordinates document ingestion, administrator lifecycle actions and role-filtered retrieval. */
 @Service
 public class KnowledgeApplicationService implements KnowledgeRetriever {
+    private static final int PUBLIC_SEARCH_MAX_QUERY_LENGTH = 500;
+    private static final int EMBEDDING_CACHE_MAX_ENTRIES = 256;
+    private static final long EMBEDDING_CACHE_TTL_NANOS = TimeUnit.MINUTES.toNanos(5);
+    private static final long RATE_LIMIT_WINDOW_NANOS = TimeUnit.MINUTES.toNanos(1);
+
     private final KnowledgeDocumentRepository documents;
     private final KnowledgeIngestionJobRepository jobs;
     private final FileStoragePort storage;
@@ -66,12 +87,46 @@ public class KnowledgeApplicationService implements KnowledgeRetriever {
     private final KnowledgeFeedbackRepository feedback;
     private final KnowledgePublicSearchRepository publicSearch;
     private final double minSimilarity;
+    private final int publicSearchRpm;
+    private final double publicSearchMinVectorSimilarity;
+    private final Semaphore publicSearchSlots;
+    private final Map<UUID, ArrayDeque<Long>> publicSearchRequests = new HashMap<>();
+    private final Map<String, CachedEmbedding> publicQueryCache = new LinkedHashMap<>(64, 0.75f, true) {
+        @Override
+        protected boolean removeEldestEntry(Map.Entry<String, CachedEmbedding> eldest) {
+            return size() > EMBEDDING_CACHE_MAX_ENTRIES;
+        }
+    };
+
+    private record CachedEmbedding(float[] vector, long expiresAtNanos) {}
+
+    public record SearchResultView(UUID chunkId, UUID documentId, String documentTitle,
+                                   int chunkIndex, Integer pageNumber, String excerpt,
+                                   double similarityScore, String category, List<String> tags) {}
 
     public KnowledgeApplicationService(KnowledgeDocumentRepository documents, KnowledgeIngestionJobRepository jobs,
             FileStoragePort storage, KnowledgeFileValidator validator, PlatformTransactionManager manager,
             KnowledgeChunkRepository chunks, EmbeddingProvider embedding, KnowledgeDocumentVersionRepository versions,
             KnowledgeFeedbackRepository feedback, KnowledgePublicSearchRepository publicSearch,
-            @Value("${app.ai.min-similarity:0.72}") double minSimilarity) {
+            double minSimilarity) {
+        this(documents, jobs, storage, validator, manager, chunks, embedding, versions, feedback, publicSearch,
+                minSimilarity, 30, 4, 0.55);
+    }
+
+    @Autowired
+    public KnowledgeApplicationService(KnowledgeDocumentRepository documents, KnowledgeIngestionJobRepository jobs,
+            FileStoragePort storage, KnowledgeFileValidator validator, PlatformTransactionManager manager,
+            KnowledgeChunkRepository chunks, EmbeddingProvider embedding, KnowledgeDocumentVersionRepository versions,
+            KnowledgeFeedbackRepository feedback, KnowledgePublicSearchRepository publicSearch,
+            @Value("${app.ai.min-similarity:0.72}") double minSimilarity,
+            @Value("${app.knowledge.public-search.requests-per-minute:30}") int publicSearchRpm,
+            @Value("${app.knowledge.public-search.concurrency:4}") int publicSearchConcurrency,
+            @Value("${app.knowledge.public-search.min-vector-similarity:0.55}") double publicSearchMinVectorSimilarity) {
+        if (publicSearchRpm < 1 || publicSearchConcurrency < 1
+                || !Double.isFinite(publicSearchMinVectorSimilarity)
+                || publicSearchMinVectorSimilarity < 0 || publicSearchMinVectorSimilarity > 1) {
+            throw new IllegalArgumentException("Invalid public-search configuration");
+        }
         this.documents = documents;
         this.jobs = jobs;
         this.storage = storage;
@@ -82,6 +137,9 @@ public class KnowledgeApplicationService implements KnowledgeRetriever {
         this.feedback = feedback;
         this.publicSearch = publicSearch;
         this.minSimilarity = minSimilarity;
+        this.publicSearchRpm = publicSearchRpm;
+        this.publicSearchMinVectorSimilarity = publicSearchMinVectorSimilarity;
+        this.publicSearchSlots = new Semaphore(publicSearchConcurrency);
         transactions = new TransactionTemplate(manager);
         transactions.setPropagationBehavior(TransactionTemplate.PROPAGATION_REQUIRES_NEW);
         transactions.setTimeout(10);
@@ -107,10 +165,17 @@ public class KnowledgeApplicationService implements KnowledgeRetriever {
     public KnowledgeDocumentDto updateArticle(ActorPrincipal actor, UUID id, KnowledgeArticleRequest request) {
         requireStaff(actor);
         requireAdmin(actor);
+        if (request.expectedVersion() != null && request.expectedVersion() < 1) {
+            throw AppException.badRequest(ErrorCode.VALIDATION_FAILED, "Phiên bản kỳ vọng phải >= 1");
+        }
         byte[] content = articleBytes(request.content());
         documents.lockLifecycle(id);
         var lockedJobs = jobs.lockByDocumentId(id);
         var document = documents.lockById(id).orElseThrow(() -> AppException.notFound("Không tìm thấy bài viết"));
+        if (request.expectedVersion() != null && !request.expectedVersion().equals(document.getCurrentVersion())) {
+            throw AppException.conflict(ErrorCode.CONFLICT,
+                    "Bài viết đã được cập nhật lên phiên bản " + document.getCurrentVersion() + ". Vui lòng tải lại.");
+        }
         Instant now = Instant.now();
         document.reviseArticle(request.title().strip(), request.content(), request.category().strip(),
                 normalizedTags(request.tags()), content.length, sha256(content), now);
@@ -126,7 +191,7 @@ public class KnowledgeApplicationService implements KnowledgeRetriever {
         return KnowledgeDocumentDto.from(document);
     }
 
-    /** Holds visibility stable while staff read the exact history contract expected by the frontend. */
+    /** Holds visibility stable while staff read only the history versions permitted for their role. */
     @Transactional(timeout = 10)
     public List<KnowledgeVersionDto> listVersions(ActorPrincipal actor, UUID id) {
         requireStaff(actor);
@@ -134,7 +199,8 @@ public class KnowledgeApplicationService implements KnowledgeRetriever {
         if (document.getSourceType() != KnowledgeSourceType.WEB_EDITOR || (!actor.isAdmin() && !document.isQueryableByAgent())) {
             throw AppException.notFound("Bài viết không còn khả dụng");
         }
-        return versions.findHistory(id).stream().map(row -> new KnowledgeVersionDto(row.getVersionNumber(), row.getTitle(),
+        var rows = actor.isAdmin() ? versions.findHistory(id) : versions.findPublishedHistory(id);
+        return rows.stream().map(row -> new KnowledgeVersionDto(row.getVersionNumber(), row.getTitle(),
                 row.getContent(), row.getCreatedByName(), row.getCreatedAt())).toList();
     }
 
@@ -159,8 +225,9 @@ public class KnowledgeApplicationService implements KnowledgeRetriever {
     public KnowledgeDocumentDto uploadDocument(ActorPrincipal actor, String title, MultipartFile file) {
         requireStaff(actor);
         requireAdmin(actor);
-        if (title == null || title.isBlank() || title.strip().length() > 200) {
-            throw AppException.badRequest(ErrorCode.VALIDATION_FAILED, "Tiêu đề phải có từ 1 đến 200 ký tự");
+        if (title == null || title.isBlank() || title.indexOf('\0') >= 0 || title.indexOf('\uFEFF') >= 0
+                || title.strip().length() > 200) {
+            throw AppException.badRequest(ErrorCode.VALIDATION_FAILED, "Tiêu đề phải có từ 1 đến 200 ký tự và không chứa ký tự điều khiển");
         }
         String key = UUID.randomUUID().toString();
         try {
@@ -224,38 +291,87 @@ public class KnowledgeApplicationService implements KnowledgeRetriever {
         return KnowledgeDocumentDto.from(document);
     }
 
-    /** Counts each valid read under a write lock so visibility and metrics commit together. */
-    @Transactional(timeout = 10)
-    public KnowledgeDocumentDetailDto getDocumentDetail(ActorPrincipal actor, UUID id, int page, int size) {
+    /** Returns role-appropriate detail under FOR SHARE; counts views atomically in a separate transaction. */
+    @Transactional(propagation = Propagation.NEVER)
+    public KnowledgeDocumentDetailView getDocumentDetailView(ActorPrincipal actor, UUID id, int page, int size) {
         requireEnabledActor(actor);
         if (page < 0 || size < 1 || size > 100) {
             throw AppException.badRequest(ErrorCode.VALIDATION_FAILED, "chunkPage phải ≥ 0, chunkSize từ 1–100");
         }
-        var document = documents.lockById(id).orElseThrow(() -> AppException.notFound("Tài liệu không còn khả dụng"));
-        requireDocumentAccess(actor, document);
-        document.recordView();
-        var sections = chunks.findByDocumentIdAndDocumentVersion(id, document.getCurrentVersion(),
-                PageRequest.of(page, size, Sort.by("chunkIndex")));
-        var sectionDtos = new ArrayList<ChunkDto>();
-        for (int index = 0; index < sections.getNumberOfElements(); index++) {
-            var section = sections.getContent().get(index);
-            sectionDtos.add(new ChunkDto(section.getId(), Math.toIntExact(sections.getPageable().getOffset() + index),
-                    section.getPageNumber(), section.getContent()));
+        record ReadSnapshot(KnowledgeDocument document, boolean countView, List<ChunkDto> chunks,
+                            long chunkCount, PageMetadata chunkPage, int attempts, int maxAttempts,
+                            KnowledgeVotesDto votes) {}
+
+        ReadSnapshot snapshot = transactions.execute(status -> {
+            var document = documents.lockForRead(id).orElseThrow(() -> AppException.notFound("Tài liệu không còn khả dụng"));
+            requireDocumentAccess(actor, document);
+            KnowledgeVotesDto votes = readVotes(id, actor.userId());
+            boolean countView = !actor.isAdmin() && document.isQueryableByAgent() && page == 0;
+            if (actor.isCustomer()) {
+                return new ReadSnapshot(document, countView, List.of(), 0L, null, 0, 0, votes);
+            }
+            var sections = chunks.findByDocumentIdAndDocumentVersion(id, document.getCurrentVersion(),
+                    PageRequest.of(page, size, Sort.by("chunkIndex")));
+            var sectionDtos = new ArrayList<ChunkDto>();
+            for (int index = 0; index < sections.getNumberOfElements(); index++) {
+                var section = sections.getContent().get(index);
+                sectionDtos.add(new ChunkDto(section.getId(),
+                        Math.toIntExact(sections.getPageable().getOffset() + index),
+                        section.getPageNumber(), section.getContent()));
+            }
+            PageMetadata chunkPage = new PageMetadata(sections.getNumber(), sections.getSize(),
+                    sections.getTotalElements(), sections.getTotalPages());
+            if (actor.isAgent()) {
+                return new ReadSnapshot(document, countView, sectionDtos, sections.getTotalElements(), chunkPage, 0, 0, votes);
+            }
+            var job = jobs.findFirstByDocumentIdOrderByCreatedAtDesc(id);
+            return new ReadSnapshot(document, false, sectionDtos, sections.getTotalElements(), chunkPage,
+                    job.map(KnowledgeIngestionJob::getAttempts).orElse(0),
+                    job.map(KnowledgeIngestionJob::getMaxAttempts).orElse(3), votes);
+        });
+
+        long viewCount = snapshot.document().getViewCount();
+        if (snapshot.countView()) {
+            Long updatedViews = transactions.execute(status -> documents.incrementViewCount(id).orElse(null));
+            if (updatedViews != null) {
+                viewCount = updatedViews;
+            }
         }
-        var job = jobs.findFirstByDocumentIdOrderByCreatedAtDesc(id);
-        return new KnowledgeDocumentDetailDto(KnowledgeDocumentDto.from(document),
-                sectionDtos, sections.getTotalElements(),
-                new PageMetadata(sections.getNumber(), sections.getSize(), sections.getTotalElements(), sections.getTotalPages()),
-                job.map(KnowledgeIngestionJob::getAttempts).orElse(0),
-                job.map(KnowledgeIngestionJob::getMaxAttempts).orElse(3), document.getMarkdownContent(),
-                readVotes(id, actor.userId()));
+
+        KnowledgeDocument doc = snapshot.document();
+        if (actor.isCustomer()) {
+            return CustomerArticleDetailDto.from(doc, viewCount, snapshot.votes());
+        }
+        if (actor.isAgent()) {
+            return AgentDocumentDetailDto.from(doc, viewCount, snapshot.chunks(),
+                    snapshot.chunkCount(), snapshot.chunkPage(), snapshot.votes());
+        }
+        KnowledgeDocumentDto adminDoc = new KnowledgeDocumentDto(
+                doc.getId(), doc.getTitle(), doc.getOriginalFilename(), doc.getMimeType(),
+                doc.getSizeBytes(), doc.getStatus(), doc.isPublished(), doc.getUploadedBy(),
+                doc.getFailureCode(), doc.getPublishedAt(), doc.getArchivedAt(),
+                doc.getCreatedAt(), doc.getUpdatedAt(), doc.getCategory(),
+                List.of(doc.getTags()), viewCount, doc.getCurrentVersion());
+        return new KnowledgeDocumentDetailDto(adminDoc, snapshot.chunks(), snapshot.chunkCount(),
+                snapshot.chunkPage(), snapshot.attempts(), snapshot.maxAttempts(),
+                doc.getMarkdownContent(), snapshot.votes());
     }
 
-    /** Serializes votes with lifecycle writers, then upserts and counts inside the same transaction. */
+    /** Java-facing full detail helper for Admin/test callers; uses FOR SHARE and does not inflate Admin views. */
+    @Transactional(propagation = Propagation.NEVER)
+    public KnowledgeDocumentDetailDto getDocumentDetail(ActorPrincipal actor, UUID id, int page, int size) {
+        KnowledgeDocumentDetailView view = getDocumentDetailView(actor, id, page, size);
+        if (view instanceof KnowledgeDocumentDetailDto full) {
+            return full;
+        }
+        throw AppException.forbidden(ErrorCode.FORBIDDEN, "Chỉ Quản trị viên được đọc chi tiết đầy đủ");
+    }
+
+    /** Serializes votes with lifecycle writers via FOR SHARE, allowing concurrent readers and votes. */
     @Transactional(timeout = 10)
     public KnowledgeVotesDto sendFeedback(ActorPrincipal actor, UUID id, KnowledgeFeedbackRequest request) {
         requireEnabledActor(actor);
-        var document = documents.lockById(id).orElseThrow(() -> AppException.notFound("Tài liệu không còn khả dụng"));
+        var document = documents.lockForRead(id).orElseThrow(() -> AppException.notFound("Tài liệu không còn khả dụng"));
         requireDocumentAccess(actor, document);
         if (!document.isQueryableByAgent()) throw AppException.notFound("Tài liệu không còn khả dụng");
         feedback.upsert(id, actor.userId(), request.helpful());
@@ -268,13 +384,18 @@ public class KnowledgeApplicationService implements KnowledgeRetriever {
         return new KnowledgeVotesDto(votes.helpfulCount(), votes.notHelpfulCount(), votes.myVote());
     }
 
-    /** Publishes a locked READY document. */
+    /** Publishes a locked READY document and marks the published version timestamp for web articles. */
     @Transactional(timeout = 10)
     public KnowledgeDocumentDto publish(ActorPrincipal actor, UUID id) {
         requireStaff(actor);
         requireAdmin(actor);
         var document = documents.lockById(id).orElseThrow(() -> AppException.notFound("Không tìm thấy tài liệu"));
-        document.publish(Instant.now());
+        Instant now = Instant.now();
+        document.publish(now);
+        if (document.getSourceType() == KnowledgeSourceType.WEB_EDITOR) {
+            versions.findByDocumentIdAndVersionNo(id, document.getCurrentVersion())
+                    .ifPresent(version -> version.markPublished(now));
+        }
         return KnowledgeDocumentDto.from(document);
     }
 
@@ -314,23 +435,115 @@ public class KnowledgeApplicationService implements KnowledgeRetriever {
         return KnowledgeDocumentDto.from(document);
     }
 
-    /** Embeds nonempty queries outside transactions; blank queries only list recent public articles. */
     @Transactional(propagation = Propagation.NEVER)
     public List<PublicArticleDto> searchPublic(ActorPrincipal actor, String query, int limit) {
+        return searchPublic(actor, query, null, limit);
+    }
+
+    /** Embeds nonempty queries outside transactions with rate-limit, concurrency cap, and TTL cache. */
+    @Transactional(propagation = Propagation.NEVER)
+    public List<PublicArticleDto> searchPublic(ActorPrincipal actor, String query, String category, int limit) {
         requireEnabledActor(actor);
-        if (limit < 1 || limit > 20 || (query != null && (query.length() > 4000 || query.indexOf('\0') >= 0))) {
-            throw AppException.badRequest(ErrorCode.INVALID_REQUEST, "Truy vấn tối đa 4000 ký tự, không chứa NUL; limit 1–20");
+        String normalizedCategory = normalizedFilter(category, 100);
+        if (limit < 1 || limit > 20 || (query != null
+                && (query.length() > PUBLIC_SEARCH_MAX_QUERY_LENGTH || query.indexOf('\0') >= 0))) {
+            throw AppException.badRequest(ErrorCode.INVALID_REQUEST,
+                    "Truy vấn tối đa " + PUBLIC_SEARCH_MAX_QUERY_LENGTH + " ký tự, không chứa NUL; limit 1–20");
         }
         String normalized = query == null ? "" : query.strip();
-        if (normalized.isEmpty()) return transactions.execute(transaction -> publicSearch.newest(actor.userId(), limit));
-        float[] vector = embedQuery(normalized);
-        return transactions.execute(transaction -> publicSearch.search(actor.userId(), normalized, vector, limit));
+        if (normalized.isEmpty()) {
+            return transactions.execute(transaction -> publicSearch.newest(actor.userId(), normalizedCategory, limit));
+        }
+        enforcePublicSearchQuota(actor.userId());
+        float[] vector = resolvePublicQueryEmbedding(normalized);
+        return transactions.execute(transaction -> publicSearch.search(actor.userId(), normalized,
+                normalizedCategory, vector, limit, publicSearchMinVectorSimilarity));
+    }
+
+    /** Clears per-actor rate-limit windows and query cache (intended for test isolation). */
+    public void resetPublicSearchState() {
+        synchronized (publicSearchRequests) {
+            publicSearchRequests.clear();
+        }
+        synchronized (publicQueryCache) {
+            publicQueryCache.clear();
+        }
+    }
+
+    private void enforcePublicSearchQuota(UUID userId) {
+        long now = System.nanoTime();
+        synchronized (publicSearchRequests) {
+            publicSearchRequests.values().removeIf(timestamps -> {
+                while (!timestamps.isEmpty() && now - timestamps.getFirst() >= RATE_LIMIT_WINDOW_NANOS) {
+                    timestamps.removeFirst();
+                }
+                return timestamps.isEmpty();
+            });
+            var timestamps = publicSearchRequests.computeIfAbsent(userId, ignored -> new ArrayDeque<>());
+            if (timestamps.size() >= publicSearchRpm) {
+                throw new AppException(ErrorCode.AI_RATE_LIMITED,
+                        "Bạn tìm kiếm quá nhanh. Vui lòng thử lại sau ít phút.", HttpStatus.TOO_MANY_REQUESTS);
+            }
+            timestamps.addLast(now);
+        }
+    }
+
+    private float[] resolvePublicQueryEmbedding(String normalizedQuery) {
+        String key = normalizedQuery.toLowerCase(Locale.ROOT);
+        long now = System.nanoTime();
+        synchronized (publicQueryCache) {
+            CachedEmbedding cached = publicQueryCache.get(key);
+            if (cached != null) {
+                if (cached.expiresAtNanos() > now) {
+                    return cached.vector();
+                }
+                publicQueryCache.remove(key);
+            }
+        }
+        if (!publicSearchSlots.tryAcquire()) {
+            throw new AppException(ErrorCode.AI_RATE_LIMITED,
+                    "Hệ thống tìm kiếm đang bận. Vui lòng thử lại sau giây lát.", HttpStatus.TOO_MANY_REQUESTS);
+        }
+        try {
+            float[] vector = embedQuery(normalizedQuery);
+            synchronized (publicQueryCache) {
+                publicQueryCache.put(key, new CachedEmbedding(vector, System.nanoTime() + EMBEDDING_CACHE_TTL_NANOS));
+            }
+            return vector;
+        } finally {
+            publicSearchSlots.release();
+        }
     }
 
     /** Uses the same retrieval contract for the HTTP endpoint and Module AI. */
     @Transactional(propagation = Propagation.NEVER)
     public List<RetrievedChunk> searchPublished(ActorPrincipal actor, String query, int limit) {
         return search(query, actor, limit, minSimilarity);
+    }
+
+    /** Enriches internal semantic search with category/tags for staff UI without changing KnowledgeRetriever. */
+    @Transactional(propagation = Propagation.NEVER)
+    public List<SearchResultView> searchPublishedResults(ActorPrincipal actor, String query, int limit) {
+        List<RetrievedChunk> raw = searchPublished(actor, query, limit);
+        if (raw.isEmpty()) {
+            return List.of();
+        }
+        List<UUID> docIds = raw.stream().map(RetrievedChunk::documentId).distinct().toList();
+        Map<UUID, KnowledgeDocument> byId = transactions.execute(status -> {
+            Map<UUID, KnowledgeDocument> map = new HashMap<>();
+            for (KnowledgeDocument doc : documents.findAllById(docIds)) {
+                map.put(doc.getId(), doc);
+            }
+            return map;
+        });
+        return raw.stream().map(chunk -> {
+            KnowledgeDocument doc = byId.get(chunk.documentId());
+            return new SearchResultView(
+                    chunk.chunkId(), chunk.documentId(), chunk.documentTitle(),
+                    chunk.chunkIndex(), chunk.pageNumber(), chunk.content(), chunk.similarityScore(),
+                    doc != null ? doc.getCategory() : null,
+                    doc != null ? List.of(doc.getTags()) : List.of());
+        }).toList();
     }
 
     /** Embeds once outside a transaction, then filters eligible sources before vector ranking and top-k. */

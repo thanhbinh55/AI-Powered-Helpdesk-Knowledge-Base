@@ -158,6 +158,8 @@ class KnowledgeAuthoringPostgresTest {
 
     @Test
     void rejectsUnauthorizedActorsAndValidationErrorsWithoutCreatingRows() throws Exception {
+        mvc.perform(post("/api/v1/knowledge/articles").contentType(MediaType.APPLICATION_JSON).content("{}"))
+                .andExpect(status().isUnauthorized());
         mvc.perform(post("/api/v1/knowledge/articles").contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsBytes(article("Denied"))))
                 .andExpect(status().isUnauthorized());
         for (String token : List.of(agentToken, customerToken)) create(article("Denied"), token).andExpect(status().isForbidden());
@@ -167,7 +169,7 @@ class KnowledgeAuthoringPostgresTest {
             body.remove(field);
             invalid.add(body);
         }
-        for (var replacement : List.of(Map.entry("title", "x".repeat(201)), Map.entry("content", "x".repeat(2_000_001)),
+        for (var replacement : List.of(Map.entry("title", "x".repeat(201)), Map.entry("content", "x".repeat(360_001)),
                 Map.entry("category", "x".repeat(101)), Map.entry("content", "  \n\t"))) {
             var body = new java.util.HashMap<>(article("Valid"));
             body.put(replacement.getKey(), replacement.getValue());
@@ -355,5 +357,32 @@ class KnowledgeAuthoringPostgresTest {
         assertThat(db.queryForObject("select count(*) from knowledge_ingestion_jobs where document_id=?", Integer.class, id)).isEqualTo(3);
         assertThat(db.queryForObject("select count(*) from knowledge_ingestion_jobs where document_id=? and status in ('PENDING','RUNNING')", Integer.class, id)).isEqualTo(1);
         verifyNoInteractions(embedding);
+    }
+
+    @Test
+    void enforcesOptionalExpectedVersionAndHidesNeverPublishedDraftsFromAgents() throws Exception {
+        UUID id = createArticle();
+        var matchingEdit = new java.util.HashMap<>(article("Second published title"));
+        matchingEdit.put("expectedVersion", 1);
+        edit(id, matchingEdit, adminToken).andExpect(status().isAccepted())
+                .andExpect(jsonPath("$.data.currentVersion").value(2));
+
+        var staleEdit = new java.util.HashMap<>(article("Stale edit"));
+        staleEdit.put("expectedVersion", 1);
+        edit(id, staleEdit, adminToken).andExpect(status().isConflict());
+
+        db.update("update knowledge_documents set status='READY' where id=?", id);
+        db.update("update knowledge_ingestion_jobs set status='COMPLETED',attempts=1 where document_id=?", id);
+        service.publish(admin, id);
+
+        mvc.perform(get("/api/v1/knowledge/documents/{id}/versions", id).header("Authorization", agentToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.length()").value(1))
+                .andExpect(jsonPath("$.data[0].versionNumber").value(2))
+                .andExpect(jsonPath("$.data[0].title").value("Second published title"));
+
+        mvc.perform(get("/api/v1/knowledge/documents/{id}/versions", id).header("Authorization", adminToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.length()").value(2));
     }
 }

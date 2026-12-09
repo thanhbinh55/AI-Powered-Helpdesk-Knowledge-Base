@@ -11,7 +11,6 @@ function smokeAccount() {
 
 /** Uses the real login form and JWT session, then opens Knowledge through the application navigation. */
 async function login(page: Page, email: string, password: string) {
-  page.setDefaultTimeout(15_000);
   await page.locator('#login-email').fill(email);
   await page.locator('#login-password').fill(password);
   const response = page.waitForResponse(response => response.url().endsWith('/api/v1/auth/login') && response.request().method() === 'POST');
@@ -29,8 +28,7 @@ test('Admin uploads, Agent reads a published source, and Admin archives it throu
   const errors: string[] = [];
   page.on('pageerror', error => errors.push(error.message));
   const search = async (query: string) => {
-    const switcher = page.getByRole('button', { name: 'Tìm kiếm chính sách', exact: true });
-    if (await switcher.count()) await switcher.click();
+    await page.getByRole('button', { name: 'Tìm kiếm chính sách', exact: true }).click();
     await page.getByRole('textbox', { name: 'Câu hỏi hoặc từ khóa' }).fill(query);
     await page.getByRole('button', { name: 'Tìm kiếm', exact: true }).click();
   };
@@ -73,11 +71,10 @@ test('Admin uploads, Agent reads a published source, and Admin archives it throu
   await expect(page.getByRole('button', { name: 'Lưu trữ tài liệu', exact: true })).toHaveCount(0);
   await page.getByRole('button', { name: 'Đăng xuất', exact: true }).click();
   await login(page, email, password);
-  await page.getByRole('button', { name: 'Quản lý tài liệu', exact: true }).click();
   await page.locator('.kb-ledger').getByRole('button', { name: title, exact: true }).click();
   await page.getByRole('button', { name: 'Lưu trữ tài liệu', exact: true }).click();
   await page.getByRole('dialog').getByRole('button', { name: 'Xác nhận lưu trữ' }).click();
-  await expect(page.locator('.kb-processing-archived')).toHaveText('Lưu trữ');
+  await expect(page.getByText('ĐÃ LƯU TRỮ', { exact: true })).toBeVisible();
   await expect(page.locator('.kb-excerpt').first()).toHaveText(query);
   await page.screenshot({ path: testInfo.outputPath('archived.png') });
   await search(query);
@@ -120,7 +117,7 @@ test('Full corpus Markdown reaches READY and remains retrievable only until arch
   await page.screenshot({ path: testInfo.outputPath('full-corpus-detail.png') });
   await page.getByRole('button', { name: 'Lưu trữ tài liệu', exact: true }).click();
   await page.getByRole('dialog').getByRole('button', { name: 'Xác nhận lưu trữ' }).click();
-  await expect(page.locator('.kb-processing-archived')).toHaveText('Lưu trữ');
+  await expect(page.getByText('ĐÃ LƯU TRỮ', { exact: true })).toBeVisible();
   const after = (await (await request.get(documentPath, { headers })).json()).data;
   expect(after.status).toBe('ARCHIVED');
   expect(after.published).toBe(false);

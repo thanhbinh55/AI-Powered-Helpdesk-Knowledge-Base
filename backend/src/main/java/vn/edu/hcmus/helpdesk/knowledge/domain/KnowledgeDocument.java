@@ -12,6 +12,7 @@ import java.util.UUID;
 /** Metadata for a privately stored document with separate processing and publication states. */
 @Entity
 @Table(name = "knowledge_documents")
+@org.hibernate.annotations.DynamicUpdate
 @Getter
 public class KnowledgeDocument {
     @Id private UUID id;

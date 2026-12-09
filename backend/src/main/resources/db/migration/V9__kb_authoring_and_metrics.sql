@@ -23,6 +23,7 @@ CREATE TABLE knowledge_document_versions (
     title VARCHAR(200) NOT NULL,
     markdown_content TEXT NOT NULL,
     edited_by UUID NOT NULL,
+    published_at TIMESTAMPTZ NULL,
     created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
     CONSTRAINT pk_knowledge_document_versions PRIMARY KEY (id),
     CONSTRAINT fk_knowledge_document_versions_document FOREIGN KEY (document_id) REFERENCES knowledge_documents (id),
@@ -47,3 +48,19 @@ ALTER TABLE knowledge_chunks
 
 CREATE INDEX idx_knowledge_chunks_content_fts
     ON knowledge_chunks USING GIN (to_tsvector('simple'::regconfig, content));
+
+CREATE INDEX idx_knowledge_documents_title_fts
+    ON knowledge_documents USING GIN (to_tsvector('simple'::regconfig, title));
+
+CREATE INDEX idx_knowledge_ingestion_jobs_doc_created
+    ON knowledge_ingestion_jobs (document_id, created_at DESC);
+
+CREATE INDEX idx_knowledge_chunks_doc_ver_idx
+    ON knowledge_chunks (document_id, document_version, chunk_index);
+
+CREATE INDEX idx_knowledge_documents_public_listing
+    ON knowledge_documents (updated_at DESC, id)
+    WHERE source_type = 'WEB_EDITOR' AND status = 'READY' AND published = true;
+
+CREATE INDEX idx_knowledge_chunks_embedding_hnsw
+    ON knowledge_chunks USING hnsw (embedding vector_cosine_ops);

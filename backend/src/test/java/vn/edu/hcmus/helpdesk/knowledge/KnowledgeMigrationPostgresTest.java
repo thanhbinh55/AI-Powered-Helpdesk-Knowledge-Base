@@ -65,11 +65,21 @@ class KnowledgeMigrationPostgresTest {
 
     @Test
     void freshMigrationCreatesAuthoringTablesAndFtsIndex() {
-        var flyway = migrateTo("7");
-        assertThat(flyway.info().current().getVersion().getVersion()).isEqualTo("7");
-        assertThat(db.queryForObject("select count(*) from flyway_schema_history where success and version is not null", Integer.class)).isEqualTo(7);
+        var flyway = migrateTo("9");
+        assertThat(flyway.info().current().getVersion().getVersion()).isEqualTo("9");
+        assertThat(db.queryForObject("select count(*) from flyway_schema_history where success and version = '9'", Integer.class)).isEqualTo(1);
         assertThat(db.queryForList("select table_name from information_schema.tables where table_schema=?", String.class, schema))
                 .contains("knowledge_document_versions", "knowledge_document_feedback");
+        assertThat(db.queryForList("select column_name from information_schema.columns where table_schema=? and table_name='knowledge_document_versions'", String.class, schema))
+                .contains("published_at");
+        var indexes = db.queryForList("select indexname from pg_indexes where schemaname=?", String.class, schema);
+        assertThat(indexes).contains(
+                "idx_knowledge_chunks_content_fts",
+                "idx_knowledge_documents_title_fts",
+                "idx_knowledge_ingestion_jobs_doc_created",
+                "idx_knowledge_chunks_doc_ver_idx",
+                "idx_knowledge_documents_public_listing",
+                "idx_knowledge_chunks_embedding_hnsw");
         String index = db.queryForObject("select indexdef from pg_indexes where schemaname=? and indexname='idx_knowledge_chunks_content_fts'", String.class, schema);
         assertThat(index).contains("USING gin", "to_tsvector('simple'::regconfig, content)");
         var fixture = seedLegacyRows();
@@ -85,7 +95,7 @@ class KnowledgeMigrationPostgresTest {
         Map<String, Object> chunk = db.queryForMap("select * from knowledge_chunks where id=?", fixture.chunk());
         Map<String, Object> job = db.queryForMap("select * from knowledge_ingestion_jobs where document_id=?", fixture.document());
         Map<String, Object> citation = db.queryForMap("select * from ai_suggestion_sources where chunk_id=?", fixture.chunk());
-        migrateTo("7");
+        migrateTo("9");
         assertThat(db.queryForMap("select * from knowledge_documents where id=?", fixture.document())).containsAllEntriesOf(document);
         assertThat(db.queryForMap("select * from knowledge_chunks where id=?", fixture.chunk())).containsAllEntriesOf(chunk);
         assertThat(db.queryForMap("select * from knowledge_ingestion_jobs where document_id=?", fixture.document())).isEqualTo(job);
@@ -99,7 +109,7 @@ class KnowledgeMigrationPostgresTest {
 
     @Test
     void versionsKeepTheOriginalChunkUniqueKeyAndCitationForeignKey() {
-        migrateTo("7");
+        migrateTo("9");
         var fixture = seedLegacyRows();
         reject("insert into knowledge_chunks(id,document_id,chunk_index,document_version,content,embedding) values(?,?,0,2,'new version',cast(? as vector))",
                 UUID.randomUUID(), fixture.document(), vector());
@@ -120,7 +130,7 @@ class KnowledgeMigrationPostgresTest {
 
     @Test
     void feedbackPrimaryKeyAndForeignKeysPreventDuplicateOrOrphanVotes() {
-        migrateTo("7");
+        migrateTo("9");
         var fixture = seedLegacyRows();
         String insert = "insert into knowledge_document_feedback(document_id,user_id,helpful) values(?,?,?)";
         db.update(insert, fixture.document(), fixture.user(), true);
@@ -133,7 +143,7 @@ class KnowledgeMigrationPostgresTest {
 
     @Test
     void sourceMetricsAndExistingStorageConstraintsRemainEnforced() {
-        migrateTo("7");
+        migrateTo("9");
         var fixture = seedLegacyRows();
         UUID document = fixture.document();
         reject("update knowledge_documents set source_type='OTHER' where id=?", document);

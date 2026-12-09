@@ -13,8 +13,8 @@ test('K04 keeps separate status axes and archives only after confirmation', asyn
   expect(state.documents[0].status).toBe('READY');
   await row.getByRole('button', { name: 'Lưu trữ', exact: true }).click();
   await page.getByRole('dialog').getByRole('button', { name: 'Xác nhận lưu trữ' }).click();
-  await expect(row.locator('.kb-processing-archived')).toHaveText('Lưu trữ');
-  await expect(row.getByText('Chưa công bố', { exact: true })).toBeVisible();
+  await expect(row.getByText('ĐÃ LƯU TRỮ')).toBeVisible();
+  await expect(row.getByText('Sẵn sàng', { exact: true })).toBeVisible();
   expect(state.documents[0].chunks).toHaveLength(6);
   expect(state.errors).toEqual([]);
   await page.screenshot({ path: testInfo.outputPath('ledger.png') });
@@ -184,8 +184,8 @@ test('K06 disables retry after the third attempt and archive preserves its secti
   await expect(page.getByText('Đã hết 3 lần thử.', { exact: false })).toBeVisible();
   await page.getByRole('button', { name: 'Lưu trữ tài liệu', exact: true }).click();
   await page.getByRole('dialog').getByRole('button', { name: 'Xác nhận lưu trữ' }).click();
-  await expect(page.locator('.kb-processing-archived')).toHaveText('Lưu trữ');
-  await expect(page.getByText('Chưa công bố', { exact: true })).toBeVisible();
+  await expect(page.getByText('ĐÃ LƯU TRỮ', { exact: true })).toBeVisible();
+  await expect(page.getByText('Sẵn sàng', { exact: true })).toBeVisible();
 });
 
 test('polling stops after sixty reads and is cleaned up when leaving the screen', async ({ page }) => {

@@ -368,10 +368,19 @@ class KnowledgeWorkerPostgresTest {
         });
         try (var bounded = new KnowledgeIngestionWorker(jobs, documents, chunks, storage, new PdfBoxDocumentParser(),
                 new PlainTextMarkdownParser(), new KnowledgeChunker(), embedding, manager,
-                Duration.ofSeconds(30), Duration.ofMillis(50))) {
+                Duration.ofSeconds(30), Duration.ofMillis(200))) {
             bounded.pollAndProcessNextJob();
             assertThat(db.queryForObject("select last_error_code from knowledge_ingestion_jobs where document_id=?", String.class, id)).isEqualTo("AI_PROVIDER_TIMEOUT");
             assertThat(chunkCount(id)).isZero();
+
+            // Subsequent jobs must still be processed even if a previous slow task unwinds slowly.
+            doAnswer(call -> new DeterministicMockEmbeddingProvider().embed(call.getArgument(0)))
+                    .when(embedding).embed(anyString());
+            UUID next = upload();
+            db.update("update knowledge_ingestion_jobs set next_run_at=now()-interval '1 second' where document_id=?", next);
+            bounded.pollAndProcessNextJob();
+            assertThat(documentState(next)).isEqualTo("READY");
+            assertThat(chunkCount(next)).isEqualTo(2);
         }
     }
 }

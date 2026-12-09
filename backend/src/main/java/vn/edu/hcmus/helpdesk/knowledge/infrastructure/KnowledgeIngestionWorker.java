@@ -10,6 +10,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionTemplate;
 import vn.edu.hcmus.helpdesk.common.error.AppException;
 import vn.edu.hcmus.helpdesk.knowledge.domain.*;
+import vn.edu.hcmus.helpdesk.knowledge.infrastructure.embedding.BatchEmbeddingCapable;
 import vn.edu.hcmus.helpdesk.knowledge.port.*;
 import vn.edu.hcmus.helpdesk.knowledge.port.DocumentParserPort.ParsedPage;
 import java.io.ByteArrayInputStream;
@@ -20,6 +21,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.*;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 /** Processes one leased job at a time with separate claim, computation and completion boundaries. */
 @Component
@@ -40,6 +42,7 @@ public class KnowledgeIngestionWorker implements AutoCloseable {
     private final Duration leaseTtl;
     private final Duration jobTimeout;
     private final ThreadPoolExecutor computation;
+    private final AtomicBoolean polling = new AtomicBoolean(false);
 
     public KnowledgeIngestionWorker(KnowledgeIngestionJobRepository jobs, KnowledgeDocumentRepository documents,
             KnowledgeChunkRepository chunks, FileStoragePort storage, PdfBoxDocumentParser pdfParser,
@@ -63,7 +66,7 @@ public class KnowledgeIngestionWorker implements AutoCloseable {
         transactions = new TransactionTemplate(manager);
         transactions.setPropagationBehavior(TransactionTemplate.PROPAGATION_REQUIRES_NEW);
         transactions.setTimeout(10);
-        computation = new ThreadPoolExecutor(1, 1, 0, TimeUnit.SECONDS, new SynchronousQueue<>(), task -> {
+        computation = new ThreadPoolExecutor(1, 3, 30, TimeUnit.SECONDS, new SynchronousQueue<>(), task -> {
             Thread thread = new Thread(task, "knowledge-ingestion");
             thread.setDaemon(true);
             return thread;
@@ -74,32 +77,38 @@ public class KnowledgeIngestionWorker implements AutoCloseable {
     @Scheduled(initialDelayString = "${app.knowledge.ingestion.poll-delay-ms:5000}",
             fixedDelayString = "${app.knowledge.ingestion.poll-delay-ms:5000}")
     @Transactional(propagation = Propagation.NEVER)
-    public synchronized void pollAndProcessNextJob() {
-        if (computation.getActiveCount() > 0) return;
-        Claim claim = claimNext();
-        if (claim == null) return;
-        FutureTask<List<EmbeddedPage>> future = new FutureTask<>(() -> compute(claim));
+    public void pollAndProcessNextJob() {
+        if (!polling.compareAndSet(false, true)) return;
         try {
-            computation.execute(future);
-            complete(claim, future.get(jobTimeout.toMillis(), TimeUnit.MILLISECONDS));
-        } catch (TimeoutException exception) {
-            future.cancel(true);
-            fail(claim, "AI_PROVIDER_TIMEOUT", false);
-        } catch (InterruptedException exception) {
-            future.cancel(true);
-            fail(claim, "INGESTION_INTERRUPTED", false);
-            Thread.currentThread().interrupt();
-        } catch (ExecutionException exception) {
-            Throwable cause = exception.getCause();
-            if (cause instanceof KnowledgeIngestionException ingestion) {
-                fail(claim, ingestion.code(), ingestion.permanent());
-            } else if (cause instanceof AppException provider) {
-                fail(claim, provider.getErrorCode().name(), false);
-            } else {
+            Claim claim = claimNext();
+            if (claim == null) return;
+            FutureTask<List<EmbeddedPage>> future = new FutureTask<>(() -> compute(claim));
+            try {
+                computation.execute(future);
+                complete(claim, future.get(jobTimeout.toMillis(), TimeUnit.MILLISECONDS));
+            } catch (RejectedExecutionException exception) {
+                fail(claim, "INGESTION_ERROR", false);
+            } catch (TimeoutException exception) {
+                future.cancel(true);
+                fail(claim, "AI_PROVIDER_TIMEOUT", false);
+            } catch (InterruptedException exception) {
+                future.cancel(true);
+                fail(claim, "INGESTION_INTERRUPTED", false);
+                Thread.currentThread().interrupt();
+            } catch (ExecutionException exception) {
+                Throwable cause = exception.getCause();
+                if (cause instanceof KnowledgeIngestionException ingestion) {
+                    fail(claim, ingestion.code(), ingestion.permanent());
+                } else if (cause instanceof AppException provider) {
+                    fail(claim, provider.getErrorCode().name(), false);
+                } else {
+                    fail(claim, "INGESTION_ERROR", false);
+                }
+            } catch (RuntimeException exception) {
                 fail(claim, "INGESTION_ERROR", false);
             }
-        } catch (RuntimeException exception) {
-            fail(claim, "INGESTION_ERROR", false);
+        } finally {
+            polling.set(false);
         }
     }
 
@@ -131,7 +140,7 @@ public class KnowledgeIngestionWorker implements AutoCloseable {
         });
     }
 
-    /** Performs bounded parsing and embedding on a single computation thread outside DB transactions. */
+    /** Performs bounded parsing and embedding outside DB transactions. */
     private List<EmbeddedPage> compute(Claim claim) throws Exception {
         DocumentParserPort parser = switch (claim.mimeType()) {
             case "application/pdf" -> pdfParser;
@@ -144,7 +153,25 @@ public class KnowledgeIngestionWorker implements AutoCloseable {
                 : storage.read(claim.storageKey())) {
             pages = chunker.split(parser.parse(input, claim.mimeType()));
         }
-        List<EmbeddedPage> result = new ArrayList<>();
+        List<EmbeddedPage> result = new ArrayList<>(pages.size());
+        if (embedding instanceof BatchEmbeddingCapable batch && pages.size() > 1) {
+            List<String> contents = pages.stream().map(ParsedPage::content).toList();
+            List<EmbeddingResult> embeddings = batch.embedBatch(contents);
+            if (embeddings == null || embeddings.size() != pages.size()) {
+                throw new KnowledgeIngestionException("AI_PROVIDER_ERROR", false);
+            }
+            String model = null;
+            for (int i = 0; i < pages.size(); i++) {
+                EmbeddingResult value = embeddings.get(i);
+                validateEmbedding(value);
+                if (model != null && !model.equals(value.model())) {
+                    throw new KnowledgeIngestionException("AI_PROVIDER_ERROR", false);
+                }
+                model = value.model();
+                result.add(new EmbeddedPage(pages.get(i), value.vector().clone()));
+            }
+            return result;
+        }
         String model = null;
         for (ParsedPage page : pages) {
             if (Thread.currentThread().isInterrupted()) throw new InterruptedException();
