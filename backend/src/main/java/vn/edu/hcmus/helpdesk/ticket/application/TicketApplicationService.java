@@ -105,6 +105,10 @@ public class TicketApplicationService implements TicketContextProvider {
     }
 
     public TicketDto transitionTicket(ActorPrincipal actor, UUID id, TicketAction action, long version) {
+        return transitionTicket(actor, id, action, version, null);
+    }
+
+    public TicketDto transitionTicket(ActorPrincipal actor, UUID id, TicketAction action, long version, String question) {
         Ticket ticket = visibleTicket(actor, id);
         checkVersion(ticket, version);
         if (actor.isAgent() && !actor.userId().equals(ticket.getAssignedAgentId())) {
@@ -113,6 +117,9 @@ public class TicketApplicationService implements TicketContextProvider {
         Instant now = Instant.now();
         TicketStatus before = ticket.getStatus();
         ticket.applyTransition(action, actor.role(), now);
+        if (action == TicketAction.WAIT_CUSTOMER) {
+            append(ticket, actor, question, MessageVisibility.PUBLIC, null, now);
+        }
         tickets.flush();
         statusChanged(ticket, actor, before, now);
         return toDto(ticket);

@@ -195,6 +195,7 @@ export interface AssignTicketRequest {
 export interface TransitionTicketRequest {
   action: TicketAction;
   version: number;
+  question?: string;
 }
 
 export interface TicketMessageDto {

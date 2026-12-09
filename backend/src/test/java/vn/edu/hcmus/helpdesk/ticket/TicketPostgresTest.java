@@ -103,7 +103,7 @@ class TicketPostgresTest {
         String assignment = "{\"assignedAgentId\":\"%s\",\"version\":0}";
         race(command(admin, patch(path("/assignment")), assignment.formatted(agent.userId())),
                 command(admin, patch(path("/assignment")), assignment.formatted(otherAgent.userId())));
-        race(command(admin, post(path("/transitions")), "{\"action\":\"REQUEST_INFO\",\"version\":1}"),
+        race(command(admin, post(path("/transitions")), "{\"action\":\"REQUEST_INFO\",\"version\":1,\"question\":\"Mẫu TV nào?\"}"),
                 command(admin, post(path("/transitions")), "{\"action\":\"RESOLVE\",\"version\":1}"));
         assertThat(service.getTicket(admin, id).version()).isEqualTo(2);
     }
@@ -147,7 +147,14 @@ class TicketPostgresTest {
                 .satisfies(m -> assertThat(m.authorRole()).isEqualTo(UserRole.CUSTOMER));
         assertThatThrownBy(() -> service.addMessage(customer, id, "Ghi chú", MessageVisibility.INTERNAL))
                 .isInstanceOf(AppException.class);
-        var waiting = service.transitionTicket(agent, id, TicketAction.WAIT_CUSTOMER, 2);
+        assertThatThrownBy(() -> service.transitionTicket(agent, id, TicketAction.WAIT_CUSTOMER, 2, "  "))
+                .isInstanceOf(AppException.class);
+        assertThat(service.getTicket(customer, id).status()).isEqualTo(TicketStatus.IN_PROGRESS);
+        assertThat(service.listMessages(customer, id)).hasSize(1);
+        var waiting = service.transitionTicket(agent, id, TicketAction.WAIT_CUSTOMER, 2, "Mẫu TV nào?");
+        assertThat(waiting.status()).isEqualTo(TicketStatus.WAITING_CUSTOMER);
+        assertThat(service.listMessages(customer, id)).last().satisfies(m ->
+                assertThat(m.getBody()).isEqualTo("Mẫu TV nào?"));
         service.addMessage(customer, id, "Đã kiểm tra lại.", MessageVisibility.PUBLIC);
         var resumed = service.getTicket(customer, id);
         assertThat(resumed.status()).isEqualTo(TicketStatus.IN_PROGRESS);
@@ -170,7 +177,7 @@ class TicketPostgresTest {
     @Test
     void reassignmentRevokesAccessAndPreservesWaitingState() {
         service.assignTicket(admin, id, agent.userId(), 0);
-        service.transitionTicket(agent, id, TicketAction.WAIT_CUSTOMER, 1);
+        service.transitionTicket(agent, id, TicketAction.WAIT_CUSTOMER, 1, "Mẫu TV nào?");
         assertThat(service.assignTicket(admin, id, otherAgent.userId(), 2).status()).isEqualTo(TicketStatus.WAITING_CUSTOMER);
         assertThatThrownBy(() -> service.getForSuggestion(id, agent)).isInstanceOf(AppException.class);
         assertThatThrownBy(() -> service.listMessages(agent, id)).isInstanceOf(AppException.class);

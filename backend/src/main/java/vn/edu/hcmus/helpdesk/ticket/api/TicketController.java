@@ -30,7 +30,7 @@ public class TicketController {
         final TicketAction domainAction;
         Action(TicketAction domainAction) { this.domainAction = domainAction; }
     }
-    record Transition(@NotNull Action action, @NotNull @PositiveOrZero Long version) {}
+    record Transition(@NotNull Action action, @NotNull @PositiveOrZero Long version, String question) {}
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
@@ -65,7 +65,7 @@ public class TicketController {
     @PostMapping("/{id}/transitions")
     ApiResponse<TicketDto> transitionTicket(@CurrentActor ActorPrincipal actor, @PathVariable UUID id,
                                             @Valid @RequestBody Transition request) {
-        return ApiResponse.of(service.transitionTicket(actor, id, request.action().domainAction, request.version()));
+        return ApiResponse.of(service.transitionTicket(actor, id, request.action().domainAction, request.version(), request.question()));
     }
 
     @GetMapping("/{id}/messages")
