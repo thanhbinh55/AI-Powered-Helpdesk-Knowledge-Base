@@ -69,6 +69,13 @@ public class KnowledgeController {
         return ApiResponse.of(service.getDocumentDetail(authenticatedActor(request), id, chunkPage, chunkSize));
     }
 
+    /** Records only the authenticated reader's own choice and returns updated totals. */
+    @PostMapping(value = "/documents/{id}/feedback", consumes = MediaType.APPLICATION_JSON_VALUE)
+    public ApiResponse<KnowledgeVotesDto> sendFeedback(HttpServletRequest request, @PathVariable UUID id,
+            @Valid @RequestBody KnowledgeFeedbackRequest body) {
+        return ApiResponse.of(service.sendFeedback(authenticatedActor(request), id, body));
+    }
+
     /** Publishes a processed document. */
     @PostMapping("/documents/{id}/publish")
     public ApiResponse<KnowledgeDocumentDto> publish(HttpServletRequest request, @PathVariable UUID id) {

@@ -10,7 +10,7 @@
 
 **Nhánh triển khai:** `feat/knowledge-authoring-hybrid`, tách từ main mới nhất có V6. **Migration:** `V7__kb_authoring_and_metrics.sql`.
 
-**Trạng thái:** Phase 1–5 đã hoàn tất chuẩn bị, schema/mapping, API authoring/history, worker có kiểm tra phiên bản và bộ lọc/detail/quyền Customer/lượt xem. Phase 6–8 chưa triển khai. Backend verify cuối Phase 5 đạt 202/202 test; HTTP ghi feedback, public search và UI tích hợp chưa được nghiệm thu. Jira backend là SCRUM-69; SCRUM-67 thuộc frontend PR #36, không dùng thay cho task backend.
+**Trạng thái:** Phase 1–6 đã hoàn tất chuẩn bị, schema/mapping, API authoring/history, worker có kiểm tra phiên bản, bộ lọc/detail/quyền Customer/lượt xem và HTTP feedback. Phase 7–8 chưa triển khai. Backend verify cuối Phase 6 đạt 212/212 test; public search và UI tích hợp chưa được nghiệm thu. Jira backend là SCRUM-69; SCRUM-67 thuộc frontend PR #36, không dùng thay cho task backend.
 
 ## Baseline đã đọc khi lập kế hoạch
 
@@ -314,7 +314,22 @@ AI_MODE=mock KNOWLEDGE_POLL_DELAY_MS=3600000 ./mvnw --batch-mode --no-transfer-p
 
 ## Phase 6 · Feedback chống spam và đổi vote
 
-**Tệp sửa:** `KnowledgeController.java`, `KnowledgeApplicationService.java`, `KnowledgeFeedbackRepository.java`, `KnowledgeVotesDto.java`.
+**Hoàn tất ngày 09/12/2026** — Baseline `530ba7a` trên `feat/knowledge-authoring-hybrid`. Endpoint POST feedback trả **200** và đúng ba field của KnowledgeVotesDto; thêm **10 test HTTP/PostgreSQL**. Focused feedback/detail đạt **19/19**; full Maven verify đạt **BUILD SUCCESS, 212/212 test trong 31 suite, 0 failure/error/skip**. Dùng lại upsert/PK và aggregate Phase 2, DTO Phase 5; không đổi migration/dependency/frontend.
+
+**Kết quả kiểm chứng:**
+
+- [x] Helpful bắt buộc, chỉ boolean JSON true/false; missing/null/sai cấu trúc/sai kiểu/sai Content-Type bị từ chối. Lượt negative sau khi thêm route nhưng chưa có parser nghiêm ngặt cho thấy Jackson nhận chuỗi "true" và trả 200; bổ sung deserializer riêng cho helpful, không thay cấu hình coercion toàn ứng dụng.
+- [x] user_id lấy từ JWT/principal; body/header giả userId không đổi chủ thể. True lặp giữ một row; true→false→true thay phiếu, totals không cộng dồn và updatedAt của phiếu được cập nhật. Bốn tài khoản có bốn phiếu độc lập, hai tài liệu có totals riêng; response chỉ helpfulCount/notHelpfulCount/myVote, detail đọc lại đúng lựa chọn của actor.
+- [x] Customer chỉ WEB_EDITOR/READY/published; staff được vote cả UPLOAD nội bộ nhưng vẫn phải READY/published, kể cả Admin. Matrix hai nguồn/sáu trạng thái có PROCESSING/FAILED published=true kiểm tra độc lập hai trục. Thiếu JWT 401, disabled 403, UUID không tồn tại/tài liệu không khả dụng 404; request bị từ chối giữ nguyên cả phiếu có sẵn lẫn metadata.
+- [x] Transaction lấy khóa ghi document rồi xét quyền, upsert và aggregate; không đọc/tăng view, sửa version/updatedAt nội dung hoặc gọi AI. Dùng chung helper mapping aggregate cho detail/feedback. 12 request true/false của cùng user giữ một row và mỗi response phản ánh lựa chọn vừa gửi; 16 request của bốn user giữ bốn row, DB cuối 2 helpful/2 notHelpful. Các request được serialize dưới khóa tài liệu; totals không được cam kết bất biến sau các transaction tiếp theo.
+- [x] Fault injection sau SQL upsert thật, trước aggregate: test thấy row false trong transaction rồi lỗi 500; insert mới rollback về 0 row, update phiếu true rollback nguyên helpful/timestamp ban đầu. Toàn bộ document snapshot không đổi, gồm view_count.
+- [x] Archive hoặc edit giữ khóa chưa commit, vote phải chờ (quan sát pg_locks/pg_stat_activity), sau commit trả 404 và giữ nguyên phiếu cũ. Chiều ngược lại, vote đã giữ khóa có thể commit 200 trước archive; archive chờ và giữ feedback đã lưu. Không có khoảng giữa kiểm tra quyền và write để lifecycle chen vào.
+
+Lượt red đầu chưa có route trả 404 thay 200: `/tmp/clarune-ka-tools/phase6-before-feedback.log`. Negative coercion trả 200 thay 400: `phase6-before-strict-boolean.log`. Log focused `/tmp/clarune-ka-tools/phase6-focused.log`, full `/tmp/clarune-ka-tools/phase6-verify.log`; XML ở backend/target/surefire-reports (gitignore). Source env Phase 1, từ backend chạy `./mvnw --offline --batch-mode --no-transfer-progress verify`, Java 21.0.11/Maven 3.10.1, AI_MODE=mock, poll một giờ, PostgreSQL/pgvector riêng clarune_ka_test. Đây là kiểm tra bằng công cụ của Codex, chưa thay review thủ công/owner phía nhận, UI/Gemini live hoặc CI. Giữ DB cho Phase 7; chưa commit/push.
+
+**Tệp tạo:** `knowledge/api/KnowledgeFeedbackRequest.java` với Boolean bắt buộc và parser không ép chuỗi/số thành boolean.
+
+**Tệp sửa:** `KnowledgeController.java`, `KnowledgeApplicationService.java`; dùng lại `KnowledgeFeedbackRepository.java`/`KnowledgeVotesDto.java` đã có. Mapping aggregate được dùng chung cho response detail và feedback.
 
 **Tệp test:** `backend/src/test/java/vn/edu/hcmus/helpdesk/knowledge/KnowledgeFeedbackPostgresTest.java`.
 
@@ -431,7 +446,7 @@ Các command PostgreSQL ở mọi phase đều cần DB_URL/DB_USERNAME/DB_PASSW
 - [x] Phase 3: create/update/history, 9 test mới, full verify 186 test PASS.
 - [x] Phase 4: worker WEB_EDITOR, re-index/version guard/citation cũ, 7 test mới; full verify 193 test PASS.
 - [x] Phase 5: filter/detail/permission/view count, 9 test mới; full verify 202 test PASS.
-- [ ] Phase 6: feedback upsert, totals/myVote và concurrency.
+- [x] Phase 6: feedback upsert, totals/myVote/concurrency, 10 test mới; full verify 212 test PASS.
 - [ ] Phase 7: public hybrid search và q rỗng.
 - [ ] Phase 8: tích hợp PR #36, full verify, UI smoke, báo cáo/AI log và hồ sơ review.
 

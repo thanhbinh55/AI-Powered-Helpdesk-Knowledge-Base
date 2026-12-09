@@ -31,7 +31,7 @@ Port KnowledgeRetriever giữ chữ ký đã chốt. Search gọi ngoài DB tran
 
 SCRUM-47, chốt ngày 07/12/2026: upload sai extension/MIME thực tế/magic bytes/nội dung trả **415 UNSUPPORTED_FILE_TYPE**; tệp vượt 10 MiB giữ **413 FILE_TOO_LARGE**. Thiếu/rỗng/tên tệp không hợp lệ trả **400 VALIDATION_FAILED**. MIME từ client không được dùng thay kiểm chứng nội dung. PDF chỉ có ảnh nhưng có cấu trúc hợp lệ vẫn nhận 202 rồi worker đánh FAILED/UNSUPPORTED_SCANNED_PDF. Mã TC giữ theo SRS 14.2; nhóm validation upload thuộc TC-KB-02.
 
-## Knowledge authoring · SCRUM-69, Phase 3–5
+## Knowledge authoring · SCRUM-69, Phase 3–6
 
 | Method | Endpoint | Quyền / kết quả |
 | --- | --- | --- |
@@ -40,6 +40,7 @@ SCRUM-47, chốt ngày 07/12/2026: upload sai extension/MIME thực tế/magic b
 | GET | `/api/v1/knowledge/documents/{id}/versions` | Admin xem history bài WEB_EDITOR mọi trạng thái; Agent chỉ bài READY/published; Customer 403. Trả `data: KnowledgeVersionDto[]` theo version giảm dần |
 | GET | `/api/v1/knowledge/documents?category=&tag=&status=&q=` | Admin enabled; PageResponse metadata, AND các bộ lọc, giữ page/size |
 | GET | `/api/v1/knowledge/documents/{id}` | Admin mọi trạng thái; Agent chỉ READY/published; Customer chỉ WEB_EDITOR/READY/published. 200 + detail và tăng viewCount |
+| POST | `/api/v1/knowledge/documents/{id}/feedback` | Customer chỉ WEB_EDITOR/READY/published; Agent/Admin tài liệu READY/published được đọc, gồm UPLOAD nội bộ. 200 + `data: KnowledgeVotesDto` |
 
 POST/PUT dùng JSON đúng tên trường `{ title, content, category, tags }`; `content` là Markdown, không đổi tên thành markdownContent. Title 1–200, content không rỗng/tối đa 2.000.000 ký tự và 10 MiB UTF-8, category 1–100; tags bắt buộc là array, tối đa 20 phần tử, mỗi phần tử tối đa 50 ký tự và không null. Trim title/category/tags, bỏ tag rỗng và trùng không phân biệt hoa/thường; giữ nguyên Markdown source. Validation trả 400 theo envelope chung; không chấp nhận ký tự NUL trong các trường văn bản.
 
@@ -57,4 +58,10 @@ Detail thêm `content`, `helpfulCount`, `notHelpfulCount`, `myVote` ngay dưới
 
 Mỗi GET detail thành công, kể cả polling hoặc đọc trang chunk tiếp theo, tăng đúng một view cho cả Customer/staff; đây không phải số người đọc duy nhất. Transaction lấy khóa ghi document từ đầu, kiểm tra quyền/trạng thái rồi tăng counter và tạo response; không nâng khóa FOR SHARE lên ghi. updatedAt/createdAt/publishedAt nội dung, version, vote không đổi. Không tăng view trên request bị từ chối, validation lỗi hoặc transaction lỗi; helper metadata/history/ledger không đếm view. chunkPage phải ≥0, chunkSize 1–100, ngoài khoảng trả 400 thay vì clamp như implementation detail cũ.
 
-**Phạm vi đã triển khai đến Phase 5:** API ghi/history/job/metadata, worker và reader/guard phiên bản, ledger filter, detail content/votes/quyền Customer/counter. HTTP ghi feedback và public hybrid thuộc Phase 6–7. Chưa coi UI PR #36 đã tích hợp hoàn chỉnh từ kết quả kiểm thử backend.
+Feedback nhận JSON `{ helpful: true|false }`; helpful là Boolean bắt buộc. Thiếu/null trả 400/VALIDATION_FAILED; JSON sai cấu trúc hoặc chuỗi/số/array/object thay boolean trả 400/MALFORMED_JSON, sai Content-Type trả 415/UNSUPPORTED_MEDIA_TYPE. Parser boolean nghiêm ngặt chỉ áp dụng cho field này, không đổi coercion của API khác. user_id luôn lấy từ principal đã kiểm tra enabled; userId trong body hoặc header tự khai không được dùng để chọn người bình chọn.
+
+Transaction feedback lấy khóa ghi document trước kiểm tra visibility, upsert theo PK(document_id,user_id), rồi đọc tổng helpful/notHelpful/myVote trực tiếp từ bảng feedback trong cùng transaction. Request lặp giữ một row; đổi true↔false thay phiếu cũ, không cộng dồn. Response chỉ có `{ helpfulCount, notHelpfulCount, myVote }`, myVote của chính actor. Không cập nhật viewCount, updatedAt nội dung hoặc version/job/chunk. Không nhận vote ở UPLOADED/PROCESSING/FAILED/ARCHIVED hoặc READY chưa công bố, kể cả Admin; trả 404 cho tài liệu không khả dụng. Thiếu JWT 401, disabled 403.
+
+Khóa document được giữ đến commit, serialize vote với edit/archive và các vote khác trên cùng tài liệu. Nếu edit/archive commit trước, request đang chờ phải xét lại trạng thái và từ chối mà không đổi phiếu cũ. Nếu vote giữ khóa trước thì vote có thể commit hợp lệ, sau đó archive giữ nguyên feedback. Tổng trong response đúng tại thời điểm transaction đọc; không cam kết bất biến sau các lượt vote tiếp theo. Lỗi sau SQL upsert rollback cả insert/update và timestamp phiếu.
+
+**Phạm vi đã triển khai đến Phase 6:** API ghi/history/job/metadata, worker và reader/guard phiên bản, ledger filter, detail content/votes/quyền Customer/counter và HTTP upsert feedback. Public hybrid thuộc Phase 7. Chưa coi UI PR #36 đã tích hợp hoàn chỉnh từ kết quả kiểm thử backend.

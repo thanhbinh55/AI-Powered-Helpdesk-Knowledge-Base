@@ -19,6 +19,7 @@ import vn.edu.hcmus.helpdesk.knowledge.api.KnowledgeDocumentDetailDto;
 import vn.edu.hcmus.helpdesk.knowledge.api.KnowledgeArticleRequest;
 import vn.edu.hcmus.helpdesk.knowledge.api.KnowledgeVersionDto;
 import vn.edu.hcmus.helpdesk.knowledge.api.KnowledgeVotesDto;
+import vn.edu.hcmus.helpdesk.knowledge.api.KnowledgeFeedbackRequest;
 import vn.edu.hcmus.helpdesk.knowledge.api.KnowledgeDocumentDetailDto.ChunkDto;
 import vn.edu.hcmus.helpdesk.common.api.PageResponse.PageMetadata;
 import vn.edu.hcmus.helpdesk.knowledge.domain.KnowledgeDocument;
@@ -239,13 +240,29 @@ public class KnowledgeApplicationService implements KnowledgeRetriever {
                     section.getPageNumber(), section.getContent()));
         }
         var job = jobs.findFirstByDocumentIdOrderByCreatedAtDesc(id);
-        var votes = feedback.readVotes(id, actor.userId());
         return new KnowledgeDocumentDetailDto(KnowledgeDocumentDto.from(document),
                 sectionDtos, sections.getTotalElements(),
                 new PageMetadata(sections.getNumber(), sections.getSize(), sections.getTotalElements(), sections.getTotalPages()),
                 job.map(KnowledgeIngestionJob::getAttempts).orElse(0),
                 job.map(KnowledgeIngestionJob::getMaxAttempts).orElse(3), document.getMarkdownContent(),
-                new KnowledgeVotesDto(votes.helpfulCount(), votes.notHelpfulCount(), votes.myVote()));
+                readVotes(id, actor.userId()));
+    }
+
+    /** Serializes votes with lifecycle writers, then upserts and counts inside the same transaction. */
+    @Transactional(timeout = 10)
+    public KnowledgeVotesDto sendFeedback(ActorPrincipal actor, UUID id, KnowledgeFeedbackRequest request) {
+        requireEnabledActor(actor);
+        var document = documents.lockById(id).orElseThrow(() -> AppException.notFound("Tài liệu không còn khả dụng"));
+        requireDocumentAccess(actor, document);
+        if (!document.isQueryableByAgent()) throw AppException.notFound("Tài liệu không còn khả dụng");
+        feedback.upsert(id, actor.userId(), request.helpful());
+        return readVotes(id, actor.userId());
+    }
+
+    /** Uses the same aggregate and actor-specific mapping for detail and feedback responses. */
+    private KnowledgeVotesDto readVotes(UUID documentId, UUID userId) {
+        var votes = feedback.readVotes(documentId, userId);
+        return new KnowledgeVotesDto(votes.helpfulCount(), votes.notHelpfulCount(), votes.myVote());
     }
 
     /** Publishes a locked READY document. */
