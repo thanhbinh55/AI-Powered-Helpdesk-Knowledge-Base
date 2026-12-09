@@ -5,11 +5,17 @@ export function diffLines(older: string, content: string): DiffLine[] | null {
   if (older === content) return [];
   const before = older ? older.split(/\r?\n/) : [];
   const after = content ? content.split(/\r?\n/) : [];
-  if ((before.length + 1) * (after.length + 1) > 4_000_000) return null;
-  const lengths = Array.from({ length: before.length + 1 }, () => new Uint32Array(after.length + 1));
+  const rowWidth = after.length + 1;
+  const cells = (before.length + 1) * rowWidth;
+  if (cells > 4_000_000) return null;
+  const lengths = new Uint32Array(cells);
   for (let i = before.length - 1; i >= 0; i--) {
+    const row = i * rowWidth;
+    const nextRow = row + rowWidth;
     for (let j = after.length - 1; j >= 0; j--) {
-      lengths[i][j] = before[i] === after[j] ? 1 + lengths[i + 1][j + 1] : Math.max(lengths[i + 1][j], lengths[i][j + 1]);
+      lengths[row + j] = before[i] === after[j]
+        ? 1 + lengths[nextRow + j + 1]
+        : Math.max(lengths[nextRow + j], lengths[row + j + 1]);
     }
   }
 
@@ -20,7 +26,7 @@ export function diffLines(older: string, content: string): DiffLine[] | null {
     if (i < before.length && j < after.length && before[i] === after[j]) {
       lines.push({ kind: 'same', text: before[i++] });
       j++;
-    } else if (i < before.length && (j === after.length || lengths[i + 1][j] >= lengths[i][j + 1])) {
+    } else if (i < before.length && (j === after.length || lengths[(i + 1) * rowWidth + j] >= lengths[i * rowWidth + j + 1])) {
       lines.push({ kind: 'removed', text: before[i++] });
     } else {
       lines.push({ kind: 'added', text: after[j++] });

@@ -1,6 +1,12 @@
 import { expect, test } from '@playwright/test';
+import { diffLines } from '../../src/features/knowledge/diffLines';
 import { capture } from '../ticket/fixture';
 import { documentFixture, knowledgeFixture } from './fixture';
+
+test('compares a one-line version against nearly two million lines', () => {
+  const diff = diffLines('Giữ lại' + '\nBỏ đi'.repeat(1_999_998), 'Giữ lại');
+  expect(diff?.length).toBe(1_999_999);
+});
 
 test('large version comparisons show both full texts without a line diff', async ({ page }) => {
   const state = await knowledgeFixture(page, 'ADMIN', [documentFixture('article', { content: current })]);
