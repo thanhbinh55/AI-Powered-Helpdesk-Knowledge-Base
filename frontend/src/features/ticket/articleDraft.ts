@@ -11,7 +11,8 @@ export function buildArticleDraft(ticket: TicketDto, messages: TicketMessageDto[
     .replace(/(?<!\d)(?:\+84|0)(?:[ ().-]*\d){9,10}(?!\d)/g, '')
     .replace(/\s+/g, ' ').trim();
   const steps = summary?.keyPoints?.map(clean).filter(Boolean).map(point => `- ${point}`).join('\n');
-  return { title: ticket.subject, content: [
-    '## Vấn đề', clean(summary?.summary ?? '') || clean(ticket.subject), '## Cách xử lý', steps, '## Khi nào cần tạo yêu cầu hỗ trợ',
+  const title = clean(ticket.subject);
+  return { title, content: [
+    '## Vấn đề', clean(summary?.summary ?? '') || title, '## Cách xử lý', steps, '## Khi nào cần tạo yêu cầu hỗ trợ',
   ].filter(Boolean).join('\n\n') };
 }

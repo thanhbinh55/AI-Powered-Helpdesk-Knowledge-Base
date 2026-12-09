@@ -11,7 +11,7 @@ const summary = {
 };
 
 test('draft keeps its three headings and omits names, contacts and staff instructions', () => {
-  const ticket = ticketFixture('1', { subject, assignedAgentName: 'Trần Văn An' });
+  const ticket = ticketFixture('1', { subject: `${subject} 0912 345 678 an+hd@example.test`, assignedAgentName: 'Trần Văn An' });
   const message = {
     id: 'msg', ticketId: '1', authorId: 'staff', authorName: 'Nguyễn Hà',
     authorRole: 'AGENT' as const, body: 'TV', visibility: 'INTERNAL' as const, createdAt: ticket.createdAt,
