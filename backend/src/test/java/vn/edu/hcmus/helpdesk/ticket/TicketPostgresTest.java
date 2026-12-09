@@ -72,6 +72,23 @@ class TicketPostgresTest {
     }
 
     @Test
+    void adminCanCloseResolvedTicketButCannotReopenIt() {
+        service.claimTicket(agent, id, 0);
+        assertThatThrownBy(() -> service.transitionTicket(admin, id, TicketAction.CLOSE, 1))
+                .isInstanceOf(AppException.class);
+        var resolved = service.transitionTicket(agent, id, TicketAction.RESOLVE, 1);
+        assertThatThrownBy(() -> service.transitionTicket(agent, id, TicketAction.CLOSE, resolved.version()))
+                .isInstanceOf(AppException.class);
+        assertThatThrownBy(() -> service.transitionTicket(admin, id, TicketAction.REOPEN, resolved.version()))
+                .isInstanceOf(AppException.class);
+        var closed = service.transitionTicket(admin, id, TicketAction.CLOSE, resolved.version());
+        assertThat(closed.status()).isEqualTo(TicketStatus.CLOSED);
+        assertThat(closed.closedAt()).isNotNull();
+        assertThat(service.listEvents(admin, id)).last().satisfies(event ->
+                assertThat(event.actorId()).isEqualTo(admin.userId()));
+    }
+
+    @Test
     void ticketsCarryTheNamesOfBothPeople() {
         assertThat(service.getTicket(customer, id).assignedAgentName()).isNull();
         service.claimTicket(agent, id, 0);

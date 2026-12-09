@@ -153,8 +153,10 @@ export function TicketDetail({ id, role, actorId, openAssignment, copilotSlot, o
             onSend={(body, visibility, suggestionId) => change(() => onSend(body, visibility, suggestionId))} />}
           {ticket.status === 'RESOLVED' && <section className="tk-notice"><h3>Phiếu đã giải quyết · Chờ xác nhận</h3>
             <p>{customer ? 'Vấn đề đã ổn chưa? Đóng phiếu nếu xong, hoặc mở lại để nhân viên xử lý tiếp.'
-              : 'Khách hàng sẽ xác nhận đóng phiếu, hoặc mở lại nếu vấn đề vẫn còn.'}</p>
-            {customer && <div className="tk-actions"><button disabled={busy} onClick={() => transition('REOPEN')}>Mở lại yêu cầu</button>
+              : role === 'ADMIN' ? 'Bạn có thể xác nhận đóng phiếu đã giải quyết.'
+              : 'Khách hàng có thể mở lại phiếu. Khách hàng hoặc quản trị viên có thể xác nhận đóng.'}</p>
+            {(customer || role === 'ADMIN') && <div className="tk-actions">
+              {customer && <button disabled={busy} onClick={() => transition('REOPEN')}>Mở lại yêu cầu</button>}
               <button className="tk-primary" disabled={busy} onClick={() => setDialog('close')}>Xác nhận đóng</button></div>}</section>}
           {ticket.status === 'CLOSED' && <section className="tk-notice"><h3>Phiếu đã đóng</h3>
             {customer && <button onClick={onCreate}>Tạo yêu cầu mới</button>}</section>}
