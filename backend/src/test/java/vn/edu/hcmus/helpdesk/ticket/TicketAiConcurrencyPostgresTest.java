@@ -20,7 +20,12 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
 
-@SpringBootTest(properties = {"spring.datasource.hikari.maximum-pool-size=1", "spring.datasource.hikari.minimum-idle=1"})
+@SpringBootTest(properties = {
+        "spring.datasource.hikari.maximum-pool-size=1", "spring.datasource.hikari.minimum-idle=1",
+        // Flyway needs its own connections for migration and schema history locking during startup.
+        "spring.flyway.url=${spring.datasource.url}", "spring.flyway.user=${spring.datasource.username}",
+        "spring.flyway.password=${spring.datasource.password}"
+})
 @EnabledIfEnvironmentVariable(named = "DB_URL", matches = "jdbc:postgresql:.*")
 class TicketAiConcurrencyPostgresTest {
     @Autowired TicketApplicationService tickets;
