@@ -8,6 +8,7 @@ import org.springframework.data.domain.*;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.*;
 import vn.edu.hcmus.helpdesk.common.api.PageResponse;
+import vn.edu.hcmus.helpdesk.common.ai.PromptRedactor;
 import vn.edu.hcmus.helpdesk.common.error.*;
 import vn.edu.hcmus.helpdesk.common.security.ActorPrincipal;
 import vn.edu.hcmus.helpdesk.identity.port.UserPrincipalPort;
@@ -80,6 +81,20 @@ public class TicketApplicationService implements TicketContextProvider {
     @Transactional(readOnly = true)
     public TicketDto getTicket(ActorPrincipal actor, UUID id) {
         return toDto(visibleTicket(actor, id));
+    }
+
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
+    public TicketSummaryService.Snapshot summarySnapshot(ActorPrincipal actor, UUID id) {
+        require(actor.isAgent() || actor.isAdmin());
+        Ticket ticket = visibleTicket(actor, id);
+        String cached = Objects.equals(ticket.getAiSummaryVersion(), ticket.getVersion()) ? ticket.getAiSummary() : null;
+        List<TicketSummaryService.Message> conversation = List.of();
+        if (cached == null) {
+            conversation = messages.summaryThread(id).stream().map(m -> new TicketSummaryService.Message(
+                    m.getAuthorRole(), PromptRedactor.redact(m.getBody(), 600))).toList();
+        }
+        return new TicketSummaryService.Snapshot(ticket.getVersion(), cached, PromptRedactor.redact(ticket.getSubject(), 150),
+                ticket.getStatus(), conversation);
     }
 
     public TicketDto claimTicket(ActorPrincipal actor, UUID id, long version) {

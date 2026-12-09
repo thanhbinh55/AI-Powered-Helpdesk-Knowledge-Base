@@ -5,12 +5,19 @@ import java.time.Instant;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.data.jpa.repository.*;
+import org.springframework.transaction.annotation.Transactional;
 import vn.edu.hcmus.helpdesk.ticket.domain.Ticket;
 
 public interface TicketRepository extends JpaRepository<Ticket, UUID>, JpaSpecificationExecutor<Ticket> {
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select t from Ticket t where t.id = :id")
     Optional<Ticket> lockById(UUID id);
+
+    @Transactional
+    @Modifying
+    @Query(value = "update tickets set ai_summary = :summary, ai_summary_version = :version where id = :id and version = :version",
+            nativeQuery = true)
+    int cacheSummary(UUID id, long version, String summary);
 
     @Modifying(flushAutomatically = true, clearAutomatically = true)
     @Query("""
