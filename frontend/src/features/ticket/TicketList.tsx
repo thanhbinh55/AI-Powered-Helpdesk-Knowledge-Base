@@ -12,7 +12,7 @@ export function StatusStamp({ status, customer, stamped }: { status: TicketBacke
 
 export function ClassificationBadges({ ticket, labelled }: { ticket: TicketDto; labelled?: boolean }) {
   const category = ticket.category?.trim();
-  const label = ticket.priority === 'HIGH' ? 'Ưu tiên cao' : ticket.priority === 'LOW' ? 'Ưu tiên thấp'
+  const label = ticket.priority === 'URGENT' ? 'Khẩn cấp' : ticket.priority === 'HIGH' ? 'Ưu tiên cao' : ticket.priority === 'LOW' ? 'Ưu tiên thấp'
     : ticket.priority === 'NORMAL' && category ? 'Ưu tiên thường' : '';
   if (!category && !label) return null;
   return <span className="tk-classification">

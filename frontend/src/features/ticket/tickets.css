@@ -183,15 +183,15 @@
 .tk-row > strong { grid-column: 2; align-self: end; margin-top: 14px; font-size: 16px; font-weight: 600; line-height: 1.35; }
 .tk-classification { color: var(--muted); font-size: 12px; }
 .tk-row-person .tk-classification::before,
-.tk-classification > span:not(.tk-kicker):has(+ [data-priority]:not([data-priority=HIGH]))::after { content: ' · '; white-space: pre; }
+.tk-classification > span:not(.tk-kicker):has(+ [data-priority]:not([data-priority=HIGH], [data-priority=URGENT]))::after { content: ' · '; white-space: pre; }
 .tk-row .tk-classification > span:not(.tk-kicker) {
   display: inline-block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; vertical-align: bottom; white-space: nowrap;
 }
-.tk-classification > [data-priority=HIGH] {
+.tk-classification > :is([data-priority=HIGH], [data-priority=URGENT]) {
   display: inline-block; padding: 0 5px; border-radius: 4px; background: var(--tk-priority-bg);
   color: var(--tk-priority-fg); font-weight: 700; white-space: nowrap;
 }
-.tk-classification > span:not(.tk-kicker) + [data-priority=HIGH] { margin-left: 4px; }
+.tk-classification > span:not(.tk-kicker) + :is([data-priority=HIGH], [data-priority=URGENT]) { margin-left: 4px; }
 .tk-recommendation { display: block; margin-top: 4px; color: var(--muted); font-size: 13px; font-weight: 600; }
 .tk-slip-routing { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; }
 .tk-slip-routing .tk-recommendation { margin-top: 0; }

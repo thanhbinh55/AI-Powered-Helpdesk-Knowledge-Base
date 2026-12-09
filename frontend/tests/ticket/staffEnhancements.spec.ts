@@ -216,8 +216,10 @@ test('agents see category and priority labels, with no recommendation or assignm
     ticketFixture('1', { priority: 'LOW', recommendedAgentId: 'agent', recommendedAgentName: longAgent }),
     ticketFixture('2', { category: 'Kết nối' }),
     ticketFixture('3'),
+    ticketFixture('4', { category: 'Tủ lạnh', priority: 'URGENT' }),
   ]);
   await page.goto('/');
+  await expect(row(page, '4').locator('[data-priority=URGENT]')).toHaveText('Khẩn cấp');
   await expect(row(page, '1')).toContainText('Ưu tiên thấp');
   await expect(row(page, '2')).toContainText('Ưu tiên thường');
   await expect(row(page, '2')).toContainText('Kết nối');
