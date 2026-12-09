@@ -3,6 +3,7 @@ import { AlertCircle, Loader2, Search, UserPlus, X } from 'lucide-react';
 import { AgentStatusFilter, AgentSummaryDto } from '../../types/api';
 import { User, UserRole } from '../../types';
 import { ApiClientError, identityApi } from '../../services';
+import { formatClock } from '../../lib/formatTime';
 
 interface AdminUserViewProps {
   /** Demo-mode fallback list & handlers (used when Backend is not connected) */
@@ -43,6 +44,8 @@ export const AdminUserView: React.FC<AdminUserViewProps> = ({
   const [toggleError, setToggleError] = useState<string | null>(null);
   const [notice, setNotice] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  const [unlocking, setUnlocking] = useState('');
+  const [unlockError, setUnlockError] = useState('');
   const createDialog = useRef<HTMLDialogElement>(null);
   const toggleDialog = useRef<HTMLDialogElement>(null);
 
@@ -93,6 +96,7 @@ export const AdminUserView: React.FC<AdminUserViewProps> = ({
       enabled: boolean;
       openTicketCount: number;
       createdAt: string;
+      lockedUntil?: string | null;
     }> = isLiveAuth
       ? liveAgents.map((a) => ({
           id: a.id,
@@ -101,6 +105,7 @@ export const AdminUserView: React.FC<AdminUserViewProps> = ({
           enabled: a.enabled,
           openTicketCount: a.openTicketCount ?? 0,
           createdAt: a.createdAt,
+          lockedUntil: a.enabled && a.lockedUntil && Date.parse(a.lockedUntil) > Date.now() ? a.lockedUntil : null,
         }))
       : users
           .filter((u) => u.role === 'AGENT')
@@ -206,6 +211,21 @@ export const AdminUserView: React.FC<AdminUserViewProps> = ({
     }
   };
 
+  const unlock = async (id: string, name: string) => {
+    setNotice('');
+    setUnlockError('');
+    setUnlocking(id);
+    try {
+      await identityApi.unlockUser(id);
+      setLiveAgents((agents) => agents.map((a) => (a.id === id ? { ...a, lockedUntil: null } : a)));
+      setNotice(`Đã mở khóa tài khoản ${name}.`);
+    } catch (err) {
+      setUnlockError(err instanceof ApiClientError ? err.message : 'Không thể mở khóa tài khoản. Vui lòng thử lại.');
+    } finally {
+      setUnlocking('');
+    }
+  };
+
   return (
     <div className="flex-1 min-w-0 bg-[#f5f7fc] h-[calc(100dvh-var(--shell-top))] overflow-y-auto px-4 sm:px-10 py-4 sm:py-7 space-y-5 text-left">
       {/* Header (Figma D02) */}
@@ -275,6 +295,7 @@ export const AdminUserView: React.FC<AdminUserViewProps> = ({
       </div>
 
       {notice && <p role="status" className="text-sm text-[#1e7a4c]">{notice}</p>}
+      {unlockError && <p role="alert" className="text-sm text-[#9e1028]">{unlockError}</p>}
       {errorMsg && (
         <div role="alert" className="p-3 rounded-[6px] bg-[#fce9ec] border border-[#f5c2ca] text-[#9e1028] text-[13px] flex flex-wrap items-center gap-2">
           <AlertCircle className="w-4 h-4 shrink-0" />
@@ -348,16 +369,29 @@ export const AdminUserView: React.FC<AdminUserViewProps> = ({
                   </div>
                 </div>
 
+                {agent.lockedUntil && (
+                  <div className="flex items-center justify-between gap-2 text-[13px] text-[#8a5a00]">
+                    <span>Nhập sai mật khẩu nhiều lần. Tự mở lúc {formatClock(agent.lockedUntil)}.</span>
+                    <button type="button" aria-label={`Mở khóa ${agent.fullName}`} disabled={!!unlocking}
+                      onClick={() => void unlock(agent.id, agent.fullName)}
+                      className="min-h-11 shrink-0 rounded-md border border-[#1d3fa8] bg-white px-3 font-semibold text-[#1d3fa8] hover:bg-[#eef2fb] disabled:opacity-60">
+                      {unlocking === agent.id ? 'Đang mở…' : 'Mở khóa'}
+                    </button>
+                  </div>
+                )}
+
                 {/* Status Stamp + Action */}
                 <div className="flex flex-wrap items-center justify-between gap-x-2">
                   <span
                     className={`inline-block border-2 px-2.5 py-0.5 rounded-[4px] font-clarune-condensed font-bold text-[13px] tracking-[1px] uppercase ${
-                      agent.enabled
+                      agent.lockedUntil
+                        ? 'border-[#8a5a00] bg-[#fff4db] text-[#8a5a00]'
+                        : agent.enabled
                         ? 'border-[#1e7a4c] text-[#1e7a4c]'
                         : 'border-[#4f5a73] text-[#4f5a73]'
                     }`}
                   >
-                    {agent.enabled ? 'Hoạt động' : 'Vô hiệu hóa'}
+                    {agent.lockedUntil ? 'Tạm khóa' : agent.enabled ? 'Hoạt động' : 'Vô hiệu hóa'}
                   </span>
 
                   <button
