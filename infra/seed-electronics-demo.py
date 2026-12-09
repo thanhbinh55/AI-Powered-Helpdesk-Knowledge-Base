@@ -107,18 +107,22 @@ def main():
 
     manifest = json.loads((CORPUS_DIR / "manifest.json").read_text(encoding="utf-8"))
     _, existing_docs = http_json("GET", "/api/v1/knowledge/documents?page=0&size=100", token=admin_token)
-    existing_titles = {d["title"] for d in existing_docs.get("data", [])}
+    existing_by_title = {d["title"]: d for d in existing_docs.get("data", [])}
 
-    uploaded_ids = []
+    pending_publish_ids = []
     for doc in manifest.get("documents", []):
         title = doc["title"]
-        if title in existing_titles:
+        existing = existing_by_title.get(title)
+        if existing is not None:
+            if existing.get("status") != "PUBLISHED":
+                pending_publish_ids.append(existing["id"])
+                print(f"  Existing unpublished KB doc queued for publish: {title} ({existing.get('status')})")
             continue
         created = upload_markdown(admin_token, title, CORPUS_DIR / doc["path"])
-        uploaded_ids.append(created["id"])
+        pending_publish_ids.append(created["id"])
         print(f"  Uploaded KB doc: {title}")
 
-    for doc_id in uploaded_ids:
+    for doc_id in pending_publish_ids:
         for _ in range(24):
             _, detail = http_json("GET", f"/api/v1/knowledge/documents/{doc_id}", token=admin_token)
             st = detail.get("data", {}).get("status")

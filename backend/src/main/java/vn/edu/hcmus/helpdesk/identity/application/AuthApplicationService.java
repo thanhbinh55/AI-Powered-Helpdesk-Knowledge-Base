@@ -88,7 +88,7 @@ public class AuthApplicationService {
     public IssuedAuthTokens login(LoginRequest request) {
         Instant now = Instant.now();
         String normalizedEmail = User.normalizeEmail(request.email());
-        User user = userRepository.findByEmailIgnoreCase(normalizedEmail)
+        User user = userRepository.findByEmailIgnoreCaseForUpdate(normalizedEmail)
                 .orElseThrow(() -> AppException.unauthorized(
                         ErrorCode.INVALID_CREDENTIALS,
                         "Email hoặc mật khẩu không chính xác"
@@ -138,7 +138,7 @@ public class AuthApplicationService {
 
         Instant now = Instant.now();
         String tokenHash = jwtTokenProvider.hashRefreshToken(rawRefreshToken);
-        AuthSession existingSession = authSessionRepository.findByRefreshTokenHash(tokenHash)
+        AuthSession existingSession = authSessionRepository.findByRefreshTokenHashForUpdate(tokenHash)
                 .orElseThrow(() -> AppException.unauthorized(
                         ErrorCode.REFRESH_TOKEN_REVOKED,
                         "Phiên đăng nhập không tồn tại hoặc đã bị thu hồi"

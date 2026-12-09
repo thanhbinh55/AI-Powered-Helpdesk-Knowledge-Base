@@ -48,6 +48,8 @@ app:
     lockout:
       max-attempts: ${AUTH_LOCKOUT_MAX_ATTEMPTS:5}
       duration-minutes: ${AUTH_LOCKOUT_DURATION_MINUTES:15}
+    cookie:
+      secure: ${AUTH_COOKIE_SECURE:false}
   knowledge:
     ingestion:
       poll-delay-ms: ${KNOWLEDGE_POLL_DELAY_MS:5000}
@@ -62,7 +64,7 @@ app:
   bootstrap:
     admin:
       email: ${BOOTSTRAP_ADMIN_EMAIL:admin@clarune.vn}
-      password: ${BOOTSTRAP_ADMIN_PASSWORD:Admin@123456}
+      password: ${BOOTSTRAP_ADMIN_PASSWORD:}
       full-name: ${BOOTSTRAP_ADMIN_NAME:Quản trị viên Clarune}
   storage:
     knowledge-dir: ${KNOWLEDGE_STORAGE_DIR:./storage/knowledge}

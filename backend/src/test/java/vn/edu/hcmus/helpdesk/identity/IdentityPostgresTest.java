@@ -13,12 +13,20 @@ import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
+import vn.edu.hcmus.helpdesk.common.error.AppException;
 import vn.edu.hcmus.helpdesk.identity.api.AuthController;
+import vn.edu.hcmus.helpdesk.identity.api.dto.AuthDtos.LoginRequest;
+import vn.edu.hcmus.helpdesk.identity.application.AuthApplicationService;
 import vn.edu.hcmus.helpdesk.identity.port.UserPrincipalPort;
 
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -40,6 +48,7 @@ class IdentityPostgresTest {
     @Autowired JdbcTemplate db;
     @Autowired ObjectMapper objectMapper;
     @Autowired UserPrincipalPort userPrincipalPort;
+    @Autowired AuthApplicationService authApplicationService;
 
     private final List<String> createdEmails = new ArrayList<>();
 
@@ -391,6 +400,135 @@ class IdentityPostgresTest {
         assertThat(unlockedEntry).isNotNull();
         assertThat(unlockedEntry.path("locked").asBoolean()).isFalse();
         assertThat(unlockedEntry.path("lockedUntil").isNull()).isTrue();
+    }
+
+    @Test
+    void logoutRevokesSessionEvenWhenAccessJwtIsExpired() throws Exception {
+        String pass = randomPassword();
+        String email = registerCustomer(uniqueEmail("logout-exp"), pass);
+        LoginSession session = login(email, pass);
+
+        mvc.perform(post("/api/v1/auth/logout")
+                        .header("Authorization", "Bearer expired.invalid.jwt")
+                        .cookie(session.refreshCookie()))
+                .andExpect(status().isNoContent());
+
+        mvc.perform(post("/api/v1/auth/refresh").cookie(session.refreshCookie()))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.error.code").value("REFRESH_TOKEN_REVOKED"));
+    }
+
+    @Test
+    void refreshRejectsUntrustedOriginAndRefererHeadersWithForbidden() throws Exception {
+        String pass = randomPassword();
+        String email = registerCustomer(uniqueEmail("csrf-ref"), pass);
+        LoginSession session = login(email, pass);
+
+        mvc.perform(post("/api/v1/auth/refresh")
+                        .header("Origin", "https://evil.attacker.test")
+                        .cookie(session.refreshCookie()))
+                .andExpect(status().isForbidden());
+
+        mvc.perform(post("/api/v1/auth/refresh")
+                        .header("Referer", "https://evil.attacker.test/phish")
+                        .cookie(session.refreshCookie()))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.error.code").value("FORBIDDEN"));
+    }
+
+    @Test
+    void concurrentRefreshRequestsOnlySucceedOnce() throws Exception {
+        String pass = randomPassword();
+        String email = registerCustomer(uniqueEmail("race-ref"), pass);
+        LoginSession session = login(email, pass);
+        String rawRefresh = session.refreshCookie().getValue();
+        UUID userId = db.queryForObject("select id from users where email = ?", UUID.class, email);
+
+        ExecutorService pool = Executors.newFixedThreadPool(2);
+        CountDownLatch ready = new CountDownLatch(2);
+        CountDownLatch start = new CountDownLatch(1);
+        AtomicInteger successes = new AtomicInteger();
+        AtomicInteger revokedFailures = new AtomicInteger();
+        try {
+            List<Future<?>> futures = new ArrayList<>();
+            for (int i = 0; i < 2; i++) {
+                futures.add(pool.submit(() -> {
+                    ready.countDown();
+                    try {
+                        start.await();
+                        authApplicationService.rotateRefreshSession(rawRefresh);
+                        successes.incrementAndGet();
+                    } catch (AppException ex) {
+                        if (ex.getHttpStatus().value() == 401) {
+                            revokedFailures.incrementAndGet();
+                        }
+                    } catch (InterruptedException ignored) {
+                        Thread.currentThread().interrupt();
+                    }
+                }));
+            }
+            ready.await();
+            start.countDown();
+            for (Future<?> f : futures) {
+                f.get();
+            }
+        } finally {
+            pool.shutdownNow();
+        }
+
+        assertThat(successes.get()).isEqualTo(1);
+        assertThat(revokedFailures.get()).isEqualTo(1);
+        Integer activeSessions = db.queryForObject(
+                "select count(*) from auth_sessions where user_id = ? and revoked_at is null",
+                Integer.class, userId);
+        assertThat(activeSessions).isEqualTo(1);
+    }
+
+    @Test
+    void concurrentFailedLoginsStillTriggerLockoutAtFiveAttempts() throws Exception {
+        String validPass = randomPassword();
+        String wrongPass = randomPassword();
+        String email = registerCustomer(uniqueEmail("race-lock"), validPass);
+
+        int threads = 6;
+        ExecutorService pool = Executors.newFixedThreadPool(threads);
+        CountDownLatch ready = new CountDownLatch(threads);
+        CountDownLatch start = new CountDownLatch(1);
+        AtomicInteger lockedCount = new AtomicInteger();
+        AtomicInteger unauthorizedCount = new AtomicInteger();
+        try {
+            List<Future<?>> futures = new ArrayList<>();
+            for (int i = 0; i < threads; i++) {
+                futures.add(pool.submit(() -> {
+                    ready.countDown();
+                    try {
+                        start.await();
+                        authApplicationService.login(new LoginRequest(email, wrongPass));
+                    } catch (AppException ex) {
+                        if (ex.getHttpStatus().value() == 423) {
+                            lockedCount.incrementAndGet();
+                        } else if (ex.getHttpStatus().value() == 401) {
+                            unauthorizedCount.incrementAndGet();
+                        }
+                    } catch (InterruptedException ignored) {
+                        Thread.currentThread().interrupt();
+                    }
+                }));
+            }
+            ready.await();
+            start.countDown();
+            for (Future<?> f : futures) {
+                f.get();
+            }
+        } finally {
+            pool.shutdownNow();
+        }
+
+        assertThat(unauthorizedCount.get()).isEqualTo(4);
+        assertThat(lockedCount.get()).isEqualTo(2);
+        Integer attempts = db.queryForObject(
+                "select failed_login_attempts from users where email = ?", Integer.class, email);
+        assertThat(attempts).isEqualTo(5);
     }
 
     private JsonNode findAgentInPage(MvcResult result, String agentId) throws Exception {
