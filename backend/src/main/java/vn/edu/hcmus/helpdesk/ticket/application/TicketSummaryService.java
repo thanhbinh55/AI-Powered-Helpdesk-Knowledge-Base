@@ -36,37 +36,41 @@ public class TicketSummaryService {
     }
 
     public TicketSummaryDto summarize(ActorPrincipal actor, UUID id) {
-        var snapshot = ticketService.summarySnapshot(actor, id);
-        var cached = readCached(snapshot);
-        if (cached != null) return cached;
-        var key = new Key(id, snapshot.version());
-        SummaryLock lock;
-        synchronized (active) {
-            lock = active.computeIfAbsent(key, unused -> new SummaryLock());
-            lock.callers++;
-        }
-        try {
-            synchronized (lock) {
-                // Each caller checks its own permissions and reads the cache after the preceding writer.
-                return summarizeCurrentVersion(actor, id);
-            }
-        } finally {
+        while (true) {
+            var snapshot = ticketService.summarySnapshot(actor, id);
+            var cached = readCached(snapshot);
+            if (cached != null) return cached;
+            var key = new Key(id, snapshot.version());
+            SummaryLock lock;
             synchronized (active) {
-                if (--lock.callers == 0) active.remove(key);
+                lock = active.computeIfAbsent(key, unused -> new SummaryLock());
+                lock.callers++;
+            }
+            try {
+                synchronized (lock) {
+                    // Each caller checks its own permissions and reads the cache after the preceding writer.
+                    var latest = ticketService.summarySnapshot(actor, id);
+                    if (latest.version() != key.version()) continue;
+                    return summarizeCurrentVersion(actor, id, latest);
+                }
+            } finally {
+                synchronized (active) {
+                    if (--lock.callers == 0) active.remove(key);
+                }
             }
         }
     }
 
-    private TicketSummaryDto summarizeCurrentVersion(ActorPrincipal actor, UUID id) {
-        Snapshot snapshot = ticketService.summarySnapshot(actor, id);
+    private TicketSummaryDto summarizeCurrentVersion(ActorPrincipal actor, UUID id, Snapshot snapshot) {
         try {
             var cached = readCached(snapshot);
             if (cached != null) return cached;
             var result = liveChat.map(chat -> budget.call(actor.userId(), () -> generate(chat, snapshot)))
                     .orElseGet(() -> mockSummary(snapshot));
-            String encoded = mapper.writeValueAsString(clean(result, snapshot));
+            var sanitized = clean(result, snapshot);
+            String encoded = mapper.writeValueAsString(sanitized);
             String stored = ticketService.publishSummary(actor, id, snapshot, encoded);
-            return clean(mapper.readValue(stored, TicketSummaryDto.class), snapshot);
+            return encoded.equals(stored) ? sanitized : clean(mapper.readValue(stored, TicketSummaryDto.class), snapshot);
         } catch (JsonProcessingException ex) {
             throw new IllegalStateException("Invalid ticket summary cache", ex);
         }
@@ -88,7 +92,7 @@ public class TicketSummaryService {
                 .replaceAll("!?\\[([^\\[\\]]*)\\]\\([^()]*\\)", "$1")
                 .replaceAll("(?i)(?:\\b[a-z][a-z0-9+.-]*://|\\bwww\\.)\\S+", " ")
                 .replaceAll("[<>\\[\\]\u0060\\\\]", " ").replaceAll("\\s+", " ").strip();
-        return PromptRedactor.redact(value, limit, names);
+        return PromptRedactor.redact(value, limit, names).replace("[đã ẩn]", "đã ẩn").replace("[email]", "email");
     }
 
     private static TicketSummaryDto clean(TicketSummaryDto raw, Snapshot snapshot) {

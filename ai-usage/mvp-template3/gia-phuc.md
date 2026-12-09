@@ -18,6 +18,10 @@
 - Tách bước phân loại khỏi giao dịch ghi phiếu. Chỉ Agent và Admin được thấy ID và tên nhân viên gợi ý. Hai yêu cầu tóm tắt đồng thời trên cùng máy chủ dùng chung kết quả cho phiên bản phiếu hiện tại.
 - Bổ sung ca PostgreSQL với pool chỉ có một kết nối để kiểm tra truy vấn khác vẫn chạy khi provider đang chờ. Kiểm tra hai lượt gọi tóm tắt đồng thời và quyền đọc gợi ý qua API. Minh chứng: `4141073`.
 
+### Bổ sung sau đối chiếu với các PR tích hợp
+
+Đã siết quyền xem gợi ý định tuyến, giới hạn lượt gọi và kích thước dữ liệu gửi AI, xử lý cache lỗi và kiểm tra lại quyền trước khi ghi. Khi Agent gửi gợi ý, giao dịch đối chiếu phiên bản phiếu, nguồn còn công bố và tài khoản đang hoạt động. V9 thêm sequence cấp mã phiếu và cột phiên bản của bản nháp. Minh chứng: `46c4e01`, các ca PostgreSQL trong `TicketAiConcurrencyPostgresTest` và `SuggestionWorkflowPostgresTest`.
+
 ## Phiên 1 — Cài đặt và kiểm thử vòng đời ticket (SCRUM-36)
 
 - **Thời gian** — 03/12/2026

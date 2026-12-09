@@ -26,13 +26,15 @@ src/test/         # unit + integration/concurrency trên PostgreSQL
 
 Schema nền là PR phối hợp 09–10/11: Lãm điều phối, mỗi owner viết phần mình; V5 FK sau V4. CI Quý Phúc làm, Bình review; từng owner cung cấp command/test module. Gia Phúc điều phối E2E; Lãm chạy clean-environment smoke. Không thêm migration thứ tự thấp hoặc sửa checksum baseline đã dùng chung.
 
-### Phân loại và tóm tắt phiếu (V8)
+### Phân loại và tóm tắt phiếu (V8–V9)
 
-Triển khai migration V7 của Knowledge trước V8 của Ticket trên DB dùng chung. Flyway của dự án kiểm tra thứ tự migration khi khởi động.
+Triển khai migration V7 của Knowledge trước V8 và V9 trên DB dùng chung. V9 cấp mã phiếu mới bằng sequence và lưu phiên bản phiếu khi tạo gợi ý. Các gợi ý cũ chưa có phiên bản vẫn đọc được trong lịch sử; Agent cần tạo lại trước khi gửi. Flyway của dự án kiểm tra thứ tự migration khi khởi động.
 
-Ở `AI_MODE=live`, yêu cầu phân loại gửi tiêu đề và mô tả phiếu tới nhà cung cấp AI. Yêu cầu tóm tắt gửi tiêu đề, trạng thái và nội dung trao đổi PUBLIC. Bộ lọc che email, số điện thoại và các mẫu mã truy cập hoặc thông tin xác thực đã nhận diện. Tên người và địa chỉ viết tự do vẫn có thể xuất hiện trong prompt. Dùng dữ liệu giả lập khi demo.
+Ở `AI_MODE=live`, yêu cầu phân loại gửi tiêu đề và mô tả phiếu tới nhà cung cấp AI. Yêu cầu tóm tắt gửi tiêu đề, trạng thái và nội dung trao đổi PUBLIC. Bộ lọc che email, số điện thoại và các mẫu mã truy cập hoặc thông tin xác thực đã nhận diện. Hệ thống che tên người yêu cầu và người phụ trách đã biết, số định danh, mẫu số thẻ, mã đơn, token và các trường địa chỉ có nhãn. Tên người thứ ba hoặc địa chỉ viết tự do vẫn có thể xuất hiện trong prompt. Dùng dữ liệu giả lập khi demo.
 
-Quy tắc ưu tiên tìm các cụm “cháy nổ”, “rò điện”, “mất nguồn” trong tiêu đề và mô tả. Câu phủ định như “máy không bị rò điện” cũng nhận `URGENT`. Gợi ý định tuyến dựa trên số phiếu đang giao cho từng Agent. Nhiều phiếu `OPEN` liên tiếp có thể cùng gợi ý một người trước khi nhân viên nhận việc.
+Trên mỗi instance, phân loại và tóm tắt dùng chung tối đa 4 lượt live đồng thời và 5 lượt/phút/người theo cấu hình AI. Khi hết hạn mức, luồng tạo phiếu dùng luật và yêu cầu tóm tắt chưa có cache trả HTTP 429. Cache hợp lệ dùng được cả khi hết hạn mức. Tóm tắt chỉ giữ văn bản thuần. Nhân viên kiểm tra lại nội dung trước khi đăng bài.
+
+Quy tắc ưu tiên tìm các cụm “cháy nổ”, “rò điện”, “mất nguồn” trong tiêu đề và mô tả. Câu phủ định như “máy không bị rò điện” cũng nhận `URGENT`. Chỉ Admin thấy gợi ý định tuyến trên phiếu OPEN chưa gán nếu Agent còn hoạt động. Gợi ý dựa trên số phiếu đang giao cho từng Agent. Nhiều phiếu `OPEN` liên tiếp có thể cùng gợi ý một người trước khi nhân viên nhận việc.
 
 Không repository/entity chéo module; workflow cùng DB/transaction qua ports, message và APPLIED nguyên tử. Worker nhận/hoàn tất job transaction ngắn với lease token; provider ngoài transaction. Test giữ nguyên TC IDs trong SRS, không suy chất lượng AI từ fake. Analytics/reset password là backlog P1, chưa cài đặt trong cam kết trước 22/11.
 

@@ -168,8 +168,8 @@ public class TicketApplicationService implements TicketContextProvider {
         if (actor.isAgent() && !actor.userId().equals(ticket.getAssignedAgentId())) {
             throw AppException.forbidden(ErrorCode.FORBIDDEN, "Hãy nhận xử lý phiếu trước.");
         }
-        Instant now = Instant.now();
         checkVersion(ticket, version);
+        Instant now = Instant.now();
         TicketStatus before = ticket.getStatus();
         ticket.applyTransition(action, actor.role(), now);
         tickets.flush();
@@ -211,7 +211,7 @@ public class TicketApplicationService implements TicketContextProvider {
                 .map(Ticket::getRecommendedAgentId).filter(Objects::nonNull).distinct().toList();
         Map<UUID, String> eligible = new HashMap<>();
         if (!ids.isEmpty()) {
-            for (Object[] row : events.findEnabledAgentNames(ids)) {
+            for (Object[] row : tickets.findEnabledAgentNames(ids)) {
                 eligible.put(UUID.fromString(row[0].toString()), (String) row[1]);
             }
         }

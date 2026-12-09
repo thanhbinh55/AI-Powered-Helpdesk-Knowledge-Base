@@ -11,12 +11,13 @@ public record TicketDto(UUID id, String ticketNumber, UUID requesterId, UUID ass
                         String requesterName, String assignedAgentName, String category,
                         UUID recommendedAgentId, String recommendedAgentName) {
     static TicketDto from(Ticket t, Map<UUID, String> names, Map<UUID, String> eligible) {
-        UUID recommendation = t.getRecommendedAgentId() != null && eligible.containsKey(t.getRecommendedAgentId())
-                && t.getStatus() == TicketStatus.OPEN && t.getAssignedAgentId() == null ? t.getRecommendedAgentId() : null;
+        UUID candidate = t.getRecommendedAgentId();
+        String name = candidate == null || t.getStatus() != TicketStatus.OPEN || t.getAssignedAgentId() != null
+                ? null : eligible.get(candidate);
         return new TicketDto(t.getId(), t.getTicketNumber(), t.getRequesterId(), t.getAssignedAgentId(),
                 t.getSubject(), t.getStatus(), t.getPriority(), t.getVersion(), t.getCreatedAt(),
                 t.getUpdatedAt(), t.getResolvedAt(), t.getClosedAt(),
                 names.get(t.getRequesterId()), names.get(t.getAssignedAgentId()), t.getCategory(),
-                recommendation, recommendation == null ? null : eligible.get(recommendation));
+                name == null ? null : candidate, name);
     }
 }

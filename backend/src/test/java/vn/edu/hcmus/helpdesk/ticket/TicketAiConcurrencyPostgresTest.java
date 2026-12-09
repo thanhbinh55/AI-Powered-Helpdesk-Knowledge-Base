@@ -15,7 +15,9 @@ import vn.edu.hcmus.helpdesk.common.security.*;
 import vn.edu.hcmus.helpdesk.ticket.application.*;
 import vn.edu.hcmus.helpdesk.ticket.domain.TicketStatus;
 
-import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.*;
+import vn.edu.hcmus.helpdesk.common.error.AppException;
+import vn.edu.hcmus.helpdesk.ticket.domain.MessageVisibility;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.Mockito.*;
@@ -74,18 +76,59 @@ class TicketAiConcurrencyPostgresTest {
         }
     }
 
+    private ActorPrincipal staff(UserRole role) {
+        UUID id = UUID.randomUUID();
+        String email = id + "@example.test";
+        db.update("insert into users(id,email,password_hash,full_name,role) values (?,?, 'fixture', ?,?)",
+                id, email, role.name(), role.name());
+        staffIds.add(id);
+        return new ActorPrincipal(id, email, role, true);
+    }
+
+    @Test
+    void corruptCacheIsRebuiltFromPublicInputEvenIfAnInternalNoteArrivesDuringGeneration() throws Exception {
+        UUID id = tickets.createTicket(customer, "Máy giặt bị lỗi", "Customer báo máy ngừng chạy").id();
+        var agent = staff(UserRole.AGENT);
+        tickets.claimTicket(agent, id, 0);
+        db.update("update tickets set ai_summary_version=version, ai_summary='{' where id=?", id);
+        when(chat.complete(any(), any(), any(), eq(450), any())).thenAnswer(call -> {
+            assertThat(call.getArgument(1, Object.class).toString()).doesNotContain("Customer", "Tài liệu nội bộ");
+            tickets.addMessage(agent, id, "Tài liệu nội bộ", MessageVisibility.INTERNAL);
+            var result = mapper.createObjectNode().put("summary", "<b>Customer</b> [hướng dẫn](https://example.test/path) " + (char) 0
+                    + " fixture@example.test " + "x".repeat(1000)).put("nextAction", "y".repeat(400));
+            var points = result.putArray("keyPoints");
+            for (int i = 0; i < 10; i++) points.add("z".repeat(400));
+            return result;
+        });
+        var result = summaries.summarize(agent, id);
+        assertThat(result.summary()).hasSizeLessThanOrEqualTo(900)
+                .doesNotContain("Customer", "<b>", "example.test", String.valueOf((char) 0));
+        assertThat(result.nextAction()).hasSizeLessThanOrEqualTo(300);
+        assertThat(result.keyPoints()).hasSize(6).allSatisfy(point -> assertThat(point).hasSizeLessThanOrEqualTo(300));
+        assertThat(summaries.summarize(agent, id)).isEqualTo(result);
+        assertThat(db.queryForObject("select ai_summary_version from tickets where id=?", Long.class, id)).isEqualTo(2);
+        verify(chat, times(1)).complete(any(), any(), any(), eq(450), any());
+    }
+
+    @Test
+    void disabledStaffCannotPublishACompletedSummary() {
+        UUID id = tickets.createTicket(customer, "Tivi mất tiếng", "Âm thanh của TV bị mất.").id();
+        var admin = staff(UserRole.ADMIN);
+        when(chat.complete(any(), any(), any(), eq(450), any())).thenAnswer(call -> {
+            db.update("update users set enabled=false where id=?", admin.userId());
+            return mapper.readTree("{\"summary\":\"TV mất tiếng\",\"keyPoints\":[],\"nextAction\":null}");
+        });
+        assertThatThrownBy(() -> summaries.summarize(admin, id)).isInstanceOf(AppException.class);
+        assertThat(db.queryForObject("select ai_summary from tickets where id=?", String.class, id)).isNull();
+    }
+
     @Test
     void simultaneousStaffRequestsShareTheSummaryAndTheFirstCachedValueWins() throws Exception {
         when(chat.complete(any(), any(), any(), anyInt(), any())).thenReturn(mapper.readTree("{\"category\":\"TV\",\"priority\":\"NORMAL\"}"));
         UUID id = tickets.createTicket(customer, "TV mất tiếng", "TV bị mất tiếng khi xem.").id();
         reset(chat);
-        var agent = new ActorPrincipal(UUID.randomUUID(), "agent@example.test", UserRole.AGENT, true);
-        var admin = new ActorPrincipal(UUID.randomUUID(), "admin@example.test", UserRole.ADMIN, true);
-        for (var staff : java.util.List.of(agent, admin)) {
-            db.update("insert into users(id,email,password_hash,full_name,role) values (?,?, 'fixture', ?,?)",
-                    staff.userId(), staff.userId()+"@example.test", staff.role().name(), staff.role().name());
-            staffIds.add(staff.userId());
-        }
+        var agent = staff(UserRole.AGENT);
+        var admin = staff(UserRole.ADMIN);
         var start = new CyclicBarrier(2);
         var entered = new CountDownLatch(1);
         var release = new CountDownLatch(1);

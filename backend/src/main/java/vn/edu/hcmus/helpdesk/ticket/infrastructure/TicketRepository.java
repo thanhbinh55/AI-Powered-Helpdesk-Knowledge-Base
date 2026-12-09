@@ -8,6 +8,9 @@ import org.springframework.data.jpa.repository.*;
 import vn.edu.hcmus.helpdesk.ticket.domain.Ticket;
 
 public interface TicketRepository extends JpaRepository<Ticket, UUID>, JpaSpecificationExecutor<Ticket> {
+    @Query(value = "select id, full_name from users where id in (:ids) and enabled and role = 'AGENT'", nativeQuery = true)
+    java.util.List<Object[]> findEnabledAgentNames(java.util.Collection<UUID> ids);
+
     @Query(value = "select nextval('ticket_number_seq')", nativeQuery = true)
     long nextTicketNumber();
 

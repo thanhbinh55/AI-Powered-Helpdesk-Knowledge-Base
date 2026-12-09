@@ -43,7 +43,30 @@ class TicketTriageTest {
     }
 
     @Test
-    void timeoutAndIncorrectModelPriorityFallBackToRules() {
+    void exhaustedSlotOrQuotaImmediatelyUsesRulesAndBoundsLiveInput() {
+        var budget = new TicketAiBudget(1, 1);
+        var user = java.util.UUID.randomUUID();
+        var calls = new java.util.concurrent.atomic.AtomicInteger();
+        JsonChatPort live = (prompt, input, format, tokens, remaining) -> {
+            calls.incrementAndGet();
+            var fields = (java.util.Map<?, ?>) input;
+            assertThat(fields.get("description").toString()).hasSizeLessThanOrEqualTo(1500).doesNotContain("Tên Mẫu");
+            return new ObjectMapper().createObjectNode().put("category", "TV").put("priority", "NORMAL");
+        };
+        var triage = new TicketTriage(Optional.of(live), budget);
+        var names = java.util.List.of("Tên Mẫu");
+        var text = "Tên Mẫu " + "a".repeat(1800);
+        budget.call(java.util.UUID.randomUUID(), () -> {
+            assertThat(triage.classify(user, "Máy giặt", text, () -> names).category()).isEqualTo("Máy giặt");
+            return true;
+        });
+        assertThat(triage.classify(user, "Máy giặt", text, () -> names).category()).isEqualTo("TV");
+        assertThat(triage.classify(user, "Máy giặt", text, () -> names).category()).isEqualTo("Máy giặt");
+        assertThat(calls.get()).isOne();
+    }
+
+    @Test
+    void timeoutFallsBackButValidModelCategorySurvivesAPriorityMismatch() {
         JsonChatPort timeout = (prompt, input, format, tokens, remaining) -> {
             throw new AppException(ErrorCode.AI_PROVIDER_TIMEOUT, "timeout", HttpStatus.GATEWAY_TIMEOUT);
         };

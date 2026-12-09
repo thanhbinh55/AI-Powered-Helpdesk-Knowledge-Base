@@ -68,6 +68,11 @@ class PromptRedactorTest {
                         Email dự phòng [email].
                         Mã sản phẩm: 0900004321. Model TV-0900004321, ZX0900004321 và 0900004321-X.
                         **Mã sản phẩm:** 0900004321. SKU là 0900004321. Mã sản phẩm: 0900004321/0930004321."""),
+                arguments("unlabelled credentials and personal identifiers",
+                        "Basic QUJDREVGR0g= | sk-fixturelongkey123 | eyJfixture.body.sig | 123456789012 | 4111 1111 1111 1111",
+                        "[đã ẩn] | [đã ẩn] | [đã ẩn] | [đã ẩn] | [đã ẩn]"),
+                arguments("labelled delivery and order fields", "Mã đơn hàng: DH-321; Địa chỉ: 12 Đường Mẫu",
+                        "[đã ẩn]; [đã ẩn]"),
                 arguments("qualified secrets", """
                         Mật khẩu mới: synthetic-new-secret
                         Mật khẩu hiện tại = synthetic-current-secret
