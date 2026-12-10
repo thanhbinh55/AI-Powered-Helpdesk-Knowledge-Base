@@ -323,19 +323,21 @@ test('returning from an article restores its result focus and list scroll', asyn
   await result.scrollIntoViewIfNeeded();
   const listScroll = await scroll();
   expect(listScroll).toBeGreaterThan(0);
+  // Chrome rounds fractional offsets: up to a pixel off when saving and again when restoring.
+  const atList = () => expect.poll(async () => Math.abs(await scroll() - listScroll)).toBeLessThanOrEqual(2);
   await result.press('Enter');
   await expect(page.getByRole('heading', { name: 'Kiểm tra kết nối' })).toBeVisible();
   expect(await scroll()).toBe(0);
   await page.getByRole('button', { name: 'Quay lại Hỏi đáp' }).press('Enter');
   await expect(result).toBeFocused();
-  await expect.poll(scroll).toBe(listScroll);
+  await atList();
   await page.reload();
-  await expect.poll(scroll).toBe(listScroll);
+  await atList();
   await page.goForward();
   await expect(page.getByRole('heading', { name: 'Kiểm tra kết nối' })).toBeVisible();
   expect(await scroll()).toBe(0);
   await page.goBack();
-  await expect.poll(scroll).toBe(listScroll);
+  await atList();
 });
 
 for (const viewport of [{ width: 390, height: 844 }, { width: 1366, height: 768 }]) {
