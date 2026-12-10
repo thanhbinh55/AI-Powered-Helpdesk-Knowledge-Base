@@ -4,7 +4,8 @@ import { knowledgeApi } from '../../services/knowledgeApi';
 import { ArticleDraft, KNOWLEDGE_CATEGORIES, KnowledgeDocumentDto, KnowledgeDocumentDetailDto } from '../../types/api';
 import { CHUNK_PAGE_SIZE, isProcessing, KnowledgeMarkdown, LoadError, MAX_TITLE_LENGTH, useKnowledgeAction, useKnowledgeResource } from './knowledgeView';
 
-export type UnsavedArticle = { title: string; category: string; tags: string; content: string };
+export type UnsavedArticle = { title: string; category: string; tags: string; content: string; version?: number };
+
 
 const DRAFT_PREFIX = 'kb-article-draft:';
 
@@ -74,6 +75,8 @@ function ArticleForm({ article, draft, draftKey, onCancel, onSaved }: EditorProp
   });
   const invalidTags = uniqueTags.length > 20 || uniqueTags.some(tag => tag.length > 50);
   const valid = title.trim() && category.trim() && content.trim() && !invalidTags;
+  // A restored draft keeps the version it was started from, so a newer save by someone else still conflicts.
+  const baseVersion = unsaved?.version ?? article?.currentVersion;
   const dirty = title !== initialTitle || category !== initialCategory || tags !== initialTags || content !== initialContent;
   useEffect(() => {
     if (!dirty) return;
@@ -103,10 +106,10 @@ function ArticleForm({ article, draft, draftKey, onCancel, onSaved }: EditorProp
   }, [flushDraft]);
   useLayoutEffect(() => {
     if (!dirty) return clearDraft();
-    pending.current = { title, category, tags, content };
+    pending.current = { title, category, tags, content, version: baseVersion };
     const timer = setTimeout(flushDraft, 300);
     return () => clearTimeout(timer);
-  }, [clearDraft, flushDraft, dirty, title, category, tags, content]);
+  }, [clearDraft, flushDraft, dirty, title, category, tags, content, baseVersion]);
   const cancel = () => {
     if (dirty) discard.current?.showModal();
     else onCancel();
@@ -114,7 +117,7 @@ function ArticleForm({ article, draft, draftKey, onCancel, onSaved }: EditorProp
   const submit = (event: FormEvent) => {
     event.preventDefault();
     if (!valid) return;
-    const payload = { title: title.trim(), category, tags: uniqueTags, content };
+    const payload = { title: title.trim(), category, tags: uniqueTags, content, expectedVersion: article ? baseVersion : undefined };
     void action.run(signal => article ? knowledgeApi.updateArticle(article.id, payload, signal)
       : knowledgeApi.createArticle(payload, signal), document => {
       clearDraft();
