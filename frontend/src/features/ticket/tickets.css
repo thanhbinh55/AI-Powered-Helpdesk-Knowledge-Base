@@ -155,8 +155,8 @@
 .tk-queue:not(.with-detail) .tk-filters label:not(.tk-search) { flex-basis: 164px; max-width: 320px; }
 .tk-search svg { position: absolute; top: 12px; left: 10px; color: var(--muted); }
 .tk .tk-search input { padding-left: 32px; }
-.tk-status-tabs { flex-wrap: nowrap; gap: 20px; overflow-x: auto; scrollbar-width: none; }
-.tk-status-tabs button { flex: none; }
+.tk-status-tabs { gap: 0 20px; }
+.tk-status-tabs button { flex: none; max-width: 100%; }
 .tk-status-tabs button:focus-visible { outline-offset: -2px; }
 .tk-register > .tk-empty { padding: 40px 20px; text-align: center; color: var(--muted); background: var(--bg-surface); border: 1px solid var(--rule); border-radius: 8px; }
 .tk-row-alert {
