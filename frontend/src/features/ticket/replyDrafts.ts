@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react';
 
-type ReplyDraft = { PUBLIC: string; INTERNAL: string; suggestionId?: string; sending?: boolean };
+type ReplyDraft = { PUBLIC: string; INTERNAL: string; suggestionId?: string; staleSuggestionId?: string; sending?: boolean };
 const emptyDraft: ReplyDraft = { PUBLIC: '', INTERNAL: '' };
 const listeners = new Set<() => void>();
 let accountId: string | undefined;

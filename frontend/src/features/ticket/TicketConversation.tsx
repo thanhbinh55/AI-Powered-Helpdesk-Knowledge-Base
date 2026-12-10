@@ -100,6 +100,7 @@ export function Composer({ id, ticketNumber, staff, busy, readOnly, requiresAssi
   const copilot = useCopilot(id);
   const current = copilot.current;
   const internal = visibility === 'INTERNAL';
+  const stale = !internal && !!draft.suggestionId && draft.staleSuggestionId === draft.suggestionId;
   const locked = busy || copilot.discarding || !!draft.sending;
   useEffect(() => {
     const resize = () => setDesktop(docked.matches);
@@ -173,7 +174,7 @@ export function Composer({ id, ticketNumber, staff, busy, readOnly, requiresAssi
     {!internal && requiresAssignment && <p className="tk-notice">Phân công phiếu trước khi gửi phản hồi cho khách hàng.</p>}
     {!readOnly && (internal || !requiresAssignment) && <form {...vietnameseValidation} onSubmit={async e => {
       e.preventDefault();
-      if (locked || !draft[visibility].trim()) return;
+      if (locked || stale || !draft[visibility].trim()) return;
       const source = internal ? undefined : draft.suggestionId;
       setDraft(previous => ({ ...previous, sending: true }));
       try {
@@ -191,8 +192,15 @@ export function Composer({ id, ticketNumber, staff, busy, readOnly, requiresAssi
           const value = e.target.value;
           setDraft(previous => ({ ...previous, [visibility]: value, suggestionId: internal || value.trim() ? previous.suggestionId : undefined }));
         }} />
+      {stale && <>
+        <p role="alert">Phiếu vừa thay đổi. Vui lòng xem lại bản nháp trước khi gửi.</p>
+        <button type="button" disabled={locked} onClick={() => {
+          setDraft(previous => ({ ...previous, suggestionId: undefined }));
+          textarea.current?.focus();
+        }}>Tiếp tục soạn thủ công</button>
+      </>}
       <footer><small>{internal ? 'Chỉ nhân viên phụ trách và quản trị viên xem được.' : staff ? 'Khách hàng xem được tin nhắn này.' : `Tin nhắn được lưu vào phiếu ${ticketNumber}.`}</small>
-        <button className="tk-primary" disabled={locked || !draft[visibility].trim()}>{draft.sending ? 'Đang gửi…' : internal ? 'Lưu ghi chú' : 'Gửi phản hồi'}</button>
+        <button className="tk-primary" disabled={locked || stale || !draft[visibility].trim()}>{draft.sending ? 'Đang gửi…' : internal ? 'Lưu ghi chú' : 'Gửi phản hồi'}</button>
       </footer>
     </form>}
   </section>;

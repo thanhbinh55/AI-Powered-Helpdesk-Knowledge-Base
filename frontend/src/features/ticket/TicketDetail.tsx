@@ -12,6 +12,7 @@ import { formatTime } from '../../lib/formatTime';
 import { errorText, recommendedAgent, statusName, useLoad } from './ticketView';
 import { useTicketSummary } from './useCopilot';
 import { buildArticleDraft } from './articleDraft';
+import { useReplyDraft } from './replyDrafts';
 
 const accessDenied = (error: unknown) => error instanceof ApiClientError && (error.status === 403 || error.status === 404);
 
@@ -75,6 +76,7 @@ export function TicketDetail({ id, role, actorId, openAssignment, copilotSlot, o
   const summary = useTicketSummary(id);
   const compose = useKnowledgeAction();
   const composeButton = useRef<HTMLButtonElement>(null);
+  const { setDraft } = useReplyDraft(actorId, id);
   const [stamped, setStamped] = useState<TicketBackendStatus>();
   const load = useCallback(async () => {
     try {
@@ -132,7 +134,7 @@ export function TicketDetail({ id, role, actorId, openAssignment, copilotSlot, o
         setData(null);
       } else if (e instanceof ApiClientError && e.status === 409 && ['TICKET_VERSION_CONFLICT', 'TICKET_ALREADY_CLAIMED'].includes(e.code)) {
         if (suggestionId && e.code === 'TICKET_VERSION_CONFLICT') {
-          setError({ message: 'Phiếu vừa thay đổi. Vui lòng xem lại bản nháp trước khi gửi.', atRouting: false });
+          setDraft(previous => ({ ...previous, staleSuggestionId: suggestionId }));
         } else {
           setClaimConflict(claiming);
           setDialog('conflict');
