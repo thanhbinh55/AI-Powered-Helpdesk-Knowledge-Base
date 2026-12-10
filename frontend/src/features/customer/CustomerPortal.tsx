@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useId, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { ArrowLeft, ChevronDown, Plus, ThumbsUp } from 'lucide-react';
 import { vietnameseValidation } from '../../lib/vietnameseValidation';
 import { plainText } from '../../lib/plainText';
@@ -164,7 +164,7 @@ const stampGuide: [TicketBackendStatus, string][] = [
   ['CLOSED', 'Yêu cầu đã kết thúc'],
 ];
 
-function CustomerList({ name, revision, open, create }: { name?: string; revision: number; open: (id: string) => void; create: () => void }) {
+function CustomerList({ name, revision, open, create }: { name?: string; revision: number; open: (id: string, button?: HTMLButtonElement) => void; create: () => void }) {
   const counts = useLoad(useCallback(() => Promise.all([
     ticketApi.listTickets({ status: 'WAITING_CUSTOMER', size: 1 }),
     ticketApi.listTickets({ status: 'IN_PROGRESS', size: 1 }),
@@ -177,7 +177,7 @@ function CustomerList({ name, revision, open, create }: { name?: string; revisio
       {!!active && <span>{active} yêu cầu đang xử lý</span>}</div>}
     <button className="tk-blank" onClick={create}><Plus size={18} aria-hidden="true" />Tạo yêu cầu mới</button>
     <span className="perforated-edge" aria-hidden="true" />
-  </header><div className="tk-columns"><TicketList role="CUSTOMER" revision={revision} onSelect={t => open(t.id)} />
+  </header><div className="tk-columns"><TicketList role="CUSTOMER" revision={revision} onSelect={(ticket, _, button) => open(ticket.id, button)} />
     <aside className="tk-aside"><PrepareNote />
       <section className="tk-info tk-guide"><h2>Cách đọc dấu trên phiếu</h2><dl>{stampGuide.map(([status, text]) =>
         <div key={status}><dt><StatusStamp status={status} customer /></dt><dd>{text}</dd></div>)}</dl></section>
@@ -187,13 +187,32 @@ function CustomerList({ name, revision, open, create }: { name?: string; revisio
 export function CustomerPortal({ view, onNavigate, onSendMessage }: CustomerPortalProps) {
   const actor = useLoad(currentActor);
   const [revision, setRevision] = useState(0);
+  const listContent = useRef<HTMLDivElement>(null);
+  const resumeList = useRef<{ scrollTop: number; button?: HTMLButtonElement }>();
+  useLayoutEffect(() => {
+    if (view.screen !== 'list' || !resumeList.current) return;
+    const position = resumeList.current;
+    const frame = requestAnimationFrame(() => {
+      const target = position.button?.isConnected && !position.button.disabled
+        ? position.button : listContent.current?.querySelector<HTMLInputElement>('input[type=search]');
+      listContent.current?.closest('.shell')?.scrollTo(0, position.scrollTop);
+      target?.focus({ preventScroll: true });
+      resumeList.current = undefined;
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [view.screen]);
   const list = () => onNavigate({ screen: 'list' });
   const create = () => onNavigate({ screen: 'create' });
   if (actor.error) return <main className="tk tk-customer"><p role="alert">{actor.error} <button onClick={actor.retry}>Thử lại</button></p></main>;
   if (!actor.data) return <main className="tk tk-customer">Đang tải cổng khách hàng…</main>;
   if (actor.data.role !== 'CUSTOMER') return <main className="tk tk-customer">Cổng này dành cho tài khoản khách hàng.</main>;
   return <main className="tk tk-customer"><div className="tk-container">
-    {view.screen === 'list' && <CustomerList name={actor.data.fullName} revision={revision} open={id => onNavigate({ screen: 'detail', id })} create={create} />}
+    <div ref={listContent} hidden={view.screen !== 'list'}>
+      <CustomerList name={actor.data.fullName} revision={revision} open={(id, button) => {
+        resumeList.current = { scrollTop: listContent.current?.closest('.shell')?.scrollTop ?? 0, button };
+        onNavigate({ screen: 'detail', id });
+      }} create={create} />
+    </div>
     {view.screen === 'create' && <CreateTicket initialSubject={view.subject?.slice(0, 150)} onCreated={id => onNavigate({ screen: 'detail', id }, true)} onBack={list} />}
     {view.screen === 'detail' && <TicketDetail key={view.id} id={view.id} role="CUSTOMER" actorId={actor.data.id} onBack={list}
       onSend={body => onSendMessage(view.id, body)}

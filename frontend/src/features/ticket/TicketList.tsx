@@ -29,7 +29,7 @@ type Props = {
   mine?: boolean;
   revision: number;
   selected?: string;
-  onSelect: (ticket: TicketDto, assign?: boolean) => void;
+  onSelect: (ticket: TicketDto, assign?: boolean, button?: HTMLButtonElement) => void;
 };
 
 function AgentFilter({ onChange }: { onChange: (id: string) => void }) {
@@ -125,7 +125,7 @@ export function TicketList({ role, mine, revision, selected, onSelect }: Props) 
             const manualAssign = adminLedger && t.status !== 'RESOLVED' && t.status !== 'CLOSED';
             return <div key={t.id} className={adminLedger ? 'tk-admin-row' : undefined}>
               <button className="tk-row" aria-current={selected === t.id}
-              onClick={() => onSelect(t)}>
+              onClick={event => onSelect(t, false, event.currentTarget)}>
               <span className="tk-number">{t.ticketNumber}</span>
               <strong>{t.subject}</strong>
               <span className={'tk-row-fields' + (agentList ? ' tk-agent-fields' : '')}>
