@@ -34,6 +34,10 @@ class PromptRedactorTest {
                         My password for the device is device-placeholder
                         Mật khẩu tạm thời của tôi: temporary-placeholder
                         """, "[đã ẩn]\nMy [đã ẩn]\n[đã ẩn]"),
+                arguments("secret masking preserves citations", """
+                        mật khẩu: abc123 [1]
+                        Mật khẩu: "multi word [secret]"[2][3]
+                        """, "[đã ẩn] [1]\n[đã ẩn][2][3]"),
                 arguments("password reset instructions stay", """
                         Mật khẩu: tối thiểu 12 ký tự.
                         Mật khẩu mặc định cần đổi như sau: Giữ nút RESET 10 giây trước khi đặt mật khẩu mới.""",

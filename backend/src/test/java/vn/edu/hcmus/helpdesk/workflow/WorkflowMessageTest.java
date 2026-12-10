@@ -46,6 +46,7 @@ class WorkflowMessageTest {
 
     @Test
     void publicSuggestionLocksTicketThenSuggestionBeforeAppendingAndMarkingApplied() throws Exception {
+        when(tickets.lockTicket(ticketId, agent)).thenReturn(0L);
         when(tickets.appendSuggestionReply(eq(ticketId), eq(agent), eq(suggestion), eq("Edited"), any()))
                 .thenReturn(reply("Edited", MessageVisibility.PUBLIC, suggestion));
         mvc.perform(message("""

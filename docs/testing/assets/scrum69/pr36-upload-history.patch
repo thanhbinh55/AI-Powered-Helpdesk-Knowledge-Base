@@ -1,0 +1,34 @@
+diff --git a/frontend/src/features/knowledge/KnowledgeDocumentDetail.tsx b/frontend/src/features/knowledge/KnowledgeDocumentDetail.tsx
+--- a/frontend/src/features/knowledge/KnowledgeDocumentDetail.tsx
++++ b/frontend/src/features/knowledge/KnowledgeDocumentDetail.tsx
+@@ -28,9 +28,8 @@
+   if (!document) return null;
+   const pending = isProcessing(document);
+   const canRetry = document.status === 'FAILED' && document.attempts < document.maxAttempts;
+-  // Existing servers omit all article metadata, including a null content field for uploaded files.
+-  const supportsArticles = document.content !== undefined || document.viewCount !== undefined ||
+-    document.category !== undefined || document.tags !== undefined;
++  // Only web articles have editable Markdown and a version history; uploads keep content=null.
++  const supportsArticles = document.content != null;
+   const selectTab = (next: typeof tab) => {
+     setTab(next);
+     if (next === 'versions') setVersionsOpened(true);
+diff --git a/frontend/tests/knowledge/knowledge.spec.ts b/frontend/tests/knowledge/knowledge.spec.ts
+--- a/frontend/tests/knowledge/knowledge.spec.ts
++++ b/frontend/tests/knowledge/knowledge.spec.ts
+@@ -467,3 +467,15 @@
+   await expect(page.getByRole('button', { name: 'Sửa bài', exact: true })).toHaveCount(0);
+   expect(state.calls.some(call => /\/(versions|feedback)$/.test(call.url.pathname))).toBe(false);
+ });
++
++
++test('UPLOAD with V7 metadata keeps its indexed sections without web article history', async ({ page }) => {
++  const document = documentFixture('upload-v7', { published: true, content: null, category: null, tags: [],
++    viewCount: 5, helpfulCount: 0, notHelpfulCount: 0, myVote: null });
++  const state = await knowledgeFixture(page, 'ADMIN', [document]);
++  await page.getByRole('button', { name: document.title, exact: true }).click();
++  await expect(page.locator('.kb-excerpt').first()).toBeVisible();
++  await expect(page.getByRole('tab', { name: 'Lịch sử phiên bản', exact: true })).toHaveCount(0);
++  await expect(page.getByRole('button', { name: 'Sửa bài', exact: true })).toHaveCount(0);
++  expect(state.calls.some(call => /\/(versions|feedback)$/.test(call.url.pathname))).toBe(false);
++});

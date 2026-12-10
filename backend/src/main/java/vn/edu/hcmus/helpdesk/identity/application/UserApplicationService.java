@@ -116,7 +116,9 @@ public class UserApplicationService implements UserPrincipalPort {
             );
         }
 
-        user.changePasswordHash(passwordEncoder.encode(request.newPassword()), Instant.now());
+        Instant now = Instant.now();
+        user.changePasswordHash(passwordEncoder.encode(request.newPassword()), now);
+        authSessionRepository.revokeAllActiveByUserId(userId, now);
     }
 
     @Transactional(readOnly = true)

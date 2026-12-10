@@ -1,7 +1,9 @@
 package vn.edu.hcmus.helpdesk.workflow;
 
+import com.jayway.jsonpath.JsonPath;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
+import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.CyclicBarrier;
@@ -13,15 +15,30 @@ import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.boot.test.mock.mockito.SpyBean;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.transaction.support.TransactionTemplate;
+import vn.edu.hcmus.helpdesk.ai.infrastructure.LLMChatProviderPort;
+import vn.edu.hcmus.helpdesk.ai.infrastructure.LLMChatProviderPort.Draft;
 import vn.edu.hcmus.helpdesk.common.security.ActorPrincipal;
 import vn.edu.hcmus.helpdesk.common.security.UserRole;
+import vn.edu.hcmus.helpdesk.identity.application.UserApplicationService;
+import vn.edu.hcmus.helpdesk.identity.infrastructure.JwtTokenProvider;
+import vn.edu.hcmus.helpdesk.identity.infrastructure.UserRepository;
+import vn.edu.hcmus.helpdesk.knowledge.application.KnowledgeApplicationService;
+import vn.edu.hcmus.helpdesk.knowledge.port.RetrievedChunk;
 import vn.edu.hcmus.helpdesk.workflow.application.ApplySuggestionWorkflowService;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.not;
+import static org.hamcrest.Matchers.containsString;
+import static org.mockito.ArgumentMatchers.*;
+import static org.mockito.Mockito.doReturn;
+import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
@@ -35,10 +52,15 @@ class SuggestionWorkflowPostgresTest {
     @Autowired JdbcTemplate db;
     @Autowired TransactionTemplate transactions;
     @Autowired ApplySuggestionWorkflowService workflow;
+    @Autowired UserApplicationService users;
+    @Autowired UserRepository userRepository;
+    @Autowired JwtTokenProvider tokens;
+    @SpyBean KnowledgeApplicationService knowledge;
+    @MockBean LLMChatProviderPort llm;
+    final UUID document = UUID.randomUUID(), chunk = UUID.randomUUID();
+    static final String EXCERPT = "Chính sách bảo hành trong 24 tháng.";
     final UUID ticket = UUID.randomUUID(), otherTicket = UUID.randomUUID(), suggestion = UUID.randomUUID();
     final UUID agent = UUID.randomUUID(), customer = UUID.randomUUID(), replacement = UUID.randomUUID();
-
-    final UUID document = UUID.randomUUID(), chunk = UUID.randomUUID();
 
     @BeforeEach
     void seed() {
@@ -75,18 +97,22 @@ class SuggestionWorkflowPostgresTest {
     @AfterEach
     void cleanup() {
         db.update("delete from ticket_messages where ticket_id in (?,?)", ticket, otherTicket);
-        db.update("delete from ai_suggestion_sources where suggestion_id = ?", suggestion);
+        db.update("delete from ai_suggestion_sources where suggestion_id in (select id from ai_suggestions where ticket_id = ?)", ticket);
+        db.update("delete from ai_suggestions where ticket_id = ?", ticket);
         db.update("delete from knowledge_chunks where id = ?", chunk);
         db.update("delete from knowledge_documents where id = ?", document);
-        db.update("delete from ai_suggestions where id = ?", suggestion);
         db.update("delete from tickets where id in (?,?)", ticket, otherTicket);
         db.update("delete from users where id in (?,?,?)", agent, customer, replacement);
     }
 
     private MockHttpServletRequestBuilder apply(UUID id) {
+        return apply(id, suggestion);
+    }
+
+    private MockHttpServletRequestBuilder apply(UUID id, UUID suggestionId) {
         return post("/api/v1/tickets/{id}/messages", id).contentType("application/json").content("""
                 {"visibility":"PUBLIC","body":"Edited reply","suggestionId":"%s"}
-                """.formatted(suggestion));
+                """.formatted(suggestionId));
     }
 
     private MockHttpServletRequestBuilder discard() {
@@ -108,6 +134,78 @@ class SuggestionWorkflowPostgresTest {
         assertThat(messages).hasSize(count).allMatch("Edited reply"::equals);
         assertThat(db.queryForObject("select count(*) from ticket_messages where ticket_id = ?", Integer.class, ticket))
                 .isEqualTo(count);
+    }
+
+    private void stubEvidence() {
+        doReturn(List.of(new RetrievedChunk(chunk, document, "Bảo hành", 0, null, EXCERPT, 0.93)))
+                .when(knowledge).search(anyString(), any(), anyInt(), anyDouble());
+    }
+
+    @Test
+    void agentDisabledDuringGenerationReceivesNoDraftOrSources() throws Exception {
+        stubEvidence();
+        when(llm.generateDraft(any(), any())).thenAnswer(call -> {
+            assertThat(TransactionSynchronizationManager.isActualTransactionActive()).isFalse();
+            try (var pool = Executors.newSingleThreadExecutor()) {
+                pool.submit(() -> users.setAgentEnabled(agent, false)).get(5, TimeUnit.SECONDS);
+            }
+            return new Draft("Có bảo hành [1].", List.of(chunk.toString()), "mock");
+        });
+        String token = tokens.generateAccessToken(userRepository.findById(agent).orElseThrow(), Instant.now());
+
+        mvc.perform(post("/api/v1/tickets/{id}/ai-suggestions", ticket).header("Authorization", "Bearer " + token))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.error.code").value("ACCOUNT_DISABLED"))
+                .andExpect(jsonPath("$.data").doesNotExist())
+                .andExpect(content().string(not(containsString(EXCERPT))));
+        assertThat(db.queryForList("select id from ai_suggestions where ticket_id = ?", UUID.class, ticket))
+                .containsExactly(suggestion);
+    }
+
+    private UUID generate() throws Exception {
+        stubEvidence();
+        when(llm.generateDraft(any(), any())).thenReturn(new Draft("Có bảo hành [1].", List.of(chunk.toString()), "mock"));
+        var generated = mvc.perform(asAgent(post("/api/v1/tickets/{id}/ai-suggestions", ticket)))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.data.status").value("GENERATED"))
+                .andExpect(jsonPath("$.data.promptVersion").value(LLMChatProviderPort.PROMPT_VERSION));
+        return UUID.fromString(JsonPath.read(
+                generated.andReturn().getResponse().getContentAsString(), "$.data.id"));
+    }
+
+    @Test
+    void customerReplyMakesGeneratedSuggestionStale() throws Exception {
+        UUID generatedId = generate();
+
+        mvc.perform(post("/api/v1/tickets/{id}/messages", ticket)
+                        .header("X-Actor-Id", customer).header("X-Actor-Role", "CUSTOMER")
+                        .contentType("application/json").content("""
+                                {"visibility":"PUBLIC","body":"Khách hàng bổ sung thông tin"}
+                                """))
+                .andExpect(status().isCreated());
+        assertThat(db.queryForObject("""
+                select t.updated_at > s.created_at from tickets t
+                join ai_suggestions s on s.ticket_id = t.id where s.id = ?
+                """, Boolean.class, generatedId)).isTrue();
+
+        mvc.perform(asAgent(apply(ticket, generatedId))).andExpect(status().isConflict())
+                .andExpect(jsonPath("$.error.code").value("TICKET_VERSION_CONFLICT"));
+        assertThat(db.queryForList("select author_id from ticket_messages where ticket_id = ?", UUID.class, ticket))
+                .containsExactly(customer);
+        assertThat(db.queryForObject("select status from ai_suggestions where id = ?", String.class, generatedId))
+                .isEqualTo("GENERATED");
+    }
+
+    @Test
+    void freshSuggestionKeepsPlainPromptVersionAndCanBeSent() throws Exception {
+        UUID generatedId = generate();
+        assertThat(db.queryForObject("select prompt_version from ai_suggestions where id = ?", String.class, generatedId))
+                .isEqualTo(LLMChatProviderPort.PROMPT_VERSION);
+
+        mvc.perform(asAgent(apply(ticket, generatedId))).andExpect(status().isCreated())
+                .andExpect(jsonPath("$.data.sourceSuggestionId").value(generatedId.toString()));
+        assertThat(db.queryForObject("select status from ai_suggestions where id = ?", String.class, generatedId))
+                .isEqualTo("APPLIED");
     }
 
     @Test

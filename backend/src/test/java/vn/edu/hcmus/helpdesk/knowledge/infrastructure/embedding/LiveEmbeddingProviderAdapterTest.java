@@ -118,4 +118,38 @@ class LiveEmbeddingProviderAdapterTest {
     private String vectorWithFirstValue(String component) {
         return "{\"embedding\":{\"values\":[" + component + ",0".repeat(767) + "]}}";
     }
+
+    @Test
+    void embedBatchSplitsRequestsAtOneHundredAndValidatesAllVectors() throws Exception {
+        String batchEndpoint = BASE_URL + "/v1beta/models/" + MODEL + ":batchEmbedContents";
+        String oneVec = "{\"values\":[1" + ",0".repeat(767) + "]}";
+        String firstBody = "{\"embeddings\":[" + String.join(",", java.util.Collections.nCopies(100, oneVec)) + "]}";
+        String secondBody = "{\"embeddings\":[" + oneVec + "]}";
+        gemini.expect(requestTo(batchEndpoint)).andExpect(method(HttpMethod.POST))
+                .andRespond(withSuccess(firstBody, MediaType.APPLICATION_JSON));
+        gemini.expect(requestTo(batchEndpoint)).andExpect(method(HttpMethod.POST))
+                .andRespond(withSuccess(secondBody, MediaType.APPLICATION_JSON));
+
+        var inputs = java.util.Collections.nCopies(101, TEXT);
+        var results = adapter.embedBatch(inputs);
+        assertThat(results).hasSize(101).allSatisfy(r -> {
+            assertThat(r.model()).isEqualTo(MODEL);
+            assertThat(r.dimension()).isEqualTo(768);
+            assertThat(r.vector()[0]).isEqualTo(1f);
+        });
+    }
+
+    @Test
+    void embedBatchRejectsMismatchedCountAndMapsQuotaErrors() {
+        String batchEndpoint = BASE_URL + "/v1beta/models/" + MODEL + ":batchEmbedContents";
+        gemini.expect(requestTo(batchEndpoint)).andRespond(withSuccess("{\"embeddings\":[]}", MediaType.APPLICATION_JSON));
+        gemini.expect(requestTo(batchEndpoint)).andRespond(withStatus(HttpStatus.TOO_MANY_REQUESTS));
+        assertThatExceptionOfType(AppException.class)
+                .isThrownBy(() -> adapter.embedBatch(java.util.List.of(TEXT)))
+                .satisfies(error -> assertThat(error.getErrorCode()).isEqualTo(ErrorCode.AI_PROVIDER_ERROR));
+
+        assertThatExceptionOfType(AppException.class)
+                .isThrownBy(() -> adapter.embedBatch(java.util.List.of(TEXT)))
+                .satisfies(error -> assertThat(error.getErrorCode()).isEqualTo(ErrorCode.AI_RATE_LIMITED));
+    }
 }

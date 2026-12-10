@@ -14,6 +14,7 @@ import jakarta.persistence.Table;
 import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
+import org.hibernate.annotations.BatchSize;
 import vn.edu.hcmus.helpdesk.ai.port.AISuggestionDto;
 import vn.edu.hcmus.helpdesk.common.error.AppException;
 import vn.edu.hcmus.helpdesk.common.error.ErrorCode;
@@ -74,6 +75,7 @@ public class AISuggestion {
 
     @OneToMany(mappedBy = "suggestion", cascade = CascadeType.ALL, orphanRemoval = true)
     @OrderBy("citationOrder ASC")
+    @BatchSize(size = 50)
     private List<AISuggestionSource> sources = new ArrayList<>();
 
     private AISuggestion(UUID ticketId, UUID requestedBy, AISuggestionStatus status, String promptVersion,

@@ -13,6 +13,7 @@ import vn.edu.hcmus.helpdesk.common.error.ErrorCode;
 import vn.edu.hcmus.helpdesk.common.security.ActorPrincipal;
 import vn.edu.hcmus.helpdesk.common.security.UserRole;
 import vn.edu.hcmus.helpdesk.identity.api.AdminAgentController;
+import vn.edu.hcmus.helpdesk.identity.api.AuthController;
 import vn.edu.hcmus.helpdesk.identity.api.dto.AuthDtos.LoginRequest;
 import vn.edu.hcmus.helpdesk.identity.api.dto.AuthDtos.RegisterRequest;
 import vn.edu.hcmus.helpdesk.identity.api.dto.UserDtos.AgentStatusFilter;
@@ -102,8 +103,8 @@ class IdentitySecurityUnitTest {
         User customer = User.createCustomer(
                 "user@example.com", bcryptHash, "Normal User", Instant.now());
 
-        when(userRepository.findByEmailIgnoreCase("unknown@example.com")).thenReturn(Optional.empty());
-        when(userRepository.findByEmailIgnoreCase("user@example.com")).thenReturn(Optional.of(customer));
+        when(userRepository.findByEmailIgnoreCaseForUpdate("unknown@example.com")).thenReturn(Optional.empty());
+        when(userRepository.findByEmailIgnoreCaseForUpdate("user@example.com")).thenReturn(Optional.of(customer));
 
         AppException unknownEx = catchAppException(() ->
                 authService.login(new LoginRequest("unknown@example.com", "Wrong@123")));
@@ -126,7 +127,7 @@ class IdentitySecurityUnitTest {
         AuthSession activeSession = AuthSession.create(
                 customer.getId(), oldHash, Instant.now().plusSeconds(3600), Instant.now());
 
-        when(authSessionRepository.findByRefreshTokenHash(oldHash)).thenReturn(Optional.of(activeSession));
+        when(authSessionRepository.findByRefreshTokenHashForUpdate(oldHash)).thenReturn(Optional.of(activeSession));
         when(userRepository.findById(customer.getId())).thenReturn(Optional.of(customer));
         when(authSessionRepository.save(any(AuthSession.class))).thenAnswer(inv -> inv.getArgument(0));
 
@@ -209,7 +210,7 @@ class IdentitySecurityUnitTest {
         User customer = User.createCustomer(
                 "lock@example.com", passwordEncoder.encode(validPass), "Lock User", Instant.now());
 
-        when(userRepository.findByEmailIgnoreCase("lock@example.com")).thenReturn(Optional.of(customer));
+        when(userRepository.findByEmailIgnoreCaseForUpdate("lock@example.com")).thenReturn(Optional.of(customer));
         when(userRepository.save(any(User.class))).thenAnswer(inv -> inv.getArgument(0));
         when(authSessionRepository.save(any(AuthSession.class))).thenAnswer(inv -> inv.getArgument(0));
 
@@ -249,6 +250,81 @@ class IdentitySecurityUnitTest {
         assertThat(candidate.get().id()).isEqualTo(agentId);
         assertThat(candidate.get().fullName()).isEqualTo("Agent Ranh");
         assertThat(candidate.get().openTicketCount()).isEqualTo(2L);
+    }
+
+    @Test
+    void logoutWithExpiredJwtBypassesJwtFilter() throws Exception {
+        UserPrincipalPort principalPort = mock(UserPrincipalPort.class);
+        JwtAuthenticationFilter filter = new JwtAuthenticationFilter(
+                jwtTokenProvider, principalPort, new ObjectMapper().findAndRegisterModules());
+        MockHttpServletRequest request = new MockHttpServletRequest("POST", "/api/v1/auth/logout");
+        request.addHeader("Authorization", "Bearer invalid.expired.jwt");
+        MockHttpServletResponse response = new MockHttpServletResponse();
+        FilterChain chain = mock(FilterChain.class);
+
+        filter.doFilter(request, response, chain);
+
+        assertThat(response.getStatus()).isEqualTo(200);
+        verify(chain).doFilter(request, response);
+        verifyNoInteractions(principalPort);
+    }
+
+    @Test
+    void authControllerEnforcesCsrfOriginAndSetsSecureCookieOnHttps() {
+        AuthApplicationService mockAuthService = mock(AuthApplicationService.class);
+        AuthController controller = new AuthController(
+                mockAuthService,
+                false,
+                "http://localhost:5173,https://clarune.example.com"
+        );
+
+        MockHttpServletRequest evilReq = new MockHttpServletRequest("POST", "/api/v1/auth/refresh");
+        evilReq.addHeader("Origin", "https://evil.attacker.test");
+        assertThatThrownBy(() -> controller.refresh("some-token", evilReq))
+                .isInstanceOf(AppException.class)
+                .satisfies(ex -> assertThat(((AppException) ex).getHttpStatus().value()).isEqualTo(403));
+
+        MockHttpServletRequest httpsLogout = new MockHttpServletRequest("POST", "/api/v1/auth/logout");
+        httpsLogout.addHeader("Origin", "https://clarune.example.com");
+        httpsLogout.addHeader("X-Forwarded-Proto", "https");
+        var resp = controller.logout("some-token", httpsLogout);
+        assertThat(resp.getStatusCode().value()).isEqualTo(204);
+        assertThat(resp.getHeaders().getFirst("Set-Cookie")).contains("HttpOnly").contains("Secure");
+    }
+
+    @Test
+    void unauthenticatedApiRequestIsRejectedByJwtFilter() throws Exception {
+        UserPrincipalPort principalPort = mock(UserPrincipalPort.class);
+        JwtAuthenticationFilter filter = new JwtAuthenticationFilter(
+                jwtTokenProvider, principalPort, new ObjectMapper().findAndRegisterModules());
+        MockHttpServletRequest request = new MockHttpServletRequest("GET", "/api/v1/users/me");
+        MockHttpServletResponse response = new MockHttpServletResponse();
+        FilterChain chain = mock(FilterChain.class);
+
+        filter.doFilter(request, response, chain);
+
+        assertThat(response.getStatus()).isEqualTo(401);
+        assertThat(response.getContentAsString()).contains("UNAUTHORIZED");
+        verifyNoInteractions(chain);
+    }
+
+    @Test
+    void disabledUserWithWrongPasswordReturnsInvalidCredentials() {
+        User disabled = User.createCustomer(
+                "off@example.com", passwordEncoder.encode("Right@123"), "Disabled User", Instant.now());
+        disabled.setEnabled(false, Instant.now());
+        when(userRepository.findByEmailIgnoreCaseForUpdate("off@example.com")).thenReturn(Optional.of(disabled));
+        when(userRepository.save(any(User.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        AppException wrongEx = catchAppException(() ->
+                authService.login(new LoginRequest("off@example.com", "Wrong@123")));
+        assertThat(wrongEx.getHttpStatus().value()).isEqualTo(401);
+        assertThat(wrongEx.getErrorCode()).isEqualTo(ErrorCode.INVALID_CREDENTIALS);
+
+        AppException rightEx = catchAppException(() ->
+                authService.login(new LoginRequest("off@example.com", "Right@123")));
+        assertThat(rightEx.getHttpStatus().value()).isEqualTo(403);
+        assertThat(rightEx.getErrorCode()).isEqualTo(ErrorCode.ACCOUNT_DISABLED);
     }
 
     private AppException catchAppException(Runnable action) {
