@@ -533,15 +533,18 @@ test('K06 loads its article anew for editing and saves the next version', async 
 });
 
 test('article editor keeps the draft through conflicts and requires review before another save', async ({ page }) => {
-  const state = await knowledgeFixture(page, 'ADMIN', [documentFixture('article', { content: '# Bản gốc', category: 'Đổi trả', currentVersion: 1 })]);
+  const state = await knowledgeFixture(page, 'ADMIN', [documentFixture('article', {
+    content: '# Bản gốc', category: 'Đổi trả', tags: ['ban-dau'], currentVersion: 1,
+  })]);
   await page.getByRole('button', { name: 'Chính sách bảo hành tivi' }).click();
   await page.getByRole('button', { name: 'Sửa bài', exact: true }).click();
   const content = page.getByLabel('Nội dung Markdown', { exact: true });
+  const tags = page.getByLabel('Thẻ', { exact: true });
   await content.fill('# Bản của tôi');
-  Object.assign(state.documents[0], { currentVersion: 2, content: '# Bản của người khác', status: 'PROCESSING' });
+  Object.assign(state.documents[0], { currentVersion: 2, content: '# Bản của người khác', tags: ['ban-dau', 'them-boi-b'], status: 'PROCESSING' });
   const save = page.getByRole('button', { name: 'Lưu bài viết' });
   const review = page.getByRole('button', { name: 'Xem phiên bản mới nhất' });
-  const accept = page.getByRole('button', { name: 'Tiếp tục với bản nháp' });
+  const accept = page.getByRole('button', { name: 'Giữ bản nháp cho các trường này' });
   const attempts = () => state.calls.filter(call => call.method === 'PUT').map(call => JSON.parse(call.body).expectedVersion);
   await save.click();
   await expect(page.getByRole('alert')).toContainText('Hãy xem phiên bản mới nhất');
@@ -552,20 +555,29 @@ test('article editor keeps the draft through conflicts and requires review befor
   await expect(save).toBeDisabled();
   await review.click();
   await expect(page.getByRole('heading', { name: 'Bản của người khác' })).toBeVisible();
+  await expect(accept).toHaveAccessibleDescription(/ở các trường sau: Nội dung Markdown\.$/);
   await expect(save).toBeDisabled();
   await accept.click();
+  await expect(tags).toHaveValue('ban-dau, them-boi-b');
   expect(attempts()).toEqual([1]);
-  Object.assign(state.documents[0], { currentVersion: 3, content: '# Bản mới hơn nữa' });
+  Object.assign(state.documents[0], { currentVersion: 3, content: '# Bản mới hơn nữa', tags: ['ban-dau', 'the-moi'] });
   await save.click();
   await expect(page.getByRole('alert')).toContainText('Hãy xem phiên bản mới nhất');
   expect(attempts()).toEqual([1, 2]);
+  await page.goBack();
+  await page.goForward();
+  await expect(content).toHaveValue('# Bản của tôi');
+  await expect(save).toBeDisabled();
   await review.click();
   await expect(page.getByRole('heading', { name: 'Bản mới hơn nữa' })).toBeVisible();
+  await expect(accept).toHaveAccessibleDescription(/ở các trường sau: Nội dung Markdown\.$/);
   await accept.click();
   await expect(content).toHaveValue('# Bản của tôi');
+  await expect(tags).toHaveValue('ban-dau, the-moi');
   await save.click();
   await expect(page.getByRole('heading', { name: 'Bản của tôi' })).toBeVisible();
   expect(attempts()).toEqual([1, 2, 3]);
+  expect(state.documents[0].tags).toEqual(['ban-dau', 'the-moi']);
 });
 
 test('article editor blocks saving content over 360,000 characters', async ({ page }) => {

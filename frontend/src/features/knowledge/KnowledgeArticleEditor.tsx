@@ -6,7 +6,28 @@ import { knowledgeApi } from '../../services/knowledgeApi';
 import { ArticleDraft, KNOWLEDGE_CATEGORIES, KnowledgeDocumentDto, KnowledgeDocumentDetailDto } from '../../types/api';
 import { CHUNK_PAGE_SIZE, KnowledgeMarkdown, LoadError, MAX_TITLE_LENGTH, useKnowledgeAction, useKnowledgeResource } from './knowledgeView';
 
-export type UnsavedArticle = { title: string; category: string; tags: string; content: string; version?: number };
+type ArticleFields = { title: string; category: string; tags: string; content: string };
+export type UnsavedArticle = ArticleFields & { version?: number; base?: ArticleFields };
+
+const fieldLabels = { title: 'Tiêu đề', category: 'Danh mục', tags: 'Thẻ', content: 'Nội dung Markdown' };
+const articleFields = (article: KnowledgeDocumentDetailDto): ArticleFields => ({
+  title: article.title, category: article.category ?? '', tags: article.tags?.join(', ') ?? '', content: article.content ?? '',
+});
+
+function parseTags(tags: string) {
+  const seen = new Set<string>();
+  return tags.split(',').map(tag => tag.trim()).filter(tag => {
+    const key = tag.toLocaleLowerCase('vi');
+    if (!key || seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+}
+
+function sameField(key: keyof ArticleFields, left: string, right: string) {
+  if (key === 'tags') return JSON.stringify(parseTags(left)) === JSON.stringify(parseTags(right));
+  return key === 'content' ? left === right : left.trim() === right.trim();
+}
 
 // Same cap as the server's KnowledgeArticleRequest.content.
 export const MAX_ARTICLE_LENGTH = 360_000;
@@ -58,35 +79,44 @@ export function KnowledgeArticleEditor({ id, ...props }: EditorProps & { id?: st
 }
 
 function ArticleForm({ article, draft, draftKey, onCancel, onSaved }: EditorProps & { article?: KnowledgeDocumentDetailDto | null }) {
-  const [savedArticle, setSavedArticle] = useState(article);
-  const initialTitle = savedArticle?.title ?? draft?.title.slice(0, MAX_TITLE_LENGTH) ?? '';
-  const initialCategory = savedArticle?.category ?? '';
-  const initialTags = savedArticle?.tags?.join(', ') ?? '';
-  const initialContent = savedArticle?.content ?? draft?.content ?? '';
+  const initial = article ? articleFields(article) : {
+    title: draft?.title.slice(0, MAX_TITLE_LENGTH) ?? '', category: '', tags: '', content: draft?.content ?? '',
+  };
   const [unsaved] = useState<UnsavedArticle | null>(() => readDraft(draftKey));
-  const [title, setTitle] = useState(unsaved?.title ?? initialTitle);
-  const [category, setCategory] = useState(unsaved?.category ?? initialCategory);
-  const [tags, setTags] = useState(unsaved?.tags ?? initialTags);
-  const [content, setContent] = useState(unsaved?.content ?? initialContent);
+  const [fields, setFields] = useState<ArticleFields>(() => ({
+    title: unsaved?.title ?? initial.title,
+    category: unsaved?.category ?? initial.category,
+    tags: unsaved?.tags ?? initial.tags,
+    content: unsaved?.content ?? initial.content,
+  }));
+  const { title, category, tags, content } = fields;
+  const setField = (key: keyof ArticleFields, value: string) => setFields(previous => ({ ...previous, [key]: value }));
   const [preview, setPreview] = useState(false);
   const discard = useRef<HTMLDialogElement>(null);
   const action = useKnowledgeAction();
-  const seen = new Set<string>();
-  const uniqueTags = tags.split(',').map(tag => tag.trim()).filter(tag => {
-    const key = tag.toLocaleLowerCase('vi');
-    if (!key || seen.has(key)) return false;
-    seen.add(key);
-    return true;
-  });
+  const uniqueTags = parseTags(tags);
   const invalidTags = uniqueTags.length > 20 || uniqueTags.some(tag => tag.length > 50);
   const tooLong = content.length > MAX_ARTICLE_LENGTH;
   const valid = title.trim() && category.trim() && content.trim() && !invalidTags && !tooLong;
-  // A restored draft keeps the version it was started from, so a newer save by someone else still conflicts.
   const [baseVersion, setBaseVersion] = useState(unsaved?.version ?? article?.currentVersion);
-  const [conflicted, setConflicted] = useState(false);
+  const [base, setBase] = useState(() => unsaved?.base ?? (baseVersion === article?.currentVersion ? initial : undefined));
+  const [needsReview, setNeedsReview] = useState(baseVersion !== article?.currentVersion);
   const [latest, setLatest] = useState<KnowledgeDocumentDetailDto | null>(null);
-  const needsReview = conflicted || baseVersion !== savedArticle?.currentVersion;
-  const dirty = title !== initialTitle || category !== initialCategory || tags !== initialTags || content !== initialContent;
+  const keys = Object.keys(fieldLabels) as (keyof ArticleFields)[];
+  const dirty = !base || keys.some(key => fields[key] !== base[key]);
+  const latestFields = latest && articleFields(latest);
+  const merged = { ...fields };
+  const overwrites: string[] = [];
+  if (latestFields) {
+    for (const key of keys) {
+      if (base && sameField(key, fields[key], base[key])) {
+        merged[key] = latestFields[key];
+      } else if ((!base || !sameField(key, latestFields[key], base[key])) &&
+                 !sameField(key, fields[key], latestFields[key])) {
+        overwrites.push(fieldLabels[key]);
+      }
+    }
+  }
   useEffect(() => {
     if (!dirty) return;
     const warn = (event: BeforeUnloadEvent) => {
@@ -115,10 +145,10 @@ function ArticleForm({ article, draft, draftKey, onCancel, onSaved }: EditorProp
   }, [flushDraft]);
   useLayoutEffect(() => {
     if (!dirty) return clearDraft();
-    pending.current = { title, category, tags, content, version: baseVersion };
+    pending.current = { ...fields, version: baseVersion, base: article ? base : undefined };
     const timer = setTimeout(flushDraft, 300);
     return () => clearTimeout(timer);
-  }, [clearDraft, flushDraft, dirty, title, category, tags, content, baseVersion]);
+  }, [clearDraft, flushDraft, dirty, fields, article, baseVersion, base]);
   const cancel = () => {
     if (dirty) discard.current?.showModal();
     else onCancel();
@@ -143,7 +173,7 @@ function ArticleForm({ article, draft, draftKey, onCancel, onSaved }: EditorProp
         return await knowledgeApi.updateArticle(article.id, payload, signal);
       } catch (error) {
         if (error instanceof ApiClientError && error.code === 'CONFLICT' && !signal.aborted) {
-          setConflicted(true);
+          setNeedsReview(true);
           throw new Error('Bài viết đã có phiên bản mới. Hãy xem phiên bản mới nhất trước khi lưu lại.');
         }
         throw error;
@@ -161,14 +191,14 @@ function ArticleForm({ article, draft, draftKey, onCancel, onSaved }: EditorProp
     <form {...vietnameseValidation} className="kb-editor" onSubmit={submit}>
       <fieldset className="kb-editor-fields" disabled={action.busy}>
         <div className="kb-editor-title"><label htmlFor="kb-editor-title">Tiêu đề</label>
-          <input id="kb-editor-title" value={title} maxLength={MAX_TITLE_LENGTH} required onChange={event => setTitle(event.target.value)} /></div>
-        <div><label htmlFor="kb-editor-category">Danh mục</label><select id="kb-editor-category" value={category} required onChange={event => setCategory(event.target.value)}>
+          <input id="kb-editor-title" value={title} maxLength={MAX_TITLE_LENGTH} required onChange={event => setField('title', event.target.value)} /></div>
+        <div><label htmlFor="kb-editor-category">Danh mục</label><select id="kb-editor-category" value={category} required onChange={event => setField('category', event.target.value)}>
           <option value="">Chọn danh mục</option>
           {category && !KNOWLEDGE_CATEGORIES.some(item => item === category) && <option>{category}</option>}
           {KNOWLEDGE_CATEGORIES.map(item => <option key={item}>{item}</option>)}
         </select></div>
         <div><label htmlFor="kb-editor-tags">Thẻ</label>
-          <input id="kb-editor-tags" value={tags} onChange={event => setTags(event.target.value)} placeholder="Ví dụ: HDMI, TV"
+          <input id="kb-editor-tags" value={tags} onChange={event => setField('tags', event.target.value)} placeholder="Ví dụ: HDMI, TV"
             aria-invalid={invalidTags || undefined} aria-describedby={invalidTags ? 'kb-editor-tags-error' : undefined} />
           {invalidTags && <p id="kb-editor-tags-error" className="kb-alert" role="alert">Tối đa 20 thẻ, mỗi thẻ tối đa 50 ký tự.</p>}
         </div>
@@ -179,7 +209,7 @@ function ArticleForm({ article, draft, draftKey, onCancel, onSaved }: EditorProp
       </div>
       <div className="kb-editor-panes" data-preview={preview}>
         <div className="kb-editor-source"><label htmlFor="kb-editor-source">Nội dung Markdown</label>
-          <textarea id="kb-editor-source" rows={20} value={content} required disabled={action.busy} onChange={event => setContent(event.target.value)}
+          <textarea id="kb-editor-source" rows={20} value={content} required disabled={action.busy} onChange={event => setField('content', event.target.value)}
             aria-invalid={tooLong || undefined} aria-describedby={tooLong ? 'kb-editor-source-error' : undefined} />
           {tooLong && <p id="kb-editor-source-error" className="kb-alert" role="alert">
             Nội dung tối đa {MAX_ARTICLE_LENGTH.toLocaleString('vi')} ký tự (hiện có {content.length.toLocaleString('vi')}).</p>}</div>
@@ -191,20 +221,26 @@ function ArticleForm({ article, draft, draftKey, onCancel, onSaved }: EditorProp
       {action.error && <p className="kb-alert" role="alert">{action.error}</p>}
       {needsReview && <section className="kb-notice" aria-labelledby="kb-review-title">
         <h2 id="kb-review-title">Bài viết đã có phiên bản mới</h2>
-        <p>Bản nháp của bạn vẫn được giữ. Hãy đối chiếu và cập nhật bản nháp trước khi lưu.</p>
-        {!latest ? <button type="button" disabled={action.busy} onClick={reviewLatest}>Xem phiên bản mới nhất</button> : <>
+        <p>Hãy kiểm tra phiên bản mới nhất trước khi lưu. {base
+          ? 'Các trường bạn chưa sửa sẽ lấy giá trị mới nhất.'
+          : 'Bản nháp cũ thiếu dữ liệu gốc để xác định các trường bạn đã sửa.'}</p>
+        {!latest || !latestFields ? <button type="button" disabled={action.busy} onClick={reviewLatest}>Xem phiên bản mới nhất</button> : <>
           <p><strong>Phiên bản {latest.currentVersion} · {latest.title}</strong></p>
           <p>Danh mục {latest.category}{!!latest.tags?.length && ` · Thẻ ${latest.tags.join(', ')}`}</p>
           <div className="kb-markdown kb-review-content" role="region" aria-label="Nội dung phiên bản mới nhất" tabIndex={0}>
             <KnowledgeMarkdown>{latest.content ?? ''}</KnowledgeMarkdown>
           </div>
-          <button type="button" onClick={() => {
-            setSavedArticle(latest);
+          {overwrites.length > 0 && <p id="kb-overwrite-fields" role="status">
+            Khi lưu, bản nháp sẽ ghi đè các thay đổi trong phiên bản mới nhất ở các trường sau: {overwrites.join(', ')}.
+          </p>}
+          <button type="button" aria-describedby={overwrites.length ? 'kb-overwrite-fields' : undefined} onClick={() => {
+            setFields(merged);
+            setBase(latestFields);
             setBaseVersion(latest.currentVersion);
-            setConflicted(false);
+            setNeedsReview(false);
             setLatest(null);
             action.clearError();
-          }}>Tiếp tục với bản nháp</button>
+          }}>{overwrites.length ? 'Giữ bản nháp cho các trường này' : 'Tiếp tục với bản nháp'}</button>
         </>}
       </section>}
       <footer className="kb-actions">

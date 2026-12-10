@@ -2,6 +2,61 @@ import { expect, Page, test } from '@playwright/test';
 import path from 'node:path';
 import { readFileSync } from 'node:fs';
 
+for (const viewport of [{ width: 1366, height: 768 }, { width: 390, height: 844 }]) {
+  test(`Title-only conflict preserves the other admin's body and tags at ${viewport.width}px`, async ({ page, request }, testInfo) => {
+    const { email, password } = smokeAccount();
+    const secondEmail = process.env.KNOWLEDGE_SMOKE_SECOND_ADMIN_EMAIL;
+    test.skip(!secondEmail, 'Set KNOWLEDGE_SMOKE_SECOND_ADMIN_EMAIL to an independent admin.');
+    await page.setViewportSize(viewport);
+    await page.goto('/');
+    const token = await login(page, email, password);
+    const headers = { Authorization: `Bearer ${token}` };
+    const secondLogin = await request.post('/api/v1/auth/login', { data: { email: secondEmail, password } });
+    expect(secondLogin.status()).toBe(200);
+    const secondToken = (await secondLogin.json()).data.accessToken;
+
+    const title = `Bài kiểm thử xung đột ${Date.now()}`;
+    const content = 'Nội dung chung của bài thử nghiệm.';
+    await page.getByRole('button', { name: 'Soạn bài mới', exact: true }).click();
+    await page.getByLabel('Tiêu đề', { exact: true }).fill(title);
+    await page.getByLabel('Danh mục', { exact: true }).selectOption('Bảo hành');
+    await page.getByLabel('Thẻ', { exact: true }).fill('ban-dau');
+    await page.getByLabel('Nội dung Markdown', { exact: true }).fill(content);
+    const save = page.getByRole('button', { name: 'Lưu bài viết', exact: true });
+    const created = page.waitForResponse(response => response.url().endsWith('/knowledge/articles') && response.request().method() === 'POST');
+    await save.click();
+    const createdResponse = await created;
+    expect(createdResponse.status()).toBe(202);
+    const { id } = (await createdResponse.json()).data;
+    await page.getByRole('button', { name: 'Sửa bài', exact: true }).click();
+    const editedTitle = `${title} · tiêu đề của A`;
+    await page.getByLabel('Tiêu đề', { exact: true }).fill(editedTitle);
+
+    const remoteContent = 'Nội dung quan trọng được quản trị viên B cập nhật.';
+    const remoteTags = ['ban-dau', 'them-boi-b'];
+    const updated = await request.put(`/api/v1/knowledge/articles/${id}`, {
+      headers: { Authorization: `Bearer ${secondToken}` },
+      data: { title, category: 'Bảo hành', content: remoteContent, tags: remoteTags, expectedVersion: 1 },
+    });
+    expect(updated.status()).toBe(202);
+    expect((await updated.json()).data.currentVersion).toBe(2);
+
+    await save.click();
+    await page.getByRole('button', { name: 'Xem phiên bản mới nhất' }).click();
+    await page.getByRole('button', { name: 'Tiếp tục với bản nháp' }).click();
+    const saved = page.waitForResponse(response => response.url().endsWith(`/knowledge/articles/${id}`) && response.request().method() === 'PUT');
+    await save.click();
+    expect((await saved).status()).toBe(202);
+    const persisted = await request.get(`/api/v1/knowledge/documents/${id}`, { headers });
+    expect(persisted.ok()).toBe(true);
+    expect((await persisted.json()).data).toMatchObject({
+      currentVersion: 3, title: editedTitle, content: remoteContent, tags: remoteTags,
+    });
+    await expect(page.getByText('Đã lưu thay đổi.', { exact: true })).toBeVisible();
+    await page.screenshot({ path: testInfo.outputPath('merged-article.png') });
+  });
+}
+
 function smokeAccount() {
   const email = process.env.KNOWLEDGE_SMOKE_EMAIL;
   const password = process.env.KNOWLEDGE_SMOKE_PASSWORD;
@@ -17,6 +72,9 @@ async function login(page: Page, email: string, password: string) {
   await page.getByRole('button', { name: 'Đăng nhập', exact: true }).click();
   const result = await response;
   expect(result.status()).toBe(200);
+  await page.locator('.shell').waitFor();
+  const menu = page.getByRole('button', { name: 'Mở menu', exact: true });
+  if (await menu.isVisible()) await menu.click();
   await page.getByRole('button', { name: 'Kho chính sách', exact: true }).click();
   return (await result.json()).data.accessToken as string;
 }
