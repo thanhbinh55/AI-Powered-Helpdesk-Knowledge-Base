@@ -2,6 +2,8 @@ package vn.edu.hcmus.helpdesk.ai.infrastructure;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentCaptor;
 import vn.edu.hcmus.helpdesk.common.error.AppException;
 import vn.edu.hcmus.helpdesk.common.error.ErrorCode;
@@ -52,6 +54,23 @@ class LiveLLMProviderAdapterTest {
         assertUsesKey(ENDPOINT, PROVIDER_KEY);
         assertUsesKey(URI.create("https://generativelanguage.googleapis.com.example.com/v1/chat/completions"),
                 PROVIDER_KEY);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"127.0.0.1", "2130706433", "0.0.0.0", "169.254.169.254", "10.0.0.1", "172.16.0.1",
+            "192.168.0.1", "localhost", "LOCALHOST.", "[::]", "[::1]", "[fe80::1%25unknown]", "[fec0::1]",
+            "[fc00::1]", "[fd00::1]", "[::ffff:127.0.0.1]"})
+    void rejectsLocalProviderHostsAtStartup(String host) {
+        assertThatThrownBy(() -> new LiveLLMProviderAdapter(mapper, PROVIDER_KEY, GEMINI_KEY,
+                URI.create("https://" + host + "/v1/chat/completions"), "fixture-model", REMAINING))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("AI provider URL must use a non-local host");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"provider.example.invalid", "8.8.8.8", "[2001:4860::8888]"})
+    void acceptsPublicProviderHostsAtStartup(String host) {
+        assertUsesKey(URI.create("https://" + host + "/v1/chat/completions"), PROVIDER_KEY);
     }
 
     @Test

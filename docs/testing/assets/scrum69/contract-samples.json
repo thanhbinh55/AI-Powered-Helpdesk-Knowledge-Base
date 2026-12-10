@@ -1,0 +1,290 @@
+{
+  "created": {
+    "status": 202,
+    "body": {
+      "data": {
+        "id": "022837b8-1464-4aeb-8104-6a173a6cc054",
+        "title": "SCRUM-69 TV · 1796813455970",
+        "originalFilename": "article.md",
+        "mimeType": "text/markdown",
+        "sizeBytes": 81,
+        "status": "UPLOADED",
+        "published": false,
+        "uploadedBy": "32fef45b-9319-4fed-97a3-9566c169ce3e",
+        "failureCode": null,
+        "publishedAt": null,
+        "archivedAt": null,
+        "createdAt": "2026-12-09T10:51:00.375651318Z",
+        "updatedAt": "2026-12-09T10:51:00.375651318Z",
+        "category": "TV",
+        "tags": [
+          "TV",
+          "HDMI"
+        ],
+        "viewCount": 0
+      }
+    }
+  },
+  "published": {
+    "status": 200,
+    "body": {
+      "data": {
+        "id": "022837b8-1464-4aeb-8104-6a173a6cc054",
+        "title": "SCRUM-69 TV · 1796813455970",
+        "originalFilename": "article.md",
+        "mimeType": "text/markdown",
+        "sizeBytes": 81,
+        "status": "READY",
+        "published": true,
+        "uploadedBy": "32fef45b-9319-4fed-97a3-9566c169ce3e",
+        "failureCode": null,
+        "publishedAt": "2026-12-09T10:51:03.037391477Z",
+        "archivedAt": null,
+        "createdAt": "2026-12-09T10:51:00.375651Z",
+        "updatedAt": "2026-12-09T10:51:03.037391477Z",
+        "category": "TV",
+        "tags": [
+          "TV",
+          "HDMI"
+        ],
+        "viewCount": 3
+      }
+    }
+  },
+  "publicSearch": {
+    "status": 200,
+    "body": {
+      "data": [
+        {
+          "documentId": "022837b8-1464-4aeb-8104-6a173a6cc054",
+          "title": "SCRUM-69 TV · 1796813455970",
+          "excerpt": "# TV không lên nguồn\nHDMI: kiểm tra nguồn điện theo hướng dẫn v1.",
+          "category": "TV",
+          "tags": [
+            "TV",
+            "HDMI"
+          ],
+          "viewCount": 4,
+          "updatedAt": "2026-12-09T10:51:03.037391Z",
+          "helpfulCount": 0,
+          "notHelpfulCount": 0,
+          "myVote": null
+        }
+      ]
+    }
+  },
+  "detail": {
+    "status": 200,
+    "body": {
+      "data": {
+        "id": "022837b8-1464-4aeb-8104-6a173a6cc054",
+        "title": "SCRUM-69 TV · 1796813455970",
+        "originalFilename": "article.md",
+        "mimeType": "text/markdown",
+        "sizeBytes": 81,
+        "status": "READY",
+        "published": true,
+        "uploadedBy": "32fef45b-9319-4fed-97a3-9566c169ce3e",
+        "failureCode": null,
+        "publishedAt": "2026-12-09T10:51:03.037391Z",
+        "archivedAt": null,
+        "createdAt": "2026-12-09T10:51:00.375651Z",
+        "updatedAt": "2026-12-09T10:51:03.037391Z",
+        "category": "TV",
+        "tags": [
+          "TV",
+          "HDMI"
+        ],
+        "viewCount": 5,
+        "chunks": [
+          {
+            "id": "7379a9a6-24c6-4e8d-b517-ded65f99db55",
+            "chunkIndex": 0,
+            "pageNumber": null,
+            "content": "# TV không lên nguồn\nHDMI: kiểm tra nguồn điện theo hướng dẫn v1."
+          }
+        ],
+        "chunkCount": 1,
+        "chunkPage": {
+          "number": 0,
+          "size": 1,
+          "totalElements": 1,
+          "totalPages": 1
+        },
+        "attempts": 1,
+        "maxAttempts": 3,
+        "content": "# TV không lên nguồn\nHDMI: kiểm tra nguồn điện theo hướng dẫn v1.",
+        "helpfulCount": 0,
+        "notHelpfulCount": 0,
+        "myVote": null
+      }
+    }
+  },
+  "positive": {
+    "status": 200,
+    "body": {
+      "data": {
+        "helpfulCount": 1,
+        "notHelpfulCount": 0,
+        "myVote": true
+      }
+    }
+  },
+  "negative": {
+    "status": 200,
+    "body": {
+      "data": {
+        "helpfulCount": 0,
+        "notHelpfulCount": 1,
+        "myVote": false
+      }
+    }
+  },
+  "updated": {
+    "status": 202,
+    "body": {
+      "data": {
+        "id": "022837b8-1464-4aeb-8104-6a173a6cc054",
+        "title": "SCRUM-69 TV · 1796813455970 · v2",
+        "originalFilename": "article.md",
+        "mimeType": "text/markdown",
+        "sizeBytes": 83,
+        "status": "UPLOADED",
+        "published": false,
+        "uploadedBy": "32fef45b-9319-4fed-97a3-9566c169ce3e",
+        "failureCode": null,
+        "publishedAt": null,
+        "archivedAt": null,
+        "createdAt": "2026-12-09T10:51:00.375651Z",
+        "updatedAt": "2026-12-09T10:51:08.947127557Z",
+        "category": "TV",
+        "tags": [
+          "TV",
+          "HDMI"
+        ],
+        "viewCount": 7
+      }
+    }
+  },
+  "republished": {
+    "status": 200,
+    "body": {
+      "data": {
+        "id": "022837b8-1464-4aeb-8104-6a173a6cc054",
+        "title": "SCRUM-69 TV · 1796813455970 · v2",
+        "originalFilename": "article.md",
+        "mimeType": "text/markdown",
+        "sizeBytes": 83,
+        "status": "READY",
+        "published": true,
+        "uploadedBy": "32fef45b-9319-4fed-97a3-9566c169ce3e",
+        "failureCode": null,
+        "publishedAt": "2026-12-09T10:51:11.598505955Z",
+        "archivedAt": null,
+        "createdAt": "2026-12-09T10:51:00.375651Z",
+        "updatedAt": "2026-12-09T10:51:11.598505955Z",
+        "category": "TV",
+        "tags": [
+          "TV",
+          "HDMI"
+        ],
+        "viewCount": 10
+      }
+    }
+  },
+  "history": {
+    "status": 200,
+    "body": {
+      "data": [
+        {
+          "versionNumber": 2,
+          "title": "SCRUM-69 TV · 1796813455970 · v2",
+          "content": "# TV đã cập nhật\nHDMI: hướng dẫn kiểm tra mới của phiên bản v2.",
+          "createdByName": "Admin Knowledge Smoke",
+          "createdAt": "2026-12-09T10:51:08.947128Z"
+        },
+        {
+          "versionNumber": 1,
+          "title": "SCRUM-69 TV · 1796813455970",
+          "content": "# TV không lên nguồn\nHDMI: kiểm tra nguồn điện theo hướng dẫn v1.",
+          "createdByName": "Admin Knowledge Smoke",
+          "createdAt": "2026-12-09T10:51:00.375651Z"
+        }
+      ]
+    }
+  },
+  "restored": {
+    "status": 200,
+    "body": {
+      "data": {
+        "helpfulCount": 1,
+        "notHelpfulCount": 0,
+        "myVote": true
+      }
+    }
+  },
+  "archived": {
+    "status": 200,
+    "body": {
+      "data": {
+        "id": "022837b8-1464-4aeb-8104-6a173a6cc054",
+        "title": "SCRUM-69 TV · 1796813455970 · v2",
+        "originalFilename": "article.md",
+        "mimeType": "text/markdown",
+        "sizeBytes": 83,
+        "status": "ARCHIVED",
+        "published": false,
+        "uploadedBy": "32fef45b-9319-4fed-97a3-9566c169ce3e",
+        "failureCode": null,
+        "publishedAt": "2026-12-09T10:51:11.598506Z",
+        "archivedAt": "2026-12-09T10:51:13.462359233Z",
+        "createdAt": "2026-12-09T10:51:00.375651Z",
+        "updatedAt": "2026-12-09T10:51:13.462359233Z",
+        "category": "TV",
+        "tags": [
+          "TV",
+          "HDMI"
+        ],
+        "viewCount": 12
+      }
+    }
+  },
+  "empty": {
+    "data": []
+  },
+  "security": {
+    "upload": {
+      "status": 404,
+      "body": {
+        "error": {
+          "code": "RESOURCE_NOT_FOUND",
+          "message": "Tài liệu không còn khả dụng",
+          "requestId": "d365a22d-598c-41b8-bd6f-4cffc6f632cb",
+          "timestamp": "2026-12-09T10:51:08.400644771Z"
+        }
+      }
+    },
+    "history": {
+      "status": 403,
+      "body": {
+        "error": {
+          "code": "FORBIDDEN",
+          "message": "Chức năng dành cho Nhân viên và Quản trị viên",
+          "requestId": "540f4d4a-2d64-4c6e-9a55-265255b9aef4",
+          "timestamp": "2026-12-09T10:51:08.429556427Z"
+        }
+      }
+    },
+    "vote": {
+      "status": 404,
+      "body": {
+        "error": {
+          "code": "RESOURCE_NOT_FOUND",
+          "message": "Tài liệu không còn khả dụng",
+          "requestId": "6369293d-cdaa-4852-be4c-c3f7b219b9ae",
+          "timestamp": "2026-12-09T10:51:08.465882532Z"
+        }
+      }
+    }
+  }
+}

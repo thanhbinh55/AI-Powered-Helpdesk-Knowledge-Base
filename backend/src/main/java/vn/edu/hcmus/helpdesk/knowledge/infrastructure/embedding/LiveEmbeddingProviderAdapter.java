@@ -13,11 +13,15 @@ import vn.edu.hcmus.helpdesk.knowledge.port.EmbeddingProvider;
 import vn.edu.hcmus.helpdesk.knowledge.port.EmbeddingResult;
 
 import java.net.SocketTimeoutException;
+import java.net.http.HttpTimeoutException;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
-/** Embeds text through Gemini's embedContent endpoint in live mode. */
-public final class LiveEmbeddingProviderAdapter implements EmbeddingProvider {
+/** Embeds text through Gemini's embedContent and batchEmbedContents endpoints in live mode. */
+public final class LiveEmbeddingProviderAdapter implements EmbeddingProvider, BatchEmbeddingCapable {
+    static final int MAX_BATCH_SIZE = 100;
+
     private final RestClient client;
     private final String model;
     private final String apiKey;
@@ -39,18 +43,66 @@ public final class LiveEmbeddingProviderAdapter implements EmbeddingProvider {
         if (text == null || text.isBlank()) {
             throw AppException.badRequest(ErrorCode.INVALID_REQUEST, "Văn bản embedding không được để trống");
         }
+        var request = singleRequest(text);
+        JsonNode response = postJson("/v1beta/models/{model}:embedContent", request);
+        if (response == null) {
+            throw providerError();
+        }
+        return new EmbeddingResult(model, DIMENSION, validatedVector(response.path("embedding").path("values")));
+    }
 
-        var request = Map.of(
+    @Override
+    public List<EmbeddingResult> embedBatch(List<String> texts) throws InterruptedException {
+        if (texts == null || texts.isEmpty()) {
+            return List.of();
+        }
+        for (String text : texts) {
+            if (text == null || text.isBlank()) {
+                throw AppException.badRequest(ErrorCode.INVALID_REQUEST, "Văn bản embedding không được để trống");
+            }
+        }
+        List<EmbeddingResult> results = new ArrayList<>(texts.size());
+        String modelPath = "models/" + model;
+        for (int start = 0; start < texts.size(); start += MAX_BATCH_SIZE) {
+            if (Thread.currentThread().isInterrupted()) {
+                throw new InterruptedException();
+            }
+            List<String> slice = texts.subList(start, Math.min(texts.size(), start + MAX_BATCH_SIZE));
+            List<Map<String, Object>> requests = slice.stream()
+                    .map(text -> Map.<String, Object>of(
+                            "model", modelPath,
+                            "content", Map.of("parts", List.of(Map.of("text", text))),
+                            "output_dimensionality", DIMENSION))
+                    .toList();
+            JsonNode response = postJson("/v1beta/models/{model}:batchEmbedContents", Map.of("requests", requests));
+            if (response == null) {
+                throw providerError();
+            }
+            JsonNode embeddings = response.path("embeddings");
+            if (!embeddings.isArray() || embeddings.size() != slice.size()) {
+                throw providerError();
+            }
+            for (int i = 0; i < slice.size(); i++) {
+                float[] vector = validatedVector(embeddings.get(i).path("values"));
+                results.add(new EmbeddingResult(model, DIMENSION, vector));
+            }
+        }
+        return results;
+    }
+
+    private Map<String, Object> singleRequest(String text) {
+        return Map.of(
                 "content", Map.of("parts", List.of(Map.of("text", text))),
                 "output_dimensionality", DIMENSION);
+    }
 
-        JsonNode response;
+    private JsonNode postJson(String uri, Object requestBody) {
         try {
-            response = client.post()
-                    .uri("/v1beta/models/{model}:embedContent", model)
+            return client.post()
+                    .uri(uri, model)
                     .header("x-goog-api-key", apiKey)
                     .contentType(MediaType.APPLICATION_JSON)
-                    .body(request)
+                    .body(requestBody)
                     .retrieve()
                     .body(JsonNode.class);
         } catch (RestClientResponseException exception) {
@@ -61,22 +113,17 @@ public final class LiveEmbeddingProviderAdapter implements EmbeddingProvider {
                 default -> providerError();
             };
         } catch (ResourceAccessException exception) {
-            throw exception.getMostSpecificCause() instanceof SocketTimeoutException
+            Throwable cause = exception.getMostSpecificCause();
+            throw (cause instanceof SocketTimeoutException || cause instanceof HttpTimeoutException)
                     ? providerTimeout() : providerError();
         } catch (RestClientException exception) {
             throw providerError();
         }
-
-        return new EmbeddingResult(model, DIMENSION, validatedVector(response));
     }
 
     /** Validates that Gemini returned a finite, nonzero pgvector-compatible vector. */
-    private static float[] validatedVector(JsonNode response) {
-        if (response == null) {
-            throw providerError();
-        }
-        JsonNode values = response.path("embedding").path("values");
-        if (!values.isArray() || values.size() != DIMENSION) {
+    private static float[] validatedVector(JsonNode values) {
+        if (values == null || !values.isArray() || values.size() != DIMENSION) {
             throw providerError();
         }
 

@@ -43,10 +43,14 @@ export interface DevActorHeader {
 }
 let devActorHeader: DevActorHeader | null = null;
 
-// Single-flight promise for `/api/v1/auth/refresh` on 401
-let activeRefreshPromise: Promise<string | null> | null = null;
+// Single-flight promise for `/api/v1/auth/refresh`
+let activeRefreshPromise: Promise<AuthTokenResponse | null> | null = null;
+let authGeneration = 0;
 
 export function setAccessToken(token: string | null): void {
+  if (token === null) {
+    authGeneration += 1;
+  }
   inMemoryAccessToken = token;
 }
 
@@ -62,36 +66,61 @@ export function getDevActorHeader(): DevActorHeader | null {
   return devActorHeader;
 }
 
-async function tryRefreshAccessToken(): Promise<string | null> {
-  if (activeRefreshPromise) {
-    return activeRefreshPromise;
-  }
-  activeRefreshPromise = (async () => {
-    try {
-      const response = await fetch(`${API_BASE_URL}/api/v1/auth/refresh`, {
-        method: 'POST',
-        credentials: 'include',
-        headers: {
-          Accept: 'application/json',
-        },
-      });
-      if (!response.ok) {
-        inMemoryAccessToken = null;
+export async function refreshAuthSession(): Promise<AuthTokenResponse> {
+  if (!activeRefreshPromise) {
+    const startGeneration = authGeneration;
+    activeRefreshPromise = (async () => {
+      try {
+        const response = await fetch(`${API_BASE_URL}/api/v1/auth/refresh`, {
+          method: 'POST',
+          credentials: 'include',
+          headers: {
+            Accept: 'application/json',
+          },
+        });
+        if (!response.ok) {
+          if (startGeneration === authGeneration) {
+            inMemoryAccessToken = null;
+          }
+          return null;
+        }
+        const envelope = (await response.json()) as ApiResponse<AuthTokenResponse>;
+        const data = envelope?.data;
+        if (startGeneration !== authGeneration) {
+          return null;
+        }
+        inMemoryAccessToken = data?.accessToken || null;
+        return data ?? null;
+      } catch {
+        if (startGeneration === authGeneration) {
+          inMemoryAccessToken = null;
+        }
         return null;
+      } finally {
+        activeRefreshPromise = null;
       }
-      const envelope = (await response.json()) as ApiResponse<AuthTokenResponse>;
-      const newToken = envelope?.data?.accessToken || null;
-      inMemoryAccessToken = newToken;
-      return newToken;
-    } catch {
-      inMemoryAccessToken = null;
-      return null;
-    } finally {
-      activeRefreshPromise = null;
-    }
-  })();
+    })();
+  }
 
-  return activeRefreshPromise;
+  const result = await activeRefreshPromise;
+  if (!result?.accessToken) {
+    throw new ApiClientError(401, {
+      code: 'REFRESH_TOKEN_REVOKED',
+      message: 'Phiên đăng nhập đã hết hạn hoặc bị thu hồi',
+      requestId: '',
+      timestamp: new Date().toISOString(),
+    });
+  }
+  return result;
+}
+
+async function tryRefreshAccessToken(): Promise<string | null> {
+  try {
+    const refreshed = await refreshAuthSession();
+    return refreshed.accessToken || null;
+  } catch {
+    return null;
+  }
 }
 
 export interface RequestOptions extends Omit<RequestInit, 'body'> {
@@ -112,8 +141,9 @@ async function rawRequest<T>(path: string, options: RequestOptions = {}): Promis
     headers.set('Content-Type', 'application/json');
   }
 
-  if (inMemoryAccessToken && !headers.has('Authorization')) {
-    headers.set('Authorization', `Bearer ${inMemoryAccessToken}`);
+  const sentToken = inMemoryAccessToken;
+  if (sentToken && !headers.has('Authorization')) {
+    headers.set('Authorization', `Bearer ${sentToken}`);
   } else if (devActorHeader) {
     headers.set('X-Actor-Id', devActorHeader.userId);
     headers.set('X-Actor-Role', devActorHeader.role);
@@ -149,7 +179,10 @@ async function rawRequest<T>(path: string, options: RequestOptions = {}): Promis
     !path.includes('/api/v1/auth/login') &&
     !path.includes('/api/v1/auth/refresh')
   ) {
-    const refreshedToken = await tryRefreshAccessToken();
+    const refreshedToken =
+      inMemoryAccessToken && inMemoryAccessToken !== sentToken
+        ? inMemoryAccessToken
+        : await tryRefreshAccessToken();
     if (refreshedToken) {
       headers.set('Authorization', `Bearer ${refreshedToken}`);
       response = await executeFetch();

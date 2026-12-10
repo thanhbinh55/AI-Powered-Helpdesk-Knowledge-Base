@@ -15,6 +15,7 @@ import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionTemplate;
 import vn.edu.hcmus.helpdesk.ai.application.AISuggestionApplicationService;
+import vn.edu.hcmus.helpdesk.ai.domain.AISuggestion;
 import vn.edu.hcmus.helpdesk.ai.domain.AISuggestionStatus;
 import vn.edu.hcmus.helpdesk.ai.infrastructure.AISuggestionRepository;
 import vn.edu.hcmus.helpdesk.ai.infrastructure.LLMChatProviderPort;
@@ -24,6 +25,7 @@ import vn.edu.hcmus.helpdesk.common.error.AppException;
 import vn.edu.hcmus.helpdesk.common.error.ErrorCode;
 import vn.edu.hcmus.helpdesk.common.security.ActorPrincipal;
 import vn.edu.hcmus.helpdesk.common.security.UserRole;
+import vn.edu.hcmus.helpdesk.identity.port.UserPrincipalPort;
 import vn.edu.hcmus.helpdesk.knowledge.port.KnowledgeRetriever;
 import vn.edu.hcmus.helpdesk.knowledge.port.RetrievedChunk;
 import vn.edu.hcmus.helpdesk.ticket.domain.TicketStatus;
@@ -38,6 +40,7 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
+import java.util.stream.IntStream;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -72,6 +75,8 @@ class AISuggestionPostgresTest {
     private TicketContextProvider tickets;
     @MockBean
     private KnowledgeRetriever knowledge;
+    @MockBean
+    private UserPrincipalPort principals;
 
     private final UUID ticketId = UUID.randomUUID();
     private final UUID documentId = UUID.randomUUID();
@@ -83,6 +88,7 @@ class AISuggestionPostgresTest {
         UUID agentId = UUID.randomUUID();
         UUID customerId = UUID.randomUUID();
         agent = new ActorPrincipal(agentId, agentId + "@clarune.local", UserRole.AGENT, true);
+        when(principals.loadActiveActor(agentId)).thenReturn(agent);
         insertUser(agentId, "AGENT");
         insertUser(customerId, "CUSTOMER");
         jdbc.update("""
@@ -137,14 +143,14 @@ class AISuggestionPostgresTest {
         var firstHoldsLock = new CountDownLatch(1);
         try (var pool = Executors.newFixedThreadPool(2)) {
             Future<?> first = pool.submit(() -> tx.executeWithoutResult(status -> {
-                service.lockGenerated(suggestionId, ticketId);
+                service.lockGenerated(suggestionId, ticketId, 0);
                 firstHoldsLock.countDown();
                 pause();
                 service.markApplied(suggestionId, Instant.now());
             }));
             assertThat(firstHoldsLock.await(5, TimeUnit.SECONDS)).isTrue();
             Future<?> second = pool.submit(() -> tx.executeWithoutResult(status -> {
-                service.lockGenerated(suggestionId, ticketId);
+                service.lockGenerated(suggestionId, ticketId, 0);
                 service.markApplied(suggestionId, Instant.now());
             }));
             first.get(10, TimeUnit.SECONDS);
@@ -166,7 +172,7 @@ class AISuggestionPostgresTest {
         assertThatThrownBy(() -> service.discard(suggestionId, agent)).isInstanceOfSatisfying(AppException.class,
                 error -> assertThat(error.getErrorCode()).isEqualTo(ErrorCode.SUGGESTION_NOT_APPLICABLE));
         assertThatThrownBy(() -> new TransactionTemplate(transactions).executeWithoutResult(
-                status -> service.lockGenerated(suggestionId, ticketId)))
+                status -> service.lockGenerated(suggestionId, ticketId, 0)))
                 .isInstanceOfSatisfying(AppException.class,
                         error -> assertThat(error.getErrorCode()).isEqualTo(ErrorCode.SUGGESTION_NOT_APPLICABLE));
     }
@@ -219,13 +225,25 @@ class AISuggestionPostgresTest {
         });
     }
 
+    @Test
+    void historyReturnsOnlyTheNewestFiftySuggestions() {
+        Instant start = Instant.now().minusSeconds(60);
+        var saved = repository.saveAll(IntStream.rangeClosed(0, 50)
+                .mapToObj(i -> AISuggestion.insufficientEvidence(ticketId, agent.userId(),
+                        LLMChatProviderPort.PROMPT_VERSION, 0, start.plusSeconds(i)))
+                .toList());
+
+        assertThat(service.listHistory(agent, ticketId)).extracting(AISuggestionDto::id)
+                .containsExactlyElementsOf(saved.reversed().subList(0, 50).stream().map(AISuggestion::getId).toList());
+    }
+
     /** MVP_CONTRACTS Section 9: a suggestion cannot be applied through another ticket. */
     @Test
     void crossTicketSuggestionIsNotFound() {
         UUID suggestionId = service.generateSuggestion(agent, ticketId).id();
 
         assertThatThrownBy(() -> new TransactionTemplate(transactions).executeWithoutResult(
-                status -> service.lockGenerated(suggestionId, UUID.randomUUID())))
+                status -> service.lockGenerated(suggestionId, UUID.randomUUID(), 0)))
                 .isInstanceOfSatisfying(AppException.class,
                         error -> assertThat(error.getErrorCode()).isEqualTo(ErrorCode.RESOURCE_NOT_FOUND));
     }
@@ -238,7 +256,7 @@ class AISuggestionPostgresTest {
         var sendHoldsLock = new CountDownLatch(1);
         try (var pool = Executors.newFixedThreadPool(2)) {
             Future<?> send = pool.submit(() -> tx.executeWithoutResult(status -> {
-                service.lockGenerated(suggestionId, ticketId);
+                service.lockGenerated(suggestionId, ticketId, 0);
                 sendHoldsLock.countDown();
                 pause();
                 service.markApplied(suggestionId, Instant.now());
@@ -260,7 +278,7 @@ class AISuggestionPostgresTest {
         UUID suggestionId = service.generateSuggestion(agent, ticketId).id();
 
         new TransactionTemplate(transactions).executeWithoutResult(status -> {
-            service.lockGenerated(suggestionId, ticketId);
+            service.lockGenerated(suggestionId, ticketId, 0);
             service.markApplied(suggestionId, Instant.now());
             status.setRollbackOnly();
         });
@@ -276,7 +294,7 @@ class AISuggestionPostgresTest {
     void applyStepsOutsideATransactionAreRefused() {
         UUID suggestionId = service.generateSuggestion(agent, ticketId).id();
 
-        assertThatThrownBy(() -> service.lockGenerated(suggestionId, ticketId))
+        assertThatThrownBy(() -> service.lockGenerated(suggestionId, ticketId, 0))
                 .isInstanceOf(IllegalTransactionStateException.class);
         assertThatThrownBy(() -> service.markApplied(suggestionId, Instant.now()))
                 .isInstanceOf(IllegalTransactionStateException.class);

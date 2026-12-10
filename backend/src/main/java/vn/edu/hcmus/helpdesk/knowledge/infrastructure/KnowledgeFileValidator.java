@@ -32,7 +32,7 @@ public class KnowledgeFileValidator {
         String filename = file.getOriginalFilename();
         if (filename == null) throw invalid("Thiếu tên tệp");
         filename = filename.replace('\\', '/');
-        filename = filename.substring(filename.lastIndexOf('/') + 1).replaceAll("\\p{Cc}", "").trim();
+        filename = filename.substring(filename.lastIndexOf('/') + 1).replaceAll("[\\p{Cc}\\uFEFF]", "").trim();
         if (filename.isEmpty() || filename.length() > 255) throw invalid("Tên tệp không hợp lệ");
         String lower = filename.toLowerCase(Locale.ROOT);
         String mime;
@@ -43,6 +43,9 @@ public class KnowledgeFileValidator {
             try (var document = Loader.loadPDF(bytes)) {
                 if (document.isEncrypted() || document.getNumberOfPages() == 0) {
                     throw unsupported("PDF mã hóa hoặc không có trang chưa được hỗ trợ");
+                }
+                if (document.getNumberOfPages() > PdfBoxDocumentParser.MAX_PAGES) {
+                    throw invalid("Tệp PDF vượt quá giới hạn tối đa " + PdfBoxDocumentParser.MAX_PAGES + " trang");
                 }
             } catch (IOException exception) {
                 throw unsupported("Không đọc được cấu trúc PDF");

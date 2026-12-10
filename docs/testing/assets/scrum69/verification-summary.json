@@ -1,0 +1,80 @@
+{
+  "task": "SCRUM-69",
+  "phase": 8,
+  "date": "2026-12-09",
+  "checkedBy": "Codex (local tool checks)",
+  "backendBaseline": "037c9d5",
+  "mainBaseline": "098d5d9c9e0233acb0b8af20678a74faf2305aa6",
+  "frontendPR36Head": "deb5a0bc207996ac48c0c51e6557c23522c121ef",
+  "aiMode": "mock",
+  "runtimeEmbeddingModel": "mock-gemini-embedding-2-768d",
+  "embeddingDimension": 768,
+  "backend": {
+    "tests": 221,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0,
+    "suites": 32
+  },
+  "frontendCombinedBuild": "PASS",
+  "frontendCombinedFixtures": {
+    "expected": 78,
+    "unexpected": 0,
+    "skipped": 0,
+    "flaky": 0,
+    "duration": 192448.74
+  },
+  "frontendBranchBuild": "PASS",
+  "frontendBranchFixtures": {
+    "expected": 14,
+    "unexpected": 0,
+    "skipped": 0,
+    "flaky": 0,
+    "duration": 43339.242999999995
+  },
+  "realApiUiSmoke": {
+    "tests": 3,
+    "passed": 3,
+    "failed": 0,
+    "run": "Before temporary environment reset; retained Knowledge JSON and screenshots",
+    "evidence": "contract-samples.json",
+    "routesMocked": false
+  },
+  "earlierBackendAttempt": {
+    "failures": 1,
+    "test": "ProviderJsonClientTest.returnsProviderErrorWithinTheDeadlineWhenTheRetryDelayCannotFit",
+    "measuredMilliseconds": 424,
+    "assertionMilliseconds": 400,
+    "concurrentFrontendWork": true,
+    "finalSerialVerify": "PASS; assertion unchanged"
+  },
+  "migrationTests": {
+    "tests": 5,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0,
+    "freshAndUpgrade": true
+  },
+  "ci": "NOT RUN",
+  "reviewerApproval": "PENDING",
+  "liveGemini": "NOT RUN",
+  "largeCorpusBenchmark": "NOT RUN",
+  "frontendMerge": "PENDING; tested in temporary combined checkout only",
+  "frontendFollowup": "Owner PR36 must merge frontend and apply the supplied upload-history guard/regression patch; tested on the combined temporary checkout without changing the backend history contract.",
+  "frontendHistoryPatch": {
+    "artifact": "pr36-upload-history.patch",
+    "target": "PR #36 at deb5a0bc",
+    "build": "PASS",
+    "fixtureTests": {
+      "expected": 34,
+      "unexpected": 0,
+      "skipped": 0,
+      "flaky": 0,
+      "duration": 97621.87599999999
+    },
+    "appliesCleanlyToOriginalHead": true,
+    "negativeBeforeGuard": "FAIL; UPLOAD V7 incorrectly showed history tab",
+    "includes": "Knowledge, version diff and QA suites, including one new upload metadata regression",
+    "realApiSmokeRerunAfterThisPatch": false
+  }
+}
