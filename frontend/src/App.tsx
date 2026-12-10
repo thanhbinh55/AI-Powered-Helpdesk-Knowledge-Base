@@ -5,6 +5,7 @@ import { aiWorkflowApi } from './services/aiWorkflowApi';
 import { identityApi } from './services/identityApi';
 import { setSessionEndedHandler } from './lib/apiClient';
 import { ticketApi } from './services/ticketApi';
+import { setReplyDraftAccount } from './features/ticket/replyDrafts';
 import { StaffTicketSelection, useLoad } from './features/ticket/ticketView';
 import { Navbar, Sidebar, NavTab } from './components/layout';
 import { TicketQueue, TicketWorkspace } from './features/ticket';
@@ -87,6 +88,7 @@ export function App() {
       .refresh()
       .then((res) => {
         if (mounted && res?.user) {
+          setReplyDraftAccount(res.user.id);
           setAuthUser(res.user);
           setAuthScreen('WORKSPACE');
         } else if (mounted) {
@@ -106,6 +108,7 @@ export function App() {
 
   const handleLoginSuccess = (user: UserProfileDto) => {
     sessionStorage.removeItem(pendingLogout);
+    setReplyDraftAccount(user.id);
     setSessionNotice(undefined);
     setAuthUser(user);
     setRegisteredEmail('');
@@ -121,6 +124,7 @@ export function App() {
     } catch {
       setSessionNotice(logoutFailed);
     } finally {
+      setReplyDraftAccount();
       setAuthUser(null);
       navigate(null, true);
       setIsQueueCollapsed(false);

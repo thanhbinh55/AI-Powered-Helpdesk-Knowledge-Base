@@ -7,7 +7,7 @@ import { ticketApi } from '../../services/ticketApi';
 import { ArticleDraft, MessageVisibility, TicketAction, TicketBackendStatus, TicketDto, TicketEventType, UserRole } from '../../types/api';
 import { AssignDialog, TicketDialog } from './TicketDialog';
 import { ClassificationBadges, StatusStamp } from './TicketList';
-import { Composer, ReplyDraft, Thread } from './TicketConversation';
+import { Composer, Thread } from './TicketConversation';
 import { formatTime } from '../../lib/formatTime';
 import { errorText, recommendedAgent, statusName, useLoad } from './ticketView';
 import { useTicketSummary } from './useCopilot';
@@ -54,7 +54,7 @@ function CustomerAside({ ticket }: { ticket: TicketDto }) {
 }
 
 type Props = {
-  id: string; role: UserRole; actorId?: string; openAssignment?: boolean;
+  id: string; role: UserRole; actorId: string; openAssignment?: boolean;
   copilotSlot?: HTMLDivElement | null;
   onBack: () => void; onChange: (claimed?: boolean) => void; onCreate?: () => void;
   onComposeArticle?: (draft: ArticleDraft) => void;
@@ -73,7 +73,6 @@ export function TicketDetail({ id, role, actorId, openAssignment, copilotSlot, o
   const summary = useTicketSummary(id);
   const compose = useKnowledgeAction();
   const composeButton = useRef<HTMLButtonElement>(null);
-  const [draft, setDraft] = useState<ReplyDraft>({ PUBLIC: '', INTERNAL: '' });
   const [stamped, setStamped] = useState<TicketBackendStatus>();
   const load = useCallback(async () => {
     const [ticket, messages, changes] = await Promise.all([
@@ -207,7 +206,7 @@ export function TicketDetail({ id, role, actorId, openAssignment, copilotSlot, o
           {ticket.status === 'WAITING_CUSTOMER' && <p className="tk-notice">{customer
             ? 'Nhân viên đang chờ bạn bổ sung thông tin.' : 'Đang chờ khách hàng phản hồi.'}</p>}
           {(assigned || (customer && writable)) && <Composer key={String(writable)} id={id} ticketNumber={ticket.ticketNumber} staff={!customer} busy={busy} readOnly={!writable} requiresAssignment={!customer && ticket.status === 'OPEN'} summary={summary}
-            draft={draft} setDraft={setDraft} copilotSlot={copilotSlot}
+            actorId={actorId} copilotSlot={copilotSlot}
             onSend={(body, visibility, suggestionId) => change(() => onSend(body, visibility, suggestionId), { suggestionId })} />}
           {ticket.status === 'RESOLVED' && <section className="tk-notice"><h3>Phiếu đã giải quyết · Chờ xác nhận</h3>
             <p>{customer ? 'Vấn đề đã ổn chưa? Đóng phiếu nếu xong, hoặc mở lại để nhân viên xử lý tiếp.'

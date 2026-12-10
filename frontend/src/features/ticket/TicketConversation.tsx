@@ -1,4 +1,4 @@
-import { Dispatch, Fragment, SetStateAction, useEffect, useId, useRef, useState } from 'react';
+import { Fragment, useEffect, useId, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { vietnameseValidation } from '../../lib/vietnameseValidation';
 import { AISuggestionCitationDto, MessageVisibility, TicketEventDto, TicketMessageDto, TicketStatusChange, UserRole } from '../../types/api';
@@ -9,6 +9,7 @@ import { useCopilot, type useTicketSummary } from './useCopilot';
 import { formatClock, formatDay } from '../../lib/formatTime';
 import { StatusStamp } from './TicketList';
 import { eventStatus } from './ticketView';
+import { useReplyDraft } from './replyDrafts';
 
 function eventText(event: TicketEventDto, actorId: string) {
   const actor = event.actorId === actorId ? 'Bạn' : event.actorName || 'Hệ thống';
@@ -78,17 +79,16 @@ let panelDismissed = false;
 const wide = window.matchMedia('(min-width: 1440px)');
 const docked = window.matchMedia('(min-width: 1280px)');
 
-export type ReplyDraft = { PUBLIC: string; INTERNAL: string; suggestionId?: string };
-
 type ComposerProps = {
   id: string; ticketNumber: string; staff: boolean; busy: boolean; readOnly: boolean; requiresAssignment: boolean;
   copilotSlot?: HTMLDivElement | null;
   summary: ReturnType<typeof useTicketSummary>;
-  draft: ReplyDraft; setDraft: Dispatch<SetStateAction<ReplyDraft>>;
+  actorId: string;
   onSend: (body: string, visibility: MessageVisibility, suggestionId?: string) => Promise<boolean>;
 };
 
-export function Composer({ id, ticketNumber, staff, busy, readOnly, requiresAssignment, copilotSlot, summary, draft, setDraft, onSend }: ComposerProps) {
+export function Composer({ id, ticketNumber, staff, busy, readOnly, requiresAssignment, copilotSlot, summary, actorId, onSend }: ComposerProps) {
+  const { draft, setDraft } = useReplyDraft(actorId, id);
   const [visibility, setVisibility] = useState<MessageVisibility>('PUBLIC');
   const [view, setView] = useState<CopilotView>(() => staff && !readOnly && wide.matches && !panelDismissed ? 'suggestion' : null);
   const [pendingDiscard, setPendingDiscard] = useState<{ id: string; step: 'confirm' | 'error' } | null>(null);
@@ -100,7 +100,7 @@ export function Composer({ id, ticketNumber, staff, busy, readOnly, requiresAssi
   const copilot = useCopilot(id);
   const current = copilot.current;
   const internal = visibility === 'INTERNAL';
-  const locked = busy || copilot.discarding;
+  const locked = busy || copilot.discarding || !!draft.sending;
   useEffect(() => {
     const resize = () => setDesktop(docked.matches);
     docked.addEventListener('change', resize);
@@ -117,7 +117,7 @@ export function Composer({ id, ticketNumber, staff, busy, readOnly, requiresAssi
   }
 
   function insert() {
-    if (current?.status !== 'GENERATED' || !current.suggestedText) return;
+    if (locked || current?.status !== 'GENERATED' || !current.suggestedText) return;
     const text = stripCitationMarks(current.suggestedText, current.citations);
     if (draft.PUBLIC.trim() && draft.PUBLIC !== text &&
         !window.confirm('Thay nội dung đang soạn bằng gợi ý AI?')) return;
@@ -156,7 +156,7 @@ export function Composer({ id, ticketNumber, staff, busy, readOnly, requiresAssi
       <AISuggestionCard id={panelId} ticketNumber={ticketNumber} isDesktop={desktop} view={view}
         current={current} history={copilot.history} historyStatus={copilot.historyStatus} summary={summary}
         isGenerating={copilot.isGenerating} generateError={copilot.generateError} discarding={copilot.discarding}
-        canGenerate={!readOnly && !busy} readOnly={readOnly} discardStep={pendingDiscard?.step ?? null} onClose={() => { panelDismissed = true; closePanel(); }}
+        canGenerate={!readOnly && !locked} readOnly={readOnly} discardStep={pendingDiscard?.step ?? null} onClose={() => { panelDismissed = true; closePanel(); }}
         onToggleHistory={() => {
           setPendingDiscard(null);
           if (view === 'history') setView('suggestion');
@@ -175,9 +175,14 @@ export function Composer({ id, ticketNumber, staff, busy, readOnly, requiresAssi
       e.preventDefault();
       if (locked || !draft[visibility].trim()) return;
       const source = internal ? undefined : draft.suggestionId;
-      if (await onSend(draft[visibility], visibility, source)) {
-        if (source) copilot.markApplied(source);
-        setDraft(previous => internal ? { ...previous, INTERNAL: '' } : { ...previous, PUBLIC: '', suggestionId: undefined });
+      setDraft(previous => ({ ...previous, sending: true }));
+      try {
+        if (await onSend(draft[visibility], visibility, source)) {
+          if (source) copilot.markApplied(source);
+          setDraft(previous => internal ? { ...previous, INTERNAL: '' } : { ...previous, PUBLIC: '', suggestionId: undefined });
+        }
+      } finally {
+        setDraft(previous => ({ ...previous, sending: false }));
       }
     }}>
       <textarea ref={textarea} aria-label={internal ? 'Nội dung ghi chú nội bộ' : 'Nội dung phản hồi'} required maxLength={5000}
@@ -187,7 +192,7 @@ export function Composer({ id, ticketNumber, staff, busy, readOnly, requiresAssi
           setDraft(previous => ({ ...previous, [visibility]: value, suggestionId: internal || value.trim() ? previous.suggestionId : undefined }));
         }} />
       <footer><small>{internal ? 'Chỉ nhân viên phụ trách và quản trị viên xem được.' : staff ? 'Khách hàng xem được tin nhắn này.' : `Tin nhắn được lưu vào phiếu ${ticketNumber}.`}</small>
-        <button className="tk-primary" disabled={locked || !draft[visibility].trim()}>{internal ? 'Lưu ghi chú' : 'Gửi phản hồi'}</button>
+        <button className="tk-primary" disabled={locked || !draft[visibility].trim()}>{draft.sending ? 'Đang gửi…' : internal ? 'Lưu ghi chú' : 'Gửi phản hồi'}</button>
       </footer>
     </form>}
   </section>;
