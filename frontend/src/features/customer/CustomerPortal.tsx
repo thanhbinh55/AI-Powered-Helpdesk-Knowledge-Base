@@ -70,12 +70,16 @@ function CreateTicket({ initialSubject = '', onCreated, onBack }: { initialSubje
   const [unavailable, setUnavailable] = useState<{ query: string; ids: Set<string> }>();
   const [documents, setDocuments] = useState(new Map<string, KnowledgeDocumentDetailDto | null>());
   const articleRequests = useRef(new Map<string, AbortController>());
+  const subjectField = useRef<HTMLInputElement>(null);
   const descriptionField = useRef<HTMLTextAreaElement>(null);
   const query = subject.trim();
+  const shortPrefill = !!initialSubject.trim() && initialSubject.trim().length < 5;
+  const titleNeedsCorrection = shortPrefill && query.length < 5;
   const articles = suggestions?.query === query ? suggestions.articles.filter(article => !unavailable?.ids.has(article.documentId)) : [];
   useEffect(() => {
-    if (initialSubject.trim()) descriptionField.current?.focus();
-  }, [initialSubject]);
+    if (shortPrefill) subjectField.current?.focus();
+    else if (initialSubject.trim()) descriptionField.current?.focus();
+  }, [initialSubject, shortPrefill]);
   useEffect(() => {
     const requests = articleRequests.current;
     return () => { requests.forEach(request => request.abort()); requests.clear(); };
@@ -118,8 +122,10 @@ function CreateTicket({ initialSubject = '', onCreated, onBack }: { initialSubje
       finally { setBusy(false); }
     }}>
       <span className="tk-kicker">Phiếu yêu cầu bảo hành</span><h1>Tạo yêu cầu</h1>
-      <label>Tiêu đề<input required minLength={5} maxLength={150} value={subject} disabled={busy}
+      <label>Tiêu đề<input ref={subjectField} required minLength={5} maxLength={150} value={subject} disabled={busy}
+        aria-invalid={titleNeedsCorrection || undefined} aria-describedby={titleNeedsCorrection ? "tk-title-tip" : undefined}
         onChange={e => setSubject(e.target.value)} placeholder="Ví dụ: TV mất tiếng khi kết nối HDMI" /></label>
+      {titleNeedsCorrection && <small id="tk-title-tip">Tiêu đề cần ít nhất 5 ký tự. Hãy bổ sung mô tả ngắn cho yêu cầu.</small>}
       <div className="sr-only" role="status">{articles.length > 0 ? `Có ${articles.length} bài viết có thể hữu ích.` : ''}</div>
       {unavailable?.query === query && <p className="qa-state" role="alert">Bài viết không còn khả dụng</p>}
       {articles.length > 0 && <section className="tk-article-suggestions">
