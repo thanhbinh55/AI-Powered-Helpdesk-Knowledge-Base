@@ -197,6 +197,7 @@
   - Sau khi #42 merge (dùng `expectedVersion`, nội dung tối đa 360.000 ký tự), Lê Quý Phúc yêu cầu theo kịp API mới; Claude sửa trực tiếp: trình soạn gửi `expectedVersion` lấy từ `currentVersion` (bản nháp khôi phục giữ phiên bản lúc bắt đầu sửa), giữ nội dung và hiện thông báo khi server trả 409, chặn lưu nội dung quá 360.000 ký tự. Playwright toàn bộ 94/94.
   - Sau khi #43 merge, Lê Quý Phúc yêu cầu làm mục audit còn lại; Claude sửa trực tiếp `apiClient.ts`: request của người đang đăng nhập gặp `ACCOUNT_DISABLED`, hoặc gặp 401 mà refresh thất bại, sẽ đưa về màn đăng nhập kèm lý do và gọi logout để thu hồi cookie (chỉ xử lý lần đầu trong một loạt request lỗi). Playwright toàn bộ 96/96.
   - Review #46 của Bình: response `logout` đến muộn có thể xóa access token và refresh cookie của phiên vừa đăng nhập lại. Claude sửa `App.tsx` để chỉ hiện form đăng nhập sau khi logout xong và thêm test giữ response logout (fail trên code cũ). Sau khi gộp `main`: Playwright toàn bộ 100/100.
+  - Lê Quý Phúc hỏi cách bỏ giới hạn logout treo; Claude cho `identityApi.logout()` bỏ request sau 10 giây và thêm test. Playwright toàn bộ 101/101.
   - Chạy nối với backend V7, V8: NOT RUN.
 - **Minh chứng/Commit:** `d87e505`..`3a23b51`.
 
