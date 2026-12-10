@@ -79,7 +79,8 @@ function QaHome({ query, category, onSearch, onOpen, unavailableIds, onCreateTic
             <button key={item} type="button" aria-pressed={category === item} onClick={() => search(item, item)}>{item}</button>)}
         </div>
         {loading ? <p className="qa-state" role="status">Đang tải bài viết…</p>
-          : error && query ? <LoadError error="Không thể tìm bài viết. Vui lòng thử lại." onRetry={reload} />
+          : error ? <LoadError error={query ? 'Không thể tìm bài viết. Vui lòng thử lại.'
+            : 'Không thể tải bài viết. Vui lòng thử lại.'} onRetry={reload} />
           : !articles?.length ? <p className="qa-state qa-empty" role="status">{query ? 'Không tìm thấy bài viết phù hợp.'
             : 'Hiện chưa có bài viết để bắt đầu. Bạn có thể thử tìm kiếm.'}</p>
           : <section ref={restoreListScroll} aria-labelledby="qa-results-title">
@@ -132,7 +133,7 @@ function QaArticle({ article, query, onSearch, onUnavailable, onCreateTicket }: 
       return null;
     }
   }, [documentId, onUnavailable]);
-  const { data, loading, reload } = useKnowledgeResource(load);
+  const { data, error, loading, reload } = useKnowledgeResource(load);
   const title = data?.title ?? article.title;
   const updatedAt = data?.updatedAt ?? article.updatedAt;
   const views = data?.viewCount ?? article.viewCount;
@@ -164,6 +165,7 @@ function QaArticle({ article, query, onSearch, onUnavailable, onCreateTicket }: 
             <div className="qa-reading">
               {content == null ? <><p className="qa-excerpt-notice">Hiện chỉ xem được đoạn trích.</p><p>{excerpt}</p></>
                 : <div className="kb-markdown"><KnowledgeMarkdown>{content}</KnowledgeMarkdown></div>}
+              {error && <LoadError error="Không thể tải toàn văn bài viết." onRetry={reload} />}
               <Tags tags={data?.tags ?? article.tags} onSearch={onSearch} />
             </div>
           </div>}

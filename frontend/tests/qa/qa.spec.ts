@@ -201,21 +201,22 @@ for (const width of [390, 1366]) {
     await expect(page.getByLabel('Tiêu đề', { exact: true })).toHaveValue('HDMI');
   });
 
-  test(`Hỏi đáp handles empty home, search retry and missing article content at ${width}px`, async ({ page }) => {
-    await page.setViewportSize({ width, height: 900 });
+  test(`Hỏi đáp retries failed reads and distinguishes empty and unavailable content at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: width === 390 ? 844 : 768 });
     const fixture = await ticketRoutes(page, 'CUSTOMER', []);
     let homeFails = true;
     let searchFails = true;
-    let articleStatus = 500;
+    let articleFails = true;
+    let articleContent = detail.content;
     fixture.handle = async (route, url) => {
       if (url.pathname.endsWith('/public-search')) {
         const q = url.searchParams.get('q');
-        if (!q && homeFails) await fail(route, 404, 'RESOURCE_NOT_FOUND');
+        if (!q && homeFails) await fail(route, 503, 'SERVICE_UNAVAILABLE');
         else if (q === 'Tủ lạnh mất nguồn' && searchFails) await fail(route, 500, 'INTERNAL_SERVER_ERROR');
         else await payload(route, q === 'HDMI' ? [article, returns, warranty] : []);
       } else if (url.pathname.endsWith('/documents/hdmi')) {
-        if (articleStatus) await fail(route, articleStatus, 'FORBIDDEN');
-        else await payload(route, { ...detail, content: null });
+        if (articleFails) await fail(route, 503, 'SERVICE_UNAVAILABLE');
+        else await payload(route, { ...detail, content: articleContent });
       } else if (url.pathname.endsWith('/documents/returns')) {
         await fail(route, 404, 'RESOURCE_NOT_FOUND');
       } else return false;
@@ -223,20 +224,22 @@ for (const width of [390, 1366]) {
     };
     await openQa(page);
     const neutral = page.getByText(/Hiện chưa có bài viết để bắt đầu/);
+    const retry = page.getByRole('button', { name: 'Tải lại' });
+    await expect(page.getByRole('alert')).toContainText('Không thể tải bài viết.');
+    await expect(neutral).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Tạo yêu cầu hỗ trợ' })).toBeVisible();
+    await capture(page, 'qa-home-error', width);
+    homeFails = false;
+    await retry.click();
     await expect(neutral).toBeVisible();
     await expect(page.getByRole('alert')).toHaveCount(0);
-    await expect(page.getByRole('button', { name: 'Tạo yêu cầu hỗ trợ' })).toBeVisible();
-    await capture(page, 'qa-home-no-data', width);
-    homeFails = false;
-    await page.reload();
-    await expect(neutral).toBeVisible();
 
     await search(page, 'Tủ lạnh mất nguồn');
     await expect(page.getByRole('alert')).toContainText('Không thể tìm bài viết.');
     await expect(page.getByRole('button', { name: 'Tạo yêu cầu hỗ trợ' })).toBeVisible();
     await capture(page, 'qa-search-error', width);
     searchFails = false;
-    await page.getByRole('button', { name: 'Tải lại' }).click();
+    await retry.click();
     await expect(page.getByText('Không tìm thấy bài viết phù hợp.')).toBeVisible();
     await capture(page, 'qa-no-results', width);
     await page.getByRole('button', { name: 'Tạo yêu cầu hỗ trợ' }).click();
@@ -250,9 +253,14 @@ for (const width of [390, 1366]) {
     await expect(fallback).toBeVisible();
     await expect(page.getByText(/Kiểm tra dây cáp và chọn đúng/)).toBeVisible();
     await capture(page, 'qa-article-excerpt', width);
-    articleStatus = 0;
+    articleFails = false;
+    await retry.click();
+    await expect(page.getByRole('heading', { name: 'Kiểm tra kết nối' })).toBeVisible();
+    await expect(retry).toHaveCount(0);
+    articleContent = null;
     await page.reload();
     await expect(fallback).toBeVisible();
+    await expect(retry).toHaveCount(0);
     await page.getByRole('button', { name: 'Quay lại Hỏi đáp' }).click();
     const searches = () => fixture.calls.filter(call => call.url.pathname.endsWith('/public-search')).length;
     await page.getByRole('button', { name: returns.title }).click();
