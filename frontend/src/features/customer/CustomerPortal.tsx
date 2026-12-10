@@ -16,6 +16,7 @@ export type PortalView = { screen: 'list' } | { screen: 'create'; subject?: stri
 
 interface CustomerPortalProps {
   view: PortalView;
+  visible: boolean;
   onNavigate: (view: PortalView, replace?: boolean) => void;
   onSendMessage: (ticketId: string, content: string) => Promise<void>;
 }
@@ -164,12 +165,19 @@ const stampGuide: [TicketBackendStatus, string][] = [
   ['CLOSED', 'Yêu cầu đã kết thúc'],
 ];
 
-function CustomerList({ name, revision, open, create }: { name?: string; revision: number; open: (id: string, button?: HTMLButtonElement) => void; create: () => void }) {
-  const counts = useLoad(useCallback(() => Promise.all([
-    ticketApi.listTickets({ status: 'WAITING_CUSTOMER', size: 1 }),
-    ticketApi.listTickets({ status: 'IN_PROGRESS', size: 1 }),
-  ]), [revision]), true);
-  const [waiting, active] = counts.data?.map(result => result.page.totalElements) ?? [];
+function CustomerList({ name, revision, visible, open, create }: {
+  name?: string; revision: number; visible: boolean; open: (id: string, button?: HTMLButtonElement) => void; create: () => void;
+}) {
+  const counts = useLoad(useCallback(async () => {
+    if (!visible) return;
+    return Promise.all([
+      ticketApi.listTickets({ status: 'WAITING_CUSTOMER', size: 1 }),
+      ticketApi.listTickets({ status: 'IN_PROGRESS', size: 1 }),
+    ]);
+  }, [revision, visible]), visible);
+  const lastCounts = useRef(counts.data);
+  if (counts.data) lastCounts.current = counts.data;
+  const [waiting, active] = lastCounts.current?.map(result => result.page.totalElements) ?? [];
   return <><header className="tk-hero">
     <h1>{name ? `Xin chào, ${name.trim().split(/\s+/).pop()}` : 'Yêu cầu của tôi'}</h1>
     {!!(waiting || active) && <div className="tk-counters">
@@ -177,26 +185,31 @@ function CustomerList({ name, revision, open, create }: { name?: string; revisio
       {!!active && <span>{active} yêu cầu đang xử lý</span>}</div>}
     <button className="tk-blank" onClick={create}><Plus size={18} aria-hidden="true" />Tạo yêu cầu mới</button>
     <span className="perforated-edge" aria-hidden="true" />
-  </header><div className="tk-columns"><TicketList role="CUSTOMER" revision={revision} onSelect={(ticket, _, button) => open(ticket.id, button)} />
+  </header><div className="tk-columns"><TicketList role="CUSTOMER" revision={revision} visible={visible} onSelect={(ticket, _, button) => open(ticket.id, button)} />
     <aside className="tk-aside"><PrepareNote />
       <section className="tk-info tk-guide"><h2>Cách đọc dấu trên phiếu</h2><dl>{stampGuide.map(([status, text]) =>
         <div key={status}><dt><StatusStamp status={status} customer /></dt><dd>{text}</dd></div>)}</dl></section>
     </aside></div></>;
 }
 
-export function CustomerPortal({ view, onNavigate, onSendMessage }: CustomerPortalProps) {
+export function CustomerPortal({ view, visible, onNavigate, onSendMessage }: CustomerPortalProps) {
   const actor = useLoad(currentActor);
   const [revision, setRevision] = useState(0);
   const listContent = useRef<HTMLDivElement>(null);
-  const resumeList = useRef<{ scrollTop: number; button?: HTMLButtonElement }>();
+  const resumeList = useRef<{ scrollTop: number; row?: { button: HTMLButtonElement; top: number } }>();
   useLayoutEffect(() => {
     if (view.screen !== 'list' || !resumeList.current) return;
     const position = resumeList.current;
     const frame = requestAnimationFrame(() => {
-      const target = position.button?.isConnected && !position.button.disabled
-        ? position.button : listContent.current?.querySelector<HTMLInputElement>('input[type=search]');
-      listContent.current?.closest('.shell')?.scrollTo(0, position.scrollTop);
-      target?.focus({ preventScroll: true });
+      const row = position.row;
+      const shell = listContent.current?.closest('.shell');
+      if (row?.button.isConnected && !row.button.disabled) {
+        if (shell) shell.scrollTop += row.button.getBoundingClientRect().top - row.top;
+        row.button.focus({ preventScroll: true });
+      } else {
+        shell?.scrollTo(0, position.scrollTop);
+        listContent.current?.querySelector<HTMLInputElement>('input[type=search]')?.focus({ preventScroll: true });
+      }
     });
     return () => cancelAnimationFrame(frame);
   }, [view.screen]);
@@ -212,8 +225,11 @@ export function CustomerPortal({ view, onNavigate, onSendMessage }: CustomerPort
   if (actor.data.role !== 'CUSTOMER') return <main className="tk tk-customer">Cổng này dành cho tài khoản khách hàng.</main>;
   return <main className="tk tk-customer"><div className="tk-container">
     <div ref={listContent} hidden={view.screen !== 'list'}>
-      <CustomerList name={actor.data.fullName} revision={revision} open={(id, button) => {
-        resumeList.current = { scrollTop: listContent.current?.closest('.shell')?.scrollTop ?? 0, button };
+      <CustomerList name={actor.data.fullName} revision={revision} visible={visible && view.screen === 'list'} open={(id, button) => {
+        resumeList.current = {
+          scrollTop: listContent.current?.closest('.shell')?.scrollTop ?? 0,
+          row: button ? { button, top: button.getBoundingClientRect().top } : undefined,
+        };
         onNavigate({ screen: 'detail', id });
       }} create={create} />
     </div>

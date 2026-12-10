@@ -252,6 +252,7 @@ export function App() {
         ) : customer ? (
           <CustomerPortal
             view={nav.portal}
+            visible={!showProfile}
             onNavigate={(portal, replace) => go({ portal }, replace)}
             onSendMessage={handleSendMessage} />
         ) : (

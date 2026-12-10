@@ -29,6 +29,7 @@ type Props = {
   mine?: boolean;
   revision: number;
   selected?: string;
+  visible?: boolean;
   onSelect: (ticket: TicketDto, assign?: boolean, button?: HTMLButtonElement) => void;
 };
 
@@ -43,7 +44,7 @@ function AgentFilter({ onChange }: { onChange: (id: string) => void }) {
   </label>;
 }
 
-export function TicketList({ role, mine, revision, selected, onSelect }: Props) {
+export function TicketList({ role, mine, revision, selected, visible = true, onSelect }: Props) {
   const [q, setQ] = useState('');
   const [status, setStatus] = useState<TicketBackendStatus | ''>('');
   const [agent, setAgent] = useState('');
@@ -57,15 +58,20 @@ export function TicketList({ role, mine, revision, selected, onSelect }: Props) 
   const adminLedger = role === 'ADMIN' && !selected;
   const agentList = role === 'AGENT' && !selected;
   const openQueue = role === 'AGENT' && !mine;
-  const load = useCallback(() => ticketApi.listTickets({
+  const loadPage = useCallback(() => ticketApi.listTickets({
     q, page, size: 12, status: openQueue ? 'OPEN' : status || undefined,
     assignedTo: mine ? 'me' : agent || undefined,
-  }), [q, page, status, openQueue, mine, agent, revision]);
-  const { data: loaded, error, retry } = useLoad(load, true);
-  // A filter or an update keeps the old rows on screen until the new ones arrive.
-  const last = useRef(loaded);
-  if (loaded) last.current = loaded;
-  const data = last.current;
+  }), [q, page, status, openQueue, mine, agent]);
+  const load = useCallback(async () => {
+    if (visible) return loadPage();
+  }, [loadPage, revision, visible]);
+  const { data: loaded, error, retry } = useLoad(load, visible);
+  // Keep the same customer results keyboard-accessible while their status is revalidated.
+  const last = useRef<{ data: NonNullable<typeof loaded>; query: typeof loadPage }>();
+  if (loaded) last.current = { data: loaded, query: loadPage };
+  const data = last.current?.data;
+  const canOpenRow = !!loaded || (customer && last.current?.query === loadPage);
+  const refreshing = canOpenRow && !loaded;
   const showingPage = data?.page.number ?? 0;
   const totalPages = data?.page.totalPages ?? 0;
   const hasPrevious = showingPage > 0;
@@ -121,13 +127,14 @@ export function TicketList({ role, mine, revision, selected, onSelect }: Props) 
     </div>
     {assignError && <p role="alert">{assignError}</p>}
     {assigning && <p className="sr-only" role="status">Đang phân công…</p>}
-    {data && !loaded && !error && <p role="status">Đang tải danh sách…</p>}
+    {data && !loaded && !refreshing && !error && <p role="status">Đang tải danh sách…</p>}
     {error ? <p role="alert">{error} <button onClick={retry}>Thử lại</button></p>
       : !data ? <p role="status">Đang tải danh sách…</p>
       : <>
-        <div className={'tk-register ' + (adminLedger ? 'tk-ledger' : '')} aria-busy={!loaded}>
+        <div className={'tk-register ' + (adminLedger ? 'tk-ledger' : '')} aria-busy={!canOpenRow}>
           <header className="tk-kicker">Danh sách yêu cầu
-            <span>{data.page.totalElements} phiếu</span></header>
+            {refreshing ? <span role="status">Đang tải danh sách…</span>
+              : <span>{data.page.totalElements} phiếu</span>}</header>
           {adminLedger && data.data.length > 0 && <div className="tk-ledger-columns tk-kicker" aria-hidden="true">
             <span>Số phiếu</span><span>Yêu cầu · Khách hàng</span><span>Cập nhật</span><span>Người phụ trách</span><span>Trạng thái</span></div>}
           {data.data.map(t => {
@@ -135,7 +142,7 @@ export function TicketList({ role, mine, revision, selected, onSelect }: Props) 
             const quickAssign = !!(recommendation && t.recommendedAgentId);
             const manualAssign = adminLedger && t.status !== 'RESOLVED' && t.status !== 'CLOSED';
             return <div key={t.id} className={adminLedger ? 'tk-admin-row' : undefined}>
-              <button className="tk-row" disabled={!loaded} aria-current={selected === t.id}
+              <button className="tk-row" disabled={!canOpenRow} aria-current={selected === t.id}
               onClick={event => onSelect(t, false, event.currentTarget)}>
               <span className="tk-number">{t.ticketNumber}</span>
               <strong>{t.subject}</strong>

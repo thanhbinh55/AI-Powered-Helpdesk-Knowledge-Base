@@ -79,6 +79,8 @@ test.describe('customer browser history on mobile', () => {
       ticketFixture(String(i + 1), { subject: `Yêu cầu hỗ trợ kiểm thử dài số ${i + 1}` })));
     await page.goto('/');
     const row = page.getByRole('button', { name: /^HD-00012/ });
+    await expect(row).toBeVisible();
+    await page.evaluate(async () => { await document.fonts.ready; });
     await row.scrollIntoViewIfNeeded();
     await row.focus();
     const scroll = () => page.locator('.shell').evaluate(el => el.scrollTop);
@@ -94,4 +96,36 @@ test.describe('customer browser history on mobile', () => {
       if (i === 0) await page.goForward();
     }
   });
+});
+
+test('returning to the customer list revalidates status and pauses hidden polling', async ({ page }) => {
+  const ticket = ticketFixture('1', { status: 'IN_PROGRESS' });
+  const state = await ticketRoutes(page, 'CUSTOMER', [ticket]);
+  let release!: () => void;
+  const delayed = new Promise<void>(resolve => { release = resolve; });
+  const listCalls = () => state.calls.filter(call => call.url.pathname === '/api/v1/tickets').length;
+  await page.goto('/');
+  const row = page.getByRole('button', { name: /^HD-0001/ });
+  await expect(row).toContainText('Đang xử lý');
+  await row.click();
+  await expect(page.getByRole('textbox', { name: 'Nội dung phản hồi' })).toBeVisible();
+  state.tickets = [{ ...ticket, status: 'WAITING_CUSTOMER' }];
+  let listRequestsWhileHidden = 0;
+  const requested = page.waitForRequest(request => request.url().endsWith('/tickets/1/messages'));
+  state.handle = async (route, url) => {
+    if (url.pathname !== '/api/v1/tickets') return false;
+    listRequestsWhileHidden++;
+    await delayed;
+    return false;
+  };
+  const before = listCalls();
+  await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+  await requested;
+  try {
+    expect(listCalls()).toBe(before);
+    await page.getByRole('button', { name: 'Về danh sách' }).click();
+    await expect(page.getByRole('status').filter({ hasText: 'Đang tải danh sách…' })).toBeVisible();
+    await expect.poll(() => listRequestsWhileHidden).toBe(3);
+  } finally { release(); }
+  await expect(row).toContainText('Nhân viên cần bạn bổ sung thông tin');
 });
