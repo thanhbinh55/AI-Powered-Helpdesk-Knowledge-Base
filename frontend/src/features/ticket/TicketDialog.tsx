@@ -29,6 +29,7 @@ export function AssignDialog({ ticket, busy, error, onClose, onAssign }: {
         {data.map(a => <label key={a.id} className="tk-option">
           <input type="radio" name="assignee" checked={id === a.id} disabled={busy || a.id === ticket.assignedAgentId}
             onChange={() => setId(a.id)} /> {a.fullName}
+          <small className="break-all">{a.email}</small>
           {a.openTicketCount != null && <small>{a.openTicketCount} phiếu đang mở</small>}
         </label>)}
         {!data.length && <p>Chưa có nhân viên đang hoạt động.</p>}
