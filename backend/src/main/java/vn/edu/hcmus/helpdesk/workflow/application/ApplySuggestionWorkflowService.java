@@ -19,8 +19,8 @@ public class ApplySuggestionWorkflowService {
     @Transactional
     public TicketMessageDto sendPublicReplyFromSuggestion(ActorPrincipal actor, UUID ticketId,
                                                          UUID suggestionId, String editedBody) {
-        tickets.lockTicket(ticketId, actor);
-        suggestions.lockGenerated(suggestionId, ticketId);
+        Instant ticketUpdatedAt = tickets.lockTicket(ticketId, actor);
+        suggestions.lockGenerated(suggestionId, ticketId, ticketUpdatedAt);
         Instant now = Instant.now();
         var reply = tickets.appendSuggestionReply(ticketId, actor, suggestionId, editedBody, now);
         suggestions.markApplied(suggestionId, now);

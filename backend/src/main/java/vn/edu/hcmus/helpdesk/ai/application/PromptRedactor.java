@@ -44,7 +44,8 @@ final class PromptRedactor {
             "(?iuU)" + LABEL_MARKUP + "?\\b(?:bearer\\s+[a-z0-9._~+/-]{8,}|" +
             "(?:token|api[_ -]?key|password|mật\\s+khẩu)\\b" +
             CREDENTIAL_GUIDANCE + CREDENTIAL_QUALIFIERS + LABEL_MARKUP + "?\\s*(?:[:=]|\\b(?:là|is)\\b)" +
-            "(?!" + VALUE_START + PASSWORD_GUIDANCE + ")" + VALUE_START + "[^\\r\\n]*)");
+            "(?!" + VALUE_START + PASSWORD_GUIDANCE + ")" + VALUE_START
+            + "[^\\r\\n]*?(?=\\h*+\\[\\d{1,3}\\]|[\\r\\n]|$))");
 
     private PromptRedactor() {
     }

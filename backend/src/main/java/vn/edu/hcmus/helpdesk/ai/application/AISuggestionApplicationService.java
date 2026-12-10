@@ -17,6 +17,8 @@ import vn.edu.hcmus.helpdesk.ai.port.AISuggestionDto;
 import vn.edu.hcmus.helpdesk.common.error.AppException;
 import vn.edu.hcmus.helpdesk.common.error.ErrorCode;
 import vn.edu.hcmus.helpdesk.common.security.ActorPrincipal;
+import vn.edu.hcmus.helpdesk.common.security.UserRole;
+import vn.edu.hcmus.helpdesk.identity.port.UserPrincipalPort;
 import vn.edu.hcmus.helpdesk.knowledge.port.KnowledgeRetriever;
 import vn.edu.hcmus.helpdesk.knowledge.port.RetrievedChunk;
 import vn.edu.hcmus.helpdesk.ticket.domain.TicketStatus;
@@ -27,12 +29,15 @@ import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayDeque;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Semaphore;
 import java.util.concurrent.TimeUnit;
 import java.util.regex.Matcher;
@@ -53,10 +58,13 @@ public class AISuggestionApplicationService implements AISuggestionCommandPort {
     static final String SOURCE_UNAVAILABLE = "AI_SOURCE_UNAVAILABLE";
     private static final int REPLY_LIMIT = 3000;
     private static final int RECENT_MESSAGES = 6;
+    // Must match the query limit enforced by KnowledgeApplicationService.searchPublished.
+    private static final int SEARCH_QUERY_LIMIT = 4000;
     private static final int DB_TX_TIMEOUT_SECONDS = 2;
     private static final Pattern CITATION_MARK = Pattern.compile("\\[(\\d{1,3})]");
 
     private final TicketContextProvider tickets;
+    private final UserPrincipalPort principals;
     private final KnowledgeRetriever knowledge;
     private final LLMChatProviderPort llm;
     private final AISuggestionRepository suggestions;
@@ -65,6 +73,7 @@ public class AISuggestionApplicationService implements AISuggestionCommandPort {
     private final double minSimilarity;
     private final Duration providerTimeout;
     private final Semaphore slots;
+    private final Set<UUID> inFlight = ConcurrentHashMap.newKeySet();
     private final int requestsPerMinute;
     private final Map<UUID, ArrayDeque<Long>> recentRequests = new HashMap<>();
 
@@ -72,7 +81,7 @@ public class AISuggestionApplicationService implements AISuggestionCommandPort {
     // then. Remove it after both providers are merged so a missing bean fails at startup again.
     public AISuggestionApplicationService(@Lazy TicketContextProvider tickets, @Lazy KnowledgeRetriever knowledge,
                                           LLMChatProviderPort llm, AISuggestionRepository suggestions,
-                                          PlatformTransactionManager transactions,
+                                          UserPrincipalPort principals, PlatformTransactionManager transactions,
                                           @Value("${app.ai.top-k:5}") int topK,
                                           @Value("${app.ai.min-similarity:0.72}") double minSimilarity,
                                           @Value("${app.ai.provider-timeout:12s}") Duration providerTimeout,
@@ -84,6 +93,7 @@ public class AISuggestionApplicationService implements AISuggestionCommandPort {
                     "app.ai.top-k must be 1..20, app.ai.min-similarity 0..1, concurrency and requests-per-minute >= 1");
         }
         this.tickets = tickets;
+        this.principals = principals;
         this.knowledge = knowledge;
         this.llm = llm;
         this.suggestions = suggestions;
@@ -99,12 +109,18 @@ public class AISuggestionApplicationService implements AISuggestionCommandPort {
     @Transactional(propagation = Propagation.NEVER)
     public AISuggestionDto generateSuggestion(ActorPrincipal actor, UUID ticketId) {
         requireStaff(actor);
-        // FR-AI-09: cap concurrent provider calls and per-agent requests.
-        if (!slots.tryAcquire()) throw failure(ErrorCode.AI_RATE_LIMITED.name());
+        // FR-AI-09: cap concurrent generations globally and per agent, plus requests per agent per minute.
+        UUID agentId = actor.userId();
+        if (!inFlight.add(agentId)) throw failure(ErrorCode.AI_RATE_LIMITED.name());
+        if (!slots.tryAcquire()) {
+            inFlight.remove(agentId);
+            throw failure(ErrorCode.AI_RATE_LIMITED.name());
+        }
         try {
             return generate(actor, ticketId);
         } finally {
             slots.release();
+            inFlight.remove(agentId);
         }
     }
 
@@ -117,7 +133,10 @@ public class AISuggestionApplicationService implements AISuggestionCommandPort {
         Outcome outcome = draft(actor, context, start + providerTimeout.toNanos());
 
         AISuggestion saved = tx.execute(status -> {
-            TicketContext current = tickets.getForSuggestion(ticketId, actor);
+            ActorPrincipal currentActor = principals.loadActiveActor(actor.userId());
+            requireStaff(currentActor);
+            tickets.lockTicket(ticketId, currentActor);
+            TicketContext current = tickets.getForSuggestion(ticketId, currentActor);
             requireOpen(current);
             Outcome result = outcome;
             // FR-AI-08: a draft for an outdated conversation is still kept in history, as FAILED.
@@ -139,18 +158,24 @@ public class AISuggestionApplicationService implements AISuggestionCommandPort {
     public List<AISuggestionDto> listHistory(ActorPrincipal actor, UUID ticketId) {
         requireStaff(actor);
         tickets.getForSuggestion(ticketId, actor);
-        return suggestions.findByTicketIdOrderByCreatedAtDescIdDesc(ticketId).stream()
+        // shortcut: return the latest 50 suggestions, add pagination if agents need older history.
+        return suggestions.findTop50ByTicketIdOrderByCreatedAtDescIdDesc(ticketId).stream()
                 .map(AISuggestion::toDto).toList();
     }
 
     /** Step 2 of the apply workflow; the caller has already locked the ticket in the same transaction. */
     @Override
     @Transactional(propagation = Propagation.MANDATORY)
-    public AISuggestionDto lockGenerated(UUID suggestionId, UUID ticketId) {
+    public void lockGenerated(UUID suggestionId, UUID ticketId, Instant ticketUpdatedAt) {
         AISuggestion suggestion = suggestions.findByIdAndTicketIdForUpdate(suggestionId, ticketId)
                 .orElseThrow(AISuggestionApplicationService::notFound);
         suggestion.requireGenerated();
-        return suggestion.toDto();
+        // shortcut: a ticket write timed just before this suggestion was saved but committed after it is missed;
+        // store the generation ticket version in its own column once V7/V8 are merged.
+        if (ticketUpdatedAt.isAfter(suggestion.getCreatedAt())) {
+            throw AppException.conflict(ErrorCode.TICKET_VERSION_CONFLICT,
+                    "Phiếu vừa thay đổi. Vui lòng tải lại hội thoại và kiểm tra bản nháp.");
+        }
     }
 
     @Override
@@ -176,8 +201,8 @@ public class AISuggestionApplicationService implements AISuggestionCommandPort {
     private Outcome draft(ActorPrincipal actor, TicketContext context, long deadline) {
         var messages = context.publicMessages();
         String subject = redact(context.subject(), 150);
-        List<String> recent = messages.subList(Math.max(0, messages.size() - RECENT_MESSAGES), messages.size())
-                .stream().map(message -> redact(message.body(), 1200)).toList();
+        var recentMessages = messages.subList(Math.max(0, messages.size() - RECENT_MESSAGES), messages.size());
+        List<String> recent = recentMessages.stream().map(message -> redact(message.body(), 1200)).toList();
         String threadQuery = subject + "\n" + String.join("\n", recent.stream().distinct().toList());
         String issueQuery = subject + "\n" + (messages.isEmpty() ? "" : redact(messages.getFirst().body(), 1200));
         try {
@@ -185,8 +210,13 @@ public class AISuggestionApplicationService implements AISuggestionCommandPort {
             if (evidence.isEmpty() && !issueQuery.equals(threadQuery)) evidence = retrieve(issueQuery, actor);
             if (evidence.isEmpty()) return Outcome.insufficient();
 
-            var draft = llm.generateDraft(
-                    new LLMChatProviderPort.Input(subject, recent, List.copyOf(evidence.values())), timeLeft(deadline));
+            var promptMessages = new ArrayList<String>(recent.size());
+            for (int i = 0; i < recent.size(); i++) {
+                String role = recentMessages.get(i).authorRole() == UserRole.CUSTOMER ? "Khách hàng: " : "Nhân viên: ";
+                promptMessages.add(role + recent.get(i));
+            }
+            var draft = llm.generateDraft(new LLMChatProviderPort.Input(subject, promptMessages,
+                    List.copyOf(evidence.values())), timeLeft(deadline));
             timeLeft(deadline);
             if (draft == null || draft.citedChunkIds() == null) return Outcome.failed(INVALID_OUTPUT);
             String raw = draft.answer();
@@ -220,6 +250,10 @@ public class AISuggestionApplicationService implements AISuggestionCommandPort {
 
     private Map<String, RetrievedChunk> retrieve(String query, ActorPrincipal actor) {
         var evidence = new LinkedHashMap<String, RetrievedChunk>();
+        if (query.length() > SEARCH_QUERY_LIMIT) {
+            int end = Character.isHighSurrogate(query.charAt(SEARCH_QUERY_LIMIT - 1)) ? SEARCH_QUERY_LIMIT - 1 : SEARCH_QUERY_LIMIT;
+            query = query.substring(0, end);
+        }
         for (RetrievedChunk chunk : knowledge.search(query, actor, topK, minSimilarity)) {
             if (evidence.size() == topK) break;
             if (chunk.chunkId() == null || chunk.documentTitle() == null || chunk.documentTitle().isBlank()
@@ -266,6 +300,9 @@ public class AISuggestionApplicationService implements AISuggestionCommandPort {
     private static void requireOpen(TicketContext context) {
         if (context.status() == TicketStatus.CLOSED) {
             throw AppException.conflict(ErrorCode.INVALID_TICKET_TRANSITION, "Phiếu đã đóng.");
+        }
+        if (context.status() == TicketStatus.RESOLVED) {
+            throw AppException.conflict(ErrorCode.INVALID_TICKET_TRANSITION, "Phiếu đã ngừng nhận tin nhắn.");
         }
     }
 
