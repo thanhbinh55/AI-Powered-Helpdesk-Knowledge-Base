@@ -19,9 +19,28 @@ import './components/layout/shell.css';
 const pendingLogout = 'clarune-pending-logout';
 const logoutFailed = 'Chưa thể đăng xuất khỏi máy chủ. Tải lại trang để thử đăng xuất lại.';
 
+// Blocked Web Storage throws on every access; sign-in and sign-out must still work without the flag.
+// shortcut: without storage a failed logout is not retried after reload; needs a server-side retry if that matters.
+function hasPendingLogout() {
+  try {
+    return localStorage.getItem(pendingLogout) !== null;
+  } catch {
+    return false;
+  }
+}
+
+function setPendingLogout(pending: boolean) {
+  try {
+    if (pending) localStorage.setItem(pendingLogout, '1');
+    else localStorage.removeItem(pendingLogout);
+  } catch {
+    // Storage is blocked.
+  }
+}
+
 async function finishLogout() {
   await identityApi.logout();
-  localStorage.removeItem(pendingLogout);
+  setPendingLogout(false);
 }
 
 type AuthScreen = 'RESTORING' | 'LOGIN' | 'REGISTER' | 'WORKSPACE';
@@ -90,7 +109,7 @@ export function App() {
   // Silent session restore on F5/reload using HttpOnly Refresh Cookie
   useEffect(() => {
     let mounted = true;
-    if (localStorage.getItem(pendingLogout)) {
+    if (hasPendingLogout()) {
       void finishLogout().catch(() => {
         if (mounted) setSessionNotice(logoutFailed);
       }).finally(() => {
@@ -121,7 +140,7 @@ export function App() {
   const role = authUser?.role;
 
   const handleLoginSuccess = (user: UserProfileDto) => {
-    localStorage.removeItem(pendingLogout);
+    setPendingLogout(false);
     setReplyDraftAccount(user.id);
     setSessionNotice(undefined);
     setQueueNotice(undefined);
@@ -133,7 +152,7 @@ export function App() {
   };
 
   const handleLogout = async () => {
-    localStorage.setItem(pendingLogout, '1');
+    setPendingLogout(true);
     try {
       await finishLogout();
     } catch {

@@ -45,3 +45,24 @@ test('a fresh tab retries pending logout and a successful login clears it', asyn
   await page.reload();
   await expect(page.getByRole('heading', { name: /Xin chào/ })).toBeVisible();
 });
+
+test('blocked web storage does not stop sign-in or sign-out', async ({ page }) => {
+  await ticketRoutes(page, 'CUSTOMER');
+  await page.addInitScript(() => {
+    for (const name of ['localStorage', 'sessionStorage']) {
+      Object.defineProperty(window, name, { get() { throw new DOMException('blocked', 'SecurityError'); } });
+    }
+  });
+  await page.route('**/auth/refresh', route => fail(route, 401, 'UNAUTHENTICATED'));
+  await page.route('**/auth/login', route => route.fulfill({ json: {
+    data: { accessToken: 'fixture-only', user: { id: 'customer', role: 'CUSTOMER', fullName: 'Khách kiểm thử' } },
+  } }));
+  await page.route('**/auth/logout', route => route.fulfill({ status: 204 }));
+  await page.goto('/');
+  await page.getByLabel('Email').fill('fixture@example.test');
+  await page.getByLabel('Mật khẩu', { exact: true }).fill('fixture-password');
+  await page.getByRole('button', { name: 'Đăng nhập', exact: true }).click();
+  await expect(page.getByRole('heading', { name: /Xin chào/ })).toBeVisible();
+  await page.getByRole('button', { name: 'Đăng xuất' }).click();
+  await expect(page.getByRole('heading', { name: 'Đăng nhập' })).toBeVisible();
+});
