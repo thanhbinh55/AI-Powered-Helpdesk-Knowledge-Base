@@ -3,6 +3,7 @@ import { ArticleDraft, UserProfileDto } from './types/api';
 import { useHistoryState } from './lib/useHistoryState';
 import { aiWorkflowApi } from './services/aiWorkflowApi';
 import { identityApi } from './services/identityApi';
+import { setSessionEndedHandler } from './lib/apiClient';
 import { ticketApi } from './services/ticketApi';
 import { StaffTicketSelection, useLoad } from './features/ticket/ticketView';
 import { Navbar, Sidebar, NavTab } from './components/layout';
@@ -39,6 +40,7 @@ export function App() {
   const [authScreen, setAuthScreen] = useState<AuthScreen>('RESTORING');
   const [authUser, setAuthUser] = useState<UserProfileDto | null>(null);
   const [registeredEmail, setRegisteredEmail] = useState('');
+  const [sessionNotice, setSessionNotice] = useState<string>();
 
   const [stored, navigate] = useHistoryState<Navigation | null>('app', null, true);
   const nav = stored && stored.userId === authUser?.id && (stored.tab !== 'ADMIN_USERS' || authUser?.role === 'ADMIN')
@@ -87,6 +89,7 @@ export function App() {
   const role = authUser?.role;
 
   const handleLoginSuccess = (user: UserProfileDto) => {
+    setSessionNotice(undefined);
     setAuthUser(user);
     setRegisteredEmail('');
     navigate(startAt(user), true);
@@ -101,6 +104,20 @@ export function App() {
     setIsQueueCollapsed(false);
     setAuthScreen('LOGIN');
   };
+
+  useEffect(() => {
+    setSessionEndedHandler(reason => {
+      setSessionNotice(reason === 'DISABLED' ? 'Tài khoản đã bị vô hiệu hóa. Vui lòng liên hệ Quản trị viên.'
+        : 'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.');
+      setAuthUser(null);
+      navigate(null, true);
+      setIsQueueCollapsed(false);
+      // The login form waits for logout: a late response would clear the next session's token and cookie.
+      setAuthScreen('RESTORING');
+      void identityApi.logout().catch(() => undefined).then(() => setAuthScreen('LOGIN'));
+    });
+    return () => setSessionEndedHandler(null);
+  });
 
   const handleSelectTab = (newTab: NavTab) => {
     if (newTab !== activeTab) go({ tab: newTab, profile: false, selection: null, draft: undefined });
@@ -142,7 +159,9 @@ export function App() {
     return (
       <LoginView
         onLoginSuccess={handleLoginSuccess}
+        notice={sessionNotice}
         onNavigateRegister={() => {
+          setSessionNotice(undefined);
           setRegisteredEmail('');
           setAuthScreen('REGISTER');
         }}

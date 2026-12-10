@@ -44,13 +44,19 @@ export interface DevActorHeader {
 let devActorHeader: DevActorHeader | null = null;
 
 // Single-flight promise for `/api/v1/auth/refresh`
-let activeRefreshPromise: Promise<AuthTokenResponse | null> | null = null;
+let activeRefreshPromise: Promise<AuthTokenResponse> | null = null;
 let authGeneration = 0;
 
+export type SessionEndReason = 'DISABLED' | 'EXPIRED';
+let sessionEndedHandler: ((reason: SessionEndReason) => void) | null = null;
+
+/** Called once when a signed-in request finds the account disabled or the session gone for good. */
+export function setSessionEndedHandler(handler: ((reason: SessionEndReason) => void) | null): void {
+  sessionEndedHandler = handler;
+}
+
 export function setAccessToken(token: string | null): void {
-  if (token === null) {
-    authGeneration += 1;
-  }
+  authGeneration += 1;
   inMemoryAccessToken = token;
 }
 
@@ -66,6 +72,12 @@ export function getDevActorHeader(): DevActorHeader | null {
   return devActorHeader;
 }
 
+function refreshEndReason(error: unknown): SessionEndReason | null {
+  if (!(error instanceof ApiClientError)) return null;
+  if (error.status === 403 && error.code === 'ACCOUNT_DISABLED') return 'DISABLED';
+  return error.status === 401 ? 'EXPIRED' : null;
+}
+
 export async function refreshAuthSession(): Promise<AuthTokenResponse> {
   if (!activeRefreshPromise) {
     const startGeneration = authGeneration;
@@ -79,48 +91,28 @@ export async function refreshAuthSession(): Promise<AuthTokenResponse> {
           },
         });
         if (!response.ok) {
-          if (startGeneration === authGeneration) {
-            inMemoryAccessToken = null;
-          }
-          return null;
+          const envelope = await response.json().catch(() => null) as Partial<ErrorEnvelope> | null;
+          throw new ApiClientError(response.status, envelope?.error ?? {
+            code: response.status === 401 ? 'REFRESH_TOKEN_REVOKED' : 'INTERNAL_SERVER_ERROR',
+            message: response.status === 401
+              ? 'Phiên đăng nhập đã hết hạn hoặc bị thu hồi'
+              : 'Không thể làm mới phiên lúc này. Vui lòng thử lại.',
+            requestId: '',
+            timestamp: new Date().toISOString(),
+          });
         }
-        const envelope = (await response.json()) as ApiResponse<AuthTokenResponse>;
-        const data = envelope?.data;
-        if (startGeneration !== authGeneration) {
-          return null;
+        const { data } = await response.json() as ApiResponse<AuthTokenResponse>;
+        if (startGeneration !== authGeneration || !data?.accessToken) {
+          throw new Error('Không thể làm mới phiên lúc này. Vui lòng thử lại.');
         }
-        inMemoryAccessToken = data?.accessToken || null;
-        return data ?? null;
-      } catch {
-        if (startGeneration === authGeneration) {
-          inMemoryAccessToken = null;
-        }
-        return null;
+        inMemoryAccessToken = data.accessToken;
+        return data;
       } finally {
         activeRefreshPromise = null;
       }
     })();
   }
-
-  const result = await activeRefreshPromise;
-  if (!result?.accessToken) {
-    throw new ApiClientError(401, {
-      code: 'REFRESH_TOKEN_REVOKED',
-      message: 'Phiên đăng nhập đã hết hạn hoặc bị thu hồi',
-      requestId: '',
-      timestamp: new Date().toISOString(),
-    });
-  }
-  return result;
-}
-
-async function tryRefreshAccessToken(): Promise<string | null> {
-  try {
-    const refreshed = await refreshAuthSession();
-    return refreshed.accessToken || null;
-  } catch {
-    return null;
-  }
+  return activeRefreshPromise;
 }
 
 export interface RequestOptions extends Omit<RequestInit, 'body'> {
@@ -142,6 +134,7 @@ async function rawRequest<T>(path: string, options: RequestOptions = {}): Promis
   }
 
   const sentToken = inMemoryAccessToken;
+  const sentGeneration = authGeneration;
   if (sentToken && !headers.has('Authorization')) {
     headers.set('Authorization', `Bearer ${sentToken}`);
   } else if (devActorHeader) {
@@ -172,18 +165,20 @@ async function rawRequest<T>(path: string, options: RequestOptions = {}): Promis
 
   let response = await executeFetch();
 
-  // Single-flight 401 refresh retry (except on /auth/login or /auth/refresh)
-  if (
-    response.status === 401 &&
-    !skipAuthRefresh &&
-    !path.includes('/api/v1/auth/login') &&
-    !path.includes('/api/v1/auth/refresh')
-  ) {
-    const refreshedToken =
-      inMemoryAccessToken && inMemoryAccessToken !== sentToken
-        ? inMemoryAccessToken
-        : await tryRefreshAccessToken();
-    if (refreshedToken) {
+  let refreshFailure: SessionEndReason | null = null;
+  const refreshable = !skipAuthRefresh && !path.startsWith('/api/v1/auth/');
+  if (response.status === 401 && refreshable && sentGeneration === authGeneration) {
+    let refreshedToken = inMemoryAccessToken !== sentToken ? inMemoryAccessToken : null;
+    if (!refreshedToken) {
+      try {
+        refreshedToken = (await refreshAuthSession()).accessToken;
+      } catch (error) {
+        refreshFailure = refreshEndReason(error);
+        // A temporary refresh failure should surface as an operation error and allow a retry.
+        if (!refreshFailure) throw error;
+      }
+    }
+    if (refreshedToken && sentGeneration === authGeneration) {
       headers.set('Authorization', `Bearer ${refreshedToken}`);
       response = await executeFetch();
     }
@@ -205,6 +200,13 @@ async function rawRequest<T>(path: string, options: RequestOptions = {}): Promis
 
   if (!response.ok) {
     const envelope = parsed as Partial<ErrorEnvelope> | null;
+    const reason: SessionEndReason | null = envelope?.error?.code === 'ACCOUNT_DISABLED'
+      ? 'DISABLED' : refreshFailure;
+    // Only a request sent while signed in ends the session, and only the first one of a burst.
+    if (reason && sentToken && sentGeneration === authGeneration) {
+      setAccessToken(null);
+      sessionEndedHandler?.(reason);
+    }
     if (envelope?.error && envelope.error.code) {
       throw new ApiClientError(response.status, envelope.error);
     }
