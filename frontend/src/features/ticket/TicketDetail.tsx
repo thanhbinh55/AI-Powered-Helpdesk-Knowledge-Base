@@ -98,10 +98,7 @@ export function TicketDetail({ id, role, actorId, openAssignment, copilotSlot, o
         return { ticket, messages, events: changes ?? [], statusChangesUnavailable: !changes };
       }
       const events = role === 'ADMIN' || (role === 'AGENT' && ticket.assignedAgentId === actorId)
-        ? await ticketApi.listEvents(id).catch(error => {
-          if (role === 'AGENT' && accessDenied(error)) throw error;
-          return undefined;
-        }) : [];
+        ? await ticketApi.listEvents(id).catch(() => undefined) : [];
       return { ticket, messages, events: events ?? [], statusChangesUnavailable: !events };
     } catch (error) {
       if (role === 'AGENT' && accessDenied(error)) return null;
@@ -141,7 +138,9 @@ export function TicketDetail({ id, role, actorId, openAssignment, copilotSlot, o
       return true;
     } catch (e) {
       if (role === 'AGENT' && accessDenied(e)) {
-        setData(null);
+        const fresh = await load().catch(() => undefined);
+        if (fresh !== undefined) setData(fresh);
+        if (fresh !== null) setError({ message: errorText(e), atRouting: quickAssignment });
       } else if (e instanceof ApiClientError && e.status === 409 && ['TICKET_VERSION_CONFLICT', 'TICKET_ALREADY_CLAIMED'].includes(e.code)) {
         if (suggestionId && e.code === 'TICKET_VERSION_CONFLICT') {
           setDraft(previous => ({ ...previous, staleSuggestionId: suggestionId }));
