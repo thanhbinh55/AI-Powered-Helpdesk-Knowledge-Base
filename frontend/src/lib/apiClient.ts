@@ -78,12 +78,18 @@ function refreshEndReason(error: unknown): SessionEndReason | null {
   return error.status === 401 ? 'EXPIRED' : null;
 }
 
+function fetchResponse(path: string, options: RequestInit): Promise<Response> {
+  return fetch(`${API_BASE_URL}${path}`, options).catch(error => {
+    throw error instanceof TypeError ? new Error('Không thể kết nối. Vui lòng thử lại.') : error;
+  });
+}
+
 export async function refreshAuthSession(): Promise<AuthTokenResponse> {
   if (!activeRefreshPromise) {
     const startGeneration = authGeneration;
     activeRefreshPromise = (async () => {
       try {
-        const response = await fetch(`${API_BASE_URL}/api/v1/auth/refresh`, {
+        const response = await fetchResponse('/api/v1/auth/refresh', {
           method: 'POST',
           credentials: 'include',
           headers: {
@@ -156,14 +162,11 @@ async function rawRequest<T>(path: string, options: RequestOptions = {}): Promis
       : JSON.stringify(body);
 
   const executeFetch = () =>
-    fetch(`${API_BASE_URL}${path}`, {
+    fetchResponse(path, {
       ...rest,
       headers,
       body: serializedBody,
       credentials: 'include',
-    }).catch(error => {
-      // fetch rejects with an English TypeError when the server cannot be reached; aborts stay as they are.
-      throw error instanceof TypeError ? new Error('Không thể kết nối. Vui lòng thử lại.') : error;
     });
 
   let response = await executeFetch();
