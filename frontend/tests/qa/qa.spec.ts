@@ -190,6 +190,7 @@ for (const width of [390, 1366]) {
 
     await page.goBack();
     await expect(page.getByRole('searchbox')).toHaveValue('HDMI');
+    await expect(page.getByRole('button', { name: article.title, exact: true })).toBeFocused();
     await page.reload();
     await expect(page.getByRole('searchbox')).toHaveValue('HDMI');
     await page.goForward();
@@ -303,8 +304,8 @@ test('first article prefills its title and a vote without totals displays only t
   await expect(page.getByLabel('Tiêu đề', { exact: true })).toHaveValue(warranty.title);
 });
 
-test('opening an article starts at the top and returning restores the results list scroll', async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 800 });
+test('returning from an article restores its result focus and list scroll', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
   const fixture = await ticketRoutes(page, 'CUSTOMER', []);
   const articles = Array.from({ length: 20 }, (_, index) => ({
     ...article, documentId: `hdmi-${index + 1}`, title: `${article.title} · ${index + 1}`,
@@ -322,10 +323,11 @@ test('opening an article starts at the top and returning restores the results li
   await result.scrollIntoViewIfNeeded();
   const listScroll = await scroll();
   expect(listScroll).toBeGreaterThan(0);
-  await result.click();
+  await result.press('Enter');
   await expect(page.getByRole('heading', { name: 'Kiểm tra kết nối' })).toBeVisible();
   expect(await scroll()).toBe(0);
-  await page.getByRole('button', { name: 'Quay lại Hỏi đáp' }).click();
+  await page.getByRole('button', { name: 'Quay lại Hỏi đáp' }).press('Enter');
+  await expect(result).toBeFocused();
   await expect.poll(scroll).toBe(listScroll);
   await page.reload();
   await expect.poll(scroll).toBe(listScroll);
