@@ -136,6 +136,8 @@ public class TicketApplicationService implements TicketContextProvider {
     @Transactional
     public TicketDto claimTicket(ActorPrincipal actor, UUID id, long version) {
         require(actor.isAgent());
+        // Establish visibility before the update so a competing claim on an observed OPEN ticket is a conflict.
+        visibleTicket(actor, id);
         Instant now = Instant.now();
         if (tickets.claim(id, actor.userId(), version, now) != 1) {
             throw conflict();
