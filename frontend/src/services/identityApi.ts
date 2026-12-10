@@ -13,6 +13,8 @@ import {
   UserProfileDto,
 } from '../types/api';
 
+let activeLogout: Promise<void> | null = null;
+
 /**
  * Module 1: Identity & Access API Service (SCRUM-35 - Ngô Viết Thanh Bình)
  * Aligned with Template 2 Section 3.3.1 & Section 5.2.1 / 5.2.6.2.
@@ -42,17 +44,18 @@ export const identityApi = {
   },
 
   /** UC-02 - Screen I03/I04: Logout & revoke active Refresh Session */
-  async logout(): Promise<void> {
-    try {
-      // Callers wait for this before showing the login form, so a hung request must give up.
-      // Aborting also keeps a late response from clearing the next session's cookie.
-      await apiClient.post<void>('/api/v1/auth/logout', undefined, {
+  logout(): Promise<void> {
+    // Manual logout can overlap with automatic session termination.
+    if (!activeLogout) {
+      activeLogout = apiClient.post<void>('/api/v1/auth/logout', undefined, {
         skipAuthRefresh: true,
         signal: AbortSignal.timeout(10_000),
+      }).finally(() => {
+        activeLogout = null;
+        setAccessToken(null);
       });
-    } finally {
-      setAccessToken(null);
     }
+    return activeLogout;
   },
 
   /** UC-03 - Screen I03/I04: Get current user profile */
