@@ -223,6 +223,30 @@ test('an agent restoring the admin tab opens the default ticket queue', async ({
   await expect(page.getByRole('heading', { name: 'Nhân viên' })).toHaveCount(0);
 });
 
+test('the agent badge counts only unfinished tickets assigned to the signed-in agent', async ({ page }) => {
+  const fixture = await ticketRoutes(page, 'AGENT', [
+    ticketFixture('1', { status: 'IN_PROGRESS', assignedAgentId: 'agent' }),
+    ticketFixture('2', { status: 'WAITING_CUSTOMER', assignedAgentId: 'agent' }),
+    ticketFixture('3', { status: 'RESOLVED', assignedAgentId: 'agent' }),
+    ticketFixture('4', { status: 'CLOSED', assignedAgentId: 'agent' }),
+    ticketFixture('5', { status: 'IN_PROGRESS', assignedAgentId: 'another-agent' }),
+    ticketFixture('6'),
+    ticketFixture('7', { status: 'IN_PROGRESS', assignedAgentId: 'agent' }),
+  ]);
+  fixture.handle = async (route, url) => {
+    if (url.pathname !== '/api/v1/tickets' || url.searchParams.get('size') !== '1') return false;
+    const status = url.searchParams.get('status');
+    const mine = url.searchParams.get('assignedTo') === 'me';
+    const matches = fixture.tickets.filter(ticket =>
+      (!status || ticket.status === status) && (!mine || ticket.assignedAgentId === 'agent'));
+    await route.fulfill({ json: { data: matches.slice(0, 1),
+      page: { number: 0, size: 1, totalElements: matches.length, totalPages: matches.length } } });
+    return true;
+  };
+  await page.goto('/');
+  await expect(page.getByRole('button', { name: 'Phiếu của tôi' }).locator('.shell-count')).toHaveText('3');
+});
+
 test('agents see category and priority labels, with no recommendation or assignment', async ({ page }) => {
   await ticketRoutes(page, 'AGENT', [
     ticketFixture('1', { priority: 'LOW', recommendedAgentId: 'agent', recommendedAgentName: longAgent }),
