@@ -2,6 +2,7 @@ import { apiClient } from '../lib/apiClient';
 import {
   AISuggestionDto,
   TicketMessageDto,
+  TicketSummaryDto,
 } from '../types/api';
 
 /**
@@ -15,6 +16,11 @@ export const aiWorkflowApi = {
    */
   async generateSuggestion(ticketId: string): Promise<AISuggestionDto> {
     return apiClient.post<AISuggestionDto>(`/api/v1/tickets/${ticketId}/ai-suggestions`);
+  },
+
+  /** SCRUM-67: Create or refresh the AI summary of a ticket's conversation. */
+  async summarizeTicket(ticketId: string): Promise<TicketSummaryDto> {
+    return apiClient.post<TicketSummaryDto>(`/api/v1/tickets/${ticketId}/ai-summary`);
   },
 
   /**

@@ -157,6 +157,46 @@
   - Chưa kiểm tra Safari, Firefox và điện thoại thật.
 - **Minh chứng/Commit:** `66c6638`..`7aef468`, `03d9960`..`aa92187`.
 
+## Phiên 14 — Giao diện cho các tính năng bổ sung (`SCRUM-67`)
+
+- **Thời gian:** 08/12/2026 – 09/12/2026
+- **Tác giả:** Lê Quý Phúc
+- **Công cụ/Model:** Claude Code (Claude Opus 5.5) chốt types và services, chia việc, xem lại code và kiểm tra; bảy phiên Codex chạy qua Orca: bốn phiên viết giao diện và test, ba phiên rà lại UI/UX
+- **Prompt (đã khử dữ liệu nhạy cảm):** nội dung thẻ SCRUM-67, "làm nè"; "làm đi"; "ủa nhớ giao việc cho codex nữa"; "cái lịch sử phiên bản, lượt xem, đánh giá, ... tôi nghĩ nên làm kiểu tính năng khác như stackoverflow ấy"; "tôi nghĩ nên được tách ra làm 2 phần: phần ticket riêng và phần diễn đàn chung"; "nhưng trong kho tri thức chỉ có admin và agent xem chứ nhiêu"; "brainstorm làm sao để match được đi"; "viết lại flow mới thành atifact cho team hiểu"; "scrum-67 giờ phải làm lại theo hướng mới đề xuất kia kìa"; ảnh trang Hỏi đáp kèm "phần này chưa đẹp"; "bài viết không đẹp", "cuống phiếu không đẹp"; "tiếp tục rà UI/UX"; "phân cho codex rà luôn"; ảnh trang phiếu kèm "sao scroll được vòng ngoài rồi nè"; ảnh thanh mở danh sách kèm "mở danh sách này cũng nên làm lại"; ảnh ô chọn trạng thái kèm "cả cái giao diện của các list drop down này nữa"; ảnh trang hồ sơ kèm "sao agent mà lại có cái ghi chú bảo mật kiểu này"; "nên sửa lại để trang hồ sơ nằm trong 1 view không cần scroll"; "bỏ mấy cái chữ "Liên x" đi, nhìn khó chịu"; ảnh đầu trang của khách kèm "phần này sao 2 phần header không là 1, và sao vẫn scroll dù không bị tràn"; ảnh thanh menu của khách kèm "sửa lại mấy cái hiệu ứng, animation cho toàn bộ web đi"; ảnh trang Yêu cầu của tôi kèm "cảm giác phần header xanh này đang chiếm phần nhiều, xem và sửa lại layout"; ảnh sổ tài liệu và sổ phiếu kèm "cái "đoạn ..." trên cuống phiếu màu nâu ở đâu đó cũng xấu", "phần này cũng xấu", "cái này cũng xấu"; "làm nút mở khoá đi".
+- **Nội dung AI tạo:**
+  - Cảnh báo khóa tài khoản; gợi ý bài viết khi khách tạo yêu cầu; tóm tắt hội thoại AI; nhãn phân loại, ưu tiên và nút gán nhân viên được gợi ý.
+  - Trang soạn và sửa bài Markdown có xem trước (thêm thư viện `react-markdown`); lọc theo danh mục và thẻ; tô từ khóa trong kết quả tìm; lịch sử phiên bản.
+  - Khu Hỏi đáp cho mọi người dùng đã đăng nhập: tìm bài, đọc bài, đánh giá, tạo yêu cầu hỗ trợ với tiêu đề điền sẵn.
+  - Nút "Soạn bài từ phiếu này" cho quản trị viên ở phiếu đã giải quyết hoặc đã đóng. Kho chính sách chỉ còn xem số liệu, có so sánh từng dòng giữa hai phiên bản.
+  - Test giao diện dùng API giả lập cho các phần trên và một trang mô tả luồng mới gửi nhóm.
+- **Nội dung tự quyết định, kiểm chứng & hiệu chỉnh:**
+  - Lê Quý Phúc giao phạm vi theo thẻ Jira và yêu cầu chia việc cho Codex.
+  - Lê Quý Phúc đề xuất tách phiếu riêng và khu dùng chung, và chỉ ra khách không xem được kho nên đặt đánh giá ở đó không hợp lý. Từ đó lượt xem và đánh giá chuyển sang Hỏi đáp. Hỏi đáp chưa có trong SRS, cần nhóm trưởng duyệt.
+  - Thẻ không kèm định nghĩa DTO và backend V6, V7, V8 chưa có trên GitHub, nên một số tên trường do AI đặt và cần nhóm xác nhận.
+  - Claude xem lại bản đầu và trả về sửa: link trong phần xem trước làm mất bài đang soạn, danh mục để trống vẫn lưu được, lỗi gán nhân viên không nêu lý do, tên nhân viên lặp hai lần.
+  - Ở phần Hỏi đáp, Claude tự sửa: bản nháp từ phiếu bị xóa nhầm chữ, rời trang soạn bằng menu hoặc nút Back làm mất bài, khách không có nút tạo yêu cầu khi tìm kiếm lỗi.
+  - Lê Quý Phúc thấy trang Hỏi đáp chưa đẹp; Claude dựng lại theo dải đầu trang và giấy ghi chú của trang Yêu cầu của tôi, sau đó bỏ cuống phiếu và làm lại trang đọc theo góp ý tiếp theo.
+  - Lê Quý Phúc yêu cầu rà tiếp và chia cho Codex. Ba phiên Codex rà phía khách, phía nhân viên và kho chính sách cùng trang quản lý nhân viên. Các lỗi đã sửa gồm bảng Markdown hiện thành ký tự thô (thêm thư viện `remark-gfm`), tóm tắt AI bị che phần "Bước tiếp theo", hộp thoại chưa giữ tiêu điểm bàn phím.
+  - Claude trả về sửa: trợ lý AI che mất phiếu ở màn hình 1366 px, phân loại trong danh sách bị ngắt dòng giữa chữ. Claude tự sửa khi gộp: chữ dạng `<email>` biến mất khỏi bài, khung đọc bài bỏ trống nửa phải, cột danh sách phiếu lệch ở 820 px.
+  - Lê Quý Phúc phát hiện cả trang bị cuộn khi hội thoại dài ở cửa sổ thấp; Claude sửa và thêm test. Lê Quý Phúc cũng yêu cầu làm lại thanh mở danh sách; Claude đổi thành dải mảnh có biểu tượng, và tạo kiểu chung cho các danh sách thả xuống theo góp ý tiếp theo.
+  - Lê Quý Phúc phát hiện hồ sơ nhân viên dùng ghi chú bảo mật viết cho khách; Claude đối chiếu Figma I04 và sửa ghi chú, đầu trang, tên tờ hồ sơ. Sau đó Claude thu gọn bố cục để trang hồ sơ vừa một màn hình máy tính và bỏ các nhãn "Liên x" trên toàn web theo yêu cầu.
+  - Lê Quý Phúc phát hiện trang của khách có thanh cuộn cắt đôi phần đầu trang và cuộn dù nội dung vừa màn hình; Claude cho cả trang cuộn chung, giảm lề đáy và thêm test.
+  - Lê Quý Phúc yêu cầu làm lại hiệu ứng toàn web sau khi thấy thanh menu của khách xê dịch khi rê chuột; Claude làm bộ chuyển động dùng chung, thêm hiệu ứng đóng dấu theo `DESIGN.md`, bỏ việc phiếu và danh sách chớp mất mỗi lần cập nhật, và thêm 2 test.
+  - Lê Quý Phúc thấy dải xanh đầu trang của khách chiếm nhiều chỗ; Claude gộp phần chào, ô tìm kiếm và nút tạo yêu cầu vào một hàng.
+  - Lê Quý Phúc chê sổ phiếu, sổ tài liệu và cuống nâu "Đoạn"; Claude đổi hai sổ sang một kiểu bảng chung, bỏ dải đầu màu, vạch đỏ đôi và số thứ tự, và đổi phiếu đoạn thành thẻ trắng phẳng.
+  - AI chạy trong phiên: build thành công, 78/78 test giao diện đạt; 18 điểm kiểm tra với backend hiện tại đều đạt. Khi backend chưa có API mới, chỗ liên quan báo lỗi hoặc tự ẩn, các màn khác vẫn dùng được.
+  - Chạy nối với backend V6 trên `main` (#37): khóa sau 5 lần sai, giờ mở khóa, tự mở khi hết giờ và Admin mở khóa bằng API đều đạt.
+  - Lê Quý Phúc yêu cầu thêm nút mở khóa cho Admin; Claude làm nút ở trang Nhân viên. Bình merge #40 có cùng chức năng trước, nên khi gộp `main` nhánh này giữ giao diện của mình và dùng trường `locked`, `lockedUntil` của #40. Sau khi gộp: backend 168/168, giao diện 78/78, chạy thật đạt.
+  - Chạy thử ghép với nhánh V8 của Gia Phúc (#38, chưa merge) và Gemini: phân loại, "Gán ngay", tóm tắt và soạn bài từ phiếu đã giải quyết đều chạy được; thêm nhãn "Khẩn cấp" cho mức `URGENT`. Gemini xếp sai nồi cơm điện vào nhóm TV, đã ghi lại để báo Gia Phúc.
+  - Review #42 của Lãm (SCRUM-69) và áp bản vá `pr36-upload-history.patch` của #42: tài liệu UPLOAD có metadata V7 không còn hiện tab lịch sử phiên bản. Lê Quý Phúc duyệt các ý review và đồng ý áp bản vá; build đạt, `knowledge.spec.ts` 23/23.
+  - Rà soát toàn bộ PR đang mở bằng Claude Code điều phối các worker Codex. Lê Quý Phúc chọn sửa trước năm điểm của #36: giữ bản nháp khi rời trình soạn, lọc dữ liệu cá nhân ở tiêu đề bài soạn từ phiếu, ẩn bài đã bị thu hồi khỏi Hỏi đáp, giới hạn kích thước so sánh phiên bản, lọc kết quả Hỏi đáp theo danh mục. Claude đọc lại diff; build đạt, Playwright knowledge, qa, customer, ticket 72/72.
+  - Mở PR #44 sửa hai lỗi AI Copilot trên main (gợi ý vẫn lưu khi Agent vừa bị vô hiệu hóa; gửi được gợi ý đã cũ), sau đó thêm cắt query truy xuất về 4000 ký tự. Lê Quý Phúc chọn phạm vi; Claude đọc lại diff và yêu cầu bỏ cách mã hóa version phiếu vào cột `prompt_version`. Backend 171 test đạt theo worker; unit test AI 25/25.
+  - Đối chiếu báo cáo audit của nhóm: xác nhận bản nháp còn trong `sessionStorage` sau đăng xuất và đã sửa ở #36 (Playwright 74/74); lỗi F5 khi ghép #43 để Bình xử lý ở Identity.
+  - Lê Quý Phúc chọn sửa bốn lỗi đã xác nhận khi rà audit; Claude giao cho hai worker Codex và đọc lại diff. #44: mỗi Agent chỉ chạy một gợi ý AI cùng lúc, khóa phiếu trước khi lưu gợi ý (unit test AI 34/34; test cần PostgreSQL chờ CI). #36: bảng so sánh phiên bản dùng một vùng nhớ, trình soạn chặn quá 20 thẻ hoặc thẻ dài hơn 50 ký tự (Playwright knowledge, qa 42/42).
+  - Đối chiếu bảy mục audit còn lại với code. Lỗi refresh token đã được #43 của Bình sửa; tự đăng xuất khi gặp `ACCOUNT_DISABLED` để sau khi #43 merge vì cùng sửa `apiClient.ts`. Năm mục còn lại đều đúng và được hai worker Codex sửa, Claude đọc lại diff. #36: chặn ảnh ngoài miền và link không an toàn trong Markdown, che số CCCD và số thẻ trong bản nháp bài viết, chặn tab quản lý người dùng với người không phải Admin, giới hạn số từ được tô sáng (Playwright 82/82). #44: chặn `AI_CHAT_URL` trỏ vào máy nội bộ, ghi vai trò người viết trong prompt và tăng phiên bản prompt lên `electronics-v5`, giữ thẻ trích dẫn khi che mật khẩu, không tạo gợi ý trên phiếu RESOLVED, lịch sử gợi ý giữ 50 bản ghi mới nhất (unit test AI 63/63; test cần PostgreSQL chờ CI).
+  - Chạy nối với backend V7, V8: NOT RUN.
+- **Minh chứng/Commit:** `d87e505`..`3a23b51`.
+
 ## Phiên 9 — Mở PR và chia nhỏ commit (`SCRUM-38`)
 
 - **Thời gian:** 08/12/2026

@@ -1,12 +1,25 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { Search } from 'lucide-react';
+import { ApiClientError } from '../../lib/apiClient';
 import { ticketApi } from '../../services/ticketApi';
 import { TicketBackendStatus, TicketDto, UserRole } from '../../types/api';
 import { formatClock, formatDay, formatTime } from '../../lib/formatTime';
-import { activeAgents, statusLabel, statusName, useLoad } from './ticketView';
+import { activeAgents, errorText, recommendedAgent, statusLabel, statusName, useLoad } from './ticketView';
 
-export function StatusStamp({ status, customer }: { status: TicketBackendStatus; customer?: boolean }) {
-  return <span className={'tk-stamp status-' + status}>{statusLabel(status, customer)}</span>;
+export function StatusStamp({ status, customer, stamped }: { status: TicketBackendStatus; customer?: boolean; stamped?: boolean }) {
+  return <span className={`tk-stamp status-${status}${stamped ? ' tk-stamped' : ''}`}>{statusLabel(status, customer)}</span>;
+}
+
+export function ClassificationBadges({ ticket, labelled }: { ticket: TicketDto; labelled?: boolean }) {
+  const category = ticket.category?.trim();
+  const label = ticket.priority === 'URGENT' ? 'Khẩn cấp' : ticket.priority === 'HIGH' ? 'Ưu tiên cao' : ticket.priority === 'LOW' ? 'Ưu tiên thấp'
+    : ticket.priority === 'NORMAL' && category ? 'Ưu tiên thường' : '';
+  if (!category && !label) return null;
+  return <span className="tk-classification">
+    {labelled && <span className="tk-kicker">Phân loại</span>}
+    {category && <span title={category}>{category}</span>}
+    {label && <span data-priority={ticket.priority}>{label}</span>}
+  </span>;
 }
 
 const statuses = Object.keys(statusName) as TicketBackendStatus[];
@@ -35,13 +48,42 @@ export function TicketList({ role, mine, revision, selected, onSelect }: Props) 
   const [status, setStatus] = useState<TicketBackendStatus | ''>('');
   const [agent, setAgent] = useState('');
   const [page, setPage] = useState(0);
+  const [assigning, setAssigning] = useState<string>();
+  const [assignError, setAssignError] = useState('');
+  const assignment = useRef(false);
   const customer = role === 'CUSTOMER';
+  const agentList = role === 'AGENT' && !selected;
   const openQueue = role === 'AGENT' && !mine;
   const load = useCallback(() => ticketApi.listTickets({
     q, page, size: 12, status: openQueue ? 'OPEN' : status || undefined,
     assignedTo: mine ? 'me' : agent || undefined,
   }), [q, page, status, openQueue, mine, agent, revision]);
-  const { data, error, retry } = useLoad(load, true);
+  const { data: loaded, error, retry } = useLoad(load, true);
+  // A filter or an update keeps the old rows on screen until the new ones arrive.
+  const last = useRef(loaded);
+  if (loaded) last.current = loaded;
+  const data = last.current;
+
+  async function assignRecommended(ticket: TicketDto) {
+    if (assignment.current || !ticket.recommendedAgentId) return;
+    assignment.current = true;
+    setAssigning(ticket.id);
+    setAssignError('');
+    try {
+      await ticketApi.assignTicket(ticket.id, { assignedAgentId: ticket.recommendedAgentId, version: ticket.version });
+      retry();
+    } catch (error) {
+      if (error instanceof ApiClientError && error.status === 409) {
+        setAssignError('Phiếu vừa được cập nhật. Danh sách đang được tải lại.');
+        retry();
+      } else {
+        setAssignError(errorText(error));
+      }
+    } finally {
+      assignment.current = false;
+      setAssigning(undefined);
+    }
+  }
 
   // A ticket someone is responsible for has left the OPEN state.
   const filters = mine ? statuses.filter(s => s !== 'OPEN') : statuses;
@@ -65,34 +107,50 @@ export function TicketList({ role, mine, revision, selected, onSelect }: Props) 
       </label>}
       {role === 'ADMIN' && <AgentFilter onChange={value => { setAgent(value); setPage(0); }} />}
     </div>
+    {assignError && <p role="alert">{assignError}</p>}
+    {assigning && <p className="sr-only" role="status">Đang phân công…</p>}
+    {data && !loaded && !error && <p className="sr-only" role="status">Đang tải danh sách…</p>}
     {error ? <p role="alert">{error} <button onClick={retry}>Thử lại</button></p>
       : !data ? <p role="status">Đang tải danh sách…</p>
       : <>
-        <div className={'tk-register ' + (role === 'ADMIN' ? 'tk-ledger' : '')}>
-          <header className="tk-kicker">{role === 'ADMIN' ? 'Sổ tiếp nhận · Clarune' : 'Danh sách yêu cầu'}
+        <div className={'tk-register ' + (role === 'ADMIN' ? 'tk-ledger' : '')} aria-busy={!loaded}>
+          <header className="tk-kicker">Danh sách yêu cầu
             <span>{data.page.totalElements} phiếu</span></header>
           {role === 'ADMIN' && !selected && data.data.length > 0 && <div className="tk-ledger-columns tk-kicker" aria-hidden="true">
             <span>Số phiếu</span><span>Yêu cầu · Khách hàng</span><span>Cập nhật</span><span>Người phụ trách</span><span>Trạng thái</span></div>}
-          {data.data.map(t => <div key={t.id} className={role === 'ADMIN' ? 'tk-admin-row' : undefined}>
-            <button className="tk-row" aria-current={selected === t.id}
-            onClick={() => onSelect(t)}>
-            <span className="tk-number">{t.ticketNumber}</span>
-            <strong>{t.subject}</strong>
-            <span className="tk-row-fields">
-              {!customer && <span className="tk-row-person"><span className="tk-kicker">Khách hàng</span>{t.requesterName || '—'}</span>}
-              <span className="tk-row-time"><span className="tk-kicker">Cập nhật</span>
-                {!selected ? formatTime(t.updatedAt) : formatDay(t.updatedAt) === 'Hôm nay' ? formatClock(t.updatedAt) : formatDay(t.updatedAt)}</span>
-              {(customer || role === 'ADMIN') && <span className="tk-row-agent"><span className="tk-kicker">Người phụ trách</span>
-                {t.assignedAgentName || (customer ? 'Chờ nhân viên nhận' : 'Chưa phân công')}</span>}
-            </span>
-            <StatusStamp status={t.status} customer={customer} />
-            {customer && t.status === 'WAITING_CUSTOMER' &&
-              <span className="tk-row-alert">Nhân viên cần bạn bổ sung thông tin để tiếp tục xử lý.<b>Trả lời</b></span>}
-            </button>
-            {role === 'ADMIN' && !selected && t.status !== 'RESOLVED' && t.status !== 'CLOSED' &&
-              <button className="tk-assign" aria-label={'Phân công ' + t.ticketNumber}
-                onClick={() => onSelect(t, true)}>{t.assignedAgentId ? 'Chuyển giao' : 'Phân công'}</button>}
-          </div>)}
+          {data.data.map(t => {
+            const recommendation = !selected && recommendedAgent(t, role);
+            const quickAssign = !!(recommendation && t.recommendedAgentId);
+            const manualAssign = role === 'ADMIN' && !selected && t.status !== 'RESOLVED' && t.status !== 'CLOSED';
+            return <div key={t.id} className={role === 'ADMIN' ? 'tk-admin-row' : undefined}>
+              <button className="tk-row" aria-current={selected === t.id}
+              onClick={() => onSelect(t)}>
+              <span className="tk-number">{t.ticketNumber}</span>
+              <strong>{t.subject}
+                {recommendation && <span className="tk-recommendation">Gợi ý: {recommendation}</span>}
+              </strong>
+              <span className={'tk-row-fields' + (agentList ? ' tk-agent-fields' : '')}>
+                {!customer && <span className="tk-row-person"><span className="tk-kicker">Khách hàng</span>{t.requesterName || '—'}
+                  {!agentList && <ClassificationBadges ticket={t} />}</span>}
+                <span className="tk-row-time"><span className="tk-kicker">Cập nhật</span>
+                  {!selected ? formatTime(t.updatedAt) : formatDay(t.updatedAt) === 'Hôm nay' ? formatClock(t.updatedAt) : formatDay(t.updatedAt)}</span>
+                {agentList && <ClassificationBadges ticket={t} labelled />}
+                {(customer || role === 'ADMIN') && <span className="tk-row-agent"><span className="tk-kicker">Người phụ trách</span>
+                  {t.assignedAgentName || (customer ? 'Chờ nhân viên nhận' : 'Chưa phân công')}</span>}
+              </span>
+              <StatusStamp status={t.status} customer={customer} />
+              {customer && t.status === 'WAITING_CUSTOMER' &&
+                <span className="tk-row-alert">Nhân viên cần bạn bổ sung thông tin để tiếp tục xử lý.<b>Trả lời</b></span>}
+              </button>
+              {(quickAssign || manualAssign) && <div className="tk-assign-actions">
+                {quickAssign && <button type="button" className="tk-assign tk-assign-recommended" disabled={!!assigning || !loaded}
+                  aria-label={`Gán ngay cho ${recommendation}`}
+                  onClick={() => void assignRecommended(t)}>{assigning === t.id ? 'Đang gán…' : 'Gán ngay'}</button>}
+                {manualAssign && <button type="button" className={t.assignedAgentId ? 'tk-assign tk-transfer' : 'tk-assign'} aria-label={'Phân công ' + t.ticketNumber}
+                  disabled={assigning === t.id} onClick={() => onSelect(t, true)}>{t.assignedAgentId ? 'Chuyển giao' : 'Phân công'}</button>}
+              </div>}
+            </div>;
+          })}
           {!data.data.length && <p className="tk-empty">{q || status || agent ? 'Không có phiếu phù hợp với bộ lọc.' : customer ? 'Bạn chưa gửi yêu cầu nào. Bấm “Tạo yêu cầu mới” để bắt đầu.' : 'Chưa có phiếu nào.'}</p>}
         </div>
         {data.page.totalPages > 1 && <nav className="tk-paging" aria-label="Phân trang yêu cầu">

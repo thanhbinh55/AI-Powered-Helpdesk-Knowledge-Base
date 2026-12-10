@@ -73,6 +73,7 @@ Mỗi yêu cầu là một **phiếu tiếp nhận bảo hành**: có cuống gh
   - I03 (mẫu chuẩn hồ sơ): thẻ khách hàng tách khỏi luồng, nghiêng 2°, đè lên mép dải xanh đầu trang, có `v3 / Bóng giấy`, lỗ bấm ở góc và mã vạch màu `carbon/default` (không lặp số yêu cầu vì đã có ở dải đầu trang). Tờ hồ sơ có đầu phiếu "HỒ SƠ KHÁCH HÀNG · LIÊN 1", số mục 01/02 kiểu biểu mẫu, bóng giấy và liên hồng "LIÊN 2 · LƯU HỒ SƠ" lót sau, lệch −1,2°.
   - Hồ sơ (I03–I04): bên trái là "thẻ tài khoản" theo kiểu cuống phiếu (nhãn THẺ KHÁCH HÀNG / THẺ QUẢN TRỊ VIÊN, tên chữ condensed lớn, đường xé nét đứt có vết khuyết, ô Vai trò và Tham gia; khách có thêm số yêu cầu). Bên phải là một "tờ hồ sơ" chia hai phần Thông tin cá nhân và Mật khẩu bằng đường xé, mỗi phần một nút Primary căn phải.
   - K04 (18/11/2026) là "sổ đăng ký tài liệu": cột SỐ 01–07 ở lề trái (`v3 / Label/Số`, `text/secondary`); định dạng tệp in thành nhãn viền (PDF/MD, `v3 / Label/Ô`, viền `border/strong`) trước dung lượng và số đoạn. Tài liệu đang chờ quản trị viên công bố nằm phẳng như mọi dòng (không nâng, không nghiêng, không bóng: một dòng nổi giữa sổ sẽ chia sổ thành hai khúc) và có cờ "CHỜ CÔNG BỐ" (`status/warning/bg`, viền và chữ `status/warning/fg`) dán ở mép trên dòng.
+  - **Bảng và phiếu đoạn trong bản code (09/12/2026):** theo góp ý của Lê Quý Phúc, bản code thay kiểu sổ (D01, K04) và phiếu đoạn (K06, K01) mô tả ở các mục dưới và trên đây. Hai bảng dùng chung một kiểu: dòng nhãn và số lượng nằm trên bảng, một hàng tiêu đề cột, không có dải đầu màu, lề đỏ đôi hay cột số thứ tự. Định dạng tệp là ô vuông kraft nhạt 40px ở đầu dòng. Xử lý xong để chữ xám, chỉ đang xử lý và thất bại mới có màu. Mỗi đoạn là một thẻ trắng phẳng với dòng nhãn "Đoạn 1 · Trang 3", không có cuống và tờ lót nâu. Khung Figma v3 là bản cũ.
   - **Kiểu sổ (D01, K04):** bảng nền `bg/paper`, dải đầu sổ cao 40px (trái: "SỔ TIẾP NHẬN · CHUỖI CLARUNE" / "SỔ TÀI LIỆU · KHO CHÍNH SÁCH" màu `carbon/default`; phải: số trang hoặc số tài liệu và ngày, `text/secondary`; cả hai `v3 / Label/Ô`). Lề đỏ đôi (hai nét 1px `internal/border`, cách 3px) chạy dọc ngay sau cột số, từ hàng tiêu đề cột tới trên hàng phân trang. Các dòng vẫn phẳng.
   - K01: cụm khớp với câu tìm trong đoạn trích in đậm màu `text/primary` (không dùng `carbon/default` vì dễ nhầm với link). Cột phụ là "Tài liệu đang áp dụng" (tài liệu đã công bố, phạm vi tìm kiếm theo FR-KB-07) và giấy note "Lưu ý phiên bản". Không hiện danh sách "hay được tra cứu" vì SRS không có thống kê tra cứu.
   - K05: thẻ biểu mẫu là "PHIẾU NHẬN TÀI LIỆU · LIÊN 1" có `v3 / Bóng giấy`, lót liên hồng "LIÊN 2 · LƯU NỘI BỘ" (tài liệu kho là tài liệu nội bộ). Tệp đã chọn có góc gấp ở góc trên phải. Cột "Sau khi tải lên" dùng vòng số 24px nối bằng nét đứt.
@@ -98,7 +99,7 @@ Mỗi yêu cầu là một **phiếu tiếp nhận bảo hành**: có cuống gh
     - `ai/*` mực tím (Light fg #6236B0, bg #F3EEFC; Dark fg #C4A9F7, bg #221A3A): mọi thứ trợ lý AI tạo ra hoặc dẫn tới AI: thẻ gợi ý AI, số trích dẫn [1], nút "Chèn vào bản nháp", "Tạo lại", "Bỏ gợi ý", "Giữ gợi ý", "Thử lại" trong panel AI, nút "Trợ lý AI" (mobile), link "Quay lại trợ lý" / "Xem lịch sử gợi ý AI", viền thẻ lịch sử gợi ý (A11, D-AIHistory), khung ghi chú bản nháp khi bỏ gợi ý, skeleton đang tải lịch sử (`ai/bg`), trạng thái "Đang xử lý" khi lập chỉ mục tài liệu, nhãn số trang ở K06. Chữ trạng thái trong thẻ lịch sử vẫn theo màu trạng thái (Sẵn sàng xanh lá, Thiếu căn cứ vàng, Tạo thất bại đỏ). Nút đánh giá "Hữu ích" / "Không hữu ích" dùng `text/secondary` để cột AI không bị tím dày; mỗi cột AI chỉ có thẻ gợi ý và các nút thao tác trên gợi ý mang màu tím. Xanh mực vẫn là mực của dữ liệu do người nhập.
     - `kraft/*` bìa kraft (Light fg #6B4C24, bg #E8D5B2; Dark fg #D9BF94, bg #29221A): module Kho chính sách, **chỉ cho mảng nhỏ làm điểm nhấn**: cuống phiếu tài liệu (K01, K06; mọi chữ trong cuống dùng `kraft/fg`), dải đầu sổ K04, tờ lót sau phiếu đoạn. Mảng lớn (dải thông tin tài liệu K06, vùng kéo thả K05, thân phiếu) nền `bg/surface`, chỉ lấy `kraft/border` hoặc `kraft/fg` cho viền (vùng kéo thả: nét đứt `kraft/fg`, ≥ 3:1). Kraft phủ mảng lớn sẽ ngả be như kem nên không dùng.
     - `teal/*` xanh dầu (Light fg #0B6680, bg #E1F2F8, border #96CFE0; Dark fg #74CCE6, bg #0E2732, border #23495A): phía khách hàng (bong bóng tin của khách ở mọi màn, cuống "THẺ KHÁCH HÀNG" ở I03, cuống phiếu và mã biên nhận trên màn của khách C01/C03/C06/C07; màn nhân viên giữ cuống `carbon`) và chuỗi số liệu theo người phụ trách ở D02/D03. Hue ~193°, cố ý tách khỏi xanh lá "Đã giải quyết" (~150°) và xanh mực (~225°) vì hai thanh này đứng cạnh nhau trên D03.
-    - `priority/high/*` cam (Light fg #AE4508, bg #FDEEE3; Dark fg #FFA066, bg #33200F): dự phòng cho ưu tiên HIGH. Theo field MVP của SRS (ưu tiên mặc định `NORMAL`, thao tác đổi ưu tiên chưa được đặc tả), không màn nào hiển thị hay cho chọn mức ưu tiên. Nếu sau này SRS chốt chức năng này thì dùng họ cam, không dùng đỏ hay vàng.
+    - `priority/high/*` cam (Light fg #AE4508, bg #FDEEE3; Dark fg #FFA066, bg #33200F): dùng cho nhãn Ưu tiên cao trong danh sách và chi tiết phiếu của nhân viên, quản trị viên. Ưu tiên thấp và Ưu tiên thường dùng màu trung tính, trong đó Ưu tiên thường chỉ hiện khi phiếu đã có phân loại. Khách hàng không thấy nhãn ưu tiên.
     - Bảng màu đầy đủ (Light và Dark) nằm trên page `Redesign v3 / Foundations`, frame `Bảng màu v3 · Light` và `Bảng màu v3 · Dark`.
     - Đỏ `stamp/default` vẫn chỉ cho "Đang xử lý" và quá hạn; vàng `status/warning` cho "cần trả lời"; xanh lá cho đã xong.
   - `Clarune v3 / Dimension` gồm khoảng cách theo bậc 4/8, bo góc (stamp 4, control 6, card 8) và cột (nav 220, list/context 320–360).
@@ -115,6 +116,8 @@ Mỗi yêu cầu là một **phiếu tiếp nhận bảo hành**: có cuống gh
 - **Lưu thành công trong biểu mẫu:** hiện ngay cạnh nút vừa bấm một dòng chữ `status/success/fg` kèm icon circle-check 16px (ví dụ I04-Thành công). Sau khi đổi mật khẩu, xóa trống các ô mật khẩu. "Lưu thay đổi" ở thẻ thông tin cá nhân dùng cùng mẫu ("Đã lưu thông tin.").
 - **Nút bị khóa:** dùng biến thể `Kiểu=Disabled` của `v3 / Button` (nền `status/neutral/bg`, viền `border/default`, chữ `text/disabled`). Luôn kèm một dòng giải thích vì sao nút bị khóa.
 
+- **Dải xanh đầu trang của khách (09/12/2026):** chỉ một hàng dưới thanh menu, tiêu đề 28px, hết ở khoảng 132px trên máy tính. Bản code bỏ dòng chữ nhỏ phía trên tiêu đề, câu giới thiệu và chữ "Phiếu trống" theo góp ý của Lê Quý Phúc; khung Figma v3 còn bản cao cũ.
+
 ### Chuyển động: đóng dấu khi đổi trạng thái (18/11/2026)
 
 Mẫu: frame "A03-Đóng dấu v3 · Motion · Đã giải quyết" (trang Agent). Khi phiếu đổi trạng thái, dấu mới đập xuống chỗ dấu cũ ở cuống phiếu; dấu cũ ẩn ngay lúc bắt đầu.
@@ -129,7 +132,20 @@ Mẫu: frame "A03-Đóng dấu v3 · Motion · Đã giải quyết" (trang Agent
 - Chỉ dùng khi người dùng vừa đổi trạng thái (bấm "Đánh dấu đã giải quyết", "Nhận xử lý"…), không dùng khi tải trang.
 - Tôn trọng `prefers-reduced-motion`: khi bật, đổi dấu ngay không có chuyển động.
 
+### Chuyển động chung và trạng thái rê chuột (09/12/2026)
+
+Khai báo ở `frontend/src/index.css`, các màn dùng chung, không đặt thời gian riêng cho từng nút.
+
+- Nút, ô nhập và liên kết đổi màu trong 150 ms. Nhấn nút thì nút lún 1px.
+- Rê chuột không được đổi cỡ hay độ đậm chữ, vì làm các mục bên cạnh xê dịch. Trang đang mở phải khác trạng thái rê chuột.
+- Nút chính khi rê chuột dùng `--carbon-hover`. Tab chữ chỉ đổi màu chữ và gạch chân, không có nền. Chỉ phần bấm được mới phản ứng khi rê chuột.
+- Nội dung mới hiện dần trong 200 ms; hộp thoại trồi lên 12px; menu và trợ lý AI trượt vào từ cạnh màn hình. Chỉ khung chờ tải được lặp lại.
+- Khi tải lại phiếu hoặc danh sách, giữ nội dung cũ trên màn hình đến khi có nội dung mới.
+- Khi bật `prefers-reduced-motion`, bỏ toàn bộ chuyển động.
+
 ### Tư duy thiết kế áp cho mọi màn v3 (17/11/2026)
+
+**Nhãn số liên (09/12/2026):** bản code bỏ mọi chữ "LIÊN 1", "LIÊN 2 · LƯU NỘI BỘ", "LIÊN 3 · KHÁCH GIỮ" theo góp ý của Lê Quý Phúc, chỉ giữ tên phiếu và tờ giấy màu lót phía sau. Các mô tả và khung Figma v3 còn chữ này là bản cũ.
 
 **Quy ước màu liên:** liên trắng là bản gốc (LIÊN 1), liên hồng `internal/bg` là liên lưu nội bộ (ghi chú nội bộ, hồ sơ lưu), liên vàng `status/warning/bg` là liên khách giữ. Màn của khách chỉ dùng liên trắng và liên vàng; không để khách thấy liên hồng ngoài vai trò "lưu hồ sơ" ở hồ sơ cá nhân.
 
@@ -176,6 +192,7 @@ Kết quả rà ui-ux-pro-max cho các màn Agent và Admin mới. Áp dụng ch
 - Dùng token và text style v3; không hardcode màu, cỡ chữ, khoảng cách.
 - Giao diện có Light và Dark; kiểm tra tương phản và trạng thái ở cả hai mode. Chữ phụ và placeholder đạt tối thiểu 4,5:1.
 - Kiểm tra loading, empty, error, disabled, văn bản tiếng Việt dài và responsive khi triển khai. Prototype không chứng minh các trạng thái đã hoạt động trong frontend.
+- **Hỏi đáp:** khách hàng, nhân viên và quản trị viên tìm và đọc bài đã công bố. Trang tìm bài dùng lại dải đầu trang và hàng tab của cổng khách, các bài nằm chung một khung trắng, danh mục là nhãn `teal`. Phía nhân viên, dải đầu trang để nền sáng. Trang đọc có đầu bài nền `bg/paper`, thân bài nền trắng với cột đánh giá bên trái (cuối bài trên điện thoại), các bước đánh số trong vòng tròn. Lời mời tạo phiếu nằm trên giấy ghi chú bên phải. Khách có thể mở phiếu hỗ trợ với tiêu đề điền sẵn. Nội dung phiếu chỉ xuất hiện trong Hỏi đáp khi quản trị viên biên soạn và công bố thành bài viết. Chưa có frame Figma cho khu vực này.
 - Portal khách hàng xưng "bạn". Nhân viên trả lời khách theo giọng tự nhiên ("chị/anh").
 
 ## Chưa chốt

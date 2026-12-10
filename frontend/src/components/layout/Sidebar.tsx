@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
-import { BookOpen, CheckCircle2, Inbox, LogOut, Menu, UserRound, Users, X } from 'lucide-react';
+import { BookOpen, CheckCircle2, Inbox, LogOut, Menu, MessageCircleQuestion, UserRound, Users, X } from 'lucide-react';
 import type { UserProfileDto } from '../../types/api';
 
-export type NavTab = 'QUEUE' | 'MY_TICKETS' | 'KNOWLEDGE_BASE' | 'ADMIN_USERS';
+export type NavTab = 'QUEUE' | 'MY_TICKETS' | 'QA' | 'KNOWLEDGE_BASE' | 'ADMIN_USERS';
 
 interface SidebarProps {
   user: UserProfileDto;
@@ -21,6 +21,7 @@ function Rail({ user, currentTab, onSelectTab, openTicketCount, assignedTicketCo
   const items = [
     { tab: 'QUEUE', label: admin ? 'Phiếu tiếp nhận' : 'Phiếu chưa nhận', Icon: Inbox, count: openTicketCount },
     ...(!admin ? [{ tab: 'MY_TICKETS', label: 'Phiếu của tôi', Icon: CheckCircle2, count: assignedTicketCount } as const] : []),
+    { tab: 'QA', label: 'Hỏi đáp', Icon: MessageCircleQuestion },
     { tab: 'KNOWLEDGE_BASE', label: 'Kho chính sách', Icon: BookOpen },
     ...(admin ? [{ tab: 'ADMIN_USERS', label: 'Nhân viên', Icon: Users } as const] : []),
   ] as const;
