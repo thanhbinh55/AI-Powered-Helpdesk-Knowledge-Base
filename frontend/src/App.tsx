@@ -144,11 +144,14 @@ export function App() {
   const counts = useLoad(
     useCallback(async () => {
       if (!role || role === 'CUSTOMER') return;
-      const [open, assigned] = await Promise.all([
+      const [open, ...assigned] = await Promise.all([
         ticketApi.listTickets({ status: 'OPEN', size: 1 }),
-        role === 'AGENT' ? ticketApi.listTickets({ assignedTo: 'me', size: 1 }) : undefined,
+        ...(role === 'AGENT' ? [
+          ticketApi.listTickets({ status: 'IN_PROGRESS', assignedTo: 'me', size: 1 }),
+          ticketApi.listTickets({ status: 'WAITING_CUSTOMER', assignedTo: 'me', size: 1 }),
+        ] : []),
       ]);
-      return { open: open.page.totalElements, assigned: assigned?.page.totalElements };
+      return { open: open.page.totalElements, assigned: assigned.reduce((total, result) => total + result.page.totalElements, 0) };
     }, [role, activeTab, ticketRevision]),
     true
   );

@@ -1,5 +1,6 @@
 import { Dispatch, Fragment, SetStateAction, useEffect, useId, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { vietnameseValidation } from '../../lib/vietnameseValidation';
 import { AISuggestionCitationDto, MessageVisibility, TicketEventDto, TicketMessageDto, TicketStatusChange, UserRole } from '../../types/api';
 import { stripCitationMarks } from './citationMarks';
 import { AISuggestionCard, CopilotView } from './components/AISuggestionCard';
@@ -169,7 +170,7 @@ export function Composer({ id, ticketNumber, staff, busy, readOnly, copilotSlot,
         onViewCitation={(source, suggestionId) => setCitation({ source, suggestionId })} />
       <CitationModal ticketId={id} citation={citation} onClose={() => setCitation(null)} />
     </>, copilotSlot)}
-    {!readOnly && <form onSubmit={async e => {
+    {!readOnly && <form {...vietnameseValidation} onSubmit={async e => {
       e.preventDefault();
       if (locked || !draft[visibility].trim()) return;
       const source = internal ? undefined : draft.suggestionId;

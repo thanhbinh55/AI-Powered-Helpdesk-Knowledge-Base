@@ -263,3 +263,15 @@
   - Lê Quý Phúc yêu cầu bổ sung đặc tả, chọn nơi đặt và mã Jira.
   - AI viết theo mã nguồn trên `main`, mức P1 do AI đề xuất. Chỉ sửa tài liệu, không chạy test. Chưa có người rà lại nội dung đặc tả trước khi push.
 - **Minh chứng/Commit:** `c278b91`.
+
+## Phiên 16 — Rà soát và sửa giao diện (`SCRUM-63`)
+
+- **Thời gian:** 10/12/2026
+- **Tác giả:** Lê Quý Phúc
+- **Công cụ/Model:** Claude Code (Claude Sonnet 5.5) rà soát giao diện và review; Codex chạy qua Orca để sửa và viết test
+- **Prompt (đã khử dữ liệu nhạy cảm):** "check lại UI/UX, những chỗ nào chưa ổn chụp ảnh lại"; "sửa tất cả lỗi UI/UX đi"; "mở PR luôn đi, dùng SCRUM-63".
+- **Nội dung AI tạo:** danh sách 8 lỗi giao diện kèm ảnh, mã sửa trong `frontend/src`, test Playwright cho cột số phiếu, chiều cao khung hội thoại và số đếm của nhân viên.
+- **Nội dung tự quyết định, kiểm chứng & hiệu chỉnh:**
+  - Lê Quý Phúc xem danh sách lỗi rồi yêu cầu sửa tất cả.
+  - AI chạy trên app local với AI giả lập: `npm run build` đạt, 107/107 test Playwright đạt; chụp ảnh trước và sau để đối chiếu. Chưa thử trên Firefox, Safari hoặc điện thoại thật.
+- **Minh chứng/Commit:** `2432855`..`db61da7`.

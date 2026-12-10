@@ -294,3 +294,31 @@ test('hovering the customer bar never moves its items', async ({ page }) => {
   await items.nth(1).click();
   expect(await edges()).toEqual(before);
 });
+
+for (const viewport of [{ width: 1366, height: 768 }, { width: 390, height: 844 }]) {
+  test(`customer can see 380px of a long conversation and reply at ${viewport.width}px`, async ({ page }) => {
+    await page.setViewportSize(viewport);
+    const ticket = ticketFixture('1', { status: 'IN_PROGRESS', subject: 'Kiểm tra cáp HDMI của TV', assignedAgentName: 'Trần Văn An' });
+    const fixture = await ticketRoutes(page, 'CUSTOMER', [ticket]);
+    fixture.handle = async (route, url) => {
+      if (url.pathname.endsWith('/status-changes')) {
+        await payload(route, []);
+        return true;
+      }
+      if (!url.pathname.endsWith('/messages')) return false;
+      await payload(route, Array.from({ length: 12 }, (_, index) => ({
+        id: `m${index}`, authorId: 'customer', authorName: 'Khách hàng mẫu', authorRole: 'CUSTOMER',
+        visibility: 'PUBLIC', body: `Tin nhắn về cáp HDMI số ${index + 1}`, createdAt: ticket.createdAt,
+      })));
+      return true;
+    };
+    await page.goto('/');
+    await page.locator('.tk-row').filter({ hasText: ticket.ticketNumber }).click();
+    const thread = page.getByRole('list', { name: 'Hội thoại' });
+    await expect(thread.getByRole('listitem')).toHaveCount(13);
+    const { y, height } = (await thread.boundingBox())!;
+    expect(height).toBeGreaterThanOrEqual(380);
+    expect(y + height).toBeLessThan(viewport.height);
+    await expect(page.getByRole('button', { name: 'Gửi phản hồi' })).toBeInViewport({ ratio: 1 });
+  });
+}
