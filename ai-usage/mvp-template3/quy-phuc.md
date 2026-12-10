@@ -293,3 +293,16 @@
   - Khi review, AI sửa thêm một chỗ của worker: phiên hết hạn làm tắt cảnh báo tải lại trang dù còn bản nháp.
   - Trên nhánh đã gộp, với AI giả lập: `npm run build` đạt, 159/159 test Playwright đạt, 289/289 test backend đạt; chạy thử sáu luồng trên Chrome. Chưa thử Safari, điện thoại thật hoặc trình đọc màn hình.
 - **Minh chứng/Commit:** `b2b4f9a`..`1ad7668`.
+
+## Phiên 19 — Sửa ba nhận xét review trên PR #50, #51, #52 (`SCRUM-63`)
+
+- **Thời gian:** 10/12/2026
+- **Tác giả:** Lê Quý Phúc
+- **Công cụ/Model:** Claude Code (Claude Sonnet 5.5), sửa trực tiếp
+- **Prompt (đã khử dữ liệu nhạy cảm):** "check review của bình"; "sửa, đẩy lên và trả lời Bình luôn đi".
+- **Nội dung AI tạo:** sửa kịch bản phụ 2a của UC-22; tách request đếm nhân viên khỏi request danh sách; bọc các thao tác Web Storage của cờ đăng xuất; hai test Playwright; trả lời ba nhận xét.
+- **Nội dung tự quyết định, kiểm chứng & hiệu chỉnh:**
+  - Nhận xét do thành viên review phát hiện (Ngô Viết Thanh Bình); AI đối chiếu lại với mã trước khi sửa.
+  - Hai test mới không đạt trên mã cũ và đạt sau khi sửa. `npm run build` đạt; test Playwright đạt 108/108 trên nhánh #51 và 161/161 trên nhánh #52. Không chạy test backend vì không đổi mã backend.
+  - Giới hạn: khi trình duyệt chặn Web Storage, lần đăng xuất lỗi không được tự thử lại sau khi tải lại trang.
+- **Minh chứng/Commit:** `e7759c3` (#50), `be202ba` (#51), `84cdb56` (#52).
