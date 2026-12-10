@@ -124,7 +124,7 @@ public class AuthApplicationService {
     private AppException accountLockedException(Instant lockedUntil) {
         return new AppException(
                 ErrorCode.ACCOUNT_LOCKED,
-                "Tài khoản tạm thời bị khóa do nhập sai mật khẩu quá " + maxFailedAttempts + " lần. Vui lòng thử lại sau.",
+                "Tài khoản tạm thời bị khóa do nhập sai mật khẩu " + maxFailedAttempts + " lần. Vui lòng thử lại sau.",
                 HttpStatus.LOCKED,
                 Map.of("lockedUntil", lockedUntil.toString())
         );
