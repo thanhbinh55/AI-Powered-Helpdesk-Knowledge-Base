@@ -28,13 +28,13 @@ export const LoginView: React.FC<LoginViewProps> = ({
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(notice ?? null);
-  const [lockMessage, setLockMessage] = useState('');
+  const [lockNotice, setLockNotice] = useState<{ message: string; unlockMessage: string } | null>(null);
   const emailRevision = useRef(0);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMsg(null);
-    setLockMessage('');
+    setLockNotice(null);
 
     if (!email.trim() || !password) {
       setErrorMsg('Vui lòng nhập đầy đủ email và mật khẩu.');
@@ -56,10 +56,11 @@ export const LoginView: React.FC<LoginViewProps> = ({
           const until = err.details?.lockedUntil;
           const timestamp = typeof until === 'string' ? Date.parse(until) : NaN;
           const minutes = Math.ceil((timestamp - Date.now()) / 60_000);
-          setLockMessage(typeof until !== 'string' || !Number.isFinite(timestamp)
+          const unlockMessage = typeof until !== 'string' || !Number.isFinite(timestamp)
             ? 'Vui lòng thử lại sau ít phút.'
             : minutes > 0 ? `Mở khóa lúc ${formatClock(until)} (còn\u00a0${minutes}\u00a0phút).`
-              : 'Bạn có thể thử đăng nhập lại ngay.');
+              : 'Bạn có thể thử đăng nhập lại ngay.';
+          setLockNotice({ message: err.message, unlockMessage });
         } else if (err.code === 'ACCOUNT_DISABLED') {
           setErrorMsg('Tài khoản đã bị vô hiệu hóa. Vui lòng liên hệ Quản trị viên.');
         } else if (err.status === 401) {
@@ -192,13 +193,13 @@ export const LoginView: React.FC<LoginViewProps> = ({
               </div>
             )}
 
-            {lockMessage && (
+            {lockNotice && (
               <div role="alert" className="mb-4 flex items-start gap-2 rounded-[6px] border border-current bg-[var(--status-warning-bg)] p-3 text-[13px] text-[var(--status-warning-fg)]">
                 <AlertCircle aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0" />
                 <div>
                   <p className="font-semibold">Tài khoản đang tạm khóa</p>
-                  <p>Bạn đã nhập sai mật khẩu quá nhiều lần.</p>
-                  <p className="mt-1">{lockMessage}</p>
+                  <p>{lockNotice.message}</p>
+                  <p className="mt-1">{lockNotice.unlockMessage}</p>
                 </div>
               </div>
             )}
@@ -214,7 +215,7 @@ export const LoginView: React.FC<LoginViewProps> = ({
                   autoComplete="email"
                   required
                   value={email}
-                  onChange={(e) => { emailRevision.current++; setEmail(e.target.value); setLockMessage(''); }}
+                  onChange={(e) => { emailRevision.current++; setEmail(e.target.value); setLockNotice(null); }}
                   placeholder="khachhang.mau@vidu.vn"
                   className="w-full h-[44px] px-3 bg-white border border-[#7585b2] rounded-[6px] text-base sm:text-[14px] text-[#161a24] placeholder:text-[#5c6882] focus:outline-none focus:border-[#1d3fa8]"
                 />
