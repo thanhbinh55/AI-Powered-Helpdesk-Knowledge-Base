@@ -109,12 +109,13 @@ export function App() {
     setSessionEndedHandler(reason => {
       setSessionNotice(reason === 'DISABLED' ? 'Tài khoản đã bị vô hiệu hóa. Vui lòng liên hệ Quản trị viên.'
         : 'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.');
-      // Revokes the refresh cookie so a reload does not restore the session.
-      void identityApi.logout().catch(() => undefined);
       setAuthUser(null);
       navigate(null, true);
       setIsQueueCollapsed(false);
-      setAuthScreen('LOGIN');
+      // The login form waits for logout: a late response would clear the next session's token and cookie.
+      // shortcut: a hung logout keeps the loading screen, add a timeout if that shows up.
+      setAuthScreen('RESTORING');
+      void identityApi.logout().catch(() => undefined).then(() => setAuthScreen('LOGIN'));
     });
     return () => setSessionEndedHandler(null);
   });
