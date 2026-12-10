@@ -230,6 +230,30 @@ test('K01 ignores a late response from an older query and renders source HTML as
   expect(state.errors).toEqual([]);
 });
 
+test('K01 ignores a double-click and Enter for the same pending search', async ({ page }) => {
+  const state = await knowledgeFixture(page, 'AGENT');
+  let release!: () => void;
+  const pending = new Promise<void>(resolve => { release = resolve; });
+  state.handle = async (route, url) => {
+    if (!url.pathname.endsWith('/search')) return false;
+    await pending;
+    await route.fulfill({ json: { data: [] } }).catch(() => {});
+    return true;
+  };
+  const searches = () => state.calls.filter(call => call.url.searchParams.get('q') === 'Cáp HDMI');
+  const query = page.getByRole('textbox', { name: 'Câu hỏi hoặc từ khóa' });
+  const submit = page.getByRole('button', { name: 'Tìm kiếm', exact: true });
+  await query.fill('Cáp HDMI');
+  await submit.dblclick();
+  await expect(page.getByText('Đang tìm kiếm…', { exact: true })).toBeVisible();
+  await query.press('Enter');
+  release();
+  await expect(page.getByText('Không có kết quả phù hợp', { exact: true })).toBeVisible();
+  expect(searches()).toHaveLength(1);
+  await submit.click();
+  await expect.poll(() => searches().length).toBe(2);
+});
+
 test('K06 shows scanned PDF failure and preserves the server retry budget', async ({ page }) => {
   const state = await knowledgeFixture(page, 'ADMIN', [documentFixture('scan', {
     status: 'FAILED', attempts: 1, failureCode: 'UNSUPPORTED_SCANNED_PDF',

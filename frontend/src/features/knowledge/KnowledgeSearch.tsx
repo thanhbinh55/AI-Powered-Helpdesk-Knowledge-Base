@@ -32,7 +32,8 @@ export function KnowledgeSearch({ query, autoFocus, onSearch, onOpen }: {
   const { data, error, loading, reload } = useKnowledgeResource(load);
   const documents = [...new Map(data?.map(chunk => [chunk.documentId, chunk])).values()];
   const search = (next: string) => {
-    if (next === query) reload(); else onSearch(next);
+    if (next !== query) onSearch(next);
+    else if (!loading) reload();
   };
   const submit = (event: FormEvent) => {
     event.preventDefault();
@@ -48,7 +49,8 @@ export function KnowledgeSearch({ query, autoFocus, onSearch, onOpen }: {
         <label className="kb-search-input"><Search size={20} /><span className="sr-only">Câu hỏi hoặc từ khóa</span>
           <input ref={input} autoFocus={autoFocus} value={draft} maxLength={4000} onChange={event => setDraft(event.target.value)}
             placeholder="Nhập câu hỏi hoặc từ khóa" required /></label>
-        <button className="kb-primary" disabled={!draft.trim()} type="submit">Tìm kiếm</button>
+        <button className="kb-primary" disabled={!draft.trim()} aria-disabled={loading && draft.trim() === query || undefined}
+          type="submit">Tìm kiếm</button>
       </form>
       {error ? <LoadError error={error} onRetry={reload} /> : loading && query ? <p role="status">Đang tìm kiếm…</p>
         : !query ? <div className="kb-empty"><h2>Bạn cần tra cứu điều gì?</h2>
