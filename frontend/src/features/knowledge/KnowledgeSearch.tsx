@@ -21,8 +21,8 @@ function Highlight({ text, query }: { text: string; query: string }) {
 const examples = ['Đổi trả TV trong 7 ngày', 'TV không lên nguồn', 'Máy giặt báo lỗi 5C', 'Điện thoại sạc chậm'];
 
 /** K01/K02 keeps the server's result order and lists only documents returned by this query. */
-export function KnowledgeSearch({ query, onSearch, onOpen }: {
-  query: string; onSearch: (query: string) => void; onOpen: (id: string, chunkIndex: number, chunkId: string) => void;
+export function KnowledgeSearch({ query, autoFocus, onSearch, onOpen }: {
+  query: string; autoFocus: boolean; onSearch: (query: string) => void; onOpen: (id: string, chunkIndex: number, chunkId: string) => void;
 }) {
   const [draft, setDraft] = useState(query);
   const input = useRef<HTMLInputElement>(null);
@@ -46,7 +46,7 @@ export function KnowledgeSearch({ query, onSearch, onOpen }: {
       <p>Tìm trong các tài liệu đã công bố. Trợ lý AI chỉ trích dẫn từ những tài liệu này.</p></header>
       <form {...vietnameseValidation} className="kb-search-form" onSubmit={submit}>
         <label className="kb-search-input"><Search size={20} /><span className="sr-only">Câu hỏi hoặc từ khóa</span>
-          <input ref={input} value={draft} maxLength={4000} onChange={event => setDraft(event.target.value)}
+          <input ref={input} autoFocus={autoFocus} value={draft} maxLength={4000} onChange={event => setDraft(event.target.value)}
             placeholder="Nhập câu hỏi hoặc từ khóa" required /></label>
         <button className="kb-primary" disabled={!draft.trim()} type="submit">Tìm kiếm</button>
       </form>

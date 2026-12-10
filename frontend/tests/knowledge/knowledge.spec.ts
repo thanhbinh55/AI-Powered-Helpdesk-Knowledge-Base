@@ -157,7 +157,20 @@ test('K02 shows an empty result and K03 handles sources archived after search', 
   state.documents[0].status = 'ARCHIVED';
   state.documents[0].published = false;
   await page.getByRole('button', { name: 'Đọc tài liệu', exact: true }).click();
-  await expect(page.getByRole('alert')).toContainText('Tài liệu không còn khả dụng');
+  const alert = page.getByRole('alert');
+  await expect(alert).toContainText('Tài liệu không còn khả dụng');
+  await expect(alert.getByRole('button', { name: 'Tải lại', exact: true })).toHaveCount(0);
+  const searches = () => state.calls.filter(call => call.url.searchParams.get('q') === 'tivi').length;
+  const detailReads = () => state.calls.filter(call => call.url.pathname.endsWith('/documents/published')).length;
+  const previousSearches = searches();
+  const previousDetailReads = detailReads();
+  state.searchResults = null;
+  await alert.getByRole('button', { name: 'Tìm kiếm lại', exact: true }).click();
+  await expect(query).toHaveValue('tivi');
+  await expect(query).toBeFocused();
+  await expect(page.getByText('Không có kết quả phù hợp', { exact: true })).toBeVisible();
+  expect(searches()).toBeGreaterThan(previousSearches);
+  expect(detailReads()).toBe(previousDetailReads);
 });
 
 test('K01 ignores a late response from an older query and renders source HTML as text', async ({ page }) => {

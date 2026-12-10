@@ -1,7 +1,7 @@
 import { useCallback, useMemo, useState } from 'react';
 import { plainText } from '../../lib/plainText';
 import { formatTime } from '../../lib/formatTime';
-import { knowledgeApi } from '../../services/knowledgeApi';
+import { isArticleUnavailable, knowledgeApi } from '../../services/knowledgeApi';
 import { KnowledgeVersionDto } from '../../types/api';
 import { diffLines } from './diffLines';
 import { ArchiveDialog, CHUNK_PAGE_SIZE, DocumentCard, FailureReason, formatSize, isProcessing, KnowledgeMarkdown,
@@ -11,9 +11,9 @@ export type DocumentDetailView = { tab: 'content' | 'versions'; expandedVersions
 const initialView: DocumentDetailView = { tab: 'content', expandedVersions: [] };
 
 /** K03/K06 rechecks visibility and displays indexed sections or the current ingestion failure. */
-export function KnowledgeDocumentDetail({ id, initialPage, highlightedChunkId, isAdmin, detailView = initialView, onViewChange, onEdit }: {
+export function KnowledgeDocumentDetail({ id, initialPage, highlightedChunkId, isAdmin, detailView = initialView, onViewChange, onSearchAgain, onEdit }: {
   id: string; initialPage: number; highlightedChunkId: string; isAdmin: boolean; onEdit: () => void;
-  detailView?: DocumentDetailView; onViewChange: (view: DocumentDetailView) => void;
+  detailView?: DocumentDetailView; onViewChange: (view: DocumentDetailView) => void; onSearchAgain?: () => void;
 }) {
   const [page, setPage] = useState(initialPage);
   const [confirmArchive, setConfirmArchive] = useState(false);
@@ -21,7 +21,7 @@ export function KnowledgeDocumentDetail({ id, initialPage, highlightedChunkId, i
   const { tab, expandedVersions } = detailView;
   const [versionsOpened, setVersionsOpened] = useState(false);
   const load = useCallback((signal: AbortSignal) => knowledgeApi.getDocument(id, page, CHUNK_PAGE_SIZE, signal), [id, page]);
-  const { data: document, error, loading, pollingStopped, reload } = useKnowledgeResource(load, isProcessing);
+  const { data: document, error, failure, loading, pollingStopped, reload } = useKnowledgeResource(load, isProcessing);
   const shouldLoadVersions = versionsOpened || tab === 'versions';
   const loadVersions = useCallback((signal: AbortSignal) => shouldLoadVersions
     ? knowledgeApi.listVersions(id, signal) : Promise.resolve([]), [id, shouldLoadVersions]);
@@ -29,6 +29,10 @@ export function KnowledgeDocumentDetail({ id, initialPage, highlightedChunkId, i
   const action = useKnowledgeAction();
   const completed = (message: string) => { setNotice(message); setConfirmArchive(false); reload(); };
   if (loading) return <p role="status">Đang tải tài liệu…</p>;
+  if (onSearchAgain && (isArticleUnavailable(failure) || (document && (document.status !== 'READY' || !document.published)))) {
+    return <div className="kb-alert" role="alert"><p>Tài liệu không còn khả dụng.</p>
+      <button onClick={onSearchAgain}>Tìm kiếm lại</button></div>;
+  }
   if (error && !document) return <LoadError error={error} onRetry={reload} />;
   if (!document) return null;
   const pending = isProcessing(document);

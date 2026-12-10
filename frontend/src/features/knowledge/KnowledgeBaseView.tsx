@@ -1,4 +1,4 @@
-import { useLayoutEffect, useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import { ArrowLeft } from 'lucide-react';
 import { useHistoryState } from '../../lib/useHistoryState';
 import { ArticleDraft, UserRole } from '../../types/api';
@@ -23,6 +23,10 @@ export function KnowledgeBaseView({ role, draft }: { role: UserRole; draft?: Art
     screen: draft && isAdmin ? 'EDITOR' : home, origin: home, query: '', draft, selection: { id: '', page: 0, chunkId: '' },
   });
   const { screen, origin, query, selection } = view;
+  const focusSearch = useRef(false);
+  useLayoutEffect(() => {
+    if (screen === 'SEARCH') focusSearch.current = false;
+  }, [screen]);
   useLayoutEffect(() => {
     if (!isAdmin || screen !== 'EDITOR' || view.editorDraftKey) return;
     // A draft can be flushed even after Back changes the current history entry.
@@ -51,7 +55,8 @@ export function KnowledgeBaseView({ role, draft }: { role: UserRole; draft?: Art
       <ArrowLeft size={16} /> {origin === 'SEARCH' && screen === 'DETAIL' ? 'Quay lại tìm kiếm' : 'Quản lý tài liệu'}
     </button>}
     {notice && <p className="kb-success" role="status">{notice}</p>}
-    {screen === 'SEARCH' && <KnowledgeSearch query={query} onSearch={next => setView({ ...view, query: next })} onOpen={openDocument} />}
+    {screen === 'SEARCH' && <KnowledgeSearch query={query} autoFocus={focusSearch.current}
+      onSearch={next => setView({ ...view, query: next })} onOpen={openDocument} />}
     {screen === 'LEDGER' && isAdmin && <KnowledgeLedger onOpen={openDocument} onUpload={() => navigate('UPLOAD')}
       onCompose={() => { setNotice(''); setView({ ...view, screen: 'EDITOR', editorId: undefined, draft: undefined }); }} />}
     {screen === 'UPLOAD' && isAdmin && <KnowledgeUpload onCancel={() => navigate('LEDGER')} onUploaded={document => {
@@ -67,6 +72,10 @@ export function KnowledgeBaseView({ role, draft }: { role: UserRole; draft?: Art
     {screen === 'DETAIL' && <KnowledgeDocumentDetail key={selection.id + selection.chunkId} id={selection.id} initialPage={selection.page}
       highlightedChunkId={selection.chunkId} isAdmin={isAdmin}
       detailView={selection.detailView} onViewChange={detailView => setView({ ...view, selection: { ...selection, detailView } }, true)}
+      onSearchAgain={origin === 'SEARCH' && selection.chunkId ? () => {
+        focusSearch.current = true;
+        setView({ ...view, screen: 'SEARCH' }, true);
+      } : undefined}
       onEdit={() => { setNotice(''); setView({ ...view, screen: 'EDITOR', editorId: selection.id }); }} />}
   </main>;
 }
