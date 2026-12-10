@@ -74,9 +74,19 @@ class SuggestionWorkflowPostgresTest {
                     """, id, "WF-" + id.toString().substring(0, 16), customer, agent);
         }
         db.update("""
-                insert into ai_suggestions (id,ticket_id,requested_by,status,suggested_text,prompt_version)
-                values (?,?,?,'GENERATED','Original draft','test')
+                insert into ai_suggestions (id,ticket_id,requested_by,status,suggested_text,prompt_version,ticket_version)
+                values (?,?,?,'GENERATED','Original draft','test',0)
                 """, suggestion, ticket, agent);
+        db.update("""
+                insert into knowledge_documents(id,title,original_filename,storage_key,mime_type,size_bytes,content_hash,status,published,uploaded_by)
+                values (?, 'Policy', 'policy.md', ?, 'text/markdown', 10, 'hash', 'READY', true, ?)
+                """, document, document.toString(), agent);
+        db.update("""
+                insert into knowledge_chunks(id,document_id,chunk_index,content,embedding)
+                values (?,?,0,'Policy',array_fill(0.1::real, ARRAY[768])::vector)
+                """, chunk, document);
+        db.update("insert into ai_suggestion_sources(id,suggestion_id,chunk_id,citation_order,document_title_snapshot,excerpt_snapshot) values (?,?,?,1,'Policy','Policy')",
+                UUID.randomUUID(), suggestion, chunk);
     }
 
     private void user(UUID id, String role) {
@@ -127,15 +137,6 @@ class SuggestionWorkflowPostgresTest {
     }
 
     private void stubEvidence() {
-        db.update("""
-                insert into knowledge_documents
-                    (id,title,original_filename,storage_key,mime_type,size_bytes,content_hash,status,published,uploaded_by)
-                values (?, 'Bảo hành', 'policy.md', ?, 'text/markdown', 100, 'hash', 'READY', true, ?)
-                """, document, "kb/" + document, agent);
-        db.update("""
-                insert into knowledge_chunks (id,document_id,chunk_index,content,embedding)
-                values (?,?,0,?,array_fill(0.1::real, ARRAY[768])::vector)
-                """, chunk, document, EXCERPT);
         doReturn(List.of(new RetrievedChunk(chunk, document, "Bảo hành", 0, null, EXCERPT, 0.93)))
                 .when(knowledge).search(anyString(), any(), anyInt(), anyDouble());
     }
@@ -205,6 +206,19 @@ class SuggestionWorkflowPostgresTest {
                 .andExpect(jsonPath("$.data.sourceSuggestionId").value(generatedId.toString()));
         assertThat(db.queryForObject("select status from ai_suggestions where id = ?", String.class, generatedId))
                 .isEqualTo("APPLIED");
+    }
+
+    @Test
+    void rejectsChangedVersionWithdrawnSourceAndDisabledStaffBeforeApplying() throws Exception {
+        db.update("update tickets set version=1 where id=?", ticket);
+        mvc.perform(asAgent(apply(ticket))).andExpect(status().isConflict());
+        db.update("update tickets set version=0 where id=?", ticket);
+        db.update("update knowledge_documents set published=false where id=?", document);
+        mvc.perform(asAgent(apply(ticket))).andExpect(status().isConflict());
+        db.update("update users set enabled=false where id=?", agent);
+        mvc.perform(asAgent(apply(ticket))).andExpect(status().isForbidden());
+        assertMessages(0);
+        assertThat(storedStatus()).isEqualTo("GENERATED");
     }
 
     @Test

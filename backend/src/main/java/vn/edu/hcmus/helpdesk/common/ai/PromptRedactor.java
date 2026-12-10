@@ -1,11 +1,11 @@
-package vn.edu.hcmus.helpdesk.ai.application;
+package vn.edu.hcmus.helpdesk.common.ai;
 
 import java.text.Normalizer;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /** Masks secrets, OTP/PIN, emails and phone numbers before ticket text or excerpts reach the LLM or the database. */
-final class PromptRedactor {
+public final class PromptRedactor {
     private static final String HIDDEN_SECRET = "[đã ẩn]";
     private static final String HIDDEN_EMAIL = "[email]";
     private static final Pattern EMAIL = Pattern.compile("[\\p{L}\\p{N}._%+-]+@[\\p{L}\\p{N}.-]+\\.[\\p{L}]{2,}");
@@ -47,10 +47,30 @@ final class PromptRedactor {
             "(?!" + VALUE_START + PASSWORD_GUIDANCE + ")" + VALUE_START
             + "[^\\r\\n]*?(?=\\h*+\\[\\d{1,3}\\]|[\\r\\n]|$))");
 
+    private static final Pattern TOKEN = Pattern.compile(
+            "(?i)\\b(?:eyJ[A-Za-z0-9_-]+\\.[A-Za-z0-9_-]+\\.[A-Za-z0-9_-]+|sk-[A-Za-z0-9_-]{12,}|AIza[A-Za-z0-9_-]{20,}|Basic\\h+[A-Za-z0-9+/]{8,}={0,2})");
+    private static final Pattern IDENTIFIER = Pattern.compile(
+            "(?<![\\p{L}\\d])(?:\\d{9}|\\d{12}|\\d(?:[ -]?\\d){12,18})(?![\\p{L}\\d])");
+    private static final Pattern ORDER = Pattern.compile(
+            "(?iuU)\\b(?:mã\\h+đơn(?:\\h+hàng)?|order\\h+(?:id|number))\\h*[:=#]?\\h*[\\p{L}\\d_-]*\\d[\\p{L}\\d_-]*");
+    private static final Pattern PERSONAL_FIELD = Pattern.compile(
+            "(?iuU)\\b(?:họ\\h+(?:và\\h+)?tên|tên khách hàng|địa chỉ(?:\\h+giao hàng)?)\\h*[:=]\\h*[^\\r\\n;]+");
+
+    public static String redact(String text, int limit, java.util.Collection<String> names) {
+        String value = Normalizer.normalize(text, Normalizer.Form.NFC);
+        for (String name : names) {
+            if (name == null || name.isBlank()) continue;
+            String literal = Normalizer.normalize(name.strip(), Normalizer.Form.NFC);
+            value = Pattern.compile("(?iuU)(?<![\\p{L}\\p{N}])" + Pattern.quote(literal) + "(?![\\p{L}\\p{N}])")
+                    .matcher(value).replaceAll(HIDDEN_SECRET);
+        }
+        return redact(value, limit);
+    }
+
     private PromptRedactor() {
     }
 
-    static String redact(String text, int limit) {
+    public static String redact(String text, int limit) {
         String normalized = Normalizer.normalize(text, Normalizer.Form.NFC);
         String redacted = SECRET.matcher(normalized).replaceAll(HIDDEN_SECRET);
         redacted = ACCESS_CODE.matcher(redacted).replaceAll(HIDDEN_SECRET);
@@ -58,11 +78,15 @@ final class PromptRedactor {
         redacted = PHONE.matcher(redacted).replaceAll(HIDDEN_SECRET);
         redacted = VIETNAMESE_PHONE_IN_PROSE.matcher(redacted).replaceAll(match ->
                 match.group("phone") == null ? Matcher.quoteReplacement(match.group()) : HIDDEN_SECRET).strip();
+        redacted = TOKEN.matcher(redacted).replaceAll(HIDDEN_SECRET);
+        redacted = IDENTIFIER.matcher(redacted).replaceAll(HIDDEN_SECRET);
+        redacted = ORDER.matcher(redacted).replaceAll(HIDDEN_SECRET);
+        redacted = PERSONAL_FIELD.matcher(redacted).replaceAll(HIDDEN_SECRET);
         int length = redacted.codePointCount(0, redacted.length());
         return redacted.substring(0, redacted.offsetByCodePoints(0, Math.min(length, limit)));
     }
 
-    static boolean hasUnmaskedText(String text) {
+    public static boolean hasUnmaskedText(String text) {
         return text.replace(HIDDEN_SECRET, "").replace(HIDDEN_EMAIL, "").codePoints().anyMatch(Character::isLetterOrDigit);
     }
 }

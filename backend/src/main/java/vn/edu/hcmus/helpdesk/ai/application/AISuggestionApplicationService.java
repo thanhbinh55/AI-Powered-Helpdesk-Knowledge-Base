@@ -43,8 +43,8 @@ import java.util.concurrent.TimeUnit;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-import static vn.edu.hcmus.helpdesk.ai.application.PromptRedactor.hasUnmaskedText;
-import static vn.edu.hcmus.helpdesk.ai.application.PromptRedactor.redact;
+import static vn.edu.hcmus.helpdesk.common.ai.PromptRedactor.hasUnmaskedText;
+import static vn.edu.hcmus.helpdesk.common.ai.PromptRedactor.redact;
 
 /**
  * RAG Copilot (Template 2 Section 3.3.4). generateSuggestion keeps the network call outside any DB transaction:
@@ -147,7 +147,9 @@ public class AISuggestionApplicationService implements AISuggestionCommandPort {
                 result = Outcome.failed(SOURCE_UNAVAILABLE);
             }
             int latencyMs = (int) TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - start);
-            return suggestions.save(result.toEntity(ticketId, actor.userId(), latencyMs, Instant.now()));
+            var entity = result.toEntity(ticketId, actor.userId(), latencyMs, Instant.now());
+            entity.recordTicketVersion(context.version());
+            return suggestions.save(entity);
         });
         if (saved.getStatus() == AISuggestionStatus.FAILED) throw failure(saved.getErrorCode());
         return saved.toDto();
@@ -166,16 +168,16 @@ public class AISuggestionApplicationService implements AISuggestionCommandPort {
     /** Step 2 of the apply workflow; the caller has already locked the ticket in the same transaction. */
     @Override
     @Transactional(propagation = Propagation.MANDATORY)
-    public void lockGenerated(UUID suggestionId, UUID ticketId, Instant ticketUpdatedAt) {
+    public AISuggestionDto lockGenerated(UUID suggestionId, UUID ticketId, long ticketVersion) {
         AISuggestion suggestion = suggestions.findByIdAndTicketIdForUpdate(suggestionId, ticketId)
                 .orElseThrow(AISuggestionApplicationService::notFound);
         suggestion.requireGenerated();
-        // shortcut: a ticket write timed just before this suggestion was saved but committed after it is missed;
-        // store the generation ticket version in its own column once V7/V8 are merged.
-        if (ticketUpdatedAt.isAfter(suggestion.getCreatedAt())) {
-            throw AppException.conflict(ErrorCode.TICKET_VERSION_CONFLICT,
-                    "Phiếu vừa thay đổi. Vui lòng tải lại hội thoại và kiểm tra bản nháp.");
+        if (!java.util.Objects.equals(suggestion.getTicketVersion(), ticketVersion)) {
+            throw failure(ErrorCode.TICKET_VERSION_CONFLICT.name());
         }
+        var sources = suggestion.getSources().stream().map(source -> source.getChunkId()).toList();
+        if (!knowledge.areChunksStillPublishable(sources)) throw failure(SOURCE_UNAVAILABLE);
+        return suggestion.toDto();
     }
 
     @Override

@@ -38,6 +38,13 @@ public class AISuggestion {
     @Column(name = "ticket_id", nullable = false, updatable = false)
     private UUID ticketId;
 
+    @Column(updatable = false)
+    private Long ticketVersion;
+
+    public void recordTicketVersion(long version) {
+        ticketVersion = version;
+    }
+
     @Column(name = "requested_by", nullable = false, updatable = false)
     private UUID requestedBy;
 
