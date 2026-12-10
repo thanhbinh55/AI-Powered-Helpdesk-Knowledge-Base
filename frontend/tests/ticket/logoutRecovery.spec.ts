@@ -17,3 +17,31 @@ test('failed logout is disclosed and reload retries logout before restoring a se
   await expect(page.getByRole('heading', { name: 'Đăng nhập' })).toBeVisible();
   expect(logoutAttempts).toBe(2);
 });
+
+test('a fresh tab retries pending logout and a successful login clears it', async ({ page, context }) => {
+  await ticketRoutes(page, 'CUSTOMER');
+  await page.route('**/auth/logout', route => route.abort());
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Đăng xuất' }).click();
+  await expect(page.getByRole('alert')).toContainText('Chưa thể đăng xuất');
+
+  const next = await context.newPage();
+  await ticketRoutes(next, 'CUSTOMER');
+  let retries = 0;
+  await next.route('**/auth/logout', route => {
+    retries++;
+    return route.abort();
+  });
+  await next.route('**/auth/login', route => route.fulfill({ json: {
+    data: { accessToken: 'fixture-only', user: { id: 'customer', role: 'CUSTOMER', fullName: 'Khách kiểm thử' } },
+  } }));
+  await next.goto('/');
+  await expect(next.getByRole('alert')).toContainText('Chưa thể đăng xuất');
+  expect(retries).toBe(1);
+  await next.getByLabel('Email').fill('fixture@example.test');
+  await next.getByLabel('Mật khẩu', { exact: true }).fill('fixture-password');
+  await next.getByRole('button', { name: 'Đăng nhập', exact: true }).click();
+  await expect(next.getByRole('heading', { name: /Xin chào/ })).toBeVisible();
+  await page.reload();
+  await expect(page.getByRole('heading', { name: /Xin chào/ })).toBeVisible();
+});

@@ -21,7 +21,7 @@ const logoutFailed = 'Chưa thể đăng xuất khỏi máy chủ. Tải lại t
 
 async function finishLogout() {
   await identityApi.logout();
-  sessionStorage.removeItem(pendingLogout);
+  localStorage.removeItem(pendingLogout);
 }
 
 type AuthScreen = 'RESTORING' | 'LOGIN' | 'REGISTER' | 'WORKSPACE';
@@ -77,7 +77,7 @@ export function App() {
   // Silent session restore on F5/reload using HttpOnly Refresh Cookie
   useEffect(() => {
     let mounted = true;
-    if (sessionStorage.getItem(pendingLogout)) {
+    if (localStorage.getItem(pendingLogout)) {
       void finishLogout().catch(() => {
         if (mounted) setSessionNotice(logoutFailed);
       }).finally(() => {
@@ -108,7 +108,7 @@ export function App() {
   const role = authUser?.role;
 
   const handleLoginSuccess = (user: UserProfileDto) => {
-    sessionStorage.removeItem(pendingLogout);
+    localStorage.removeItem(pendingLogout);
     setReplyDraftAccount(user.id);
     setSessionNotice(undefined);
     setQueueNotice(undefined);
@@ -120,7 +120,7 @@ export function App() {
   };
 
   const handleLogout = async () => {
-    sessionStorage.setItem(pendingLogout, '1');
+    localStorage.setItem(pendingLogout, '1');
     try {
       await finishLogout();
     } catch {
