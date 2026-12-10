@@ -72,6 +72,16 @@ class TicketPostgresTest {
     }
 
     @Test
+    void openTicketAcceptsCustomerRepliesAndInternalNotesButRejectsStaffPublicReplies() {
+        assertThatThrownBy(() -> service.addMessage(admin, id, "Public reply", MessageVisibility.PUBLIC))
+                .isInstanceOfSatisfying(AppException.class,
+                        error -> assertThat(error.getErrorCode()).isEqualTo(ErrorCode.INVALID_TICKET_TRANSITION));
+        service.addMessage(admin, id, "Internal note", MessageVisibility.INTERNAL);
+        service.addMessage(customer, id, "Customer reply", MessageVisibility.PUBLIC);
+        assertThat(service.listMessages(admin, id)).hasSize(3);
+    }
+
+    @Test
     @Transactional
     void creationClassifiesPriorityAndRecommendsTheLeastLoadedEnabledAgentWithoutClaiming() throws Exception {
         // Keep the test independent of pre-existing agents. These updates roll back with the fixture.

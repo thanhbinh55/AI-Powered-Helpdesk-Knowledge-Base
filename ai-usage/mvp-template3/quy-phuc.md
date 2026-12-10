@@ -275,3 +275,46 @@
   - Lê Quý Phúc xem danh sách lỗi rồi yêu cầu sửa tất cả.
   - AI chạy trên app local với AI giả lập: `npm run build` đạt, 107/107 test Playwright đạt; chụp ảnh trước và sau để đối chiếu. Chưa thử trên Firefox, Safari hoặc điện thoại thật.
 - **Minh chứng/Commit:** `2432855`..`db61da7`.
+
+## Phiên 17 — Rà soát toàn diện UI/UX và sửa các lỗi tìm được (`SCRUM-63`)
+
+- **Thời gian:** 10/12/2026
+- **Tác giả:** Lê Quý Phúc
+- **Công cụ/Model:** Claude Code (Claude Sonnet 5.5) chia việc, review, gộp và kiểm chứng; ba Codex worker chạy qua Orca để rà soát, sửa và viết test
+- **Prompt (đã khử dữ liệu nhạy cảm):** "giao cho nhiều codex đi rà toàn diện UI/UX"; "sửa thì sửa hết luôn, giao cho codex".
+- **Nội dung AI tạo:** ba báo cáo rà soát (khách hàng, nhân viên, kho tri thức) với 31 lỗi không trùng; mã sửa 30 lỗi trong `frontend/src`, luật chỉ cho nhân viên trả lời công khai khi phiếu đã được phân công trong `backend` (UC-08), test Playwright và test PostgreSQL đi kèm.
+- **Nội dung tự quyết định, kiểm chứng & hiệu chỉnh:**
+  - Lê Quý Phúc xem bản tổng hợp rồi yêu cầu sửa hết. Giao diện tối không làm vì là tính năng mới, không phải lỗi.
+  - Trên nhánh đã gộp, với AI giả lập: `npm run build` đạt, 138/138 test Playwright đạt, 289/289 test backend đạt; chạy thử bốn luồng trên Chrome (phiếu chưa phân công, giữ bản nháp, lỗi khi đóng phiếu, lỗi tải Hỏi đáp).
+  - Sửa thêm sau khi gộp: một test cuộn trang không ổn định (sai lệch làm tròn 2px) và thông báo mất kết nối còn hiện tiếng Anh "Failed to fetch".
+  - Đối chiếu thay đổi quyền trả lời với 106 ca kiểm thử: không thấy ca nào cho nhân viên trả lời công khai trên phiếu chưa phân công. Chưa chạy lại 106 ca. Chưa thử trên Firefox, Safari, điện thoại thật hoặc trình đọc màn hình.
+- **Minh chứng/Commit:** `2e791a1`..`cdaa463`.
+
+## Phiên 18 — Rà soát lần hai, chạy lại 106 ca kiểm thử và sửa 13 lỗi (`SCRUM-63`)
+
+- **Thời gian:** 10/12/2026
+- **Tác giả:** Lê Quý Phúc
+- **Công cụ/Model:** Claude Code (Claude Sonnet 5.5) chia việc, review, gộp và kiểm chứng; các Codex worker chạy qua Orca để rà soát, sửa và viết test
+- **Prompt (đã khử dữ liệu nhạy cảm):** "tiếp tục dùng Codex để rà"; "sửa đi".
+- **Nội dung AI tạo:** ba báo cáo (rà hồi quy, rà Firefox/nhiều cỡ màn hình/bàn phím, chạy lại 106 ca); mã sửa 13 lỗi, gồm gộp xung đột bài viết theo từng trường, tên người yêu cầu gợi ý AI (UC-18) và các lỗi bản nháp, đăng xuất, danh sách, trợ năng; test Playwright và PostgreSQL đi kèm.
+- **Nội dung tự quyết định, kiểm chứng & hiệu chỉnh:**
+  - Lê Quý Phúc xem kết quả rà rồi yêu cầu sửa.
+  - Báo cáo chạy lại ca kiểm thử trên bản trước khi sửa: 105 đạt, ca 92 không đạt (lịch sử gợi ý thiếu người yêu cầu). Sau khi sửa, một worker chạy lại cả 106 ca trên commit `c4f8c1b`: 105 đạt, ca 33 không đạt trên giao diện (màn "Phiếu của tôi" không lặp lại tên người phụ trách; API trả đủ, `main` cũng vậy). 13 ca dựa một phần hoặc toàn bộ vào test backend.
+  - Lê Quý Phúc chọn giữ nguyên ứng dụng và sửa Actual Output của ca 33 trong tài liệu kiểm thử cho đúng với màn hình.
+  - Bốn lỗi trong đợt này do chính phần sửa ở Phiên 17 gây ra, ba lỗi do Phiên 17 sửa chưa hết.
+  - Khi review, AI sửa thêm một chỗ của worker: phiên hết hạn làm tắt cảnh báo tải lại trang dù còn bản nháp.
+  - Trên nhánh đã gộp, với AI giả lập: `npm run build` đạt, 159/159 test Playwright đạt, 289/289 test backend đạt; chạy thử sáu luồng trên Chrome. Chưa thử Safari, điện thoại thật hoặc trình đọc màn hình.
+- **Minh chứng/Commit:** `b2b4f9a`..`1ad7668`.
+
+## Phiên 19 — Sửa ba nhận xét review trên PR #50, #51, #52 (`SCRUM-63`)
+
+- **Thời gian:** 10/12/2026
+- **Tác giả:** Lê Quý Phúc
+- **Công cụ/Model:** Claude Code (Claude Sonnet 5.5), sửa trực tiếp
+- **Prompt (đã khử dữ liệu nhạy cảm):** "check review của bình"; "sửa, đẩy lên và trả lời Bình luôn đi".
+- **Nội dung AI tạo:** sửa kịch bản phụ 2a của UC-22; tách request đếm nhân viên khỏi request danh sách; bọc các thao tác Web Storage của cờ đăng xuất; hai test Playwright; trả lời ba nhận xét.
+- **Nội dung tự quyết định, kiểm chứng & hiệu chỉnh:**
+  - Nhận xét do thành viên review phát hiện (Ngô Viết Thanh Bình); AI đối chiếu lại với mã trước khi sửa.
+  - Hai test mới không đạt trên mã cũ và đạt sau khi sửa. `npm run build` đạt; test Playwright đạt 108/108 trên nhánh #51 và 161/161 trên nhánh #52. Không chạy test backend vì không đổi mã backend.
+  - Giới hạn: khi trình duyệt chặn Web Storage, lần đăng xuất lỗi không được tự thử lại sau khi tải lại trang.
+- **Minh chứng/Commit:** `e7759c3` (#50), `be202ba` (#51), `84cdb56` (#52).

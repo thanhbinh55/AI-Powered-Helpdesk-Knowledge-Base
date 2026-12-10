@@ -38,6 +38,7 @@ export function KnowledgeUpload({ onCancel, onUploaded }: {
   return <>
     <header className="kb-heading"><h1>Tải tài liệu lên</h1>
       <p>Hệ thống xử lý tài liệu sau khi tải lên. Trợ lý AI chỉ dùng tài liệu đã công bố.</p></header>
+    <p className="sr-only" role="status">{action.busy ? 'Đang tải lên…' : ''}</p>
     <div className="kb-upload-layout">
       <form {...vietnameseValidation} className="kb-upload-paper" onSubmit={submit} aria-busy={action.busy}>
         <p className="kb-label kb-form-heading">PHIẾU NHẬN TÀI LIỆU</p>

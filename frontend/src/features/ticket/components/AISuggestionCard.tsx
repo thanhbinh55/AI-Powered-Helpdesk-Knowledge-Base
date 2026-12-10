@@ -35,7 +35,7 @@ interface AISuggestionCardProps {
   onReloadHistory: () => void;
   onSelect: (id: string) => void;
   onGenerate: () => void;
-  onInsert: () => void;
+  onInsert?: () => void;
   onDiscard: () => void;
   onConfirmDiscard: () => void;
   onCancelDiscard: () => void;
@@ -62,6 +62,19 @@ export function AISuggestionCard({
     else dialog.showModal();
     return () => dialog.close();
   }, [isDesktop, isOpen]);
+
+  useEffect(() => {
+    if (!isDesktop || !isOpen || discarding) return;
+    const dismissOnEscape = (event: KeyboardEvent) => {
+      const dialog = dialogRef.current;
+      if (event.key !== 'Escape' || event.defaultPrevented || !dialog?.open ||
+          dialog.closest('[hidden]') || document.querySelector('dialog:modal')) return;
+      event.preventDefault();
+      onClose();
+    };
+    window.addEventListener('keydown', dismissOnEscape);
+    return () => window.removeEventListener('keydown', dismissOnEscape);
+  }, [isDesktop, isOpen, discarding, onClose]);
 
   // A panel that is open from the start must not take the focus.
   const shownView = useRef(view);
@@ -94,13 +107,10 @@ export function AISuggestionCard({
       aria-labelledby={titleId}
       onCancel={event => {
         event.preventDefault();
-        onClose();
-      }}
-      onKeyDown={event => {
-        if (isDesktop && event.key === 'Escape') onClose();
+        if (!discarding) onClose();
       }}
       onClick={event => {
-        if (event.target !== event.currentTarget) return;
+        if (discarding || event.target !== event.currentTarget) return;
         const bounds = event.currentTarget.getBoundingClientRect();
         if (event.clientX < bounds.left || event.clientX > bounds.right ||
             event.clientY < bounds.top || event.clientY > bounds.bottom) onClose();
@@ -115,7 +125,7 @@ export function AISuggestionCard({
               </button>
             )}
             <h2 id={titleId} ref={titleRef} tabIndex={-1} className="flex-1 text-base font-semibold leading-6">{title}</h2>
-            <button type="button" className={`copilot-icon copilot-close absolute right-0 ${isHistory ? 'top-0' : 'top-1/2 -translate-y-1/2'}`} aria-label="Đóng trợ lý AI" onClick={onClose}>
+            <button type="button" className={`copilot-icon copilot-close absolute right-0 ${isHistory ? 'top-0' : 'top-1/2 -translate-y-1/2'}`} aria-label="Đóng trợ lý AI" onClick={onClose} disabled={discarding}>
               <X size={18} />
             </button>
           </header>
@@ -148,7 +158,10 @@ export function AISuggestionCard({
                           {statusLabels[record.status]}
                         </span>
                         <span className="copilot-muted block text-[13px]">
-                          {formatTime(record.createdAt)}
+                          <time dateTime={record.createdAt}>{formatTime(record.createdAt)}</time>
+                        </span>
+                        <span className="copilot-muted block break-words text-[13px]">
+                          Người yêu cầu: {record.requesterName ?? 'Không rõ'}
                         </span>
                         <span className="block text-[13px]">
                           {record.suggestedText != null ? `${record.citations.length} nguồn`
@@ -194,6 +207,12 @@ export function AISuggestionCard({
                     Lịch sử{historyStatus === 'ready' ? ` (${history.length})` : ''}
                   </button>
                 </div>
+                {!isGenerating && !generateError && current && (
+                  <p className="copilot-muted break-words text-[13px]">
+                    <span>Người yêu cầu: {current.requesterName ?? 'Không rõ'}</span>
+                    {' · '}<time dateTime={current.createdAt}>{formatTime(current.createdAt)}</time>
+                  </p>
+                )}
                 {isGenerating ? (
                   <>
                     <p>Đang tìm trong kho chính sách…</p>
@@ -238,7 +257,7 @@ export function AISuggestionCard({
                       Tiếp tục soạn thủ công
                     </button>
                   )}
-                  {ready && !isGenerating && (
+                  {ready && !isGenerating && onInsert && (
                     <button type="button" className="copilot-button copilot-tonal" disabled={discarding} onClick={onInsert}>
                       Chèn vào phản hồi
                     </button>
@@ -276,7 +295,7 @@ export function AISuggestionCard({
                     {discardStep === 'error' ? 'Quay lại gợi ý' : 'Giữ gợi ý'}
                   </button>
                   <button type="button" className="copilot-button copilot-danger" disabled={discarding} onClick={onConfirmDiscard}>
-                    {discardStep === 'error' ? 'Thử lại' : 'Bỏ gợi ý'}
+                    {discarding ? 'Đang bỏ gợi ý…' : discardStep === 'error' ? 'Thử lại' : 'Bỏ gợi ý'}
                   </button>
                 </section>
               )}

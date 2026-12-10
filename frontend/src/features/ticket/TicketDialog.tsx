@@ -2,14 +2,14 @@ import { ReactNode, useLayoutEffect, useRef, useState } from 'react';
 import { activeAgents, statusName, useLoad } from './ticketView';
 import { TicketDto } from '../../types/api';
 
-export function TicketDialog({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
+export function TicketDialog({ title, busy, onClose, children }: { title: string; busy?: boolean; onClose: () => void; children: ReactNode }) {
   const ref = useRef<HTMLDialogElement>(null);
   useLayoutEffect(() => {
     const dialog = ref.current!;
     dialog.showModal();
     return () => dialog.close();
   }, []);
-  return <dialog ref={ref} aria-label={title} className="tk-dialog" onCancel={e => { e.preventDefault(); onClose(); }}>
+  return <dialog ref={ref} aria-label={title} className="tk-dialog" onCancel={e => { e.preventDefault(); if (!busy) onClose(); }}>
     <h2>{title}</h2>{children}
   </dialog>;
 }
@@ -19,7 +19,7 @@ export function AssignDialog({ ticket, busy, error, onClose, onAssign }: {
 }) {
   const { data, error: loadError, retry } = useLoad(activeAgents);
   const [id, setId] = useState('');
-  return <TicketDialog title="Phiếu phân công" onClose={onClose}>
+  return <TicketDialog title="Phiếu phân công" busy={busy} onClose={onClose}>
     <p className="tk-number">{ticket.ticketNumber}</p><h3>{ticket.subject}</h3>
     <p>Khách hàng · {ticket.requesterName || ticket.requesterId}</p>
     <p>Sau khi lưu · {statusName[ticket.status === 'OPEN' ? 'IN_PROGRESS' : ticket.status]}</p>
@@ -29,6 +29,7 @@ export function AssignDialog({ ticket, busy, error, onClose, onAssign }: {
         {data.map(a => <label key={a.id} className="tk-option">
           <input type="radio" name="assignee" checked={id === a.id} disabled={busy || a.id === ticket.assignedAgentId}
             onChange={() => setId(a.id)} /> {a.fullName}
+          <small className="break-all">{a.email}</small>
           {a.openTicketCount != null && <small>{a.openTicketCount} phiếu đang mở</small>}
         </label>)}
         {!data.length && <p>Chưa có nhân viên đang hoạt động.</p>}

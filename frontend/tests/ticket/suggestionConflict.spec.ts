@@ -46,9 +46,12 @@ test('keeps an edited AI draft and reloads the conversation after a version conf
     }
     if (path.endsWith('/messages')) {
       if (method === 'GET') return route.fulfill({ json: { data: conflicted ? [latest] : [] } });
-      expect(JSON.parse(request.postDataBuffer()?.toString('utf8') ?? '{}')).toEqual({
-        body: edited, visibility: 'PUBLIC', suggestionId: suggestion.id,
-      });
+      const sent = request.postDataJSON();
+      if (conflicted) {
+        expect(sent).toEqual({ body: edited, visibility: 'PUBLIC' });
+        return route.fulfill({ status: 201, json: { data: {} } });
+      }
+      expect(sent).toEqual({ body: edited, visibility: 'PUBLIC', suggestionId: suggestion.id });
       conflicted = true;
       ticket.version++;
       return route.fulfill({
@@ -75,4 +78,10 @@ test('keeps an edited AI draft and reloads the conversation after a version conf
   await expect(page.getByRole('alert')).toHaveText('Phiếu vừa thay đổi. Vui lòng xem lại bản nháp trước khi gửi.');
   await expect(page.getByText(latest.body)).toBeVisible();
   await expect(draft).toHaveValue(edited);
+  await expect(page.getByRole('button', { name: 'Gửi phản hồi' })).toBeDisabled();
+  await page.getByRole('button', { name: 'Tiếp tục soạn thủ công' }).click();
+  await expect(draft).toBeFocused();
+  await expect(draft).toHaveValue(edited);
+  await page.getByRole('button', { name: 'Gửi phản hồi' }).click();
+  await expect(draft).toHaveValue('');
 });

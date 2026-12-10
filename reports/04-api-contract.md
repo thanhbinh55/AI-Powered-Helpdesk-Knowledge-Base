@@ -13,7 +13,7 @@ Nguồn chuẩn: [SRS Mục 11](SRS-master.md), [MVP_CONTRACTS](MVP_CONTRACTS.md
 | POST | /api/v1/knowledge/documents | Admin, multipart upload 202 |
 | GET | /api/v1/knowledge/search | Agent/Admin; nguồn READY + published |
 | POST | /api/v1/tickets/{id}/ai-suggestions | Assigned Agent/Admin, không tự gửi message |
-| GET | /api/v1/tickets/{id}/ai-suggestions | Quyền ticket hiện tại, không Customer |
+| GET | /api/v1/tickets/{id}/ai-suggestions | Quyền ticket hiện tại, không Customer. Mỗi mục có `requestedBy` và `requesterName` |
 | GET | /api/v1/tickets/{id}/ai-suggestions/{suggestionId}/sources/{chunkId}/origin | Quyền đọc lịch sử phiếu và đoạn phải thuộc gợi ý. Trả URL HTTP(S) khai báo ở phiên bản được trích dẫn, hoặc `data: null` khi chưa có link. |
 | POST | /api/v1/tickets/{id}/messages | Body/visibility/suggestionId; recheck quyền/state, message+APPLIED nguyên tử |
 | POST | /api/v1/ai-suggestions/{id}/discard | Assigned Agent/Admin; GENERATED → DISCARDED |

@@ -40,6 +40,36 @@ test('K04 paginates through the server and displays loading errors with retry', 
   await expect(page.getByText('Hiển thị 1–7 trên 8 tài liệu')).toBeVisible();
 });
 
+test('mobile ledger exposes its column names and has touch-sized tag filters', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const title = 'CHÍNHSÁCHBẢOHÀNH'.repeat(20).slice(0, 200);
+  await knowledgeFixture(page, 'ADMIN', [documentFixture('long', { title, tags: ['TV'] })]);
+  const table = page.getByRole('table', { name: 'Sổ tài liệu tri thức' });
+  const row = table.getByRole('row').filter({ hasText: title });
+  await expect(row).toBeVisible();
+  for (const name of ['Loại tệp', 'Tài liệu', 'Tải lên', 'Xử lý', 'Công bố', 'Thao tác']) {
+    expect.soft(await table.getByRole('columnheader', { name, exact: true }).count(), name).toBe(1);
+  }
+  const tag = row.getByRole('button', { name: 'TV', exact: true });
+  const size = await tag.boundingBox();
+  expect.soft(size?.width).toBeGreaterThanOrEqual(44);
+  expect.soft(size?.height).toBeGreaterThanOrEqual(44);
+  await tag.click();
+  await expect(tag).toHaveAttribute('aria-pressed', 'true');
+  expect(await row.evaluate(element => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(1);
+});
+
+test('knowledge and staff screens each expose one main landmark', async ({ page }) => {
+  await knowledgeFixture(page);
+  const main = page.getByRole('main');
+  await expect(main).toHaveCount(1);
+  await expect(main.getByRole('heading', { name: 'Quản lý tài liệu' })).toBeVisible();
+  await page.getByRole('button', { name: 'Nhân viên', exact: true }).click();
+  await expect(main).toHaveCount(1);
+  await expect(main.getByRole('heading', { name: 'Nhân viên', exact: true })).toBeVisible();
+  await expect(page.locator('main main')).toHaveCount(0);
+});
+
 test('K05 rejects unsupported, empty and oversized files before sending a request', async ({ page }) => {
   const state = await knowledgeFixture(page);
   await page.getByRole('button', { name: 'Tải tài liệu lên', exact: true }).click();
@@ -64,7 +94,8 @@ test('K05 uploads an actual file and waits for READY without automatically publi
   await page.locator('input[type=file]').setInputFiles({ name: 'policy.md', mimeType: 'text/markdown', buffer: Buffer.from('# Policy\nCheck TV power') });
   await expect(page.getByText('< 0,01 MB', { exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Tải lên', exact: true }).click();
-  await expect(page.locator('.kb-document-meta .kb-processing')).toHaveText('Sẵn sàng', { timeout: 10_000 });
+  await expect(page.locator('.kb-document-meta').getByRole('status')).toHaveText('Đang xử lý');
+  await expect(page.locator('.kb-document-meta').getByRole('status')).toHaveText('Sẵn sàng', { timeout: 10_000 });
   await expect(page.getByText('Chưa công bố', { exact: true })).toBeVisible();
   const uploads = state.calls.filter(call => call.method === 'POST');
   expect(uploads).toHaveLength(1);
@@ -89,11 +120,39 @@ test('K05 preserves the form on server MIME errors and blocks duplicate upload c
   await page.locator('input[type=file]').setInputFiles({ name: 'fake.pdf', mimeType: 'application/pdf', buffer: Buffer.from('fake PDF') });
   await page.getByRole('button', { name: 'Tải lên', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Đang tải lên…' })).toBeDisabled();
+  await expect(page.getByRole('status').filter({ hasText: 'Đang tải lên…' })).toHaveCount(1);
+  await expect(page.getByRole('status').filter({ hasText: 'Đang tải lên…' }).locator('xpath=ancestor::*[@aria-busy="true"]')).toHaveCount(0);
   expect(state.calls.filter(call => call.method === 'POST')).toHaveLength(1);
   release();
   await expect(page.getByRole('alert')).toContainText('Nội dung PDF không hợp lệ');
   await expect(page.getByLabel('Tiêu đề tài liệu', { exact: true })).toHaveValue('Giữ tiêu đề');
   await expect(page.getByText('fake.pdf', { exact: true })).toBeVisible();
+});
+
+test('document publishing announces progress and keeps a usable focus position', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const state = await knowledgeFixture(page);
+  let finish!: () => void;
+  const pending = new Promise<void>(resolve => { finish = resolve; });
+  state.handle = async (route, url) => {
+    if (!url.pathname.endsWith('/publish')) return false;
+    await pending;
+    state.documents[0].published = true;
+    await route.fulfill({ json: { data: state.documents[0] } });
+    return true;
+  };
+  await page.getByRole('button', { name: state.documents[0].title }).click();
+  const publish = page.getByRole('button', { name: 'Công bố tài liệu', exact: true });
+  await publish.press('Enter');
+  await expect(publish).toHaveAttribute('aria-disabled', 'true');
+  await expect(publish).toBeFocused();
+  await expect(page.getByRole('status').filter({ hasText: 'Đang công bố tài liệu…' })).toBeVisible();
+  await page.keyboard.press('Enter');
+  finish();
+  const success = page.getByRole('status').filter({ hasText: 'Đã công bố tài liệu.' });
+  await expect(success).toBeFocused();
+  await expect(page.getByText('ĐÃ CÔNG BỐ', { exact: true })).toBeVisible();
+  expect(state.calls.filter(call => call.url.pathname.endsWith('/publish'))).toHaveLength(1);
 });
 
 test('K01/K03 Agent sees semantic results and opens the page containing the selected section', async ({ page }, testInfo) => {
@@ -127,7 +186,20 @@ test('K02 shows an empty result and K03 handles sources archived after search', 
   state.documents[0].status = 'ARCHIVED';
   state.documents[0].published = false;
   await page.getByRole('button', { name: 'Đọc tài liệu', exact: true }).click();
-  await expect(page.getByRole('alert')).toContainText('Tài liệu không còn khả dụng');
+  const alert = page.getByRole('alert');
+  await expect(alert).toContainText('Tài liệu không còn khả dụng');
+  await expect(alert.getByRole('button', { name: 'Tải lại', exact: true })).toHaveCount(0);
+  const searches = () => state.calls.filter(call => call.url.searchParams.get('q') === 'tivi').length;
+  const detailReads = () => state.calls.filter(call => call.url.pathname.endsWith('/documents/published')).length;
+  const previousSearches = searches();
+  const previousDetailReads = detailReads();
+  state.searchResults = null;
+  await alert.getByRole('button', { name: 'Tìm kiếm lại', exact: true }).click();
+  await expect(query).toHaveValue('tivi');
+  await expect(query).toBeFocused();
+  await expect(page.getByText('Không có kết quả phù hợp', { exact: true })).toBeVisible();
+  expect(searches()).toBeGreaterThan(previousSearches);
+  expect(detailReads()).toBe(previousDetailReads);
 });
 
 test('K01 ignores a late response from an older query and renders source HTML as text', async ({ page }) => {
@@ -156,6 +228,30 @@ test('K01 ignores a late response from an older query and renders source HTML as
   await expect(page.getByText('OLD RESPONSE', { exact: true })).toHaveCount(0);
   await expect(page.locator('.kb-cards img')).toHaveCount(0);
   expect(state.errors).toEqual([]);
+});
+
+test('K01 ignores a double-click and Enter for the same pending search', async ({ page }) => {
+  const state = await knowledgeFixture(page, 'AGENT');
+  let release!: () => void;
+  const pending = new Promise<void>(resolve => { release = resolve; });
+  state.handle = async (route, url) => {
+    if (!url.pathname.endsWith('/search')) return false;
+    await pending;
+    await route.fulfill({ json: { data: [] } }).catch(() => {});
+    return true;
+  };
+  const searches = () => state.calls.filter(call => call.url.searchParams.get('q') === 'Cáp HDMI');
+  const query = page.getByRole('textbox', { name: 'Câu hỏi hoặc từ khóa' });
+  const submit = page.getByRole('button', { name: 'Tìm kiếm', exact: true });
+  await query.fill('Cáp HDMI');
+  await submit.dblclick();
+  await expect(page.getByText('Đang tìm kiếm…', { exact: true })).toBeVisible();
+  await query.press('Enter');
+  release();
+  await expect(page.getByText('Không có kết quả phù hợp', { exact: true })).toBeVisible();
+  expect(searches()).toHaveLength(1);
+  await submit.click();
+  await expect.poll(() => searches().length).toBe(2);
 });
 
 test('K06 shows scanned PDF failure and preserves the server retry budget', async ({ page }) => {
@@ -436,17 +532,52 @@ test('K06 loads its article anew for editing and saves the next version', async 
   expect(JSON.parse(update!.body)).toEqual({ title: 'Chính sách bảo hành tivi', category: 'Đổi trả', tags: ['TV'], content: '# Bản đã sửa', expectedVersion: 3 });
 });
 
-test('article editor keeps the draft and shows the conflict when someone saved a newer version', async ({ page }) => {
-  const state = await knowledgeFixture(page, 'ADMIN', [documentFixture('article', { content: '# Bản gốc', category: 'Đổi trả', currentVersion: 1 })]);
+test('article editor keeps the draft through conflicts and requires review before another save', async ({ page }) => {
+  const state = await knowledgeFixture(page, 'ADMIN', [documentFixture('article', {
+    content: '# Bản gốc', category: 'Đổi trả', tags: ['ban-dau'], currentVersion: 1,
+  })]);
   await page.getByRole('button', { name: 'Chính sách bảo hành tivi' }).click();
   await page.getByRole('button', { name: 'Sửa bài', exact: true }).click();
   const content = page.getByLabel('Nội dung Markdown', { exact: true });
+  const tags = page.getByLabel('Thẻ', { exact: true });
   await content.fill('# Bản của tôi');
-  state.documents[0].currentVersion = 2;
-  await page.getByRole('button', { name: 'Lưu bài viết' }).click();
-  await expect(page.getByRole('alert')).toContainText('Bài viết đã được cập nhật lên phiên bản 2');
+  Object.assign(state.documents[0], { currentVersion: 2, content: '# Bản của người khác', tags: ['ban-dau', 'them-boi-b'], status: 'PROCESSING' });
+  const save = page.getByRole('button', { name: 'Lưu bài viết' });
+  const review = page.getByRole('button', { name: 'Xem phiên bản mới nhất' });
+  const accept = page.getByRole('button', { name: 'Giữ bản nháp cho các trường này' });
+  const attempts = () => state.calls.filter(call => call.method === 'PUT').map(call => JSON.parse(call.body).expectedVersion);
+  await save.click();
+  await expect(page.getByRole('alert')).toContainText('Hãy xem phiên bản mới nhất');
   await expect(content).toHaveValue('# Bản của tôi');
-  expect(JSON.parse(state.calls.find(call => call.method === 'PUT')!.body).expectedVersion).toBe(1);
+  expect(attempts()).toEqual([1]);
+  await page.reload();
+  await expect(content).toHaveValue('# Bản của tôi');
+  await expect(save).toBeDisabled();
+  await review.click();
+  await expect(page.getByRole('heading', { name: 'Bản của người khác' })).toBeVisible();
+  await expect(accept).toHaveAccessibleDescription(/ở các trường sau: Nội dung Markdown\.$/);
+  await expect(save).toBeDisabled();
+  await accept.click();
+  await expect(tags).toHaveValue('ban-dau, them-boi-b');
+  expect(attempts()).toEqual([1]);
+  Object.assign(state.documents[0], { currentVersion: 3, content: '# Bản mới hơn nữa', tags: ['ban-dau', 'the-moi'] });
+  await save.click();
+  await expect(page.getByRole('alert')).toContainText('Hãy xem phiên bản mới nhất');
+  expect(attempts()).toEqual([1, 2]);
+  await page.goBack();
+  await page.goForward();
+  await expect(content).toHaveValue('# Bản của tôi');
+  await expect(save).toBeDisabled();
+  await review.click();
+  await expect(page.getByRole('heading', { name: 'Bản mới hơn nữa' })).toBeVisible();
+  await expect(accept).toHaveAccessibleDescription(/ở các trường sau: Nội dung Markdown\.$/);
+  await accept.click();
+  await expect(content).toHaveValue('# Bản của tôi');
+  await expect(tags).toHaveValue('ban-dau, the-moi');
+  await save.click();
+  await expect(page.getByRole('heading', { name: 'Bản của tôi' })).toBeVisible();
+  expect(attempts()).toEqual([1, 2, 3]);
+  expect(state.documents[0].tags).toEqual(['ban-dau', 'the-moi']);
 });
 
 test('article editor blocks saving content over 360,000 characters', async ({ page }) => {
@@ -520,6 +651,29 @@ test('staff search highlights only the first 20 distinct query words', async ({ 
   await expect(page.locator('.kb-excerpt strong')).toHaveText(words.slice(0, 20));
 });
 
+for (const viewport of [{ width: 1366, height: 768 }, { width: 390, height: 844 }]) {
+  test(`search keeps long results within the pane and preserves keyboard focus at ${viewport.width}px`, async ({ page }) => {
+    await page.setViewportSize(viewport);
+    const title = 'CHÍNHSÁCHBẢOHÀNH'.repeat(20).slice(0, 200);
+    await knowledgeFixture(page, 'AGENT', [documentFixture('long', { title, published: true })]);
+    const query = page.getByRole('textbox', { name: 'Câu hỏi hoặc từ khóa' });
+    const submit = page.getByRole('button', { name: 'Tìm kiếm', exact: true });
+    await query.fill('HDMI');
+    await query.press('Enter');
+    await expect(page.getByRole('heading', { name: title, exact: true })).toBeVisible();
+    for (const selector of ['.kb-view', '.kb-document-card', '.kb-side-panel']) {
+      const overflow = await page.locator(selector).evaluate(element => element.scrollWidth - element.clientWidth);
+      expect.soft(overflow, selector).toBeLessThanOrEqual(1);
+    }
+    await expect(query).toBeFocused();
+    await page.keyboard.press('Tab');
+    await expect(submit).toBeFocused();
+    await query.press('Enter');
+    await expect(page.getByRole('heading', { name: title, exact: true })).toBeVisible();
+    await expect(query).toBeFocused();
+  });
+}
+
 test('K06 loads versions lazily, recovers from errors and expands Markdown in newest-first order', async ({ page }) => {
   const state = await knowledgeFixture(page, 'ADMIN', [documentFixture('article', { content: 'Nội dung mới', viewCount: 0 })]);
   const versionsCalls = () => state.calls.filter(call => call.url.pathname.endsWith('/versions'));
@@ -554,6 +708,36 @@ test('K06 loads versions lazily, recovers from errors and expands Markdown in ne
   await panel.getByText('Phiên bản 2 · Bản cập nhật').click();
   await expect(panel.getByRole('heading', { name: 'Bản đã lưu' })).toBeVisible();
   await expect(panel.getByRole('link', { name: 'Điều khoản' })).toHaveAttribute('target', '_blank');
+});
+
+test('ledger filters and expanded document versions survive Back, Forward and reload', async ({ page }) => {
+  const document = documentFixture('article', { category: 'Điện thoại', tags: ['OLED'], content: 'Bản hiện tại' });
+  const state = await knowledgeFixture(page, 'ADMIN', [document, documentFixture('other', { title: 'Tài liệu khác' })]);
+  state.versions = [{ versionNumber: 1, title: 'Bản đầu', createdAt: '2026-12-06T08:00:00Z', content: 'Nội dung phiên bản đầu' }];
+  const category = page.getByLabel('Danh mục', { exact: true });
+  const tag = page.getByLabel('Thẻ', { exact: true });
+  const open = page.getByRole('button', { name: document.title, exact: true });
+  const tab = page.getByRole('tab', { name: 'Lịch sử phiên bản' });
+  const versionContent = page.getByText('Nội dung phiên bản đầu', { exact: true });
+  await category.selectOption('Điện thoại');
+  await page.getByRole('button', { name: 'OLED', exact: true }).click();
+  await open.click();
+  await tab.click();
+  await page.getByText('Phiên bản 1 · Bản đầu', { exact: true }).click();
+  await expect(versionContent).toBeVisible();
+  await page.goBack();
+  await expect(category).toHaveValue('Điện thoại');
+  await expect(tag).toHaveValue('OLED');
+  await page.reload();
+  await expect(category).toHaveValue('Điện thoại');
+  await expect(tag).toHaveValue('OLED');
+  await expect(page.getByRole('button', { name: 'Tài liệu khác' })).toHaveCount(0);
+  await page.goForward();
+  await expect(tab).toHaveAttribute('aria-selected', 'true');
+  await expect(versionContent).toBeVisible();
+  await page.reload();
+  await expect(tab).toHaveAttribute('aria-selected', 'true');
+  await expect(versionContent).toBeVisible();
 });
 
 test('K04 and K06 show article views and K06 keeps evaluation read-only', async ({ page }) => {

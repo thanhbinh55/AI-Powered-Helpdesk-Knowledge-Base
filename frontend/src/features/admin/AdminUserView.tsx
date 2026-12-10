@@ -227,7 +227,7 @@ export const AdminUserView: React.FC<AdminUserViewProps> = ({
   };
 
   return (
-    <div className="flex-1 min-w-0 bg-[#f5f7fc] h-[calc(100dvh-var(--shell-top))] overflow-y-auto px-4 sm:px-10 py-4 sm:py-7 space-y-5 text-left">
+    <main className="flex-1 min-w-0 bg-[#f5f7fc] h-[calc(100dvh-var(--shell-top))] overflow-y-auto px-4 sm:px-10 py-4 sm:py-7 space-y-5 text-left">
       {/* Header (Figma D02) */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
@@ -372,7 +372,7 @@ export const AdminUserView: React.FC<AdminUserViewProps> = ({
                 {agent.lockedUntil && (
                   <div className="flex items-center justify-between gap-2 text-[13px] text-[#8a5a00]">
                     <span>Nhập sai mật khẩu nhiều lần. Tự mở lúc {formatClock(agent.lockedUntil)}.</span>
-                    <button type="button" aria-label={`Mở khóa ${agent.fullName}`} disabled={!!unlocking}
+                    <button type="button" aria-label={`${unlocking === agent.id ? 'Đang mở…' : 'Mở khóa'} ${agent.fullName} (${agent.email})`} disabled={!!unlocking}
                       onClick={() => void unlock(agent.id, agent.fullName)}
                       className="min-h-11 shrink-0 rounded-md border border-[#1d3fa8] bg-white px-3 font-semibold text-[#1d3fa8] hover:bg-[#eef2fb] disabled:opacity-60">
                       {unlocking === agent.id ? 'Đang mở…' : 'Mở khóa'}
@@ -396,6 +396,7 @@ export const AdminUserView: React.FC<AdminUserViewProps> = ({
 
                   <button
                     type="button"
+                    aria-label={`${agent.enabled ? 'Vô hiệu hóa' : 'Kích hoạt lại'} ${agent.fullName} (${agent.email})`}
                     onClick={() => {
                       setToggleError(null);
                       setNotice('');
@@ -489,6 +490,6 @@ export const AdminUserView: React.FC<AdminUserViewProps> = ({
           </footer>
         </dialog>
       )}
-    </div>
+    </main>
   );
 };

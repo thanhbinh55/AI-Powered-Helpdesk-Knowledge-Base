@@ -79,7 +79,7 @@ export const LoginView: React.FC<LoginViewProps> = ({
   };
 
   return (
-    <div className="min-h-screen bg-[#1d3fa8] flex flex-col items-center justify-center p-4 sm:p-10 relative overflow-hidden">
+    <main className="min-h-screen bg-[#1d3fa8] flex flex-col items-center justify-center p-4 sm:p-10 relative overflow-hidden">
       {/* Watermark Hero Text (Figma I01) */}
       <p
         aria-hidden
@@ -154,7 +154,7 @@ export const LoginView: React.FC<LoginViewProps> = ({
             </div>
 
             <div className="hidden md:block space-y-1.5 pt-2">
-              <p className="font-clarune-condensed font-semibold text-[12px] tracking-[0.72px] text-[#c9d4f5]">
+              <p className="font-clarune-condensed font-semibold text-[12px] tracking-[0.72px] text-[var(--nav-fg)]">
                 PHIẾU MẪU
               </p>
               <p className="font-clarune-condensed font-bold text-[34px] leading-[40px]">HD-0001</p>
@@ -270,6 +270,6 @@ export const LoginView: React.FC<LoginViewProps> = ({
       <p className="text-[13px] text-[#c9d4f5] text-center mt-4 md:mt-14">
         Dành cho khách hàng và nhân viên chăm sóc khách hàng của chuỗi điện máy Clarune
       </p>
-    </div>
+    </main>
   );
 };

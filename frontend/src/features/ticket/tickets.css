@@ -75,7 +75,7 @@
 .tk :is(input:not([type=radio]), select, textarea):focus { outline: none; border-color: var(--ink); }
 .tk button.tk-primary { background: var(--ink); color: white; border-color: var(--ink); }
 .tk button.tk-primary:hover:enabled { background: var(--carbon-hover); }
-.tk button:disabled, .tk button.tk-primary:disabled {
+.tk button:disabled, .tk button.tk-primary:disabled, .tk .tk-paging button[aria-disabled=true] {
   background: var(--bg-subtle); color: var(--muted); border-color: var(--rule); cursor: not-allowed;
 }
 .tk button.tk-back { background: transparent; border: 0; padding-inline: 10px; margin: 0 0 4px -10px; }

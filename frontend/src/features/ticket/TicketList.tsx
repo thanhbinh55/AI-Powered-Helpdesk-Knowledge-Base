@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useLayoutEffect, useRef, useState } from 'react';
 import { Search } from 'lucide-react';
 import { ApiClientError } from '../../lib/apiClient';
 import { ticketApi } from '../../services/ticketApi';
@@ -29,7 +29,8 @@ type Props = {
   mine?: boolean;
   revision: number;
   selected?: string;
-  onSelect: (ticket: TicketDto, assign?: boolean) => void;
+  visible?: boolean;
+  onSelect: (ticket: TicketDto, assign?: boolean, button?: HTMLButtonElement) => void;
 };
 
 function AgentFilter({ onChange }: { onChange: (id: string) => void }) {
@@ -43,7 +44,7 @@ function AgentFilter({ onChange }: { onChange: (id: string) => void }) {
   </label>;
 }
 
-export function TicketList({ role, mine, revision, selected, onSelect }: Props) {
+export function TicketList({ role, mine, revision, selected, visible = true, onSelect }: Props) {
   const [q, setQ] = useState('');
   const [status, setStatus] = useState<TicketBackendStatus | ''>('');
   const [agent, setAgent] = useState('');
@@ -51,19 +52,35 @@ export function TicketList({ role, mine, revision, selected, onSelect }: Props) 
   const [assigning, setAssigning] = useState<string>();
   const [assignError, setAssignError] = useState('');
   const assignment = useRef(false);
+  const previousPage = useRef<HTMLButtonElement>(null);
+  const nextPage = useRef<HTMLButtonElement>(null);
   const customer = role === 'CUSTOMER';
   const adminLedger = role === 'ADMIN' && !selected;
   const agentList = role === 'AGENT' && !selected;
   const openQueue = role === 'AGENT' && !mine;
-  const load = useCallback(() => ticketApi.listTickets({
+  const loadPage = useCallback(() => ticketApi.listTickets({
     q, page, size: 12, status: openQueue ? 'OPEN' : status || undefined,
     assignedTo: mine ? 'me' : agent || undefined,
-  }), [q, page, status, openQueue, mine, agent, revision]);
-  const { data: loaded, error, retry } = useLoad(load, true);
-  // A filter or an update keeps the old rows on screen until the new ones arrive.
-  const last = useRef(loaded);
-  if (loaded) last.current = loaded;
-  const data = last.current;
+  }), [q, page, status, openQueue, mine, agent]);
+  const load = useCallback(async () => {
+    if (visible) return loadPage();
+  }, [loadPage, revision, visible]);
+  const { data: loaded, error, retry } = useLoad(load, visible);
+  // Keep the same customer results keyboard-accessible while their status is revalidated.
+  const last = useRef<{ data: NonNullable<typeof loaded>; query: typeof loadPage }>();
+  if (loaded) last.current = { data: loaded, query: loadPage };
+  const data = last.current?.data;
+  const canOpenRow = !!loaded || (customer && last.current?.query === loadPage);
+  const refreshing = canOpenRow && !loaded;
+  const showingPage = data?.page.number ?? 0;
+  const totalPages = data?.page.totalPages ?? 0;
+  const hasPrevious = showingPage > 0;
+  const hasNext = showingPage + 1 < totalPages;
+  useLayoutEffect(() => {
+    if (!loaded || totalPages < 2) return;
+    if (!hasNext && document.activeElement === nextPage.current) previousPage.current?.focus();
+    if (!hasPrevious && document.activeElement === previousPage.current) nextPage.current?.focus();
+  }, [loaded, hasNext, hasPrevious, totalPages]);
 
   async function assignRecommended(ticket: TicketDto) {
     if (assignment.current || !ticket.recommendedAgentId) return;
@@ -110,13 +127,14 @@ export function TicketList({ role, mine, revision, selected, onSelect }: Props) 
     </div>
     {assignError && <p role="alert">{assignError}</p>}
     {assigning && <p className="sr-only" role="status">Đang phân công…</p>}
-    {data && !loaded && !error && <p className="sr-only" role="status">Đang tải danh sách…</p>}
+    {data && !loaded && !refreshing && !error && <p role="status">Đang tải danh sách…</p>}
     {error ? <p role="alert">{error} <button onClick={retry}>Thử lại</button></p>
       : !data ? <p role="status">Đang tải danh sách…</p>
       : <>
-        <div className={'tk-register ' + (adminLedger ? 'tk-ledger' : '')} aria-busy={!loaded}>
+        <div className={'tk-register ' + (adminLedger ? 'tk-ledger' : '')} aria-busy={!canOpenRow}>
           <header className="tk-kicker">Danh sách yêu cầu
-            <span>{data.page.totalElements} phiếu</span></header>
+            {refreshing ? <span role="status">Đang tải danh sách…</span>
+              : <span>{data.page.totalElements} phiếu</span>}</header>
           {adminLedger && data.data.length > 0 && <div className="tk-ledger-columns tk-kicker" aria-hidden="true">
             <span>Số phiếu</span><span>Yêu cầu · Khách hàng</span><span>Cập nhật</span><span>Người phụ trách</span><span>Trạng thái</span></div>}
           {data.data.map(t => {
@@ -124,8 +142,8 @@ export function TicketList({ role, mine, revision, selected, onSelect }: Props) 
             const quickAssign = !!(recommendation && t.recommendedAgentId);
             const manualAssign = adminLedger && t.status !== 'RESOLVED' && t.status !== 'CLOSED';
             return <div key={t.id} className={adminLedger ? 'tk-admin-row' : undefined}>
-              <button className="tk-row" aria-current={selected === t.id}
-              onClick={() => onSelect(t)}>
+              <button className="tk-row" disabled={!canOpenRow} aria-current={selected === t.id}
+              onClick={event => onSelect(t, false, event.currentTarget)}>
               <span className="tk-number">{t.ticketNumber}</span>
               <strong>{t.subject}</strong>
               <span className={'tk-row-fields' + (agentList ? ' tk-agent-fields' : '')}>
@@ -148,16 +166,18 @@ export function TicketList({ role, mine, revision, selected, onSelect }: Props) 
                   aria-label={`Gán ngay cho ${recommendation}`}
                   onClick={() => void assignRecommended(t)}>{assigning === t.id ? 'Đang gán…' : 'Gán ngay'}</button>}
                 {manualAssign && <button type="button" className="tk-assign" aria-label={'Phân công ' + t.ticketNumber}
-                  disabled={assigning === t.id} onClick={() => onSelect(t, true)}>{t.assignedAgentId ? 'Chuyển giao' : 'Phân công'}</button>}
+                  disabled={!loaded || assigning === t.id} onClick={event => onSelect(t, true, event.currentTarget)}>{t.assignedAgentId ? 'Chuyển giao' : 'Phân công'}</button>}
               </div>}
             </div>;
           })}
-          {!data.data.length && <p className="tk-empty">{q || status || agent ? 'Không có phiếu phù hợp với bộ lọc.' : customer ? 'Bạn chưa gửi yêu cầu nào. Bấm “Tạo yêu cầu mới” để bắt đầu.' : 'Chưa có phiếu nào.'}</p>}
+          {loaded && !data.data.length && <p className="tk-empty">{q || status || agent ? 'Không có phiếu phù hợp với bộ lọc.' : customer ? 'Bạn chưa gửi yêu cầu nào. Bấm “Tạo yêu cầu mới” để bắt đầu.' : 'Chưa có phiếu nào.'}</p>}
         </div>
-        {data.page.totalPages > 1 && <nav className="tk-paging" aria-label="Phân trang yêu cầu">
-          <button disabled={!page} onClick={() => setPage(page - 1)}>Trước</button>
-          <span>Trang {page + 1} / {Math.max(1, data.page.totalPages)}</span>
-          <button disabled={page + 1 >= data.page.totalPages} onClick={() => setPage(page + 1)}>Sau</button>
+        {totalPages > 1 && <nav className="tk-paging" aria-label="Phân trang yêu cầu">
+          <button ref={previousPage} aria-disabled={!loaded || !hasPrevious} tabIndex={hasPrevious ? undefined : -1}
+            onClick={() => { if (loaded && hasPrevious) setPage(showingPage - 1); }}>Trước</button>
+          <span>Trang {showingPage + 1} / {totalPages}</span>
+          <button ref={nextPage} aria-disabled={!loaded || !hasNext} tabIndex={hasNext ? undefined : -1}
+            onClick={() => { if (loaded && hasNext) setPage(showingPage + 1); }}>Sau</button>
         </nav>}
       </>}
   </section>;

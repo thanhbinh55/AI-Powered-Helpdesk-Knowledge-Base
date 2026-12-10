@@ -5,6 +5,7 @@ import { aiWorkflowApi } from './services/aiWorkflowApi';
 import { identityApi } from './services/identityApi';
 import { setSessionEndedHandler } from './lib/apiClient';
 import { ticketApi } from './services/ticketApi';
+import { clearReplyDraftAccess, setReplyDraftAccount } from './features/ticket/replyDrafts';
 import { StaffTicketSelection, useLoad } from './features/ticket/ticketView';
 import { Navbar, Sidebar, NavTab } from './components/layout';
 import { TicketQueue, TicketWorkspace } from './features/ticket';
@@ -14,6 +15,33 @@ import { CustomerPortal, PortalView } from './features/customer';
 import { AdminUserView } from './features/admin';
 import { LoginView, RegisterView, ProfileView } from './features/identity';
 import './components/layout/shell.css';
+
+const pendingLogout = 'clarune-pending-logout';
+const logoutFailed = 'Chưa thể đăng xuất khỏi máy chủ. Tải lại trang để thử đăng xuất lại.';
+
+// Blocked Web Storage throws on every access; sign-in and sign-out must still work without the flag.
+// shortcut: without storage a failed logout is not retried after reload; needs a server-side retry if that matters.
+function hasPendingLogout() {
+  try {
+    return localStorage.getItem(pendingLogout) !== null;
+  } catch {
+    return false;
+  }
+}
+
+function setPendingLogout(pending: boolean) {
+  try {
+    if (pending) localStorage.setItem(pendingLogout, '1');
+    else localStorage.removeItem(pendingLogout);
+  } catch {
+    // Storage is blocked.
+  }
+}
+
+async function finishLogout() {
+  await identityApi.logout();
+  setPendingLogout(false);
+}
 
 type AuthScreen = 'RESTORING' | 'LOGIN' | 'REGISTER' | 'WORKSPACE';
 
@@ -55,9 +83,23 @@ export function App() {
   }, [customerScreen]);
   const [isQueueCollapsed, setIsQueueCollapsed] = useState(false);
   const [opening, setOpening] = useState({ count: 0, assign: false });
+  const [queueNotice, setQueueNotice] = useState<string>();
   const [ticketRevision, setTicketRevision] = useState(0);
   const [qaVisit, setQaVisit] = useState(0);
   const collapseQueue = useCallback(() => setIsQueueCollapsed(true), []);
+  const ticketTrigger = useRef<HTMLButtonElement>();
+  const wasTicketOpen = useRef(false);
+  useLayoutEffect(() => {
+    const returning = wasTicketOpen.current && !selection;
+    wasTicketOpen.current = !!selection;
+    if (!returning || showProfile || queueNotice || document.activeElement !== document.body) return;
+    const queue = shell.current?.querySelector('.tk-queue');
+    const trigger = ticketTrigger.current;
+    const target = trigger && queue?.contains(trigger) && !trigger.disabled
+      ? trigger : queue?.querySelector<HTMLInputElement>('input[type=search]') ?? queue?.querySelector('h1');
+    // The queue keeps its own scroll position when the detail closes.
+    target?.focus({ preventScroll: true });
+  }, [selection, showProfile, queueNotice]);
 
   // Runs after the editor's unmount flush, so logging out or a failed restore leaves no article text behind.
   useEffect(() => {
@@ -67,10 +109,19 @@ export function App() {
   // Silent session restore on F5/reload using HttpOnly Refresh Cookie
   useEffect(() => {
     let mounted = true;
+    if (hasPendingLogout()) {
+      void finishLogout().catch(() => {
+        if (mounted) setSessionNotice(logoutFailed);
+      }).finally(() => {
+        if (mounted) setAuthScreen('LOGIN');
+      });
+      return () => { mounted = false; };
+    }
     identityApi
       .refresh()
       .then((res) => {
         if (mounted && res?.user) {
+          setReplyDraftAccount(res.user.id);
           setAuthUser(res.user);
           setAuthScreen('WORKSPACE');
         } else if (mounted) {
@@ -89,7 +140,10 @@ export function App() {
   const role = authUser?.role;
 
   const handleLoginSuccess = (user: UserProfileDto) => {
+    setPendingLogout(false);
+    setReplyDraftAccount(user.id);
     setSessionNotice(undefined);
+    setQueueNotice(undefined);
     setAuthUser(user);
     setRegisteredEmail('');
     navigate(startAt(user), true);
@@ -98,15 +152,24 @@ export function App() {
   };
 
   const handleLogout = async () => {
-    await identityApi.logout().catch(() => undefined);
-    setAuthUser(null);
-    navigate(null, true);
-    setIsQueueCollapsed(false);
-    setAuthScreen('LOGIN');
+    setPendingLogout(true);
+    try {
+      await finishLogout();
+    } catch {
+      setSessionNotice(logoutFailed);
+    } finally {
+      setReplyDraftAccount();
+      setAuthUser(null);
+      navigate(null, true);
+      setIsQueueCollapsed(false);
+      setAuthScreen('LOGIN');
+    }
   };
 
   useEffect(() => {
     setSessionEndedHandler(reason => {
+      // An expired session keeps its drafts, so reloading must still warn; a disabled account cannot recover them.
+      if (reason === 'DISABLED') clearReplyDraftAccess();
       setSessionNotice(reason === 'DISABLED' ? 'Tài khoản đã bị vô hiệu hóa. Vui lòng liên hệ Quản trị viên.'
         : 'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.');
       setAuthUser(null);
@@ -120,6 +183,7 @@ export function App() {
   });
 
   const handleSelectTab = (newTab: NavTab) => {
+    setQueueNotice(undefined);
     if (newTab !== activeTab) go({ tab: newTab, profile: false, selection: null, draft: undefined });
     else if (showProfile) return go({ profile: false });
     setIsQueueCollapsed(false);
@@ -221,6 +285,7 @@ export function App() {
         ) : customer ? (
           <CustomerPortal
             view={nav.portal}
+            visible={!showProfile}
             onNavigate={(portal, replace) => go({ portal }, replace)}
             onSendMessage={handleSendMessage} />
         ) : (
@@ -232,11 +297,14 @@ export function App() {
                   mine={activeTab === 'MY_TICKETS'}
                   selectedId={selection?.id}
                   revision={ticketRevision}
-                  onSelect={({ openAssignment, ...ticket }) => {
+                  notice={queueNotice}
+                  onSelect={({ openAssignment, ...ticket }, trigger) => {
+                    ticketTrigger.current = trigger;
+                    setQueueNotice(undefined);
                     setOpening(({ count }) => ({ count: count + 1, assign: !!openAssignment }));
                     go({ selection: ticket }, ticket.id === selection?.id);
                   }}
-                  isCollapsed={isQueueCollapsed}
+                  isCollapsed={!!selection && isQueueCollapsed}
                   onToggleCollapse={() => setIsQueueCollapsed((value) => !value)}
                 />
                 {selection && (
@@ -253,6 +321,12 @@ export function App() {
                       setTicketRevision((value) => value + 1);
                     }}
                     onComposeArticle={(draft) => go({ tab: 'KNOWLEDGE_BASE', selection: null, draft })}
+                    onAccessLost={() => {
+                      setQueueNotice('Bạn không còn quyền truy cập phiếu này.');
+                      go({ selection: null }, true);
+                      setIsQueueCollapsed(false);
+                      setTicketRevision(value => value + 1);
+                    }}
                     onBack={() => {
                       go({ selection: null });
                       setIsQueueCollapsed(false);

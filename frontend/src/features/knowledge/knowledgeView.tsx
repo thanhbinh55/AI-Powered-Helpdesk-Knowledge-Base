@@ -38,7 +38,7 @@ export function KnowledgeMarkdown({ children }: { children: string }) {
 export function useKnowledgeResource<T>(load: (signal: AbortSignal) => Promise<T>, pollWhile?: (data: T) => boolean) {
   const [revision, setRevision] = useState(0);
   const [result, setResult] = useState<{
-    load: typeof load; revision: number; data?: T; error?: string; pollingStopped: boolean;
+    load: typeof load; revision: number; data?: T; failure?: unknown; pollingStopped: boolean;
   }>();
   useEffect(() => {
     const controller = new AbortController();
@@ -55,7 +55,7 @@ export function useKnowledgeResource<T>(load: (signal: AbortSignal) => Promise<T
       } catch (error) {
         if (!controller.signal.aborted) setResult(previous => ({
           load, revision, data: previous?.load === load ? previous.data : undefined,
-          error: errorMessage(error), pollingStopped: false,
+          failure: error, pollingStopped: false,
         }));
       }
     };
@@ -63,7 +63,8 @@ export function useKnowledgeResource<T>(load: (signal: AbortSignal) => Promise<T
     return () => { controller.abort(); clearTimeout(timer); };
   }, [load, pollWhile, revision]);
   const current = result?.load === load && result.revision === revision ? result : undefined;
-  return { data: current?.data, error: current?.error, loading: !current,
+  return { data: current?.data, failure: current?.failure,
+    error: current?.failure == null ? undefined : errorMessage(current.failure), loading: !current,
     pollingStopped: !!current?.pollingStopped, reload: () => setRevision(value => value + 1) };
 }
 
@@ -99,7 +100,7 @@ export function useKnowledgeAction() {
 /** Maps backend state onto Template 2's separate processing and publication axes. */
 export function ProcessingStatus({ document }: { document: KnowledgeDocumentDto }) {
   const text = { UPLOADED: 'Đã tải lên', PROCESSING: 'Đang xử lý', READY: 'Sẵn sàng', FAILED: 'Thất bại', ARCHIVED: 'Sẵn sàng' };
-  return <span className={`kb-processing kb-processing-${document.status.toLowerCase()}`}>{text[document.status]}</span>;
+  return <span role="status" className={`kb-processing kb-processing-${document.status.toLowerCase()}`}>{text[document.status]}</span>;
 }
 
 export function PublicationStatus({ document }: { document: KnowledgeDocumentDto }) {

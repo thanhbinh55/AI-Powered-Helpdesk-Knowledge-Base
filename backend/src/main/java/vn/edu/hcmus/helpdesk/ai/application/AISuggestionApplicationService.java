@@ -132,7 +132,7 @@ public class AISuggestionApplicationService implements AISuggestionCommandPort {
 
         Outcome outcome = draft(actor, context, start + providerTimeout.toNanos());
 
-        AISuggestion saved = tx.execute(status -> {
+        AISuggestionDto saved = tx.execute(status -> {
             ActorPrincipal currentActor = principals.loadActiveActor(actor.userId());
             requireStaff(currentActor);
             tickets.lockTicket(ticketId, currentActor);
@@ -149,10 +149,10 @@ public class AISuggestionApplicationService implements AISuggestionCommandPort {
             int latencyMs = (int) TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - start);
             var entity = result.toEntity(ticketId, actor.userId(), latencyMs, Instant.now());
             entity.recordTicketVersion(context.version());
-            return suggestions.save(entity);
+            return toDtoWithRequester(suggestions.save(entity));
         });
-        if (saved.getStatus() == AISuggestionStatus.FAILED) throw failure(saved.getErrorCode());
-        return saved.toDto();
+        if (saved.status() == AISuggestionStatus.FAILED) throw failure(saved.errorCode());
+        return saved;
     }
 
     // Bounded like the generate transactions so lock waits cannot exhaust the connection pool.
@@ -161,8 +161,14 @@ public class AISuggestionApplicationService implements AISuggestionCommandPort {
         requireStaff(actor);
         tickets.getForSuggestion(ticketId, actor);
         // shortcut: return the latest 50 suggestions, add pagination if agents need older history.
-        return suggestions.findTop50ByTicketIdOrderByCreatedAtDescIdDesc(ticketId).stream()
-                .map(AISuggestion::toDto).toList();
+        var history = suggestions.findTop50ByTicketIdOrderByCreatedAtDescIdDesc(ticketId);
+        if (history.isEmpty()) return List.of();
+        var ids = history.stream().map(AISuggestion::getRequestedBy).distinct().toList();
+        Map<UUID, String> names = new HashMap<>();
+        for (var requester : suggestions.findRequesterNames(ids)) {
+            names.put(requester.getId(), requester.getFullName());
+        }
+        return history.stream().map(suggestion -> suggestion.toDto(names.get(suggestion.getRequestedBy()))).toList();
     }
 
     @Transactional(readOnly = true, timeout = DB_TX_TIMEOUT_SECONDS)
@@ -189,7 +195,7 @@ public class AISuggestionApplicationService implements AISuggestionCommandPort {
         }
         var sources = suggestion.getSources().stream().map(source -> source.getChunkId()).toList();
         if (!knowledge.areChunksStillPublishable(sources)) throw failure(SOURCE_UNAVAILABLE);
-        return suggestion.toDto();
+        return suggestion.toDto(null);
     }
 
     @Override
@@ -209,7 +215,13 @@ public class AISuggestionApplicationService implements AISuggestionCommandPort {
         AISuggestion suggestion = suggestions.findByIdAndTicketIdForUpdate(suggestionId, ticketId)
                 .orElseThrow(AISuggestionApplicationService::notFound);
         suggestion.markDiscarded();
-        return suggestion.toDto();
+        return toDtoWithRequester(suggestion);
+    }
+
+    private AISuggestionDto toDtoWithRequester(AISuggestion suggestion) {
+        String name = suggestions.findRequesterNames(Set.of(suggestion.getRequestedBy())).stream()
+                .map(AISuggestionRepository.RequesterName::getFullName).findFirst().orElse(null);
+        return suggestion.toDto(name);
     }
 
     private Outcome draft(ActorPrincipal actor, TicketContext context, long deadline) {

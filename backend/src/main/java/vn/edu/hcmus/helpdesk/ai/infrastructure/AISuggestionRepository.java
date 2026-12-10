@@ -7,6 +7,7 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import vn.edu.hcmus.helpdesk.ai.domain.AISuggestion;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -24,4 +25,12 @@ public interface AISuggestionRepository extends JpaRepository<AISuggestion, UUID
     Optional<UUID> findTicketIdById(@Param("id") UUID id);
 
     List<AISuggestion> findTop50ByTicketIdOrderByCreatedAtDescIdDesc(UUID ticketId);
+
+    @Query(value = "SELECT id, full_name AS \"fullName\" FROM users WHERE id IN (:ids)", nativeQuery = true)
+    List<RequesterName> findRequesterNames(@Param("ids") Collection<UUID> ids);
+
+    interface RequesterName {
+        UUID getId();
+        String getFullName();
+    }
 }
