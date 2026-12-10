@@ -16,8 +16,8 @@ import urllib.request
 from pathlib import Path
 
 BASE_URL = os.environ.get("API_BASE_URL", "http://localhost:8080").rstrip("/")
-ADMIN_EMAIL = os.environ.get("ADMIN_BOOTSTRAP_EMAIL", "admin@clarune.vn")
-ADMIN_PASSWORD = os.environ.get("ADMIN_BOOTSTRAP_PASSWORD", "")
+ADMIN_EMAIL = os.environ.get("BOOTSTRAP_ADMIN_EMAIL", "admin@clarune.vn")
+ADMIN_PASSWORD = os.environ.get("BOOTSTRAP_ADMIN_PASSWORD", "")
 DEMO_PASSWORD = os.environ.get("DEMO_USER_PASSWORD", "")
 CORPUS_DIR = Path(__file__).resolve().parent.parent / "crawler" / "corpus" / "electronics-faq-policy"
 
@@ -123,7 +123,7 @@ def publish_when_ready(token: str, document: dict):
 
 def main():
     if not ADMIN_PASSWORD or not DEMO_PASSWORD:
-        raise SystemExit("Please set ADMIN_BOOTSTRAP_PASSWORD and DEMO_USER_PASSWORD in environment / .env")
+        raise SystemExit("Export BOOTSTRAP_ADMIN_PASSWORD and DEMO_USER_PASSWORD before running this script")
     print(f"Seeding Clarune demo data at {BASE_URL} ...")
     admin_token = login(ADMIN_EMAIL, ADMIN_PASSWORD)
 

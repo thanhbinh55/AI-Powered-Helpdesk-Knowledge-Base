@@ -171,8 +171,9 @@ cd backend && DB_URL="jdbc:postgresql://localhost:5432/helpdesk_db" \
   BOOTSTRAP_ADMIN_PASSWORD="$BOOTSTRAP_ADMIN_PASSWORD" \
   ./mvnw spring-boot:run
 
-# Nạp tài khoản mẫu, 20 tài liệu Đồ điện tử & ticket mẫu (khi Backend đang chạy)
-ADMIN_BOOTSTRAP_PASSWORD="$BOOTSTRAP_ADMIN_PASSWORD" DEMO_USER_PASSWORD="$DEMO_USER_PASSWORD" python3 infra/seed-electronics-demo.py
+# Từ thư mục gốc ở terminal riêng, nạp .env đã điền DEMO_USER_PASSWORD rồi chạy seed
+set -a && source .env && set +a
+python3 infra/seed-electronics-demo.py
 ```
 
 #### Chạy trợ lý AI ở chế độ live
@@ -181,7 +182,7 @@ Mặc định, `AI_MODE=mock` chạy ngoại tuyến. Hệ thống tạo vector 
 
 1. Trong `.env`, đặt `AI_MODE=live` và điền `GEMINI_API_KEY`. Gemini dùng chung khóa này để soạn phản hồi (`gemini-3.5-flash-lite`) và tạo vector (`gemini-embedding-2`). Để chuyển từ cấu hình OpenAI cũ sang Gemini mặc định, xóa các dòng cấu hình `AI_CHAT_URL` và `AI_LLM_MODEL` cũ.
 2. Cấu hình `DB_URL`, `DB_USERNAME` và `DB_PASSWORD` cho một cơ sở dữ liệu PostgreSQL có pgvector mới, đặt `KNOWLEDGE_STORAGE_DIR` thành thư mục riêng và khởi động backend theo bước 1 ở trên. Vector mock và vector Gemini không so sánh được với nhau, nên cần tạo lại vector cho các tài liệu đã nạp ở chế độ mock.
-3. Chạy lệnh nạp dữ liệu mẫu ở bước 3 khi backend live đã sẵn sàng. Dùng mật khẩu quản trị của backend cho `ADMIN_BOOTSTRAP_PASSWORD` và đặt `ADMIN_BOOTSTRAP_EMAIL` nếu đã đổi email quản trị mặc định. Script bỏ qua tài liệu đã có cùng tiêu đề. Với tài liệu riêng, tải lên lại rồi công bố sau khi xử lý xong.
+3. Chạy lệnh nạp dữ liệu mẫu ở bước 3 khi backend live đã sẵn sàng. Dùng mật khẩu quản trị của backend cho `BOOTSTRAP_ADMIN_PASSWORD` và đặt `BOOTSTRAP_ADMIN_EMAIL` nếu đã đổi email quản trị mặc định. Script bỏ qua tài liệu đã có cùng tiêu đề. Với tài liệu riêng, tải lên lại rồi công bố sau khi xử lý xong.
 
 **Dùng OpenAI để soạn phản hồi (tùy chọn).** Đặt `AI_CHAT_URL=https://api.openai.com/v1/chat/completions`, `AI_LLM_MODEL=gpt-4o-mini` và điền khóa OpenAI vào `AI_PROVIDER_KEY`. Hệ thống vẫn dùng `GEMINI_API_KEY` để tạo vector.
 

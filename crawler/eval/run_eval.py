@@ -280,11 +280,11 @@ def main():
         parser.error("API_BASE_URL must be an HTTP(S) backend URL without credentials, query, or fragment")
     api = Api(base_url)
     try:
-        admin_password = os.environ.get("ADMIN_BOOTSTRAP_PASSWORD")
+        admin_password = os.environ.get("BOOTSTRAP_ADMIN_PASSWORD")
         demo_password = os.environ.get("DEMO_USER_PASSWORD")
         if not admin_password or not demo_password:
-            raise EvalError("Set ADMIN_BOOTSTRAP_PASSWORD and DEMO_USER_PASSWORD in the environment")
-        admin = api.session(os.environ.get("ADMIN_BOOTSTRAP_EMAIL", "admin@clarune.vn"), admin_password)
+            raise EvalError("Set BOOTSTRAP_ADMIN_PASSWORD and DEMO_USER_PASSWORD in the environment")
+        admin = api.session(os.environ.get("BOOTSTRAP_ADMIN_EMAIL", "admin@clarune.vn"), admin_password)
         agent = api.session("agent1@clarune.vn", demo_password)
         customer = api.session("customer1@clarune.vn", demo_password)
         metadata = {
