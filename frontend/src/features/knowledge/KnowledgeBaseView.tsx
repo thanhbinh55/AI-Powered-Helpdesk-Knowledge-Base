@@ -42,7 +42,7 @@ export function KnowledgeBaseView({ role, draft }: { role: UserRole; draft?: Art
   };
   const navigate = (target: Screen) => { setNotice(''); if (target !== screen) setView({ ...view, screen: target }); };
 
-  return <section className="kb-view" aria-label="Kho chính sách">
+  return <main className="kb-view" aria-label="Kho chính sách">
     {isAdmin && screen !== 'EDITOR' && <nav className="kb-nav" aria-label="Điều hướng kho chính sách">
       <button aria-current={searchActive ? 'page' : undefined} onClick={() => navigate('SEARCH')}>Tìm kiếm chính sách</button>
       <button aria-current={searchActive ? undefined : 'page'} onClick={() => navigate('LEDGER')}>Quản lý tài liệu</button>
@@ -68,5 +68,5 @@ export function KnowledgeBaseView({ role, draft }: { role: UserRole; draft?: Art
       highlightedChunkId={selection.chunkId} isAdmin={isAdmin}
       detailView={selection.detailView} onViewChange={detailView => setView({ ...view, selection: { ...selection, detailView } }, true)}
       onEdit={() => { setNotice(''); setView({ ...view, screen: 'EDITOR', editorId: selection.id }); }} />}
-  </section>;
+  </main>;
 }

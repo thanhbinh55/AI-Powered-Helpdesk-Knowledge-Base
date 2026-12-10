@@ -59,6 +59,17 @@ test('mobile ledger exposes its column names and has touch-sized tag filters', a
   expect(await row.evaluate(element => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(1);
 });
 
+test('knowledge and staff screens each expose one main landmark', async ({ page }) => {
+  await knowledgeFixture(page);
+  const main = page.getByRole('main');
+  await expect(main).toHaveCount(1);
+  await expect(main.getByRole('heading', { name: 'Quản lý tài liệu' })).toBeVisible();
+  await page.getByRole('button', { name: 'Nhân viên', exact: true }).click();
+  await expect(main).toHaveCount(1);
+  await expect(main.getByRole('heading', { name: 'Nhân viên', exact: true })).toBeVisible();
+  await expect(page.locator('main main')).toHaveCount(0);
+});
+
 test('K05 rejects unsupported, empty and oversized files before sending a request', async ({ page }) => {
   const state = await knowledgeFixture(page);
   await page.getByRole('button', { name: 'Tải tài liệu lên', exact: true }).click();

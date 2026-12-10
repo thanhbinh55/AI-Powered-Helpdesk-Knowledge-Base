@@ -226,7 +226,7 @@ export const AdminUserView: React.FC<AdminUserViewProps> = ({
   };
 
   return (
-    <div className="flex-1 min-w-0 bg-[#f5f7fc] h-[calc(100dvh-var(--shell-top))] overflow-y-auto px-4 sm:px-10 py-4 sm:py-7 space-y-5 text-left">
+    <main className="flex-1 min-w-0 bg-[#f5f7fc] h-[calc(100dvh-var(--shell-top))] overflow-y-auto px-4 sm:px-10 py-4 sm:py-7 space-y-5 text-left">
       {/* Header (Figma D02) */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
@@ -488,6 +488,6 @@ export const AdminUserView: React.FC<AdminUserViewProps> = ({
           </footer>
         </dialog>
       )}
-    </div>
+    </main>
   );
 };
