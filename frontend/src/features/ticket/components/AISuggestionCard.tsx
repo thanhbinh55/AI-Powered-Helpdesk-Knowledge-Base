@@ -63,6 +63,19 @@ export function AISuggestionCard({
     return () => dialog.close();
   }, [isDesktop, isOpen]);
 
+  useEffect(() => {
+    if (!isDesktop || !isOpen || discarding) return;
+    const dismissOnEscape = (event: KeyboardEvent) => {
+      const dialog = dialogRef.current;
+      if (event.key !== 'Escape' || event.defaultPrevented || !dialog?.open ||
+          dialog.closest('[hidden]') || document.querySelector('dialog:modal')) return;
+      event.preventDefault();
+      onClose();
+    };
+    window.addEventListener('keydown', dismissOnEscape);
+    return () => window.removeEventListener('keydown', dismissOnEscape);
+  }, [isDesktop, isOpen, discarding, onClose]);
+
   // A panel that is open from the start must not take the focus.
   const shownView = useRef(view);
   useEffect(() => {
@@ -95,9 +108,6 @@ export function AISuggestionCard({
       onCancel={event => {
         event.preventDefault();
         if (!discarding) onClose();
-      }}
-      onKeyDown={event => {
-        if (isDesktop && !discarding && event.key === 'Escape') onClose();
       }}
       onClick={event => {
         if (discarding || event.target !== event.currentTarget) return;
