@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { ArrowLeft, CircleCheck, Circle, Clock } from 'lucide-react';
 import { vietnameseValidation } from '../../lib/vietnameseValidation';
 import { useKnowledgeAction } from '../knowledge/knowledgeView';
@@ -73,6 +73,16 @@ export function TicketDetail({ id, role, actorId, openAssignment, copilotSlot, o
   const [quickAssigning, setQuickAssigning] = useState(false);
   const [busy, setBusy] = useState(false);
   const changing = useRef(false);
+  const assignmentOpened = useRef(false);
+  const assignmentButton = useRef<HTMLButtonElement>(null);
+  const backButton = useRef<HTMLButtonElement>(null);
+  useLayoutEffect(() => {
+    if (dialog === 'assign') assignmentOpened.current = true;
+    if (!dialog && !busy && assignmentOpened.current) {
+      assignmentOpened.current = false;
+      requestAnimationFrame(() => (assignmentButton.current ?? backButton.current)?.focus());
+    }
+  }, [dialog, busy]);
   const summary = useTicketSummary(id);
   const compose = useKnowledgeAction();
   const composeButton = useRef<HTMLButtonElement>(null);
@@ -155,7 +165,7 @@ export function TicketDetail({ id, role, actorId, openAssignment, copilotSlot, o
     if (ticket) void change(() => ticketApi.transitionTicket(id, { action, version: ticket.version }));
   }
   return <><article className="tk-detail">
-    <button className="tk-back" onClick={onBack}><ArrowLeft size={16} aria-hidden="true" />Về danh sách</button>
+    <button className="tk-back" ref={backButton} onClick={onBack}><ArrowLeft size={16} aria-hidden="true" />Về danh sách</button>
     {loadError ? <p role="alert">{loadError} <button onClick={retry}>Thử lại</button></p>
       : !data || !ticket ? <p role="status">Đang tải phiếu…</p> : <>
         <header className="tk-slip">
@@ -198,7 +208,7 @@ export function TicketDetail({ id, role, actorId, openAssignment, copilotSlot, o
               () => ticketApi.assignTicket(id, { assignedAgentId: recommendedId, version: ticket.version }),
               { mode: 'recommended-assignment' },
             )}>{quickAssigning ? 'Đang gán…' : 'Gán ngay'}</button>}
-            <button className={recommendedId || ticket.status === 'IN_PROGRESS' ? undefined : 'tk-primary'} disabled={busy} onClick={() => { setError(undefined); setDialog('assign'); }}>
+            <button ref={assignmentButton} className={recommendedId || ticket.status === 'IN_PROGRESS' ? undefined : 'tk-primary'} disabled={busy} onClick={() => { setError(undefined); setDialog('assign'); }}>
               {ticket.assignedAgentId ? 'Chuyển người phụ trách' : 'Phân công'}</button>
             {quickAssigning && <span className="sr-only" role="status">Đang phân công…</span>}
             {error?.atRouting && <p role="alert">{error.message}</p>}
@@ -224,7 +234,7 @@ export function TicketDetail({ id, role, actorId, openAssignment, copilotSlot, o
           {ticket.status === 'WAITING_CUSTOMER' && <p className="tk-notice">{customer
             ? 'Nhân viên đang chờ bạn bổ sung thông tin.' : 'Đang chờ khách hàng phản hồi.'}</p>}
           {(assigned || (customer && writable)) && <Composer key={String(writable)} id={id} ticketNumber={ticket.ticketNumber} staff={!customer} busy={busy} readOnly={!writable} requiresAssignment={!customer && ticket.status === 'OPEN'} summary={summary}
-            actorId={actorId} copilotSlot={copilotSlot}
+            actorId={actorId} copilotSlot={copilotSlot} startCopilotClosed={openAssignment}
             onSend={(body, visibility, suggestionId) => change(() => onSend(body, visibility, suggestionId), { suggestionId })} />}
           {ticket.status === 'RESOLVED' && <section className="tk-notice"><h3>Phiếu đã giải quyết · Chờ xác nhận</h3>
             <p>{customer ? 'Vấn đề đã ổn chưa? Đóng phiếu nếu xong, hoặc mở lại để nhân viên xử lý tiếp.'

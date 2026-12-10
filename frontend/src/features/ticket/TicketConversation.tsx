@@ -82,15 +82,16 @@ const docked = window.matchMedia('(min-width: 1280px)');
 type ComposerProps = {
   id: string; ticketNumber: string; staff: boolean; busy: boolean; readOnly: boolean; requiresAssignment: boolean;
   copilotSlot?: HTMLDivElement | null;
+  startCopilotClosed?: boolean;
   summary: ReturnType<typeof useTicketSummary>;
   actorId: string;
   onSend: (body: string, visibility: MessageVisibility, suggestionId?: string) => Promise<boolean>;
 };
 
-export function Composer({ id, ticketNumber, staff, busy, readOnly, requiresAssignment, copilotSlot, summary, actorId, onSend }: ComposerProps) {
+export function Composer({ id, ticketNumber, staff, busy, readOnly, requiresAssignment, copilotSlot, startCopilotClosed, summary, actorId, onSend }: ComposerProps) {
   const { draft, setDraft } = useReplyDraft(actorId, id);
   const [visibility, setVisibility] = useState<MessageVisibility>('PUBLIC');
-  const [view, setView] = useState<CopilotView>(() => staff && !readOnly && wide.matches && !panelDismissed ? 'suggestion' : null);
+  const [view, setView] = useState<CopilotView>(() => staff && !readOnly && !startCopilotClosed && wide.matches && !panelDismissed ? 'suggestion' : null);
   const [pendingDiscard, setPendingDiscard] = useState<{ id: string; step: 'confirm' | 'error' } | null>(null);
   const [citation, setCitation] = useState<{ source: AISuggestionCitationDto; suggestionId: string } | null>(null);
   const [desktop, setDesktop] = useState(() => docked.matches);
