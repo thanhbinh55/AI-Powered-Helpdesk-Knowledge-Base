@@ -154,7 +154,7 @@ export const LoginView: React.FC<LoginViewProps> = ({
             </div>
 
             <div className="hidden md:block space-y-1.5 pt-2">
-              <p className="font-clarune-condensed font-semibold text-[12px] tracking-[0.72px] text-[#c9d4f5]">
+              <p className="font-clarune-condensed font-semibold text-[12px] tracking-[0.72px] text-[var(--nav-fg)]">
                 PHIẾU MẪU
               </p>
               <p className="font-clarune-condensed font-bold text-[34px] leading-[40px]">HD-0001</p>
