@@ -1,6 +1,7 @@
 package vn.edu.hcmus.helpdesk.common.error;
 
 import jakarta.persistence.OptimisticLockException;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
@@ -21,6 +22,7 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
 
+@Slf4j
 @RestControllerAdvice
 public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
 
@@ -86,8 +88,10 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
 
     @ExceptionHandler(Exception.class)
     public ResponseEntity<ErrorEnvelope> handleGeneral(Exception ex, WebRequest request) {
+        String requestId = getOrCreateRequestId(request);
+        log.error("Unhandled exception [requestId={}]", requestId, ex);
         return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
-                .body(internalError(getOrCreateRequestId(request)));
+                .body(internalError(requestId));
     }
 
     private ErrorEnvelope validationError(MethodArgumentNotValidException ex, String requestId) {

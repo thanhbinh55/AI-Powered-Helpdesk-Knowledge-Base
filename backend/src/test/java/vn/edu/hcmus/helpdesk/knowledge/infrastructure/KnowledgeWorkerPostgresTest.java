@@ -349,7 +349,9 @@ class KnowledgeWorkerPostgresTest {
                 new DeterministicMockEmbeddingProvider().embed("Policy").vector());
         db.update("insert into knowledge_chunks(id,document_id,chunk_index,content,embedding) values(?,?,0,'Existing',cast(? as vector))",
                 UUID.randomUUID(), id, "[1" + ",0".repeat(767) + "]");
-        assertThatThrownBy(() -> worker.complete(claim, List.of(section))).isInstanceOf(RuntimeException.class);
+        var invalidSection = new KnowledgeIngestionWorker.EmbeddedPage(new ParsedPage(null, null), section.vector());
+        assertThatThrownBy(() -> worker.complete(claim, List.of(section, invalidSection))).isInstanceOf(RuntimeException.class);
+        assertThat(chunkCount(id)).isEqualTo(1);
         assertThat(documentState(id)).isEqualTo("PROCESSING");
         assertThat(db.queryForObject("select status from knowledge_ingestion_jobs where document_id=?", String.class, id)).isEqualTo("RUNNING");
         db.update("update knowledge_documents set status='ARCHIVED',published=false,archived_at=now() where id=?", id);
@@ -366,10 +368,19 @@ class KnowledgeWorkerPostgresTest {
         });
         try (var bounded = new KnowledgeIngestionWorker(jobs, documents, chunks, storage, new PdfBoxDocumentParser(),
                 new PlainTextMarkdownParser(), new KnowledgeChunker(), embedding, manager,
-                Duration.ofSeconds(30), Duration.ofMillis(50))) {
+                Duration.ofSeconds(30), Duration.ofMillis(200))) {
             bounded.pollAndProcessNextJob();
             assertThat(db.queryForObject("select last_error_code from knowledge_ingestion_jobs where document_id=?", String.class, id)).isEqualTo("AI_PROVIDER_TIMEOUT");
             assertThat(chunkCount(id)).isZero();
+
+            // Subsequent jobs must still be processed even if a previous slow task unwinds slowly.
+            doAnswer(call -> new DeterministicMockEmbeddingProvider().embed(call.getArgument(0)))
+                    .when(embedding).embed(anyString());
+            UUID next = upload();
+            db.update("update knowledge_ingestion_jobs set next_run_at=now()-interval '1 second' where document_id=?", next);
+            bounded.pollAndProcessNextJob();
+            assertThat(documentState(next)).isEqualTo("READY");
+            assertThat(chunkCount(next)).isEqualTo(2);
         }
     }
 }

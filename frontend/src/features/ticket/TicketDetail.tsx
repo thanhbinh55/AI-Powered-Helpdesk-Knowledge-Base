@@ -87,10 +87,11 @@ export function TicketDetail({ id, role, actorId, openAssignment, copilotSlot, o
   const recommendedId = recommendation && ticket?.recommendedAgentId;
   const assigned = !!ticket && (role === 'ADMIN' || ticket.assignedAgentId === actorId);
   const writable = ticket && ticket.status !== 'RESOLVED' && ticket.status !== 'CLOSED';
-  async function change(action: () => Promise<unknown>, mode?: 'claim' | 'recommended-assignment') {
+  async function change(action: () => Promise<unknown>, opts: { mode?: 'claim' | 'recommended-assignment'; suggestionId?: string } = {}) {
     if (changing.current) return false;
-    const claiming = mode === 'claim';
-    const quickAssignment = mode === 'recommended-assignment';
+    const claiming = opts.mode === 'claim';
+    const quickAssignment = opts.mode === 'recommended-assignment';
+    const suggestionId = opts.suggestionId;
     changing.current = true;
     setBusy(true);
     setQuickAssigning(quickAssignment);
@@ -108,8 +109,12 @@ export function TicketDetail({ id, role, actorId, openAssignment, copilotSlot, o
       return true;
     } catch (e) {
       if (e instanceof ApiClientError && e.status === 409 && ['TICKET_VERSION_CONFLICT', 'TICKET_ALREADY_CLAIMED'].includes(e.code)) {
-        setClaimConflict(claiming);
-        setDialog('conflict');
+        if (suggestionId && e.code === 'TICKET_VERSION_CONFLICT') {
+          setError({ message: 'Phiếu vừa thay đổi. Vui lòng xem lại bản nháp trước khi gửi.', atRouting: false });
+        } else {
+          setClaimConflict(claiming);
+          setDialog('conflict');
+        }
         setRevision(n => n + 1);
         onChange();
       } else {
@@ -157,13 +162,13 @@ export function TicketDetail({ id, role, actorId, openAssignment, copilotSlot, o
           })}</ol>}
         {!customer && <div className="tk-actions">
           {role === 'AGENT' && ticket.status === 'OPEN' && <button className="tk-primary" disabled={busy}
-            onClick={() => change(() => ticketApi.claimTicket(id, { version: ticket.version }), 'claim')}>Nhận xử lý</button>}
+            onClick={() => change(() => ticketApi.claimTicket(id, { version: ticket.version }), { mode: 'claim' })}>Nhận xử lý</button>}
           {role === 'AGENT' && ticket.status === 'OPEN' && <small>Nhận phiếu để trả lời khách hoặc dùng trợ lý AI.</small>}
           {role === 'ADMIN' && writable && <div className="tk-slip-routing">
             {recommendation && <span className="tk-recommendation">Gợi ý: {recommendation}</span>}
             {recommendedId && <button type="button" className="tk-primary" disabled={busy} aria-label={`Gán ngay cho ${recommendation}`} onClick={() => void change(
               () => ticketApi.assignTicket(id, { assignedAgentId: recommendedId, version: ticket.version }),
-              'recommended-assignment',
+              { mode: 'recommended-assignment' },
             )}>{quickAssigning ? 'Đang gán…' : 'Gán ngay'}</button>}
             <button className={recommendedId || ticket.status === 'IN_PROGRESS' ? undefined : 'tk-primary'} disabled={busy} onClick={() => setDialog('assign')}>
               {ticket.assignedAgentId ? 'Chuyển người phụ trách' : 'Phân công'}</button>
@@ -191,7 +196,7 @@ export function TicketDetail({ id, role, actorId, openAssignment, copilotSlot, o
             ? 'Nhân viên đang chờ bạn bổ sung thông tin.' : 'Đang chờ khách hàng phản hồi.'}</p>}
           {(assigned || (customer && writable)) && <Composer key={String(writable)} id={id} ticketNumber={ticket.ticketNumber} staff={!customer} busy={busy} readOnly={!writable} summary={summary}
             draft={draft} setDraft={setDraft} copilotSlot={copilotSlot}
-            onSend={(body, visibility, suggestionId) => change(() => onSend(body, visibility, suggestionId))} />}
+            onSend={(body, visibility, suggestionId) => change(() => onSend(body, visibility, suggestionId), { suggestionId })} />}
           {ticket.status === 'RESOLVED' && <section className="tk-notice"><h3>Phiếu đã giải quyết · Chờ xác nhận</h3>
             <p>{customer ? 'Vấn đề đã ổn chưa? Đóng phiếu nếu xong, hoặc mở lại để nhân viên xử lý tiếp.'
               : 'Khách hàng sẽ xác nhận đóng phiếu, hoặc mở lại nếu vấn đề vẫn còn.'}</p>

@@ -33,6 +33,12 @@ public interface TicketMessageRepository extends JpaRepository<TicketMessage, UU
     @Query(value = THREAD + " and m.visibility = 'PUBLIC'" + CHRONOLOGICAL, nativeQuery = true)
     List<MessageView> publicThread(UUID ticketId);
 
+    // Keep the original report and recent public exchanges, in conversation order.
+    @Query(value = "select * from ((" + THREAD + " and m.visibility = 'PUBLIC'" + CHRONOLOGICAL + " limit 1) union ("
+            + THREAD + " and m.visibility = 'PUBLIC' order by m.created_at desc, m.id desc limit 8)) selected"
+            + " order by \"createdAt\", id", nativeQuery = true)
+    List<MessageView> summaryThread(UUID ticketId);
+
     @Query(value = THREAD + CHRONOLOGICAL, nativeQuery = true)
     List<MessageView> staffThread(UUID ticketId);
 }

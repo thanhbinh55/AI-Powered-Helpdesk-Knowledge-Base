@@ -27,7 +27,7 @@ public class KnowledgeIngestionJob {
 
     protected KnowledgeIngestionJob() {}
 
-    /** Creates the single initial job for a newly uploaded document. */
+    /** Creates a fresh ingestion job for an upload or a new article version. */
     public static KnowledgeIngestionJob pending(UUID documentId, Instant now) {
         KnowledgeIngestionJob job = new KnowledgeIngestionJob();
         job.id = UUID.randomUUID();
