@@ -28,7 +28,8 @@ test('Admin uploads, Agent reads a published source, and Admin archives it throu
   const errors: string[] = [];
   page.on('pageerror', error => errors.push(error.message));
   const search = async (query: string) => {
-    await page.getByRole('button', { name: 'Tìm kiếm chính sách', exact: true }).click();
+    const searchTab = page.getByRole('button', { name: 'Tìm kiếm chính sách', exact: true });
+    if (await searchTab.isVisible()) await searchTab.click();
     await page.getByRole('textbox', { name: 'Câu hỏi hoặc từ khóa' }).fill(query);
     await page.getByRole('button', { name: 'Tìm kiếm', exact: true }).click();
   };

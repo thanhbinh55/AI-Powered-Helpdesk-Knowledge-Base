@@ -91,7 +91,7 @@ export function Composer({ id, ticketNumber, staff, busy, readOnly, copilotSlot,
   const [visibility, setVisibility] = useState<MessageVisibility>('PUBLIC');
   const [view, setView] = useState<CopilotView>(() => staff && !readOnly && wide.matches && !panelDismissed ? 'suggestion' : null);
   const [pendingDiscard, setPendingDiscard] = useState<{ id: string; step: 'confirm' | 'error' } | null>(null);
-  const [citation, setCitation] = useState<AISuggestionCitationDto | null>(null);
+  const [citation, setCitation] = useState<{ source: AISuggestionCitationDto; suggestionId: string } | null>(null);
   const [desktop, setDesktop] = useState(() => docked.matches);
   const textarea = useRef<HTMLTextAreaElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
@@ -166,8 +166,8 @@ export function Composer({ id, ticketNumber, staff, busy, readOnly, copilotSlot,
         onDiscard={() => { if (current) setPendingDiscard({ id: current.id, step: 'confirm' }); }}
         onConfirmDiscard={discard} onCancelDiscard={() => setPendingDiscard(null)}
         onContinueManually={() => { setDraft(previous => ({ ...previous, suggestionId: undefined })); closePanel(true); }}
-        onViewCitation={setCitation} />
-      <CitationModal citation={citation} onClose={() => setCitation(null)} />
+        onViewCitation={(source, suggestionId) => setCitation({ source, suggestionId })} />
+      <CitationModal ticketId={id} citation={citation} onClose={() => setCitation(null)} />
     </>, copilotSlot)}
     {!readOnly && <form onSubmit={async e => {
       e.preventDefault();

@@ -176,17 +176,24 @@ function QaArticle({ article, query, onSearch, onUnavailable, onCreateTicket }: 
 function ArticleVotes({ id, initial }: { id: string; initial: KnowledgeVotesDto }) {
   const [votes, setVotes] = useState(initial);
   const action = useKnowledgeAction();
-  const rate = (helpful: boolean) => action.run(signal => knowledgeApi.sendFeedback(id, helpful, signal),
-    totals => setVotes({ ...totals, myVote: totals?.myVote === undefined ? helpful : totals.myVote }));
+  const rate = (helpful: boolean) => {
+    const choice = votes.myVote === helpful ? null : helpful;
+    return action.run(signal => choice === null
+      ? knowledgeApi.removeFeedback(id, signal)
+      : knowledgeApi.sendFeedback(id, choice, signal),
+    totals => setVotes({ ...totals, myVote: totals?.myVote === undefined ? choice : totals.myVote }));
+  };
   return <div className="qa-votes" role="group" aria-label="Bài viết có hữu ích?">
     <span aria-hidden="true">Hữu ích?</span>
     <div className="qa-vote-pill">
       <button aria-label="Hữu ích" aria-pressed={votes.myVote === true} disabled={action.busy}
-        onClick={() => votes.myVote !== true && rate(true)}><ArrowUp size={19} aria-hidden="true" /></button>
+        title={votes.myVote === true ? 'Bỏ phiếu hữu ích' : undefined}
+        onClick={() => rate(true)}><ArrowUp size={19} aria-hidden="true" /></button>
       {votes.helpfulCount != null && votes.notHelpfulCount != null &&
         <output aria-label="Điểm hữu ích">{count(votes.helpfulCount - votes.notHelpfulCount)}</output>}
       <button aria-label="Không hữu ích" aria-pressed={votes.myVote === false} disabled={action.busy}
-        onClick={() => votes.myVote !== false && rate(false)}><ArrowDown size={19} aria-hidden="true" /></button>
+        title={votes.myVote === false ? 'Bỏ phiếu không hữu ích' : undefined}
+        onClick={() => rate(false)}><ArrowDown size={19} aria-hidden="true" /></button>
     </div>
     {action.busy && <p role="status">Đang gửi đánh giá…</p>}
     {action.error && <p className="qa-vote-error" role="alert">Không thể gửi đánh giá. Vui lòng thử lại.</p>}

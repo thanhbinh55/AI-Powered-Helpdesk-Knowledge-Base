@@ -52,6 +52,41 @@ const assertLayout = async (page: Page) => {
   }
 };
 
+test('a selected vote can be removed to return the score to zero', async ({ page }) => {
+  const fixture = await ticketRoutes(page, 'CUSTOMER', []);
+  let myVote: boolean | null = null;
+  fixture.handle = async (route, url) => {
+    if (url.pathname.endsWith('/public-search')) {
+      await payload(route, [article]);
+    } else if (url.pathname.endsWith('/documents/hdmi')) {
+      await payload(route, { ...detail, helpfulCount: 0, notHelpfulCount: 0, myVote });
+    } else if (url.pathname.endsWith('/feedback')) {
+      myVote = route.request().method() === 'DELETE' ? null : route.request().postDataJSON().helpful;
+      await payload(route, { helpfulCount: myVote === true ? 1 : 0, notHelpfulCount: myVote === false ? 1 : 0, myVote });
+    } else return false;
+    return true;
+  };
+  await openQa(page);
+  await expect(page.getByRole('img', { name: 'Clarune' })).toBeVisible();
+  await page.getByRole('button', { name: new RegExp(article.title) }).click();
+  const yes = page.getByRole('button', { name: 'Hữu ích', exact: true });
+  const no = page.getByRole('button', { name: 'Không hữu ích', exact: true });
+  const score = page.getByLabel('Điểm hữu ích');
+  await expect(score).toHaveText('0');
+  await yes.click();
+  await expect(score).toHaveText('1');
+  await yes.click();
+  await expect(score).toHaveText('0');
+  await expect(yes).toHaveAttribute('aria-pressed', 'false');
+  await no.click();
+  await expect(score).toHaveText('-1');
+  await no.click();
+  await expect(score).toHaveText('0');
+  await expect(no).toHaveAttribute('aria-pressed', 'false');
+  expect(fixture.calls.filter(call => call.url.pathname.endsWith('/feedback')).map(call => call.method))
+    .toEqual(['POST', 'DELETE', 'POST', 'DELETE']);
+});
+
 for (const width of [390, 1366]) {
   test(`Hỏi đáp searches, restores history and changes votes at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });

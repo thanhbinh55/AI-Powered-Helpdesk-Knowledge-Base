@@ -94,6 +94,10 @@ export const knowledgeApi = {
     return apiClient.post<KnowledgeVotesDto | undefined>(`/api/v1/knowledge/documents/${documentId}/feedback`, { helpful }, { signal });
   },
 
+  async removeFeedback(documentId: string, signal?: AbortSignal): Promise<KnowledgeVotesDto | undefined> {
+    return apiClient.delete<KnowledgeVotesDto | undefined>(`/api/v1/knowledge/documents/${documentId}/feedback`, { signal });
+  },
+
   /** SCRUM-67: Published web articles for Hỏi đáp and ticket suggestions; an empty query lists the articles to start from. */
   async searchPublic(query: string, limit = 3, signal?: AbortSignal): Promise<PublicArticleDto[]> {
     const params = new URLSearchParams({ q: query, limit: String(limit) });

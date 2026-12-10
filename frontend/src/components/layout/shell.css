@@ -45,11 +45,12 @@
 }
 
 .shell-brand {
+  display: flex;
+  align-items: center;
   flex: none;
-  font-size: 20px;
-  font-weight: 650;
-  line-height: 1.2;
 }
+
+.shell-brand img { display: block; width: auto; height: 28px; }
 
 /* Customers scroll the whole page, so the bar and the blue banner below it stay one block. */
 .shell:not(.shell-staff) { overflow: hidden auto; }
@@ -309,6 +310,10 @@
   .shell-customer-bar button { padding-inline: 5px; font-size: 13px; }
 }
 
+@media (max-width: 479px) {
+  .shell-customer-bar .shell-brand img { width: 32px; height: 32px; }
+}
+
 @media (min-width: 768px) {
   .shell-staff { --shell-top: 0px; flex-direction: row; }
   .shell-desktop-rail { display: block; flex: 0 0 220px; }
@@ -323,7 +328,9 @@
 @media (768px <= width < 1280px) {
   .shell-desktop-rail { flex-basis: 64px; }
   .shell-rail { padding-top: 20px; }
-  .shell-rail-heading, .shell-rail-text, .shell-count, .shell-card-details { display: none; }
+  .shell-rail-heading { justify-items: center; margin-left: 0; }
+  .shell-rail-heading .shell-brand img { width: 32px; height: 32px; }
+  .shell-rail-heading .shell-label, .shell-rail-text, .shell-count, .shell-card-details { display: none; }
   .shell-rail-nav { margin-top: 0; }
   .shell-rail-footer { padding-inline: 10px; }
   .shell-rail-button { justify-content: center; padding: 0; }

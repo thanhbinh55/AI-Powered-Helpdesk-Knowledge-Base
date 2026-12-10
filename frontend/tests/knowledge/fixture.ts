@@ -78,7 +78,12 @@ export async function knowledgeFixture(page: Page, role: UserRole = 'ADMIN', ini
     if (path.startsWith('/api/v1/knowledge/articles/') && method === 'PUT') {
       const document = state.documents.find(item => path.endsWith(`/${item.id}`));
       if (!document) return fail(route, 404, 'NOT_FOUND', 'Không tìm thấy bài viết');
-      Object.assign(document, request.postDataJSON() as KnowledgeArticleRequest);
+      const { expectedVersion, ...article } = request.postDataJSON() as KnowledgeArticleRequest;
+      const currentVersion = document.currentVersion ?? 1;
+      if (expectedVersion != null && expectedVersion !== currentVersion) {
+        return fail(route, 409, 'CONFLICT', `Bài viết đã được cập nhật lên phiên bản ${currentVersion}. Vui lòng tải lại.`);
+      }
+      Object.assign(document, article, { currentVersion: currentVersion + 1 });
       return envelope(route, document);
     }
     const match = path.match(/\/documents\/([^/]+)(?:\/(publish|archive|retry|versions|feedback))?$/);

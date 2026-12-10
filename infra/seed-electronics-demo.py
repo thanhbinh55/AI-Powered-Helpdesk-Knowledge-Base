@@ -11,6 +11,7 @@ import os
 import sys
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 from pathlib import Path
 
@@ -69,6 +70,57 @@ def login(email: str, password: str) -> str:
     return res["data"]["accessToken"]
 
 
+def require_status(code: int, response: dict, expected: int, action: str):
+    if code != expected:
+        error = response.get("error", {})
+        raise RuntimeError(f"{action}: HTTP {code} {error.get('code', '')} {error.get('message', '')}".strip())
+    return response["data"]
+
+
+def seed_user(path: str, full_name: str, email: str, admin_token: str | None = None):
+    payload = {"fullName": full_name, "email": email, "password": DEMO_PASSWORD}
+    if admin_token is None:
+        payload["confirmPassword"] = DEMO_PASSWORD
+    code, response = http_json("POST", path, payload, token=admin_token)
+    if code == 409 and response.get("error", {}).get("code") == "EMAIL_ALREADY_EXISTS":
+        print(f"  Account {email}: already exists")
+    else:
+        require_status(code, response, 201, f"Create account {email}")
+        print(f"  Account {email}: created")
+
+
+def list_all(path: str, token: str, **filters):
+    page = 0
+    while True:
+        query = urllib.parse.urlencode({"page": page, "size": 100, **filters})
+        code, response = http_json("GET", f"{path}?{query}", token=token)
+        yield from require_status(code, response, 200, f"List {path}")
+        page += 1
+        if page >= response["page"]["totalPages"]:
+            return
+
+
+def publish_when_ready(token: str, document: dict):
+    doc_id = document["id"]
+    path = f"/api/v1/knowledge/documents/{doc_id}"
+    for _ in range(24):
+        code, response = http_json("GET", path, token=token)
+        detail = require_status(code, response, 200, f"Read document {doc_id}")
+        if detail["published"]:
+            return
+        if detail["status"] == "READY":
+            code, response = http_json("POST", f"{path}/publish", token=token)
+            published = require_status(code, response, 200, f"Publish document {doc_id}")
+            if not published["published"]:
+                raise RuntimeError(f"Document {doc_id} is still unpublished")
+            print(f"  Published KB doc {doc_id}")
+            return
+        if detail["status"] in ("FAILED", "ARCHIVED"):
+            raise RuntimeError(f"Document {doc_id} is {detail['status']}: {detail.get('failureCode') or document['title']}")
+        time.sleep(2.5)
+    raise RuntimeError(f"Timed out waiting for document {doc_id} to be ready")
+
+
 def main():
     if not ADMIN_PASSWORD or not DEMO_PASSWORD:
         raise SystemExit("Please set ADMIN_BOOTSTRAP_PASSWORD and DEMO_USER_PASSWORD in environment / .env")
@@ -79,84 +131,62 @@ def main():
         ("Nguyễn Văn An", "agent1@clarune.vn"),
         ("Trần Thị Bình", "agent2@clarune.vn"),
     ]:
-        code, _ = http_json(
-            "POST",
-            "/api/v1/admin/agents",
-            {"fullName": full_name, "email": email, "password": DEMO_PASSWORD},
-            token=admin_token,
-        )
-        print(f"  Agent {email}: {'created' if code == 201 else f'skipped (HTTP {code})'}")
+        seed_user("/api/v1/admin/agents", full_name, email, admin_token)
+        login(email, DEMO_PASSWORD)
 
     customer_tokens = []
     for full_name, email in [
         ("Lê Minh Khách", "customer1@clarune.vn"),
         ("Phạm Thu Hà", "customer2@clarune.vn"),
     ]:
-        code, _ = http_json(
-            "POST",
-            "/api/v1/auth/register",
-            {
-                "fullName": full_name,
-                "email": email,
-                "password": DEMO_PASSWORD,
-                "confirmPassword": DEMO_PASSWORD,
-            },
-        )
-        print(f"  Customer {email}: {'created' if code == 201 else f'skipped (HTTP {code})'}")
+        seed_user("/api/v1/auth/register", full_name, email)
         customer_tokens.append(login(email, DEMO_PASSWORD))
 
     manifest = json.loads((CORPUS_DIR / "manifest.json").read_text(encoding="utf-8"))
-    _, existing_docs = http_json("GET", "/api/v1/knowledge/documents?page=0&size=100", token=admin_token)
-    existing_by_title = {d["title"]: d for d in existing_docs.get("data", [])}
+    existing_by_title = {d["title"]: d for d in list_all("/api/v1/knowledge/documents", admin_token)}
 
-    pending_publish_ids = []
+    pending_publish = []
     for doc in manifest.get("documents", []):
         title = doc["title"]
         existing = existing_by_title.get(title)
         if existing is not None:
-            if existing.get("status") != "PUBLISHED":
-                pending_publish_ids.append(existing["id"])
-                print(f"  Existing unpublished KB doc queued for publish: {title} ({existing.get('status')})")
+            if not existing["published"]:
+                pending_publish.append(existing)
             continue
         created = upload_markdown(admin_token, title, CORPUS_DIR / doc["path"])
-        pending_publish_ids.append(created["id"])
+        pending_publish.append(created)
         print(f"  Uploaded KB doc: {title}")
 
-    for doc_id in pending_publish_ids:
-        for _ in range(24):
-            _, detail = http_json("GET", f"/api/v1/knowledge/documents/{doc_id}", token=admin_token)
-            st = detail.get("data", {}).get("status")
-            if st == "READY":
-                http_json("POST", f"/api/v1/knowledge/documents/{doc_id}/publish", token=admin_token)
-                print(f"  Published KB doc {doc_id}")
-                break
-            if st == "FAILED":
-                print(f"  WARNING: KB doc {doc_id} failed ingestion", file=sys.stderr)
-                break
-            time.sleep(2.5)
+    for document in pending_publish:
+        publish_when_ready(admin_token, document)
 
-    _, existing_tickets = http_json("GET", "/api/v1/tickets?page=0&size=20", token=admin_token)
-    if not existing_tickets.get("data"):
-        samples = [
-            (
-                customer_tokens[0],
-                "TV Samsung không lên nguồn",
-                "TV Samsung 55 inch nhà mình bật không lên nguồn, đèn standby không sáng. Hướng dẫn kiểm tra giúp mình.",
-            ),
-            (
-                customer_tokens[1],
-                "TV mất tiếng khi cắm HDMI",
-                "Khi mình cắm laptop qua cổng HDMI vào TV thì có hình nhưng không có tiếng. Cách xử lý như thế nào?",
-            ),
-        ]
-        for tok, subj, desc in samples:
-            code, _ = http_json("POST", "/api/v1/tickets", {"subject": subj, "description": desc}, token=tok)
-            print(f"  Sample ticket '{subj}': HTTP {code}")
-    else:
-        print("  Sample tickets already present; skipped.")
+    samples = [
+        (
+            customer_tokens[0],
+            "TV Samsung không lên nguồn",
+            "TV Samsung 55 inch nhà mình bật không lên nguồn, đèn standby không sáng. Hướng dẫn kiểm tra giúp mình.",
+        ),
+        (
+            customer_tokens[1],
+            "TV mất tiếng khi cắm HDMI",
+            "Khi mình cắm laptop qua cổng HDMI vào TV thì có hình nhưng không có tiếng. Cách xử lý như thế nào?",
+        ),
+    ]
+    for token, subject, description in samples:
+        if any(ticket["subject"] == subject for ticket in list_all("/api/v1/tickets", token, q=subject)):
+            print(f"  Sample ticket '{subject}': already exists")
+            continue
+        code, response = http_json(
+            "POST", "/api/v1/tickets", {"subject": subject, "description": description}, token=token,
+        )
+        require_status(code, response, 201, f"Create ticket '{subject}'")
+        print(f"  Sample ticket '{subject}': created")
 
     print("Seed completed.")
 
 
 if __name__ == "__main__":
-    main()
+    try:
+        main()
+    except (RuntimeError, urllib.error.URLError) as exc:
+        sys.exit(f"Seed failed: {exc}")

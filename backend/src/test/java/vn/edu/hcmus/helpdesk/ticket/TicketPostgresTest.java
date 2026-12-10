@@ -1,5 +1,6 @@
 package vn.edu.hcmus.helpdesk.ticket;
 
+import java.time.Duration;
 import java.util.*;
 import java.util.concurrent.*;
 import com.fasterxml.jackson.databind.JsonNode;
@@ -20,6 +21,7 @@ import vn.edu.hcmus.helpdesk.ticket.application.*;
 import vn.edu.hcmus.helpdesk.ticket.domain.*;
 
 import static org.assertj.core.api.Assertions.*;
+import static org.awaitility.Awaitility.await;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -151,9 +153,44 @@ class TicketPostgresTest {
     }
 
     @Test
+    void claimReturnsTheSameNotFoundForMissingAndOtherAgentsTickets() throws Exception {
+        service.assignTicket(admin, id, otherAgent.userId(), 0);
+        for (UUID target : List.of(UUID.randomUUID(), id)) {
+            mvc.perform(command(agent, post("/api/v1/tickets/{id}/claim", target), "{\"version\":0}"))
+                    .andExpect(status().isNotFound())
+                    .andExpect(jsonPath("$.error.code").value("RESOURCE_NOT_FOUND"))
+                    .andExpect(jsonPath("$.error.message").value("Không tìm thấy phiếu."));
+        }
+        assertThat(service.getTicket(admin, id).assignedAgentId()).isEqualTo(otherAgent.userId());
+        assertThat(service.listEvents(admin, id)).extracting(TicketEventDto::eventType)
+                .doesNotContain(TicketEventType.CLAIMED);
+    }
+
+    @Test
+    @Transactional
     void onlyOneAgentClaimsAndOnlyOneEventCommits() throws Exception {
-        race(command(agent, post(path("/claim")), "{\"version\":0}"),
-                command(otherAgent, post(path("/claim")), "{\"version\":0}"));
+        // Commit the OPEN fixture so both connections can see it.
+        TestTransaction.flagForCommit();
+        TestTransaction.end();
+        TestTransaction.start();
+        try (var worker = Executors.newSingleThreadExecutor()) {
+            Future<?> contender;
+            try {
+                mvc.perform(command(agent, post(path("/claim")), "{\"version\":0}")).andExpect(status().isOk());
+                int winnerPid = db.queryForObject("select pg_backend_pid()", Integer.class);
+                contender = worker.submit(() -> mvc.perform(command(otherAgent, post(path("/claim")), "{\"version\":0}"))
+                        .andExpect(status().isConflict())
+                        .andExpect(jsonPath("$.error.code").value("TICKET_VERSION_CONFLICT")));
+                // Hold the winning transaction open until the contender has seen OPEN and is waiting to update.
+                await().atMost(Duration.ofSeconds(5)).until(() -> db.queryForObject("""
+                        select exists(select 1 from pg_stat_activity where ? = any(pg_blocking_pids(pid)))
+                        """, Boolean.class, winnerPid));
+                TestTransaction.flagForCommit();
+            } finally {
+                TestTransaction.end();
+            }
+            contender.get(5, TimeUnit.SECONDS);
+        }
         assertThat(service.listEvents(admin, id)).extracting(TicketEventDto::eventType)
                 .containsExactly(TicketEventType.TICKET_CREATED, TicketEventType.CLAIMED);
         assertThat(service.getTicket(admin, id).version()).isEqualTo(1);

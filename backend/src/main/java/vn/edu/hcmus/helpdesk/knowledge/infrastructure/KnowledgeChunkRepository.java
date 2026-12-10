@@ -4,6 +4,7 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import vn.edu.hcmus.helpdesk.knowledge.domain.KnowledgeChunk;
 import java.util.UUID;
 import java.util.List;
+import java.util.Optional;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.Query;
@@ -48,6 +49,21 @@ public interface KnowledgeChunkRepository extends JpaRepository<KnowledgeChunk, 
               AND c.document_version = d.current_version
             """, nativeQuery = true)
     long countPublishable(@Param("ids") List<UUID> ids);
+
+    /** Resolves the cited version, including archived content and uploaded documents without version rows. */
+    @Query(value = """
+            SELECT COALESCE(v.markdown_content, (
+                SELECT string_agg(s.content, chr(10) ORDER BY s.chunk_index)
+                FROM knowledge_chunks s
+                WHERE s.document_id = c.document_id AND s.document_version = c.document_version
+                  AND (s.content ILIKE '%nguồn%' OR s.content ILIKE '%source%')
+            ))
+            FROM knowledge_chunks c
+            LEFT JOIN knowledge_document_versions v
+              ON v.document_id = c.document_id AND v.version_no = c.document_version
+            WHERE c.id = :id
+            """, nativeQuery = true)
+    Optional<String> findCitationSourceText(@Param("id") UUID id);
 
     Page<KnowledgeChunk> findByDocumentIdAndDocumentVersion(UUID documentId, int documentVersion, Pageable pageable);
 
