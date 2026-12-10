@@ -458,7 +458,7 @@
 }
 
 @media (min-width: 768px) and (min-height: 560px), (min-height: 800px) {
-  .shell .tk-customer:has(.tk-detail) { height: calc(100dvh - var(--shell-top)); padding-block: 16px 20px; }
+  .shell .tk-customer:has(.tk-detail) { height: calc(100dvh - var(--shell-top)); padding-bottom: 8px; }
   .tk-container:has(> .tk-detail) { height: 100%; }
   :is(.tk-workspace, .tk-customer) .tk-detail { display: flex; flex-direction: column; align-items: stretch; height: 100%; }
   :is(.tk-workspace, .tk-customer) .tk-detail > * { flex-shrink: 0; }
@@ -467,4 +467,20 @@
     flex: 1 1 88px; min-height: 88px; overflow: auto; overflow-anchor: none; overscroll-behavior: contain;
   }
   :is(.tk-workspace, .tk-customer) .tk-composer textarea { max-height: min(220px, 26dvh); }
+}
+
+/* Keep the customer's reply and ticket context in view alongside the conversation. */
+.tk-customer :is(.tk-slip-stub, .tk-slip-body) { padding-block: 6px; }
+.tk-customer .tk-slip h1 { margin-bottom: 4px; }
+.tk-customer .tk-progress { margin-block: 6px 0; padding-block: 5px; }
+.tk-customer .tk-composer { padding: 6px 12px; }
+.tk-customer .tk-composer h3 { margin: 0 0 4px; }
+.tk-customer .tk-composer textarea { min-height: 48px; }
+.tk-customer .tk-composer footer { flex-wrap: nowrap; gap: 8px; margin-top: 4px; padding-top: 4px; }
+.tk-customer .tk-composer footer button { flex: none; }
+.tk-customer .tk-notice { margin-block: 4px; padding: 6px 12px; }
+
+@media (max-width: 767px) {
+  .tk-customer .tk-slip-stub { min-height: 44px; }
+  .tk-customer .tk-slip .tk-stamp { top: 8px; }
 }

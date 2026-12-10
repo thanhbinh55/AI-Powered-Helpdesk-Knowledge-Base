@@ -58,9 +58,8 @@
 .shell:not(.shell-staff) .shell-content > * { height: auto; overflow: clip visible; }
 .shell-customer-bar { position: sticky; top: 0; }
 
-.shell:not(.shell-staff) .tk-customer:has(> .tk-container > .tk-back, > .tk-container > .tk-detail > .tk-back) {
-  padding-top: 16px;
-}
+.shell:not(.shell-staff) .tk-customer:has(> .tk-container > .tk-back) { padding-top: 16px; }
+.shell:not(.shell-staff) .tk-customer:has(> .tk-container > .tk-detail > .tk-back) { padding-top: 8px; }
 
 .shell-customer-bar::after {
   content: '';
