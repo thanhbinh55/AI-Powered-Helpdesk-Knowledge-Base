@@ -100,9 +100,9 @@ export function TicketDetail({ id, role, actorId, openAssignment, copilotSlot, o
       const events = role === 'ADMIN' || (role === 'AGENT' && ticket.assignedAgentId === actorId)
         ? await ticketApi.listEvents(id).catch(error => {
           if (role === 'AGENT' && accessDenied(error)) throw error;
-          return [];
+          return undefined;
         }) : [];
-      return { ticket, messages, events, statusChangesUnavailable: false };
+      return { ticket, messages, events: events ?? [], statusChangesUnavailable: !events };
     } catch (error) {
       if (role === 'AGENT' && accessDenied(error)) return null;
       throw error;
