@@ -40,7 +40,7 @@ interface AISuggestionCardProps {
   onConfirmDiscard: () => void;
   onCancelDiscard: () => void;
   onContinueManually: () => void;
-  onViewCitation: (citation: AISuggestionCitationDto) => void;
+  onViewCitation: (citation: AISuggestionCitationDto, suggestionId: string) => void;
 }
 
 /** Copilot panel: A03 draft + citations, A05 generating, A-AIError, A-DiscardConfirm and A11 history. */
@@ -209,7 +209,7 @@ export function AISuggestionCard({
                         type="button"
                         className="copilot-source text-left"
                         key={citation.sourceId ?? `${citation.chunkId}-${citation.citationOrder}`}
-                        onClick={() => onViewCitation(citation)}
+                        onClick={() => onViewCitation(citation, current.id)}
                       >
                         <span className="copilot-link font-semibold">[{citation.citationOrder}]</span>
                         <span className="min-w-0 flex-1">

@@ -2,6 +2,7 @@ package vn.edu.hcmus.helpdesk.knowledge.port;
 
 import java.util.Collection;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 import vn.edu.hcmus.helpdesk.common.security.ActorPrincipal;
 
@@ -16,4 +17,7 @@ public interface KnowledgeRetriever {
 
     /** Requires the caller's save transaction so source locks remain held until the suggestion commits. */
     boolean areChunksStillPublishable(Collection<UUID> chunkIds);
+
+    /** Caller must first authorize access to the citation that references this chunk. */
+    Optional<String> findCitationOrigin(UUID chunkId);
 }

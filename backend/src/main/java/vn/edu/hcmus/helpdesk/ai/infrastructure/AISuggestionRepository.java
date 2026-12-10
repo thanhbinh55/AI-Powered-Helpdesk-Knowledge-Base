@@ -18,6 +18,8 @@ public interface AISuggestionRepository extends JpaRepository<AISuggestion, UUID
     @Query("select s from AISuggestion s where s.id = :id and s.ticketId = :ticketId")
     Optional<AISuggestion> findByIdAndTicketIdForUpdate(@Param("id") UUID id, @Param("ticketId") UUID ticketId);
 
+    Optional<AISuggestion> findByIdAndTicketId(UUID id, UUID ticketId);
+
     @Query("select s.ticketId from AISuggestion s where s.id = :id")
     Optional<UUID> findTicketIdById(@Param("id") UUID id);
 

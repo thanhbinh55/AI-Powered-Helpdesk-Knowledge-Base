@@ -47,6 +47,7 @@ import vn.edu.hcmus.helpdesk.knowledge.port.RetrievedChunk;
 
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
+import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
@@ -64,9 +65,11 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.Semaphore;
 import java.util.concurrent.TimeUnit;
+import java.util.regex.Pattern;
 
 /** Coordinates document ingestion, administrator lifecycle actions and role-filtered retrieval. */
 @Service
@@ -75,6 +78,10 @@ public class KnowledgeApplicationService implements KnowledgeRetriever {
     private static final int EMBEDDING_CACHE_MAX_ENTRIES = 256;
     private static final long EMBEDDING_CACHE_TTL_NANOS = TimeUnit.MINUTES.toNanos(5);
     private static final long RATE_LIMIT_WINDOW_NANOS = TimeUnit.MINUTES.toNanos(1);
+    private static final Pattern SOURCE_LINK = Pattern.compile(
+            "^\\h*(?:\\*\\*)?(?:Nguồn|Source)(?:\\*\\*)?\\h*[:—–-]\\h*"
+                    + "(?:\\[[^\\]\\r\\n]+]\\()?((?i:https?)://[^\\s<>()]+)",
+            Pattern.MULTILINE | Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
 
     private final KnowledgeDocumentRepository documents;
     private final KnowledgeIngestionJobRepository jobs;
@@ -370,12 +377,40 @@ public class KnowledgeApplicationService implements KnowledgeRetriever {
     /** Serializes votes with lifecycle writers via FOR SHARE, allowing concurrent readers and votes. */
     @Transactional(timeout = 10)
     public KnowledgeVotesDto sendFeedback(ActorPrincipal actor, UUID id, KnowledgeFeedbackRequest request) {
+        requireFeedbackAccess(actor, id);
+        feedback.upsert(id, actor.userId(), request.helpful());
+        return readVotes(id, actor.userId());
+    }
+
+    @Transactional(timeout = 10)
+    public KnowledgeVotesDto removeFeedback(ActorPrincipal actor, UUID id) {
+        requireFeedbackAccess(actor, id);
+        feedback.deleteVote(id, actor.userId());
+        return readVotes(id, actor.userId());
+    }
+
+    private void requireFeedbackAccess(ActorPrincipal actor, UUID id) {
         requireEnabledActor(actor);
         var document = documents.lockForRead(id).orElseThrow(() -> AppException.notFound("Tài liệu không còn khả dụng"));
         requireDocumentAccess(actor, document);
         if (!document.isQueryableByAgent()) throw AppException.notFound("Tài liệu không còn khả dụng");
-        feedback.upsert(id, actor.userId(), request.helpful());
-        return readVotes(id, actor.userId());
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Optional<String> findCitationOrigin(UUID chunkId) {
+        return chunks.findCitationSourceText(chunkId)
+                .flatMap(text -> SOURCE_LINK.matcher(text).results()
+                        .map(match -> match.group(1)).filter(KnowledgeApplicationService::isSourceUrl).findFirst());
+    }
+
+    private static boolean isSourceUrl(String value) {
+        try {
+            URI url = URI.create(value);
+            return url.getHost() != null && url.getRawUserInfo() == null;
+        } catch (IllegalArgumentException exception) {
+            return false;
+        }
     }
 
     /** Uses the same aggregate and actor-specific mapping for detail and feedback responses. */

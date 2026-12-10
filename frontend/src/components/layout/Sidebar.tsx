@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { BookOpen, CheckCircle2, Inbox, LogOut, Menu, MessageCircleQuestion, UserRound, Users, X } from 'lucide-react';
 import type { UserProfileDto } from '../../types/api';
+import { ShellBrand } from './ShellBrand';
 
 export type NavTab = 'QUEUE' | 'MY_TICKETS' | 'QA' | 'KNOWLEDGE_BASE' | 'ADMIN_USERS';
 
@@ -34,7 +35,7 @@ function Rail({ user, currentTab, onSelectTab, openTicketCount, assignedTicketCo
   return (
     <aside className="shell-rail">
       <header className="shell-rail-heading">
-        <span className="shell-brand">Clarune</span>
+        <ShellBrand compactAt="(min-width: 768px) and (max-width: 1279px)" />
         <span className="shell-label">Sổ tiếp nhận bảo hành</span>
         {onClose && <button className="shell-menu-button" autoFocus aria-label="Đóng menu" onClick={onClose}><X /></button>}
       </header>
@@ -90,7 +91,7 @@ export function Sidebar(props: SidebarProps) {
   return (
     <>
       <header className="shell-bar shell-staff-bar">
-        <span className="shell-brand">Clarune</span>
+        <ShellBrand />
         <button className="shell-menu-button" aria-label="Mở menu" aria-haspopup="dialog" aria-expanded={menuOpen}
           aria-controls="staff-menu" onClick={() => { dialog.current?.showModal(); setMenuOpen(true); }}>
           <Menu />
