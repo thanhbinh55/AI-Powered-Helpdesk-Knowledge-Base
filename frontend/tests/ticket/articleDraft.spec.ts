@@ -11,22 +11,43 @@ const summary = {
 };
 
 test('draft keeps its three headings and omits names, contacts and staff instructions', () => {
-  const ticket = ticketFixture('1', { subject: `${subject} 0912 345 678 an+hd@example.test`, assignedAgentName: 'Trần Văn An' });
+  const ticket = ticketFixture('1', { subject: `${subject} KHÁCH HÀNG MẪU hd-0001 0912 345 678 an+hd@example.test`, assignedAgentName: 'Trần Văn An' });
   const message = {
     id: 'msg', ticketId: '1', authorId: 'staff', authorName: 'Nguyễn Hà',
     authorRole: 'AGENT' as const, body: 'TV', visibility: 'INTERNAL' as const, createdAt: ticket.createdAt,
   };
   expect(buildArticleDraft(ticket, [message, { ...message, authorName: 'An' }], {
-    summary: 'TV (55 inch) lỗi HDMI.\nKhách hàng mẫu Trần Văn An Nguyễn Hà HD-0001 an+hd@example.test +84 (0) 912-345-678 0912 345 678',
-    keyPoints: [...summary.keyPoints, 'Android giữ số sê-ri 1234567890123.'],
+    summary: 'TV (55 inch) lỗi HDMI.\nKhách hàng mẫu trần văn an NGUYỄN HÀ HD-0001 an+hd@example.test +84 (0) 912-345-678 0912 345 678',
+    keyPoints: [...summary.keyPoints, 'CMND: 123456789, CCCD: 123456789012, thẻ: 1234567890123 và 4200 0000 0000 0000.'],
     nextAction: summary.nextAction,
   })).toEqual({
     title: subject,
-    content: '## Vấn đề\n\nTV (55 inch) lỗi HDMI.\n\n## Cách xử lý\n\n- Kiểm tra dây cáp. Thử cổng HDMI khác.\n- Chọn lại đầu ra âm thanh.\n- Android giữ số sê-ri 1234567890123.\n\n## Khi nào cần tạo yêu cầu hỗ trợ',
+    content: '## Vấn đề\n\nTV (55 inch) lỗi HDMI.\n\n## Cách xử lý\n\n- Kiểm tra dây cáp. Thử cổng HDMI khác.\n- Chọn lại đầu ra âm thanh.\n- CMND: , CCCD: , thẻ: và .\n\n## Khi nào cần tạo yêu cầu hỗ trợ',
   });
   expect(buildArticleDraft(ticket, [])).toEqual({
     title: subject, content: `## Vấn đề\n\n${subject}\n\n## Cách xử lý\n\n## Khi nào cần tạo yêu cầu hỗ trợ`,
   });
+});
+
+test('draft preview strips links, images and HTML from ticket text', async ({ page }) => {
+  const unsafeSubject = '[Trợ giúp](/help)';
+  const unsafeSummary = '![Ảnh](https://example.test/image.png) và <em>ghi chú</em>';
+  const unsafePoint = '[Kiểm tra](/guide) tại www.example.test';
+  const fixture = await ticketRoutes(page, 'ADMIN', [ticketFixture('1', { subject: unsafeSubject, status: 'RESOLVED' })]);
+  fixture.handle = async (route, url) => {
+    if (!url.pathname.endsWith('/ai-summary')) return false;
+    await payload(route, { summary: unsafeSummary, keyPoints: [unsafePoint] });
+    return true;
+  };
+  await openLedger(page);
+  await page.locator('.tk-row').filter({ hasText: 'HD-0001' }).click();
+  await page.getByRole('button', { name: composeLabel }).click();
+  const preview = page.getByRole('region', { name: 'Xem trước' });
+  await expect(preview).toContainText('Ảnh và ghi chú');
+  await expect(preview).toContainText('Kiểm tra tại');
+  await expect(preview.locator('a, img, em')).toHaveCount(0);
+  await expect(page.getByLabel('Tiêu đề', { exact: true })).toHaveValue('Trợ giúp');
+  expect(buildArticleDraft(fixture.tickets[0], []).content).toContain('## Vấn đề\n\nTrợ giúp');
 });
 
 for (const width of [390, 820, 1366, 1920]) {

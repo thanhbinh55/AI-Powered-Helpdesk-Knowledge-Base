@@ -1,7 +1,6 @@
 package vn.edu.hcmus.helpdesk.ai.infrastructure;
 
 import jakarta.persistence.LockModeType;
-import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
@@ -22,6 +21,5 @@ public interface AISuggestionRepository extends JpaRepository<AISuggestion, UUID
     @Query("select s.ticketId from AISuggestion s where s.id = :id")
     Optional<UUID> findTicketIdById(@Param("id") UUID id);
 
-    @EntityGraph(attributePaths = "sources")
-    List<AISuggestion> findByTicketIdOrderByCreatedAtDescIdDesc(UUID ticketId);
+    List<AISuggestion> findTop50ByTicketIdOrderByCreatedAtDescIdDesc(UUID ticketId);
 }

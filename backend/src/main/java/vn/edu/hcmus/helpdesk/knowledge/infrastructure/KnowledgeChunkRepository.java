@@ -21,13 +21,18 @@ public interface KnowledgeChunkRepository extends JpaRepository<KnowledgeChunk, 
     }
 
     @Query(value = """
-            SELECT c.id AS "chunkId", c.document_id AS "documentId", d.title AS "documentTitle",
-                   c.chunk_index AS "chunkIndex", c.page_number AS "pageNumber", c.content,
+            WITH current_chunks AS (
+                SELECT c.*, d.title AS document_title,
+                       CAST(row_number() OVER (PARTITION BY c.document_id ORDER BY c.chunk_index) - 1 AS integer) AS local_index
+                FROM knowledge_chunks c JOIN knowledge_documents d ON d.id = c.document_id
+                WHERE d.status = 'READY' AND d.published = true
+                  AND :role IN ('AGENT', 'ADMIN') AND c.document_version = d.current_version
+            )
+            SELECT c.id AS "chunkId", c.document_id AS "documentId", c.document_title AS "documentTitle",
+                   c.local_index AS "chunkIndex", c.page_number AS "pageNumber", c.content,
                    1 - (c.embedding <=> CAST(:vector AS vector)) AS "similarityScore"
-            FROM knowledge_chunks c JOIN knowledge_documents d ON d.id = c.document_id
-            WHERE d.status = 'READY' AND d.published = true
-              AND :role IN ('AGENT', 'ADMIN')
-              AND 1 - (c.embedding <=> CAST(:vector AS vector)) >= :minSimilarity
+            FROM current_chunks c
+            WHERE 1 - (c.embedding <=> CAST(:vector AS vector)) >= :minSimilarity
             ORDER BY c.embedding <=> CAST(:vector AS vector), c.id
             LIMIT :limit
             """, nativeQuery = true)
@@ -40,8 +45,13 @@ public interface KnowledgeChunkRepository extends JpaRepository<KnowledgeChunk, 
     @Query(value = """
             SELECT count(*) FROM knowledge_chunks c JOIN knowledge_documents d ON d.id = c.document_id
             WHERE c.id IN (:ids) AND d.status = 'READY' AND d.published = true
+              AND c.document_version = d.current_version
             """, nativeQuery = true)
     long countPublishable(@Param("ids") List<UUID> ids);
 
-    Page<KnowledgeChunk> findByDocumentId(UUID documentId, Pageable pageable);
+    Page<KnowledgeChunk> findByDocumentIdAndDocumentVersion(UUID documentId, int documentVersion, Pageable pageable);
+
+    /** Called under the document write lock so all versions share one monotonic index sequence. */
+    @Query("select coalesce(max(c.chunkIndex), -1) from KnowledgeChunk c where c.documentId = :id")
+    int findLastIndex(@Param("id") UUID id);
 }

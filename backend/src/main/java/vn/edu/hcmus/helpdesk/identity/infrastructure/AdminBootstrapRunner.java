@@ -31,7 +31,7 @@ public class AdminBootstrapRunner implements ApplicationRunner {
     @Value("${app.bootstrap.admin.email:admin@clarune.vn}")
     private String adminEmail;
 
-    @Value("${app.bootstrap.admin.password:Admin@123456}")
+    @Value("${app.bootstrap.admin.password:}")
     private String adminPassword;
 
     @Value("${app.bootstrap.admin.full-name:Quản trị viên Clarune}")
@@ -45,7 +45,7 @@ public class AdminBootstrapRunner implements ApplicationRunner {
         }
         String normalizedEmail = User.normalizeEmail(adminEmail);
         if (normalizedEmail.isBlank() || adminPassword == null || adminPassword.length() < 8) {
-            log.warn("Skipping initial ADMIN bootstrap due to invalid email/password configuration.");
+            log.warn("Skipping initial ADMIN bootstrap: set BOOTSTRAP_ADMIN_PASSWORD (>= 8 chars) to seed the initial admin.");
             return;
         }
         if (userRepository.existsByEmailIgnoreCase(normalizedEmail)) {

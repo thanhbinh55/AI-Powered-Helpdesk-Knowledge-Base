@@ -10,7 +10,9 @@ import vn.edu.hcmus.helpdesk.common.error.AppException;
 import vn.edu.hcmus.helpdesk.common.error.ErrorCode;
 
 import java.io.IOException;
+import java.net.InetAddress;
 import java.net.URI;
+import java.net.UnknownHostException;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
@@ -140,9 +142,46 @@ final class ProviderJsonClient {
     }
 
     public static void requireHttps(URI endpoint) {
-        if (!"https".equalsIgnoreCase(endpoint.getScheme()) || endpoint.getHost() == null ||
+        String host = endpoint.getHost();
+        if (!"https".equalsIgnoreCase(endpoint.getScheme()) || host == null ||
                 endpoint.getUserInfo() != null) {
             throw new IllegalArgumentException("AI provider URL must be HTTPS");
+        }
+        // shortcut: no DNS resolution, a hostname that resolves to a private IP still passes; add an allowlist if the
+        // provider URL ever becomes user-editable.
+        if ("localhost".equalsIgnoreCase(host) || "localhost.".equalsIgnoreCase(host) || isLocalIpLiteral(host)) {
+            throw new IllegalArgumentException("AI provider URL must use a non-local host");
+        }
+    }
+
+    private static boolean isLocalIpLiteral(String host) {
+        try {
+            InetAddress address;
+            if (host.startsWith("[")) {
+                int scope = host.indexOf('%');
+                // A bracketed IPv6 literal is parsed locally by InetAddress.
+                address = InetAddress.getByName(scope < 0 ? host : host.substring(0, scope) + "]");
+            } else if (host.matches("[0-9.]+")) {
+                String[] parts = host.split("\\.");
+                byte[] octets = new byte[4];
+                if (parts.length == 1) {
+                    ByteBuffer.wrap(octets).putInt(Integer.parseUnsignedInt(host));
+                } else {
+                    for (int i = 0; i < octets.length; i++) {
+                        octets[i] = (byte) Integer.parseInt(parts[i]);
+                    }
+                }
+                address = InetAddress.getByAddress(octets);
+            } else {
+                return false;
+            }
+            byte[] bytes = address.getAddress();
+            return address.isAnyLocalAddress() || address.isLoopbackAddress() || address.isLinkLocalAddress()
+                    || address.isSiteLocalAddress() || (bytes.length == 16 && (bytes[0] & 0xfe) == 0xfc);
+        } catch (NumberFormatException ex) {
+            return false; // A decimal hostname outside the IPv4 range is not an IP literal.
+        } catch (UnknownHostException ex) {
+            throw new IllegalArgumentException("Invalid AI provider IP literal", ex);
         }
     }
 

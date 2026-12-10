@@ -159,14 +159,20 @@ cd frontend && npm install && npm run dev -- --port 5173
 
 **3. (Tùy chọn) Chạy với Docker Postgres cục bộ & Seed dữ liệu mẫu Đồ điện tử:**
 ```bash
-# Dựng Postgres 16 + pgvector tại cổng 5432
-docker compose -f infra/docker-compose.yml up -d
+# Đặt biến môi trường tạm trong shell (hoặc load từ .env) rồi dựng Postgres 16 + pgvector tại 127.0.0.1:5432
+set -a && source .env && set +a
+POSTGRES_PASSWORD="$DB_PASSWORD" docker compose -f infra/docker-compose.yml up -d
 
-# Chạy Backend nối vào Docker Postgres (Flyway V1–V5 tự tạo bảng)
-cd backend && DB_URL=jdbc:postgresql://localhost:5432/helpdesk_db DB_USERNAME=helpdesk_user DB_PASSWORD=your_secure_db_password_here JWT_SECRET=<JWT_SECRET_MIN_256_BITS> ./mvnw spring-boot:run
+# Chạy Backend nối vào Docker Postgres (Flyway tự động chạy migration)
+cd backend && DB_URL="jdbc:postgresql://localhost:5432/helpdesk_db" \
+  DB_USERNAME="helpdesk_user" \
+  DB_PASSWORD="$DB_PASSWORD" \
+  JWT_SECRET="$JWT_SECRET" \
+  BOOTSTRAP_ADMIN_PASSWORD="$BOOTSTRAP_ADMIN_PASSWORD" \
+  ./mvnw spring-boot:run
 
 # Nạp tài khoản mẫu, 20 tài liệu Đồ điện tử & ticket mẫu (khi Backend đang chạy)
-ADMIN_BOOTSTRAP_PASSWORD="<ADMIN_PASSWORD>" DEMO_USER_PASSWORD="<DEMO_PASSWORD>" python3 infra/seed-electronics-demo.py
+ADMIN_BOOTSTRAP_PASSWORD="$BOOTSTRAP_ADMIN_PASSWORD" DEMO_USER_PASSWORD="$DEMO_USER_PASSWORD" python3 infra/seed-electronics-demo.py
 ```
 
 #### Chạy trợ lý AI ở chế độ live

@@ -15,9 +15,19 @@ export const formatSize = (bytes: number) => bytes > 0 && bytes < 10_000 ? '< 0,
   : `${new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 2 }).format(bytes / 1_000_000)} MB`;
 const errorMessage = (error: unknown) => error instanceof Error ? error.message : 'Không thể kết nối. Vui lòng thử lại.';
 
+function articleUrl(value: string, key: string) {
+  if (!value.trim()) return;
+  try {
+    const url = new URL(value, document.baseURI);
+    const web = url.protocol === 'http:' || url.protocol === 'https:';
+    if (key === 'src' ? web && url.origin === window.location.origin : web || url.protocol === 'mailto:') return value;
+  } catch { /* Ignore malformed URLs. */ }
+}
+
 export function KnowledgeMarkdown({ children }: { children: string }) {
-  return <Markdown remarkPlugins={[remarkGfm]} components={{
-    a: ({ node: _node, ...props }) => <a {...props} target="_blank" rel="noreferrer" />,
+  return <Markdown remarkPlugins={[remarkGfm]} urlTransform={articleUrl} components={{
+    a: ({ node: _node, ...props }) => props.href ? <a {...props} target="_blank" rel="noopener noreferrer" /> : <>{props.children}</>,
+    img: ({ node: _node, ...props }) => props.src ? <img {...props} /> : <>{props.alt}</>,
     table: ({ node: _node, ...props }) => <div className="kb-markdown-table" tabIndex={0} role="region" aria-label="Bảng trong bài viết">
       <table {...props} />
     </div>,

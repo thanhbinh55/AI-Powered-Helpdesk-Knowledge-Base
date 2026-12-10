@@ -260,7 +260,7 @@ test('K04 creates a Markdown article with normalized tags and replaces the edito
   await expect(preview.getByRole('heading', { name: 'Điều kiện bảo hành' })).toBeVisible();
   const previewLink = preview.getByRole('link', { name: 'Hướng dẫn' });
   await expect(previewLink).toHaveAttribute('target', '_blank');
-  await expect(previewLink).toHaveAttribute('rel', 'noreferrer');
+  await expect(previewLink).toHaveAttribute('rel', 'noopener noreferrer');
   await expect(preview.getByText('<img src=x', { exact: false })).toBeVisible();
   await expect(preview.getByRole('table').getByRole('columnheader', { name: 'Mã' })).toBeVisible();
   await expect(preview.getByRole('cell', { name: 'Mất tín hiệu' })).toBeVisible();
@@ -279,6 +279,28 @@ test('K04 creates a Markdown article with normalized tags and replaces the edito
   await expect(page.getByRole('heading', { name: 'Quản lý tài liệu' })).toBeVisible();
   await page.goForward();
   await expect(page.getByRole('heading', { name: 'Hướng dẫn bảo hành' })).toBeVisible();
+});
+
+test('article Markdown loads only same-origin images and allows only web and email links', async ({ page }) => {
+  await page.route(/^https?:\/\/tracker\.example\//, route => route.abort());
+  const content = [
+    '![Ảnh ngoài](https://tracker.example/track.png)', '![Ảnh cùng nguồn](/brand/clarune-mark.svg)',
+    '![Ảnh ngoài không ghi giao thức](//tracker.example/track.png)',
+    '[Liên kết không an toàn](javascript:void%280%29)', '[Tệp FTP](ftp://example.test/guide)',
+    '[Trang ngoài](https://example.test/guide)', '[Email](mailto:support@example.test)',
+  ].join('\n\n');
+  await knowledgeFixture(page, 'ADMIN', [documentFixture('article', { content })]);
+  await page.getByRole('button', { name: 'Chính sách bảo hành tivi' }).click();
+  const article = page.locator('.kb-article-content');
+  await expect(article.getByText('Ảnh ngoài', { exact: true })).toBeVisible();
+  await expect(article.getByText('Ảnh ngoài không ghi giao thức', { exact: true })).toBeVisible();
+  await expect(article.locator('img')).toHaveCount(1);
+  await expect(article.getByRole('img', { name: 'Ảnh cùng nguồn' })).toHaveAttribute('src', '/brand/clarune-mark.svg');
+  await expect(article.getByText('Liên kết không an toàn', { exact: true })).toBeVisible();
+  await expect(article.getByText('Tệp FTP', { exact: true })).toBeVisible();
+  await expect(article.getByRole('link')).toHaveCount(2);
+  await expect(article.getByRole('link', { name: 'Trang ngoài' })).toHaveAttribute('rel', 'noopener noreferrer');
+  await expect(article.getByRole('link', { name: 'Email' })).toHaveAttribute('href', 'mailto:support@example.test');
 });
 
 const twentyTags = Array.from({ length: 20 }, (_, index) => `Thẻ ${index + 1}`);
@@ -457,6 +479,17 @@ test('K01 highlights separate Vietnamese words in server order and jumps to the 
   await expect(page.locator('.kb-highlighted')).toBeInViewport();
   await expect(page.locator('.kb-highlighted')).toContainText('Đoạn 6:');
   await expect(page.getByRole('button', { name: 'Sửa bài', exact: true })).toHaveCount(0);
+});
+
+test('staff search highlights only the first 20 distinct query words', async ({ page }) => {
+  const words = Array.from({ length: 21 }, (_, index) => `mục${index + 1}`);
+  const document = documentFixture('article', { published: true });
+  const state = await knowledgeFixture(page, 'AGENT', [document]);
+  state.searchResults = [{ ...searchFixture(document), excerpt: words.join(' ') }];
+  const query = [words[0].toUpperCase(), words[0], ...words.slice(1)].join(' | ');
+  await page.getByRole('textbox', { name: 'Câu hỏi hoặc từ khóa' }).fill(query);
+  await page.getByRole('button', { name: 'Tìm kiếm', exact: true }).click();
+  await expect(page.locator('.kb-excerpt strong')).toHaveText(words.slice(0, 20));
 });
 
 test('K06 loads versions lazily, recovers from errors and expands Markdown in newest-first order', async ({ page }) => {

@@ -19,6 +19,7 @@ import vn.edu.hcmus.helpdesk.ticket.infrastructure.TicketEventRepository.StatusC
 @RequiredArgsConstructor
 public class TicketController {
     private final TicketApplicationService service;
+    private final TicketSummaryService summaries;
 
     record Create(@NotBlank @Size(min = 5, max = 150) String subject,
                   @NotBlank @Size(min = 10, max = 5000) String description) {}
@@ -49,6 +50,11 @@ public class TicketController {
     @GetMapping("/{id}")
     ApiResponse<TicketDto> getTicket(@CurrentActor ActorPrincipal actor, @PathVariable UUID id) {
         return ApiResponse.of(service.getTicket(actor, id));
+    }
+
+    @PostMapping("/{id}/ai-summary")
+    ApiResponse<TicketSummaryDto> summarizeTicket(@CurrentActor ActorPrincipal actor, @PathVariable UUID id) {
+        return ApiResponse.of(summaries.summarize(actor, id));
     }
 
     @PostMapping("/{id}/claim")

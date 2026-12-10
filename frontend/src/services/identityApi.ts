@@ -1,4 +1,4 @@
-import { apiClient, setAccessToken } from '../lib/apiClient';
+import { apiClient, refreshAuthSession, setAccessToken } from '../lib/apiClient';
 import {
   AgentStatusFilter,
   AgentSummaryDto,
@@ -36,15 +36,9 @@ export const identityApi = {
     return res;
   },
 
-  /** UC-02 - Rotate Refresh Cookie & issue new Access Token */
+  /** UC-02 - Rotate Refresh Cookie & issue new Access Token (single-flight safe for StrictMode) */
   async refresh(): Promise<AuthTokenResponse> {
-    const res = await apiClient.post<AuthTokenResponse>('/api/v1/auth/refresh', undefined, {
-      skipAuthRefresh: true,
-    });
-    if (res?.accessToken) {
-      setAccessToken(res.accessToken);
-    }
-    return res;
+    return refreshAuthSession();
   },
 
   /** UC-02 - Screen I03/I04: Logout & revoke active Refresh Session */
