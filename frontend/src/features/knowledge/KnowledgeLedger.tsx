@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useHistoryState } from '../../lib/useHistoryState';
 import { formatTime } from '../../lib/formatTime';
 import { knowledgeApi } from '../../services/knowledgeApi';
@@ -18,9 +18,11 @@ export function KnowledgeLedger({ onOpen, onUpload, onCompose }: {
   useEffect(() => setTagDraft(tag), [tag]);
   const [archiveTarget, setArchiveTarget] = useState<KnowledgeDocumentDto | null>(null);
   const [notice, setNotice] = useState('');
+  const statusRef = useRef<HTMLParagraphElement>(null);
   const load = useCallback((signal: AbortSignal) => knowledgeApi.listDocuments(page, DOCUMENT_PAGE_SIZE, signal, { category, tag }), [page, category, tag]);
   const { data, error, loading, pollingStopped, reload } = useKnowledgeResource(load, hasPendingDocuments);
   const action = useKnowledgeAction();
+  const publishing = action.busy && !archiveTarget;
   const completed = (message: string) => { setNotice(message); setArchiveTarget(null); reload(); };
   const applyTag = (value: string) => {
     const next = value.trim();
@@ -46,7 +48,8 @@ export function KnowledgeLedger({ onOpen, onUpload, onCompose }: {
           onClick={() => { setTagDraft(''); setFilter({ category: '', tag: '', page: 0 }, true); }}>Xóa bộ lọc</button>}
       </div>
     </form>
-    {notice && <p className="kb-success" role="status">{notice}</p>}
+    <p ref={statusRef} role="status" tabIndex={-1} className={publishing ? 'kb-caption' : notice ? 'kb-success' : 'sr-only'}>
+      {publishing ? 'Đang công bố tài liệu…' : notice}</p>
     {action.error && !archiveTarget && <p className="kb-alert" role="alert">{action.error}</p>}
     {error && <LoadError error={error} onRetry={reload} />}
     {pollingStopped && <PollingNotice onRefresh={reload} />}
@@ -71,8 +74,15 @@ export function KnowledgeLedger({ onOpen, onUpload, onCompose }: {
           <td><ProcessingStatus document={document} /></td>
           <td><PublicationStatus document={document} /></td>
           <td><div className="kb-row-actions">
-            {document.status === 'READY' && !document.published && <button disabled={action.busy}
-              onClick={() => action.run(signal => knowledgeApi.publishDocument(document.id, signal), () => completed('Đã công bố tài liệu.'))}>Công bố</button>}
+            {document.status === 'READY' && !document.published && <button aria-disabled={action.busy}
+              onClick={event => {
+                if (action.busy) return;
+                const trigger = event.currentTarget;
+                void action.run(signal => knowledgeApi.publishDocument(document.id, signal), () => {
+                  if (trigger.ownerDocument.activeElement === trigger) statusRef.current?.focus();
+                  completed('Đã công bố tài liệu.');
+                });
+              }}>Công bố</button>}
             {document.status === 'READY' && <button className="kb-link" disabled={action.busy}
               onClick={() => { action.clearError(); setArchiveTarget(document); }}>Lưu trữ</button>}
             {document.status === 'FAILED' && <button className="kb-link" onClick={() => onOpen(document.id)}>Xem chi tiết</button>}

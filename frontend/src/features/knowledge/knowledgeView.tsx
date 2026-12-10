@@ -100,7 +100,7 @@ export function useKnowledgeAction() {
 /** Maps backend state onto Template 2's separate processing and publication axes. */
 export function ProcessingStatus({ document }: { document: KnowledgeDocumentDto }) {
   const text = { UPLOADED: 'Đã tải lên', PROCESSING: 'Đang xử lý', READY: 'Sẵn sàng', FAILED: 'Thất bại', ARCHIVED: 'Sẵn sàng' };
-  return <span className={`kb-processing kb-processing-${document.status.toLowerCase()}`}>{text[document.status]}</span>;
+  return <span role="status" className={`kb-processing kb-processing-${document.status.toLowerCase()}`}>{text[document.status]}</span>;
 }
 
 export function PublicationStatus({ document }: { document: KnowledgeDocumentDto }) {

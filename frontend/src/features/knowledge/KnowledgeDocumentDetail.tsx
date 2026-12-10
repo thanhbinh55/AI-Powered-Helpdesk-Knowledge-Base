@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import { plainText } from '../../lib/plainText';
 import { formatTime } from '../../lib/formatTime';
 import { isArticleUnavailable, knowledgeApi } from '../../services/knowledgeApi';
@@ -27,13 +27,19 @@ export function KnowledgeDocumentDetail({ id, initialPage, highlightedChunkId, i
     ? knowledgeApi.listVersions(id, signal) : Promise.resolve([]), [id, shouldLoadVersions]);
   const versions = useKnowledgeResource(loadVersions);
   const action = useKnowledgeAction();
+  const statusRef = useRef<HTMLParagraphElement>(null);
   const completed = (message: string) => { setNotice(message); setConfirmArchive(false); reload(); };
-  if (loading) return <p role="status">Đang tải tài liệu…</p>;
+  const working = action.busy && !confirmArchive;
+  const progress = working && document?.status === 'READY' && !document.published ? 'Đang công bố tài liệu…'
+    : working && document?.status === 'FAILED' ? 'Đang gửi yêu cầu xử lý lại…' : '';
+  const status = <p ref={statusRef} role="status" tabIndex={-1}
+    className={progress ? 'kb-caption' : notice ? 'kb-success' : 'sr-only'}>{progress || notice}</p>;
+  if (loading) return <>{status}<p role="status">Đang tải tài liệu…</p></>;
   if (onSearchAgain && (isArticleUnavailable(failure) || (document && (document.status !== 'READY' || !document.published)))) {
-    return <div className="kb-alert" role="alert"><p>Tài liệu không còn khả dụng.</p>
-      <button onClick={onSearchAgain}>Tìm kiếm lại</button></div>;
+    return <>{status}<div className="kb-alert" role="alert"><p>Tài liệu không còn khả dụng.</p>
+      <button onClick={onSearchAgain}>Tìm kiếm lại</button></div></>;
   }
-  if (error && !document) return <LoadError error={error} onRetry={reload} />;
+  if (error && !document) return <>{status}<LoadError error={error} onRetry={reload} /></>;
   if (!document) return null;
   const pending = isProcessing(document);
   const canRetry = document.status === 'FAILED' && document.attempts < document.maxAttempts;
@@ -44,19 +50,26 @@ export function KnowledgeDocumentDetail({ id, initialPage, highlightedChunkId, i
     if (next === 'versions') setVersionsOpened(true);
   };
   return <>
+    {status}
     <header className="kb-heading kb-heading-actions"><div><h1>{document.title}</h1>
       <p>{document.status === 'ARCHIVED' ? 'Tài liệu đã lưu trữ. Các trích dẫn cũ vẫn được giữ trong lịch sử.'
         : document.published ? 'Tài liệu đã công bố và có thể được trợ lý AI trích dẫn.'
         : 'Tài liệu chỉ xuất hiện trong tìm kiếm sau khi xử lý xong và được công bố.'}</p></div>
       {isAdmin && document.status !== 'ARCHIVED' && <div className="kb-actions">
-        {document.status === 'READY' && !document.published && <button className="kb-primary" disabled={action.busy}
-          onClick={() => action.run(signal => knowledgeApi.publishDocument(id, signal), () => completed('Đã công bố tài liệu.'))}>Công bố tài liệu</button>}
+        {document.status === 'READY' && !document.published && <button className="kb-primary" aria-disabled={action.busy}
+          onClick={event => {
+            if (action.busy) return;
+            const trigger = event.currentTarget;
+            void action.run(signal => knowledgeApi.publishDocument(id, signal), () => {
+              if (trigger.ownerDocument.activeElement === trigger) statusRef.current?.focus();
+              completed('Đã công bố tài liệu.');
+            });
+          }}>Công bố tài liệu</button>}
         {document.content != null && !pending && <button disabled={action.busy} onClick={onEdit}>Sửa bài</button>}
         <button disabled={action.busy}
           onClick={() => { action.clearError(); setConfirmArchive(true); }}>Lưu trữ tài liệu</button>
       </div>}
     </header>
-    {notice && <p className="kb-success" role="status">{notice}</p>}
     {error && <LoadError error={error} onRetry={reload} />}
     {action.error && !confirmArchive && <p className="kb-alert" role="alert">{action.error}</p>}
     {pollingStopped && <PollingNotice onRefresh={reload} />}

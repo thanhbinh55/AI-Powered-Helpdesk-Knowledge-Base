@@ -94,7 +94,8 @@ test('K05 uploads an actual file and waits for READY without automatically publi
   await page.locator('input[type=file]').setInputFiles({ name: 'policy.md', mimeType: 'text/markdown', buffer: Buffer.from('# Policy\nCheck TV power') });
   await expect(page.getByText('< 0,01 MB', { exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Tải lên', exact: true }).click();
-  await expect(page.locator('.kb-document-meta .kb-processing')).toHaveText('Sẵn sàng', { timeout: 10_000 });
+  await expect(page.locator('.kb-document-meta').getByRole('status')).toHaveText('Đang xử lý');
+  await expect(page.locator('.kb-document-meta').getByRole('status')).toHaveText('Sẵn sàng', { timeout: 10_000 });
   await expect(page.getByText('Chưa công bố', { exact: true })).toBeVisible();
   const uploads = state.calls.filter(call => call.method === 'POST');
   expect(uploads).toHaveLength(1);
@@ -119,11 +120,39 @@ test('K05 preserves the form on server MIME errors and blocks duplicate upload c
   await page.locator('input[type=file]').setInputFiles({ name: 'fake.pdf', mimeType: 'application/pdf', buffer: Buffer.from('fake PDF') });
   await page.getByRole('button', { name: 'Tải lên', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Đang tải lên…' })).toBeDisabled();
+  await expect(page.getByRole('status').filter({ hasText: 'Đang tải lên…' })).toHaveCount(1);
+  await expect(page.getByRole('status').filter({ hasText: 'Đang tải lên…' }).locator('xpath=ancestor::*[@aria-busy="true"]')).toHaveCount(0);
   expect(state.calls.filter(call => call.method === 'POST')).toHaveLength(1);
   release();
   await expect(page.getByRole('alert')).toContainText('Nội dung PDF không hợp lệ');
   await expect(page.getByLabel('Tiêu đề tài liệu', { exact: true })).toHaveValue('Giữ tiêu đề');
   await expect(page.getByText('fake.pdf', { exact: true })).toBeVisible();
+});
+
+test('document publishing announces progress and keeps a usable focus position', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const state = await knowledgeFixture(page);
+  let finish!: () => void;
+  const pending = new Promise<void>(resolve => { finish = resolve; });
+  state.handle = async (route, url) => {
+    if (!url.pathname.endsWith('/publish')) return false;
+    await pending;
+    state.documents[0].published = true;
+    await route.fulfill({ json: { data: state.documents[0] } });
+    return true;
+  };
+  await page.getByRole('button', { name: state.documents[0].title }).click();
+  const publish = page.getByRole('button', { name: 'Công bố tài liệu', exact: true });
+  await publish.press('Enter');
+  await expect(publish).toHaveAttribute('aria-disabled', 'true');
+  await expect(publish).toBeFocused();
+  await expect(page.getByRole('status').filter({ hasText: 'Đang công bố tài liệu…' })).toBeVisible();
+  await page.keyboard.press('Enter');
+  finish();
+  const success = page.getByRole('status').filter({ hasText: 'Đã công bố tài liệu.' });
+  await expect(success).toBeFocused();
+  await expect(page.getByText('ĐÃ CÔNG BỐ', { exact: true })).toBeVisible();
+  expect(state.calls.filter(call => call.url.pathname.endsWith('/publish'))).toHaveLength(1);
 });
 
 test('K01/K03 Agent sees semantic results and opens the page containing the selected section', async ({ page }, testInfo) => {
