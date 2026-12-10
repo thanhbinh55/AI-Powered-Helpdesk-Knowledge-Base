@@ -206,7 +206,7 @@ export function TicketDetail({ id, role, actorId, openAssignment, copilotSlot, o
           {data.statusChangesUnavailable && <p role="status">Chưa tải được các mốc trạng thái. <button onClick={retry}>Thử lại</button></p>}
           {ticket.status === 'WAITING_CUSTOMER' && <p className="tk-notice">{customer
             ? 'Nhân viên đang chờ bạn bổ sung thông tin.' : 'Đang chờ khách hàng phản hồi.'}</p>}
-          {(assigned || (customer && writable)) && <Composer key={String(writable)} id={id} ticketNumber={ticket.ticketNumber} staff={!customer} busy={busy} readOnly={!writable} summary={summary}
+          {(assigned || (customer && writable)) && <Composer key={String(writable)} id={id} ticketNumber={ticket.ticketNumber} staff={!customer} busy={busy} readOnly={!writable} requiresAssignment={!customer && ticket.status === 'OPEN'} summary={summary}
             draft={draft} setDraft={setDraft} copilotSlot={copilotSlot}
             onSend={(body, visibility, suggestionId) => change(() => onSend(body, visibility, suggestionId), { suggestionId })} />}
           {ticket.status === 'RESOLVED' && <section className="tk-notice"><h3>Phiếu đã giải quyết · Chờ xác nhận</h3>

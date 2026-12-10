@@ -81,14 +81,14 @@ const docked = window.matchMedia('(min-width: 1280px)');
 export type ReplyDraft = { PUBLIC: string; INTERNAL: string; suggestionId?: string };
 
 type ComposerProps = {
-  id: string; ticketNumber: string; staff: boolean; busy: boolean; readOnly: boolean;
+  id: string; ticketNumber: string; staff: boolean; busy: boolean; readOnly: boolean; requiresAssignment: boolean;
   copilotSlot?: HTMLDivElement | null;
   summary: ReturnType<typeof useTicketSummary>;
   draft: ReplyDraft; setDraft: Dispatch<SetStateAction<ReplyDraft>>;
   onSend: (body: string, visibility: MessageVisibility, suggestionId?: string) => Promise<boolean>;
 };
 
-export function Composer({ id, ticketNumber, staff, busy, readOnly, copilotSlot, summary, draft, setDraft, onSend }: ComposerProps) {
+export function Composer({ id, ticketNumber, staff, busy, readOnly, requiresAssignment, copilotSlot, summary, draft, setDraft, onSend }: ComposerProps) {
   const [visibility, setVisibility] = useState<MessageVisibility>('PUBLIC');
   const [view, setView] = useState<CopilotView>(() => staff && !readOnly && wide.matches && !panelDismissed ? 'suggestion' : null);
   const [pendingDiscard, setPendingDiscard] = useState<{ id: string; step: 'confirm' | 'error' } | null>(null);
@@ -163,14 +163,15 @@ export function Composer({ id, ticketNumber, staff, busy, readOnly, copilotSlot,
           else { setView('history'); void copilot.loadHistory(); }
         }}
         onReloadHistory={copilot.loadHistory} onSelect={key => { copilot.select(key); setPendingDiscard(null); setView('suggestion'); }}
-        onGenerate={copilot.generate} onInsert={insert}
+        onGenerate={copilot.generate} onInsert={requiresAssignment ? undefined : insert}
         onDiscard={() => { if (current) setPendingDiscard({ id: current.id, step: 'confirm' }); }}
         onConfirmDiscard={discard} onCancelDiscard={() => setPendingDiscard(null)}
         onContinueManually={() => { setDraft(previous => ({ ...previous, suggestionId: undefined })); closePanel(true); }}
         onViewCitation={(source, suggestionId) => setCitation({ source, suggestionId })} />
       <CitationModal ticketId={id} citation={citation} onClose={() => setCitation(null)} />
     </>, copilotSlot)}
-    {!readOnly && <form {...vietnameseValidation} onSubmit={async e => {
+    {!internal && requiresAssignment && <p className="tk-notice">Phân công phiếu trước khi gửi phản hồi cho khách hàng.</p>}
+    {!readOnly && (internal || !requiresAssignment) && <form {...vietnameseValidation} onSubmit={async e => {
       e.preventDefault();
       if (locked || !draft[visibility].trim()) return;
       const source = internal ? undefined : draft.suggestionId;

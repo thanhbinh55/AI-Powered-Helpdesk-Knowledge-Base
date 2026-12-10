@@ -35,7 +35,7 @@ interface AISuggestionCardProps {
   onReloadHistory: () => void;
   onSelect: (id: string) => void;
   onGenerate: () => void;
-  onInsert: () => void;
+  onInsert?: () => void;
   onDiscard: () => void;
   onConfirmDiscard: () => void;
   onCancelDiscard: () => void;
@@ -238,7 +238,7 @@ export function AISuggestionCard({
                       Tiếp tục soạn thủ công
                     </button>
                   )}
-                  {ready && !isGenerating && (
+                  {ready && !isGenerating && onInsert && (
                     <button type="button" className="copilot-button copilot-tonal" disabled={discarding} onClick={onInsert}>
                       Chèn vào phản hồi
                     </button>

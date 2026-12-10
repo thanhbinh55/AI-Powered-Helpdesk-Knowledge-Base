@@ -333,7 +333,10 @@ public class TicketApplicationService implements TicketContextProvider {
 
     private void ensureWritable(Ticket t, ActorPrincipal actor, MessageVisibility visibility) {
         if (!t.canAcceptMessage(actor.role(), visibility)) {
-            throw AppException.conflict(ErrorCode.INVALID_TICKET_TRANSITION, "Phiếu đã ngừng nhận tin nhắn.");
+            String message = t.getStatus() == TicketStatus.OPEN && !actor.isCustomer()
+                    ? "Phân công phiếu trước khi gửi phản hồi cho khách hàng."
+                    : "Phiếu đã ngừng nhận tin nhắn.";
+            throw AppException.conflict(ErrorCode.INVALID_TICKET_TRANSITION, message);
         }
     }
 
