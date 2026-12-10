@@ -275,6 +275,8 @@ export interface KnowledgeArticleRequest {
   content: string;
   category: string;
   tags: string[];
+  /** Version the edit started from; the server answers 409 CONFLICT when the article has moved on. */
+  expectedVersion?: number;
 }
 
 /** What a ticket pre-fills in the article editor. */
@@ -309,6 +311,8 @@ export interface PublicArticleDto extends KnowledgeVotesDto {
 export interface KnowledgeDocumentDetailDto extends KnowledgeDocumentDto, KnowledgeVotesDto {
   /** Markdown source of an article written on the web; null for uploaded files. */
   content?: string | null;
+  /** Latest saved version of a web-authored article. */
+  currentVersion?: number;
   chunks: KnowledgeChunkDto[];
   chunkCount: number;
   chunkPage: PageMetadata;

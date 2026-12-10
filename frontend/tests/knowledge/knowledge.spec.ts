@@ -419,10 +419,10 @@ test('returning an edit to its original content clears the stored draft', async 
 });
 
 test('K06 loads its article anew for editing and saves the next version', async ({ page }) => {
-  const state = await knowledgeFixture(page, 'ADMIN', [documentFixture('article', { content: '# Bản gốc', category: 'Đổi trả', tags: ['TV'] })]);
+  const state = await knowledgeFixture(page, 'ADMIN', [documentFixture('article', { content: '# Bản gốc', category: 'Đổi trả', tags: ['TV'], currentVersion: 2 })]);
   await page.getByRole('button', { name: 'Chính sách bảo hành tivi' }).click();
   await expect(page.getByRole('heading', { name: 'Bản gốc' })).toBeVisible();
-  state.documents[0].content = '# Bản mới nhất';
+  Object.assign(state.documents[0], { content: '# Bản mới nhất', currentVersion: 3 });
   await page.getByRole('button', { name: 'Sửa bài', exact: true }).click();
   const content = page.getByLabel('Nội dung Markdown', { exact: true });
   await expect(content).toHaveValue('# Bản mới nhất');
@@ -433,7 +433,20 @@ test('K06 loads its article anew for editing and saves the next version', async 
   await expect(page.getByRole('heading', { name: 'Bản đã sửa' })).toBeVisible();
   const update = state.calls.find(call => call.method === 'PUT');
   expect(update?.url.pathname).toBe('/api/v1/knowledge/articles/article');
-  expect(JSON.parse(update!.body)).toEqual({ title: 'Chính sách bảo hành tivi', category: 'Đổi trả', tags: ['TV'], content: '# Bản đã sửa' });
+  expect(JSON.parse(update!.body)).toEqual({ title: 'Chính sách bảo hành tivi', category: 'Đổi trả', tags: ['TV'], content: '# Bản đã sửa', expectedVersion: 3 });
+});
+
+test('article editor keeps the draft and shows the conflict when someone saved a newer version', async ({ page }) => {
+  const state = await knowledgeFixture(page, 'ADMIN', [documentFixture('article', { content: '# Bản gốc', category: 'Đổi trả', currentVersion: 1 })]);
+  await page.getByRole('button', { name: 'Chính sách bảo hành tivi' }).click();
+  await page.getByRole('button', { name: 'Sửa bài', exact: true }).click();
+  const content = page.getByLabel('Nội dung Markdown', { exact: true });
+  await content.fill('# Bản của tôi');
+  state.documents[0].currentVersion = 2;
+  await page.getByRole('button', { name: 'Lưu bài viết' }).click();
+  await expect(page.getByRole('alert')).toContainText('Bài viết đã được cập nhật lên phiên bản 2');
+  await expect(content).toHaveValue('# Bản của tôi');
+  expect(JSON.parse(state.calls.find(call => call.method === 'PUT')!.body).expectedVersion).toBe(1);
 });
 
 test('K04 applies category and tag filters on page zero and distinguishes filtered emptiness', async ({ page }) => {
