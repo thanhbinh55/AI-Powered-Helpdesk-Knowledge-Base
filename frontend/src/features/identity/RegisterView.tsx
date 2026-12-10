@@ -68,7 +68,7 @@ export const RegisterView: React.FC<RegisterViewProps> = ({
   };
 
   return (
-    <div className="min-h-screen bg-[#1d3fa8] flex flex-col items-center justify-center p-4 sm:p-10 relative overflow-hidden">
+    <main className="min-h-screen bg-[#1d3fa8] flex flex-col items-center justify-center p-4 sm:p-10 relative overflow-hidden">
       <p
         aria-hidden
         className="hidden lg:block pointer-events-none select-none absolute right-[-20px] top-[-60px] font-clarune-condensed font-bold text-[200px] leading-[0.9] tracking-[-4px] text-transparent"
@@ -270,6 +270,6 @@ export const RegisterView: React.FC<RegisterViewProps> = ({
       <p className="text-[13px] text-[#c9d4f5] text-center mt-4 md:mt-14">
         Dành cho khách hàng và nhân viên chăm sóc khách hàng của chuỗi điện máy Clarune
       </p>
-    </div>
+    </main>
   );
 };

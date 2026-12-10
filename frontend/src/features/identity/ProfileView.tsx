@@ -120,7 +120,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
   };
 
   return (
-    <div className="flex-1 bg-[#f5f7fc] min-h-[calc(100vh-3.5rem)] overflow-y-auto">
+    <main className="flex-1 bg-[#f5f7fc] min-h-[calc(100vh-3.5rem)] overflow-y-auto">
       {/* Blue banner for customers (Figma I03), plain heading beside the staff rail (I04) */}
       <div className={staff ? 'pt-4' : 'bg-[#1d3fa8] pt-2 pb-6 text-white relative overflow-hidden'}>
         <div className={container}>
@@ -334,6 +334,6 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
           </div>
         </div>
       </div>
-    </div>
+    </main>
   );
 };

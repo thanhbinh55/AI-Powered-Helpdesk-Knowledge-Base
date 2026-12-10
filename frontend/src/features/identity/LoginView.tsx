@@ -79,7 +79,7 @@ export const LoginView: React.FC<LoginViewProps> = ({
   };
 
   return (
-    <div className="min-h-screen bg-[#1d3fa8] flex flex-col items-center justify-center p-4 sm:p-10 relative overflow-hidden">
+    <main className="min-h-screen bg-[#1d3fa8] flex flex-col items-center justify-center p-4 sm:p-10 relative overflow-hidden">
       {/* Watermark Hero Text (Figma I01) */}
       <p
         aria-hidden
@@ -270,6 +270,6 @@ export const LoginView: React.FC<LoginViewProps> = ({
       <p className="text-[13px] text-[#c9d4f5] text-center mt-4 md:mt-14">
         Dành cho khách hàng và nhân viên chăm sóc khách hàng của chuỗi điện máy Clarune
       </p>
-    </div>
+    </main>
   );
 };
