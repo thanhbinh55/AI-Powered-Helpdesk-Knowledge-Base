@@ -60,3 +60,14 @@ test('assignment cannot be dismissed during submission and keeps its error in th
   await expect(dialog.getByRole('alert')).toHaveText('Chưa thể phân công phiếu.');
   await expect(dialog.getByRole('button', { name: 'Xác nhận phân công' })).toBeEnabled();
 });
+
+test('an unreachable server is reported in Vietnamese', async ({ page }) => {
+  await ticketRoutes(page, 'CUSTOMER', [ticketFixture('1', { status: 'RESOLVED' })]);
+  await page.route('**/tickets/1/transitions', route => route.abort());
+  await page.goto('/');
+  await page.getByRole('button', { name: /HD-0001/ }).click();
+  await page.getByRole('button', { name: 'Xác nhận đóng', exact: true }).click();
+  const confirm = page.getByRole('dialog', { name: 'Xác nhận đóng yêu cầu?' });
+  await confirm.getByRole('button', { name: 'Đồng ý đóng' }).click();
+  await expect(confirm.getByRole('alert')).toHaveText('Không thể kết nối. Vui lòng thử lại.');
+});

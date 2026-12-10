@@ -161,6 +161,9 @@ async function rawRequest<T>(path: string, options: RequestOptions = {}): Promis
       headers,
       body: serializedBody,
       credentials: 'include',
+    }).catch(error => {
+      // fetch rejects with an English TypeError when the server cannot be reached; aborts stay as they are.
+      throw error instanceof TypeError ? new Error('Không thể kết nối. Vui lòng thử lại.') : error;
     });
 
   let response = await executeFetch();
