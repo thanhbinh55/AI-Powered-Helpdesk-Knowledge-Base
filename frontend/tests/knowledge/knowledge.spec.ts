@@ -40,6 +40,25 @@ test('K04 paginates through the server and displays loading errors with retry', 
   await expect(page.getByText('Hiển thị 1–7 trên 8 tài liệu')).toBeVisible();
 });
 
+test('mobile ledger exposes its column names and has touch-sized tag filters', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const title = 'CHÍNHSÁCHBẢOHÀNH'.repeat(20).slice(0, 200);
+  await knowledgeFixture(page, 'ADMIN', [documentFixture('long', { title, tags: ['TV'] })]);
+  const table = page.getByRole('table', { name: 'Sổ tài liệu tri thức' });
+  const row = table.getByRole('row').filter({ hasText: title });
+  await expect(row).toBeVisible();
+  for (const name of ['Loại tệp', 'Tài liệu', 'Tải lên', 'Xử lý', 'Công bố', 'Thao tác']) {
+    expect.soft(await table.getByRole('columnheader', { name, exact: true }).count(), name).toBe(1);
+  }
+  const tag = row.getByRole('button', { name: 'TV', exact: true });
+  const size = await tag.boundingBox();
+  expect.soft(size?.width).toBeGreaterThanOrEqual(44);
+  expect.soft(size?.height).toBeGreaterThanOrEqual(44);
+  await tag.click();
+  await expect(tag).toHaveAttribute('aria-pressed', 'true');
+  expect(await row.evaluate(element => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(1);
+});
+
 test('K05 rejects unsupported, empty and oversized files before sending a request', async ({ page }) => {
   const state = await knowledgeFixture(page);
   await page.getByRole('button', { name: 'Tải tài liệu lên', exact: true }).click();
