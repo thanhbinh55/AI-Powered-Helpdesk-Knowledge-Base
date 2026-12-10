@@ -197,12 +197,16 @@ export function CustomerPortal({ view, onNavigate, onSendMessage }: CustomerPort
         ? position.button : listContent.current?.querySelector<HTMLInputElement>('input[type=search]');
       listContent.current?.closest('.shell')?.scrollTo(0, position.scrollTop);
       target?.focus({ preventScroll: true });
-      resumeList.current = undefined;
     });
     return () => cancelAnimationFrame(frame);
   }, [view.screen]);
   const list = () => onNavigate({ screen: 'list' });
-  const create = () => onNavigate({ screen: 'create' });
+  const create = () => {
+    if (view.screen === 'list') {
+      resumeList.current = { scrollTop: listContent.current?.closest('.shell')?.scrollTop ?? 0 };
+    }
+    onNavigate({ screen: 'create' });
+  };
   if (actor.error) return <main className="tk tk-customer"><p role="alert">{actor.error} <button onClick={actor.retry}>Thử lại</button></p></main>;
   if (!actor.data) return <main className="tk tk-customer">Đang tải cổng khách hàng…</main>;
   if (actor.data.role !== 'CUSTOMER') return <main className="tk tk-customer">Cổng này dành cho tài khoản khách hàng.</main>;

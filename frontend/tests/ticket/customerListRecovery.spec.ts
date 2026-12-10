@@ -71,3 +71,27 @@ test('keyboard pagination keeps focus on an available control at the last page',
   await expect(page.getByText('Trang 2 / 2')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Trước', exact: true })).toBeFocused();
 });
+
+test.describe('customer browser history on mobile', () => {
+  test.use({ viewport: { width: 390, height: 844 } });
+  test('Back after Forward restores the same row and scroll again', async ({ page }) => {
+    await ticketRoutes(page, 'CUSTOMER', Array.from({ length: 12 }, (_, i) =>
+      ticketFixture(String(i + 1), { subject: `Yêu cầu hỗ trợ kiểm thử dài số ${i + 1}` })));
+    await page.goto('/');
+    const row = page.getByRole('button', { name: /^HD-00012/ });
+    await row.scrollIntoViewIfNeeded();
+    await row.focus();
+    const scroll = () => page.locator('.shell').evaluate(el => el.scrollTop);
+    const before = await scroll();
+    expect(before).toBeGreaterThan(0);
+    await row.press('Enter');
+    const reply = page.getByRole('textbox', { name: 'Nội dung phản hồi' });
+    for (let i = 0; i < 2; i++) {
+      await expect(reply).toBeVisible();
+      await page.goBack();
+      await expect(row).toBeFocused();
+      expect(await scroll()).toBe(before);
+      if (i === 0) await page.goForward();
+    }
+  });
+});
