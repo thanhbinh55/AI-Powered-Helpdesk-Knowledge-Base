@@ -277,3 +277,18 @@
   - Sửa thêm sau khi gộp: một test cuộn trang không ổn định (sai lệch làm tròn 2px) và thông báo mất kết nối còn hiện tiếng Anh "Failed to fetch".
   - Đối chiếu thay đổi quyền trả lời với 106 ca kiểm thử: không thấy ca nào cho nhân viên trả lời công khai trên phiếu chưa phân công. Chưa chạy lại 106 ca. Chưa thử trên Firefox, Safari, điện thoại thật hoặc trình đọc màn hình.
 - **Minh chứng/Commit:** `2e791a1`..`cdaa463`.
+
+## Phiên 18 — Rà soát lần hai, chạy lại 106 ca kiểm thử và sửa 13 lỗi (`SCRUM-63`)
+
+- **Thời gian:** 10/12/2026
+- **Tác giả:** Lê Quý Phúc
+- **Công cụ/Model:** Claude Code (Claude Sonnet 5.5) chia việc, review, gộp và kiểm chứng; các Codex worker chạy qua Orca để rà soát, sửa và viết test
+- **Prompt (đã khử dữ liệu nhạy cảm):** "tiếp tục dùng Codex để rà"; "sửa đi".
+- **Nội dung AI tạo:** ba báo cáo (rà hồi quy, rà Firefox/nhiều cỡ màn hình/bàn phím, chạy lại 106 ca); mã sửa 13 lỗi, gồm gộp xung đột bài viết theo từng trường, tên người yêu cầu gợi ý AI (UC-18) và các lỗi bản nháp, đăng xuất, danh sách, trợ năng; test Playwright và PostgreSQL đi kèm.
+- **Nội dung tự quyết định, kiểm chứng & hiệu chỉnh:**
+  - Lê Quý Phúc xem kết quả rà rồi yêu cầu sửa.
+  - Báo cáo chạy lại ca kiểm thử trên bản trước khi sửa: 105 đạt, ca 92 không đạt (lịch sử gợi ý thiếu người yêu cầu). Sau khi sửa chỉ kiểm lại ca 92, chưa chạy lại cả 106 ca.
+  - Bốn lỗi trong đợt này do chính phần sửa ở Phiên 17 gây ra, ba lỗi do Phiên 17 sửa chưa hết.
+  - Khi review, AI sửa thêm một chỗ của worker: phiên hết hạn làm tắt cảnh báo tải lại trang dù còn bản nháp.
+  - Trên nhánh đã gộp, với AI giả lập: `npm run build` đạt, 159/159 test Playwright đạt, 289/289 test backend đạt; chạy thử sáu luồng trên Chrome. Chưa thử Safari, điện thoại thật hoặc trình đọc màn hình.
+- **Minh chứng/Commit:** `b2b4f9a`..`1ad7668`.
