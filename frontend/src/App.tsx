@@ -149,7 +149,8 @@ export function App() {
 
   useEffect(() => {
     setSessionEndedHandler(reason => {
-      clearReplyDraftAccess();
+      // An expired session keeps its drafts, so reloading must still warn; a disabled account cannot recover them.
+      if (reason === 'DISABLED') clearReplyDraftAccess();
       setSessionNotice(reason === 'DISABLED' ? 'Tài khoản đã bị vô hiệu hóa. Vui lòng liên hệ Quản trị viên.'
         : 'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.');
       setAuthUser(null);

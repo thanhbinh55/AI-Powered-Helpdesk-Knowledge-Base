@@ -26,6 +26,7 @@ for (const sameAccount of [true, false]) {
     expired = true;
     await page.getByRole('button', { name: 'Gửi phản hồi' }).click();
     await expect(page.getByRole('alert')).toContainText('Phiên đăng nhập đã hết hạn');
+    expect(await page.evaluate(() => !window.dispatchEvent(new Event('beforeunload', { cancelable: true })))).toBe(true);
     await page.getByLabel('Email').fill('fixture@example.test');
     await page.getByLabel('Mật khẩu', { exact: true }).fill('fixture-password');
     await page.getByRole('button', { name: 'Đăng nhập', exact: true }).click();
