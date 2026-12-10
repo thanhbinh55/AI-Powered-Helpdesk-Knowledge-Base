@@ -6,6 +6,8 @@ import { CHUNK_PAGE_SIZE, isProcessing, KnowledgeMarkdown, LoadError, MAX_TITLE_
 
 export type UnsavedArticle = { title: string; category: string; tags: string; content: string; version?: number };
 
+// Same cap as the server's KnowledgeArticleRequest.content.
+export const MAX_ARTICLE_LENGTH = 360_000;
 
 const DRAFT_PREFIX = 'kb-article-draft:';
 
@@ -74,7 +76,8 @@ function ArticleForm({ article, draft, draftKey, onCancel, onSaved }: EditorProp
     return true;
   });
   const invalidTags = uniqueTags.length > 20 || uniqueTags.some(tag => tag.length > 50);
-  const valid = title.trim() && category.trim() && content.trim() && !invalidTags;
+  const tooLong = content.length > MAX_ARTICLE_LENGTH;
+  const valid = title.trim() && category.trim() && content.trim() && !invalidTags && !tooLong;
   // A restored draft keeps the version it was started from, so a newer save by someone else still conflicts.
   const baseVersion = unsaved?.version ?? article?.currentVersion;
   const dirty = title !== initialTitle || category !== initialCategory || tags !== initialTags || content !== initialContent;
@@ -150,7 +153,10 @@ function ArticleForm({ article, draft, draftKey, onCancel, onSaved }: EditorProp
       </div>
       <div className="kb-editor-panes" data-preview={preview}>
         <div className="kb-editor-source"><label htmlFor="kb-editor-source">Nội dung Markdown</label>
-          <textarea id="kb-editor-source" rows={20} value={content} required disabled={action.busy} onChange={event => setContent(event.target.value)} /></div>
+          <textarea id="kb-editor-source" rows={20} value={content} required disabled={action.busy} onChange={event => setContent(event.target.value)}
+            aria-invalid={tooLong || undefined} aria-describedby={tooLong ? 'kb-editor-source-error' : undefined} />
+          {tooLong && <p id="kb-editor-source-error" className="kb-alert" role="alert">
+            Nội dung tối đa {MAX_ARTICLE_LENGTH.toLocaleString('vi')} ký tự (hiện có {content.length.toLocaleString('vi')}).</p>}</div>
         <section className="kb-editor-preview" aria-labelledby="kb-preview-title"><h2 id="kb-preview-title">Xem trước</h2>
           <div className="kb-markdown">{content.trim() ? <KnowledgeMarkdown>{content}</KnowledgeMarkdown>
             : <p className="kb-caption">Bản xem trước sẽ hiện khi bạn nhập nội dung.</p>}</div>

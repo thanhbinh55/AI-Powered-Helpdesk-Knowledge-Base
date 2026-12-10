@@ -449,6 +449,21 @@ test('article editor keeps the draft and shows the conflict when someone saved a
   expect(JSON.parse(state.calls.find(call => call.method === 'PUT')!.body).expectedVersion).toBe(1);
 });
 
+test('article editor blocks saving content over 360,000 characters', async ({ page }) => {
+  const state = await knowledgeFixture(page);
+  await page.getByRole('button', { name: 'Soạn bài mới' }).click();
+  await page.getByLabel('Tiêu đề', { exact: true }).fill('Bài quá dài');
+  await page.getByLabel('Danh mục', { exact: true }).selectOption('Bảo hành');
+  const content = page.getByLabel('Nội dung Markdown', { exact: true });
+  await content.fill('a'.repeat(360_000));
+  await expect(page.getByRole('button', { name: 'Lưu bài viết' })).toBeEnabled();
+  await content.fill('a'.repeat(360_001));
+  await expect(content).toHaveAttribute('aria-invalid', 'true');
+  await expect(content).toHaveAccessibleDescription(/Nội dung tối đa 360\.000 ký tự/);
+  await expect(page.getByRole('button', { name: 'Lưu bài viết' })).toBeDisabled();
+  expect(state.calls.some(call => call.method === 'POST' && call.url.pathname.endsWith('/articles'))).toBe(false);
+});
+
 test('K04 applies category and tag filters on page zero and distinguishes filtered emptiness', async ({ page }) => {
   const document = documentFixture('article', { category: 'Bảo hành', tags: ['TV phòng khách'] });
   const state = await knowledgeFixture(page, 'ADMIN', [document, ...Array.from({ length: 7 }, (_, index) =>
