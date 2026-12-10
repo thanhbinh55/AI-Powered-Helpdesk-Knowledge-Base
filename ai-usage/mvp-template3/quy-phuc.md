@@ -287,7 +287,8 @@
 - **Nội dung AI tạo:** ba báo cáo (rà hồi quy, rà Firefox/nhiều cỡ màn hình/bàn phím, chạy lại 106 ca); mã sửa 13 lỗi, gồm gộp xung đột bài viết theo từng trường, tên người yêu cầu gợi ý AI (UC-18) và các lỗi bản nháp, đăng xuất, danh sách, trợ năng; test Playwright và PostgreSQL đi kèm.
 - **Nội dung tự quyết định, kiểm chứng & hiệu chỉnh:**
   - Lê Quý Phúc xem kết quả rà rồi yêu cầu sửa.
-  - Báo cáo chạy lại ca kiểm thử trên bản trước khi sửa: 105 đạt, ca 92 không đạt (lịch sử gợi ý thiếu người yêu cầu). Sau khi sửa chỉ kiểm lại ca 92, chưa chạy lại cả 106 ca.
+  - Báo cáo chạy lại ca kiểm thử trên bản trước khi sửa: 105 đạt, ca 92 không đạt (lịch sử gợi ý thiếu người yêu cầu). Sau khi sửa, một worker chạy lại cả 106 ca trên commit `c4f8c1b`: 105 đạt, ca 33 không đạt trên giao diện (màn "Phiếu của tôi" không lặp lại tên người phụ trách; API trả đủ, `main` cũng vậy). 13 ca dựa một phần hoặc toàn bộ vào test backend.
+  - Lê Quý Phúc chọn giữ nguyên ứng dụng và sửa Actual Output của ca 33 trong tài liệu kiểm thử cho đúng với màn hình.
   - Bốn lỗi trong đợt này do chính phần sửa ở Phiên 17 gây ra, ba lỗi do Phiên 17 sửa chưa hết.
   - Khi review, AI sửa thêm một chỗ của worker: phiên hết hạn làm tắt cảnh báo tải lại trang dù còn bản nháp.
   - Trên nhánh đã gộp, với AI giả lập: `npm run build` đạt, 159/159 test Playwright đạt, 289/289 test backend đạt; chạy thử sáu luồng trên Chrome. Chưa thử Safari, điện thoại thật hoặc trình đọc màn hình.
