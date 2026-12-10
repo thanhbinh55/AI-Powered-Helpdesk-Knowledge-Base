@@ -579,6 +579,36 @@ test('K06 loads versions lazily, recovers from errors and expands Markdown in ne
   await expect(panel.getByRole('link', { name: 'Điều khoản' })).toHaveAttribute('target', '_blank');
 });
 
+test('ledger filters and expanded document versions survive Back, Forward and reload', async ({ page }) => {
+  const document = documentFixture('article', { category: 'Điện thoại', tags: ['OLED'], content: 'Bản hiện tại' });
+  const state = await knowledgeFixture(page, 'ADMIN', [document, documentFixture('other', { title: 'Tài liệu khác' })]);
+  state.versions = [{ versionNumber: 1, title: 'Bản đầu', createdAt: '2026-12-06T08:00:00Z', content: 'Nội dung phiên bản đầu' }];
+  const category = page.getByLabel('Danh mục', { exact: true });
+  const tag = page.getByLabel('Thẻ', { exact: true });
+  const open = page.getByRole('button', { name: document.title, exact: true });
+  const tab = page.getByRole('tab', { name: 'Lịch sử phiên bản' });
+  const versionContent = page.getByText('Nội dung phiên bản đầu', { exact: true });
+  await category.selectOption('Điện thoại');
+  await page.getByRole('button', { name: 'OLED', exact: true }).click();
+  await open.click();
+  await tab.click();
+  await page.getByText('Phiên bản 1 · Bản đầu', { exact: true }).click();
+  await expect(versionContent).toBeVisible();
+  await page.goBack();
+  await expect(category).toHaveValue('Điện thoại');
+  await expect(tag).toHaveValue('OLED');
+  await page.reload();
+  await expect(category).toHaveValue('Điện thoại');
+  await expect(tag).toHaveValue('OLED');
+  await expect(page.getByRole('button', { name: 'Tài liệu khác' })).toHaveCount(0);
+  await page.goForward();
+  await expect(tab).toHaveAttribute('aria-selected', 'true');
+  await expect(versionContent).toBeVisible();
+  await page.reload();
+  await expect(tab).toHaveAttribute('aria-selected', 'true');
+  await expect(versionContent).toBeVisible();
+});
+
 test('K04 and K06 show article views and K06 keeps evaluation read-only', async ({ page }) => {
   const state = await knowledgeFixture(page, 'ADMIN', [documentFixture('article', {
     content: 'Hướng dẫn', published: true, viewCount: 38, helpfulCount: 12, notHelpfulCount: 2,

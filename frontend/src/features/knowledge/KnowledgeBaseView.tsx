@@ -6,14 +6,14 @@ import { KnowledgeSearch } from './KnowledgeSearch';
 import { KnowledgeLedger } from './KnowledgeLedger';
 import { KnowledgeUpload } from './KnowledgeUpload';
 import { KnowledgeArticleEditor, newArticleDraftKey, UnsavedArticle, writeArticleDraft } from './KnowledgeArticleEditor';
-import { KnowledgeDocumentDetail } from './KnowledgeDocumentDetail';
+import { DocumentDetailView, KnowledgeDocumentDetail } from './KnowledgeDocumentDetail';
 import { CHUNK_PAGE_SIZE } from './knowledgeView';
 import './knowledge.css';
 
 type Screen = 'SEARCH' | 'LEDGER' | 'UPLOAD' | 'EDITOR' | 'DETAIL';
 
 type View = { screen: Screen; origin: Screen; query: string; editorId?: string; draft?: ArticleDraft; editorDraftKey?: string; unsaved?: UnsavedArticle;
-  selection: { id: string; page: number; chunkId: string } };
+  selection: { id: string; page: number; chunkId: string; detailView?: DocumentDetailView } };
 
 /** Routes Knowledge screens using the authenticated role; each screen reads the server's current state. */
 export function KnowledgeBaseView({ role, draft }: { role: UserRole; draft?: ArticleDraft }) {
@@ -66,6 +66,7 @@ export function KnowledgeBaseView({ role, draft }: { role: UserRole; draft?: Art
       }} />}
     {screen === 'DETAIL' && <KnowledgeDocumentDetail key={selection.id + selection.chunkId} id={selection.id} initialPage={selection.page}
       highlightedChunkId={selection.chunkId} isAdmin={isAdmin}
+      detailView={selection.detailView} onViewChange={detailView => setView({ ...view, selection: { ...selection, detailView } }, true)}
       onEdit={() => { setNotice(''); setView({ ...view, screen: 'EDITOR', editorId: selection.id }); }} />}
   </section>;
 }

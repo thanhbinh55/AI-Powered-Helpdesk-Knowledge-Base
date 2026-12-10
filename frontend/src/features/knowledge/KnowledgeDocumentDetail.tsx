@@ -7,19 +7,24 @@ import { diffLines } from './diffLines';
 import { ArchiveDialog, CHUNK_PAGE_SIZE, DocumentCard, FailureReason, formatSize, isProcessing, KnowledgeMarkdown,
   LoadError, Pagination, PollingNotice, ProcessingStatus, PublicationStatus, useKnowledgeAction, useKnowledgeResource } from './knowledgeView';
 
+export type DocumentDetailView = { tab: 'content' | 'versions'; expandedVersions: number[] };
+const initialView: DocumentDetailView = { tab: 'content', expandedVersions: [] };
+
 /** K03/K06 rechecks visibility and displays indexed sections or the current ingestion failure. */
-export function KnowledgeDocumentDetail({ id, initialPage, highlightedChunkId, isAdmin, onEdit }: {
+export function KnowledgeDocumentDetail({ id, initialPage, highlightedChunkId, isAdmin, detailView = initialView, onViewChange, onEdit }: {
   id: string; initialPage: number; highlightedChunkId: string; isAdmin: boolean; onEdit: () => void;
+  detailView?: DocumentDetailView; onViewChange: (view: DocumentDetailView) => void;
 }) {
   const [page, setPage] = useState(initialPage);
   const [confirmArchive, setConfirmArchive] = useState(false);
   const [notice, setNotice] = useState('');
-  const [tab, setTab] = useState<'content' | 'versions'>('content');
+  const { tab, expandedVersions } = detailView;
   const [versionsOpened, setVersionsOpened] = useState(false);
   const load = useCallback((signal: AbortSignal) => knowledgeApi.getDocument(id, page, CHUNK_PAGE_SIZE, signal), [id, page]);
   const { data: document, error, loading, pollingStopped, reload } = useKnowledgeResource(load, isProcessing);
-  const loadVersions = useCallback((signal: AbortSignal) => versionsOpened
-    ? knowledgeApi.listVersions(id, signal) : Promise.resolve([]), [id, versionsOpened]);
+  const shouldLoadVersions = versionsOpened || tab === 'versions';
+  const loadVersions = useCallback((signal: AbortSignal) => shouldLoadVersions
+    ? knowledgeApi.listVersions(id, signal) : Promise.resolve([]), [id, shouldLoadVersions]);
   const versions = useKnowledgeResource(loadVersions);
   const action = useKnowledgeAction();
   const completed = (message: string) => { setNotice(message); setConfirmArchive(false); reload(); };
@@ -31,7 +36,7 @@ export function KnowledgeDocumentDetail({ id, initialPage, highlightedChunkId, i
   // Only web articles have editable Markdown and a version history; uploads keep content=null.
   const supportsArticles = document.content != null;
   const selectTab = (next: typeof tab) => {
-    setTab(next);
+    if (next !== tab) onViewChange({ ...detailView, tab: next });
     if (next === 'versions') setVersionsOpened(true);
   };
   return <>
@@ -112,9 +117,11 @@ export function KnowledgeDocumentDetail({ id, initialPage, highlightedChunkId, i
       </>}
     </div>
     {supportsArticles && <div id="kb-panel-versions" role="tabpanel" aria-labelledby="kb-tab-versions" hidden={tab !== 'versions'}>
-      {versionsOpened && (versions.loading ? <p role="status">Đang tải lịch sử phiên bản…</p>
+      {shouldLoadVersions && (versions.loading ? <p role="status">Đang tải lịch sử phiên bản…</p>
         : versions.error ? <LoadError error={versions.error} onRetry={versions.reload} />
-        : versions.data?.length ? <ArticleVersions versions={versions.data} />
+        : versions.data?.length ? <ArticleVersions versions={versions.data} expandedVersions={expandedVersions}
+          onToggle={(number, open) => onViewChange({ ...detailView, expandedVersions: open
+            ? [...expandedVersions, number] : expandedVersions.filter(version => version !== number) })} />
         : <p className="kb-empty" role="status">Chưa có phiên bản nào.</p>)}
     </div>}
     {confirmArchive && <ArchiveDialog document={document} busy={action.busy} error={action.error}
@@ -123,7 +130,9 @@ export function KnowledgeDocumentDetail({ id, initialPage, highlightedChunkId, i
   </>;
 }
 
-function ArticleVersions({ versions }: { versions: KnowledgeVersionDto[] }) {
+function ArticleVersions({ versions, expandedVersions, onToggle }: {
+  versions: KnowledgeVersionDto[]; expandedVersions: number[]; onToggle: (number: number, open: boolean) => void;
+}) {
   const ordered = [...versions].sort((a, b) => b.versionNumber - a.versionNumber);
   return <ol className="kb-versions">{ordered.map((version, index) => {
     const label = <><strong>Phiên bản {version.versionNumber} · {version.title}</strong>
@@ -131,15 +140,17 @@ function ArticleVersions({ versions }: { versions: KnowledgeVersionDto[] }) {
         <time dateTime={version.createdAt}>{formatTime(version.createdAt)}</time></span></>;
     const older = ordered.slice(index + 1).find(item => item.content != null)?.content;
     return <li key={version.versionNumber}>{version.content == null ? <div className="kb-version-label">{label}</div>
-      : <ArticleVersion label={label} content={version.content} older={older} />}</li>;
+      : <ArticleVersion label={label} content={version.content} older={older} open={expandedVersions.includes(version.versionNumber)}
+        onToggle={open => onToggle(version.versionNumber, open)} />}</li>;
   })}</ol>;
 }
 
-function ArticleVersion({ label, content, older }: { label: JSX.Element; content: string; older?: string | null }) {
-  const [open, setOpen] = useState(false);
+function ArticleVersion({ label, content, older, open, onToggle }: {
+  label: JSX.Element; content: string; older?: string | null; open: boolean; onToggle: (open: boolean) => void;
+}) {
   const [showFull, setShowFull] = useState(false);
   const lines = useMemo(() => open && older != null ? diffLines(older, content) : [], [open, older, content]);
-  return <details onToggle={event => setOpen(event.currentTarget.open)}>
+  return <details open={open} onToggle={event => { if (event.currentTarget.open !== open) onToggle(event.currentTarget.open); }}>
     <summary className="kb-version-label">{label}</summary>
     {open && (lines === null ? <div className="kb-markdown">
       <p className="kb-caption">Hai phiên bản quá dài để so sánh theo dòng.</p>
