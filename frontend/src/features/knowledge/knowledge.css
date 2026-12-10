@@ -166,6 +166,8 @@
 .kb-editor-preview .kb-markdown { overflow: auto; padding: 12px; border: 1px solid var(--border-default); border-radius: 6px; }
 .kb-editor .kb-actions { justify-content: flex-end; padding-top: 16px; margin-top: 16px; border-top: 1px dashed var(--border-strong); }
 .kb-editor .kb-alert { margin: 16px 0 0; }
+.kb-editor .kb-notice { margin-top: 16px; overflow-wrap: anywhere; }
+.kb-review-content { max-height: 20rem; overflow: auto; margin-block: 8px; padding: 12px; border: 1px solid var(--border-strong); background: var(--bg-surface); color: var(--text-primary); }
 
 .kb-markdown { min-width: 0; overflow-wrap: anywhere; }
 .kb-markdown > * + * { margin-top: .75em; }

@@ -436,17 +436,40 @@ test('K06 loads its article anew for editing and saves the next version', async 
   expect(JSON.parse(update!.body)).toEqual({ title: 'Chính sách bảo hành tivi', category: 'Đổi trả', tags: ['TV'], content: '# Bản đã sửa', expectedVersion: 3 });
 });
 
-test('article editor keeps the draft and shows the conflict when someone saved a newer version', async ({ page }) => {
+test('article editor keeps the draft through conflicts and requires review before another save', async ({ page }) => {
   const state = await knowledgeFixture(page, 'ADMIN', [documentFixture('article', { content: '# Bản gốc', category: 'Đổi trả', currentVersion: 1 })]);
   await page.getByRole('button', { name: 'Chính sách bảo hành tivi' }).click();
   await page.getByRole('button', { name: 'Sửa bài', exact: true }).click();
   const content = page.getByLabel('Nội dung Markdown', { exact: true });
   await content.fill('# Bản của tôi');
-  state.documents[0].currentVersion = 2;
-  await page.getByRole('button', { name: 'Lưu bài viết' }).click();
-  await expect(page.getByRole('alert')).toContainText('Bài viết đã được cập nhật lên phiên bản 2');
+  Object.assign(state.documents[0], { currentVersion: 2, content: '# Bản của người khác', status: 'PROCESSING' });
+  const save = page.getByRole('button', { name: 'Lưu bài viết' });
+  const review = page.getByRole('button', { name: 'Xem phiên bản mới nhất' });
+  const accept = page.getByRole('button', { name: 'Tiếp tục với bản nháp' });
+  const attempts = () => state.calls.filter(call => call.method === 'PUT').map(call => JSON.parse(call.body).expectedVersion);
+  await save.click();
+  await expect(page.getByRole('alert')).toContainText('Hãy xem phiên bản mới nhất');
   await expect(content).toHaveValue('# Bản của tôi');
-  expect(JSON.parse(state.calls.find(call => call.method === 'PUT')!.body).expectedVersion).toBe(1);
+  expect(attempts()).toEqual([1]);
+  await page.reload();
+  await expect(content).toHaveValue('# Bản của tôi');
+  await expect(save).toBeDisabled();
+  await review.click();
+  await expect(page.getByRole('heading', { name: 'Bản của người khác' })).toBeVisible();
+  await expect(save).toBeDisabled();
+  await accept.click();
+  expect(attempts()).toEqual([1]);
+  Object.assign(state.documents[0], { currentVersion: 3, content: '# Bản mới hơn nữa' });
+  await save.click();
+  await expect(page.getByRole('alert')).toContainText('Hãy xem phiên bản mới nhất');
+  expect(attempts()).toEqual([1, 2]);
+  await review.click();
+  await expect(page.getByRole('heading', { name: 'Bản mới hơn nữa' })).toBeVisible();
+  await accept.click();
+  await expect(content).toHaveValue('# Bản của tôi');
+  await save.click();
+  await expect(page.getByRole('heading', { name: 'Bản của tôi' })).toBeVisible();
+  expect(attempts()).toEqual([1, 2, 3]);
 });
 
 test('article editor blocks saving content over 360,000 characters', async ({ page }) => {

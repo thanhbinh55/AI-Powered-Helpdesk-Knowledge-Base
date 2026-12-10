@@ -1,9 +1,10 @@
 import { FormEvent, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { ArrowLeft } from 'lucide-react';
+import { ApiClientError } from '../../lib/apiClient';
 import { vietnameseValidation } from '../../lib/vietnameseValidation';
 import { knowledgeApi } from '../../services/knowledgeApi';
 import { ArticleDraft, KNOWLEDGE_CATEGORIES, KnowledgeDocumentDto, KnowledgeDocumentDetailDto } from '../../types/api';
-import { CHUNK_PAGE_SIZE, isProcessing, KnowledgeMarkdown, LoadError, MAX_TITLE_LENGTH, useKnowledgeAction, useKnowledgeResource } from './knowledgeView';
+import { CHUNK_PAGE_SIZE, KnowledgeMarkdown, LoadError, MAX_TITLE_LENGTH, useKnowledgeAction, useKnowledgeResource } from './knowledgeView';
 
 export type UnsavedArticle = { title: string; category: string; tags: string; content: string; version?: number };
 
@@ -46,7 +47,7 @@ export function KnowledgeArticleEditor({ id, ...props }: EditorProps & { id?: st
   const load = useCallback((signal: AbortSignal) => id
     ? knowledgeApi.getDocument(id, 0, CHUNK_PAGE_SIZE, signal) : Promise.resolve(null), [id]);
   const { data, loading, error, reload } = useKnowledgeResource(load);
-  if (id && (loading || error || !data || data.content == null || data.status === 'ARCHIVED' || isProcessing(data))) {
+  if (id && (loading || error || !data || data.content == null || data.status === 'ARCHIVED')) {
     return <>
       <button className="kb-link kb-back" onClick={onCancel}><ArrowLeft size={16} /> Quay lại</button>
       {loading ? <p role="status">Đang tải bài viết…</p> : error ? <LoadError error={error} onRetry={reload} />
@@ -57,10 +58,11 @@ export function KnowledgeArticleEditor({ id, ...props }: EditorProps & { id?: st
 }
 
 function ArticleForm({ article, draft, draftKey, onCancel, onSaved }: EditorProps & { article?: KnowledgeDocumentDetailDto | null }) {
-  const initialTitle = article?.title ?? draft?.title.slice(0, MAX_TITLE_LENGTH) ?? '';
-  const initialCategory = article?.category ?? '';
-  const initialTags = article?.tags?.join(', ') ?? '';
-  const initialContent = article?.content ?? draft?.content ?? '';
+  const [savedArticle, setSavedArticle] = useState(article);
+  const initialTitle = savedArticle?.title ?? draft?.title.slice(0, MAX_TITLE_LENGTH) ?? '';
+  const initialCategory = savedArticle?.category ?? '';
+  const initialTags = savedArticle?.tags?.join(', ') ?? '';
+  const initialContent = savedArticle?.content ?? draft?.content ?? '';
   const [unsaved] = useState<UnsavedArticle | null>(() => readDraft(draftKey));
   const [title, setTitle] = useState(unsaved?.title ?? initialTitle);
   const [category, setCategory] = useState(unsaved?.category ?? initialCategory);
@@ -80,7 +82,10 @@ function ArticleForm({ article, draft, draftKey, onCancel, onSaved }: EditorProp
   const tooLong = content.length > MAX_ARTICLE_LENGTH;
   const valid = title.trim() && category.trim() && content.trim() && !invalidTags && !tooLong;
   // A restored draft keeps the version it was started from, so a newer save by someone else still conflicts.
-  const baseVersion = unsaved?.version ?? article?.currentVersion;
+  const [baseVersion, setBaseVersion] = useState(unsaved?.version ?? article?.currentVersion);
+  const [conflicted, setConflicted] = useState(false);
+  const [latest, setLatest] = useState<KnowledgeDocumentDetailDto | null>(null);
+  const needsReview = conflicted || baseVersion !== savedArticle?.currentVersion;
   const dirty = title !== initialTitle || category !== initialCategory || tags !== initialTags || content !== initialContent;
   useEffect(() => {
     if (!dirty) return;
@@ -118,12 +123,32 @@ function ArticleForm({ article, draft, draftKey, onCancel, onSaved }: EditorProp
     if (dirty) discard.current?.showModal();
     else onCancel();
   };
+  const reviewLatest = () => {
+    if (!article) return;
+    void action.run(async signal => {
+      const current = await knowledgeApi.getDocument(article.id, 0, CHUNK_PAGE_SIZE, signal);
+      if (current.status === 'ARCHIVED' || current.content == null || current.currentVersion == null) {
+        throw new Error('Bài viết hiện không thể chỉnh sửa.');
+      }
+      return current;
+    }, setLatest);
+  };
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    if (!valid) return;
+    if (!valid || needsReview) return;
     const payload = { title: title.trim(), category, tags: uniqueTags, content, expectedVersion: article ? baseVersion : undefined };
-    void action.run(signal => article ? knowledgeApi.updateArticle(article.id, payload, signal)
-      : knowledgeApi.createArticle(payload, signal), document => {
+    void action.run(async signal => {
+      if (!article) return knowledgeApi.createArticle(payload, signal);
+      try {
+        return await knowledgeApi.updateArticle(article.id, payload, signal);
+      } catch (error) {
+        if (error instanceof ApiClientError && error.code === 'CONFLICT' && !signal.aborted) {
+          setConflicted(true);
+          throw new Error('Bài viết đã có phiên bản mới. Hãy xem phiên bản mới nhất trước khi lưu lại.');
+        }
+        throw error;
+      }
+    }, document => {
       clearDraft();
       onSaved(document);
     });
@@ -139,7 +164,7 @@ function ArticleForm({ article, draft, draftKey, onCancel, onSaved }: EditorProp
           <input id="kb-editor-title" value={title} maxLength={MAX_TITLE_LENGTH} required onChange={event => setTitle(event.target.value)} /></div>
         <div><label htmlFor="kb-editor-category">Danh mục</label><select id="kb-editor-category" value={category} required onChange={event => setCategory(event.target.value)}>
           <option value="">Chọn danh mục</option>
-          {initialCategory && !KNOWLEDGE_CATEGORIES.some(item => item === initialCategory) && <option>{initialCategory}</option>}
+          {category && !KNOWLEDGE_CATEGORIES.some(item => item === category) && <option>{category}</option>}
           {KNOWLEDGE_CATEGORIES.map(item => <option key={item}>{item}</option>)}
         </select></div>
         <div><label htmlFor="kb-editor-tags">Thẻ</label>
@@ -164,10 +189,28 @@ function ArticleForm({ article, draft, draftKey, onCancel, onSaved }: EditorProp
         </section>
       </div>
       {action.error && <p className="kb-alert" role="alert">{action.error}</p>}
+      {needsReview && <section className="kb-notice" aria-labelledby="kb-review-title">
+        <h2 id="kb-review-title">Bài viết đã có phiên bản mới</h2>
+        <p>Bản nháp của bạn vẫn được giữ. Hãy đối chiếu và cập nhật bản nháp trước khi lưu.</p>
+        {!latest ? <button type="button" disabled={action.busy} onClick={reviewLatest}>Xem phiên bản mới nhất</button> : <>
+          <p><strong>Phiên bản {latest.currentVersion} · {latest.title}</strong></p>
+          <p>Danh mục {latest.category}{!!latest.tags?.length && ` · Thẻ ${latest.tags.join(', ')}`}</p>
+          <div className="kb-markdown kb-review-content" role="region" aria-label="Nội dung phiên bản mới nhất" tabIndex={0}>
+            <KnowledgeMarkdown>{latest.content ?? ''}</KnowledgeMarkdown>
+          </div>
+          <button type="button" onClick={() => {
+            setSavedArticle(latest);
+            setBaseVersion(latest.currentVersion);
+            setConflicted(false);
+            setLatest(null);
+            action.clearError();
+          }}>Tiếp tục với bản nháp</button>
+        </>}
+      </section>}
       <footer className="kb-actions">
-        {action.busy && <span className="kb-caption" role="status">Đang lưu bài viết…</span>}
+        {action.busy && <span className="kb-caption" role="status">{needsReview ? 'Đang tải phiên bản mới nhất…' : 'Đang lưu bài viết…'}</span>}
         <button type="button" disabled={action.busy} onClick={cancel}>Hủy</button>
-        <button type="submit" className="kb-primary" disabled={!valid || action.busy}>Lưu bài viết</button>
+        <button type="submit" className="kb-primary" disabled={!valid || needsReview || action.busy}>Lưu bài viết</button>
       </footer>
     </form>
     <dialog className="kb-dialog kb-discard" ref={discard} aria-labelledby="kb-discard-title">
