@@ -103,6 +103,10 @@ Người dùng gửi thắc mắc hoặc sự cố nhưng doanh nghiệp/đơn v
 | Xem knowledge documents đã publish | — | ✓ | ✓ |
 | Upload/publish/archive document | — | — | ✓ |
 | Tạo/xem AI suggestion | — | Assigned | ✓ |
+| Soạn và sửa bài viết trên web | — | — | ✓ |
+| Xem lịch sử phiên bản bài viết | — | Các bản đã công bố của bài đang công bố | ✓ |
+| Đánh giá bài viết (hữu ích/không hữu ích) | Bài web đã công bố | Tài liệu đã công bố | Tài liệu đã công bố |
+| Tạo tóm tắt phiếu bằng AI | — | Assigned + Open queue | ✓ |
 | Quản lý Agent | — | — | ✓ |
 
 **Lưu ý:** Agent có thể xem thông tin cần thiết của các ticket `OPEN` để quyết định nhận nhưng **không thể sửa/gửi lời nhắn trên ticket chưa nhận**. Agent không được đọc ticket của Agent khác, ngoại trừ queue `OPEN`. Các quyền này được kiểm tra ở service/repository, không chỉ `@PreAuthorize` theo role.
@@ -130,6 +134,11 @@ Người dùng gửi thắc mắc hoặc sự cố nhưng doanh nghiệp/đơn v
 | UC-17 | Xem thống kê ticket (P1) | Admin | P1 |
 | UC-18 | Xem lịch sử gợi ý AI | Agent được giao, Admin | P0 |
 | UC-19 | Đánh giá gợi ý AI hữu ích hoặc không hữu ích | Agent được giao | P1 |
+| UC-20 | Soạn thảo và quản lý phiên bản bài viết | Admin; Agent (xem lịch sử) | P1 |
+| UC-21 | Đánh giá bài viết trong kho tri thức | Customer, Agent, Admin | P1 |
+| UC-22 | Tạo tóm tắt phiếu bằng AI | Agent, Admin; AI Provider | P1 |
+
+> UC-20 đến UC-22 được bổ sung sau baseline ngày 12/11/2026 theo chức năng đã cài đặt, chưa có trong bản Template 1 đã nộp.
 
 ---
 
@@ -185,7 +194,7 @@ Mỗi FR phải có ít nhất 1 acceptance criterion và 1 test case tương �
 | FR-KB-07 | P0 | Tìm kiếm tri thức | \- Nhân viên và quản trị viên tìm kiếm tài liệu hoặc các đoạn nội dung liên quan trong kho tri thức. \- Chỉ hiển thị kết quả thuộc phạm vi được phép truy cập, đã xử lý thành công, đã công bố và chưa được đưa vào lưu trữ. |
 | FR-KB-08 | P0 | Lưu trữ tài liệu | \- Quản trị viên đưa tài liệu không còn sử dụng vào trạng thái lưu trữ. \- Ngay sau khi thao tác được lưu thành công, tài liệu không còn được dùng cho các lần tìm kiếm hoặc tạo gợi ý AI mới. |
 | FR-KB-09 | P0 | Xem danh mục tài liệu | Quản trị viên xem danh sách tài liệu có phân trang và mở chi tiết từng tài liệu. Danh sách hiển thị tên tài liệu, thời điểm tải lên, trạng thái xử lý và tình trạng công bố/lưu trữ. |
-| FR-KB-10 | P1 | Phiên bản và OCR (mở rộng) | \- Quản lý các phiên bản tài liệu và nhận dạng chữ trong tài liệu ảnh quét thuộc giai đoạn mở rộng. \- Các chức năng này không thuộc phạm vi triển khai ban đầu. |
+| FR-KB-10 | P1 | Phiên bản và OCR (mở rộng) | \- Quản lý các phiên bản tài liệu và nhận dạng chữ trong tài liệu ảnh quét thuộc giai đoạn mở rộng. \- Các chức năng này không thuộc phạm vi triển khai ban đầu. Riêng phiên bản của bài viết soạn trên web được bổ sung sau, xem UC-20. |
 
 **Lưu ý tính nhất quán:** File được lưu trong **Docker volume/private storage**, DB lưu `storage_key`, không phục vụ file trực tiếp bằng public URL. Nếu transaction tạo DB metadata thành công nhưng ghi file thất bại, cập nhật trạng thái FAILED và dọn tài nguyên; có cleanup job hoặc quy trình dọn thủ công. Mọi document được archive bằng trạng thái mềm, không xóa vĩnh viễn trong MVP nhằm giữ provenance của AI suggestion cũ.
 
@@ -269,7 +278,7 @@ stateDiagram-v2
 
 ## 6. Đặc tả use cases trọng tâm
 
-Toàn bộ 19 Use Case, mỗi bảng gồm 9 trường, đồng bộ theo Report.pdf.
+Toàn bộ 22 Use Case, mỗi bảng gồm 9 trường. UC-01 đến UC-19 đồng bộ theo Report.pdf; UC-20 đến UC-22 được bổ sung sau theo chức năng đã cài đặt.
 
 ### UC-01 — Đăng ký và đăng nhập hệ thống
 
@@ -517,6 +526,45 @@ Toàn bộ 19 Use Case, mỗi bảng gồm 9 trường, đồng bộ theo Report
 | **Kịch bản chính** | Luồng A \- Đánh giá gợi ý AI \- A.1. Agent mở gợi ý hiện tại hoặc chọn một gợi ý từ lịch sử. \- A.2. Agent đọc nội dung, kiểm tra nguồn nếu cần và chọn Hữu ích hoặc Không hữu ích. \- A.3. Hệ thống kiểm tra danh tính, quyền hiện tại, liên kết gợi ý với ticket và điều kiện được đánh giá. \- A.4. Hệ thống lưu mới hoặc cập nhật lựa chọn hiện hành của chính Agent đối với gợi ý đó. \- A.5. Khi lưu thành công, giao diện hiển thị lựa chọn đã lưu. Agent có thể chọn mức còn lại để thay đổi đánh giá. |
 | **Kịch bản phụ** | \- A.3a. Chưa đăng nhập, tài khoản bị vô hiệu hóa hoặc không còn được giao ticket → từ chối thao tác, không lưu đánh giá. \- A.3b. Customer hoặc Admin yêu cầu đánh giá → từ chối vì thao tác này dành cho Agent. \- A.3c. Gợi ý không tồn tại hoặc không thuộc ticket → từ chối, không gắn đánh giá sang ticket khác. \- A.3d. Gợi ý thất bại, không có đủ bằng chứng hoặc bị loại bỏ → không cung cấp thao tác đánh giá cho lần tạo này. \- A.3e. Lựa chọn không thuộc Hữu ích/Không hữu ích → báo dữ liệu không hợp lệ và không lưu. \- A.4a. Agent chọn lại cùng một mức hoặc gửi trùng yêu cầu → giữ một đánh giá hiện hành, không tăng số phiếu. \- A.4b. Agent đổi mức đánh giá → cập nhật lựa chọn của chính người đó; không sửa đánh giá của người khác. \- A.4c. Lưu thất bại → hiển thị lỗi và cho phép thử lại; không báo đã lưu, không làm mất đánh giá đã lưu trước đó. |
 | **Ràng buộc phi chức năng** | \- Phải kiểm tra quyền của nhân viên đang được giao ticket tại thời điểm lưu đánh giá; người không còn quyền phải bị từ chối thao tác. \- Mỗi cặp nhân viên và gợi ý chỉ có một đánh giá hiện hành; yêu cầu lặp không được làm tăng số phiếu và việc đổi lựa chọn không được sửa đánh giá của người khác. \- Giao diện phải phân biệt rõ trạng thái chưa đánh giá, đang lưu, đã lưu và lỗi; khi lưu thất bại phải giữ lựa chọn đã lưu trước đó và không báo thành công. \- Với thao tác ghi thông thường, mục tiêu thời gian phản hồi ở phân vị 95 phải dưới 800 mili giây khi có 20 người dùng đồng thời. |
+
+### UC-20 — Soạn thảo và quản lý phiên bản bài viết
+
+| Use case ID | UC-20 |
+| :---- | :---- |
+| **Tên Use Case** | Soạn thảo và quản lý phiên bản bài viết |
+| **Tóm tắt** | Quản trị viên soạn bài viết trực tiếp trên web hoặc từ một phiếu đã giải quyết, sửa bài và xem lại các phiên bản đã lưu. |
+| **Tác nhân** | \- Quản trị viên. \- Nhân viên hỗ trợ (chỉ xem lịch sử). \- Tác nhân hỗ trợ: Embedding Provider. |
+| **Điều kiện tiên quyết** | Người dùng đã đăng nhập, tài khoản đang hoạt động và có quyền tương ứng. Khi sửa, bài viết là bài soạn trên web và chưa lưu trữ. |
+| **Kết quả** | Bài viết và một phiên bản mới được lưu, sau đó được xử lý để lập chỉ mục. Bài chưa được công bố cho đến khi quản trị viên công bố theo UC-12. |
+| **Kịch bản chính** | Luồng A \- Soạn bài: A.1. Quản trị viên chọn Soạn bài mới. A.2. Nhập tiêu đề, nội dung Markdown, danh mục và thẻ. A.3. Hệ thống kiểm tra quyền và dữ liệu, lưu bài, phiên bản đầu tiên và tạo công việc xử lý nền. Luồng B \- Sửa bài: B.1. Quản trị viên mở bài, sửa và lưu. B.2. Hệ thống kiểm tra phiên bản đang sửa, lưu phiên bản mới, giữ nguyên các phiên bản trước, chuyển bài về chưa công bố và xử lý lại. Luồng C \- Soạn từ phiếu: C.1. Trên phiếu đã giải quyết hoặc đã đóng, quản trị viên chọn Soạn bài từ phiếu này. C.2. Hệ thống tạo bản nháp từ hội thoại và tóm tắt phiếu (UC-22), mở trong trình soạn thảo. C.3. Quản trị viên kiểm tra, bỏ dữ liệu cá nhân rồi lưu theo luồng A. Luồng D \- Xem lịch sử: D.1. Người dùng mở lịch sử phiên bản của bài. D.2. Hệ thống trả các phiên bản mà người dùng được phép xem. |
+| **Kịch bản phụ** | \- A.3a. Thiếu tiêu đề, nội dung hoặc danh mục, hoặc vượt giới hạn: hệ thống từ chối lưu và báo lỗi. \- B.2a. Bài đã được người khác cập nhật: hệ thống báo xung đột, yêu cầu tải lại và không ghi đè. \- B.2b. Bài đã lưu trữ: không cho sửa. \- C.3a. Quản trị viên không lưu: không có bài viết nào được tạo. \- D.2a. Nhân viên mở bài chưa công bố: hệ thống báo bài viết không còn khả dụng. |
+| **Ràng buộc phi chức năng** | \- Tiêu đề tối đa 200 ký tự, danh mục tối đa 100 ký tự, tối đa 20 thẻ (mỗi thẻ 50 ký tự), nội dung tối đa 360.000 ký tự. \- Phiên bản đã lưu không bị thay đổi. \- Khách hàng không được xem lịch sử phiên bản. |
+
+### UC-21 — Đánh giá bài viết trong kho tri thức
+
+| Use case ID | UC-21 |
+| :---- | :---- |
+| **Tên Use Case** | Đánh giá bài viết trong kho tri thức |
+| **Tóm tắt** | Người đọc đánh dấu bài viết hữu ích hoặc không hữu ích, đổi hoặc bỏ đánh giá của mình. |
+| **Tác nhân** | Khách hàng, nhân viên hỗ trợ, quản trị viên. |
+| **Điều kiện tiên quyết** | Người dùng đã đăng nhập, tài khoản đang hoạt động và được đọc tài liệu. Tài liệu đã xử lý xong, đã công bố và chưa lưu trữ; khách hàng chỉ đọc được bài soạn trên web. |
+| **Kết quả** | Mỗi người có nhiều nhất một đánh giá cho mỗi tài liệu; tổng số lượt hữu ích và không hữu ích được cập nhật. |
+| **Kịch bản chính** | 1\. Người dùng mở bài viết. 2\. Chọn Hữu ích hoặc Không hữu ích. 3\. Hệ thống kiểm tra quyền đọc và trạng thái tài liệu. 4\. Hệ thống lưu lựa chọn của người dùng, thay cho lựa chọn cũ nếu có. 5\. Hệ thống trả tổng số lượt và lựa chọn hiện tại. |
+| **Kịch bản phụ** | \- 2a. Chọn lại đúng đánh giá đang bật: hệ thống bỏ đánh giá của người đó. \- 3a. Không có quyền đọc, tài liệu chưa công bố hoặc đã lưu trữ: hệ thống báo tài liệu không còn khả dụng, không ghi nhận. \- 4a. Dữ liệu thiếu hoặc không phải giá trị đúng/sai: hệ thống từ chối. \- 4b. Gửi lỗi: giao diện báo chưa gửi được và cho thử lại. |
+| **Ràng buộc phi chức năng** | \- Người dùng chỉ thay đổi hoặc bỏ được đánh giá của chính mình. \- Nhiều yêu cầu đồng thời của cùng một người không tạo đánh giá trùng. |
+
+### UC-22 — Tạo tóm tắt phiếu bằng AI
+
+| Use case ID | UC-22 |
+| :---- | :---- |
+| **Tên Use Case** | Tạo tóm tắt phiếu bằng AI |
+| **Tóm tắt** | Nhân viên hỗ trợ hoặc quản trị viên lấy tóm tắt hội thoại của phiếu, gồm ý chính và bước tiếp theo được đề xuất. |
+| **Tác nhân** | Nhân viên hỗ trợ, quản trị viên; AI Provider. |
+| **Điều kiện tiên quyết** | Người dùng đã đăng nhập và đang hoạt động. Nhân viên là người phụ trách phiếu, hoặc phiếu đang chờ tiếp nhận và chưa có người phụ trách. |
+| **Kết quả** | Tóm tắt được hiển thị và lưu theo phiên bản của phiếu. Không gửi tin nhắn, không đổi trạng thái phiếu. |
+| **Kịch bản chính** | 1\. Người dùng mở phiếu và chọn Tạo tóm tắt. 2\. Hệ thống kiểm tra quyền. 3\. Nếu đã có tóm tắt cho phiên bản hiện tại, hệ thống trả lại bản đã lưu. 4\. Nếu chưa, hệ thống gửi tiêu đề, trạng thái, tin nhắn công khai đầu tiên và tối đa 8 tin công khai gần nhất (đã che dữ liệu cá nhân) cho AI Provider. 5\. Hệ thống kiểm tra định dạng, làm sạch, lưu và hiển thị kết quả. |
+| **Kịch bản phụ** | \- 2a. Khách hàng: hệ thống từ chối. Nhân viên không phụ trách: hệ thống từ chối, trừ khi phiếu đang chờ tiếp nhận và chưa có người phụ trách (khi đó được tóm tắt mà không cần nhận phiếu). \- 4a. Vượt giới hạn số lần gọi: hệ thống báo trợ lý đang bận. \- 4b. AI quá thời gian chờ hoặc trả kết quả sai định dạng: hệ thống báo lỗi, không lưu tóm tắt. \- 5a. Hội thoại thay đổi trong lúc tạo: hệ thống báo xung đột, người dùng tạo lại. \- Phiếu đã giải quyết hoặc đã đóng: không đề xuất bước tiếp theo. |
+| **Ràng buộc phi chức năng** | \- Ghi chú nội bộ không được đưa vào tóm tắt. \- Nội dung hội thoại được xem là dữ liệu, không phải chỉ dẫn cho mô hình. \- Thời gian chờ AI tối đa 12 giây; mặc định tối đa 5 lần gọi mỗi phút cho mỗi người. \- Chế độ giả lập dùng khi không cấu hình AI thật. |
 
 ---
 
