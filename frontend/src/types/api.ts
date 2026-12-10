@@ -371,6 +371,7 @@ export interface AISuggestionDto {
   id: string;
   ticketId: string;
   requestedBy: string;
+  requesterName?: string | null;
   status: AISuggestionStatus;
   suggestedText: string | null;
   citations: AISuggestionCitationDto[];

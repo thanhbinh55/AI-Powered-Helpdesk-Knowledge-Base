@@ -55,7 +55,9 @@ class AISuggestionControllerTest {
 
         mvc.perform(get(ROUTE, ticketId).header("X-Actor-Id", agentId.toString()).header("X-Actor-Role", "AGENT"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data[0].ticketId").value(ticketId.toString()));
+                .andExpect(jsonPath("$.data[0].ticketId").value(ticketId.toString()))
+                .andExpect(jsonPath("$.data[0].requesterName").value("Nhân viên thử"))
+                .andExpect(jsonPath("$.data[0].requesterEmail").doesNotExist());
     }
 
     @Test
@@ -79,7 +81,7 @@ class AISuggestionControllerTest {
     private AISuggestionDto dto() {
         var citation = new AISuggestionDto.CitationDto(UUID.randomUUID(), UUID.randomUUID(), 1, 0.9,
                 "Chính sách bảo hành tivi", "Bảo hành 24 tháng.", 2);
-        return new AISuggestionDto(UUID.randomUUID(), ticketId, agentId, AISuggestionStatus.GENERATED,
+        return new AISuggestionDto(UUID.randomUUID(), ticketId, agentId, "Nhân viên thử", AISuggestionStatus.GENERATED,
                 "Bảo hành 24 tháng [1].", "mock-llm-v1", PROMPT_VERSION, 12, null, Instant.now(), null,
                 List.of(citation));
     }

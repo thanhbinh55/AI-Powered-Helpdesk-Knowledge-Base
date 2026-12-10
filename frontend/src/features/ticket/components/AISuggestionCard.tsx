@@ -158,7 +158,10 @@ export function AISuggestionCard({
                           {statusLabels[record.status]}
                         </span>
                         <span className="copilot-muted block text-[13px]">
-                          {formatTime(record.createdAt)}
+                          <time dateTime={record.createdAt}>{formatTime(record.createdAt)}</time>
+                        </span>
+                        <span className="copilot-muted block break-words text-[13px]">
+                          Người yêu cầu: {record.requesterName ?? 'Không rõ'}
                         </span>
                         <span className="block text-[13px]">
                           {record.suggestedText != null ? `${record.citations.length} nguồn`
@@ -204,6 +207,12 @@ export function AISuggestionCard({
                     Lịch sử{historyStatus === 'ready' ? ` (${history.length})` : ''}
                   </button>
                 </div>
+                {!isGenerating && !generateError && current && (
+                  <p className="copilot-muted break-words text-[13px]">
+                    <span>Người yêu cầu: {current.requesterName ?? 'Không rõ'}</span>
+                    {' · '}<time dateTime={current.createdAt}>{formatTime(current.createdAt)}</time>
+                  </p>
+                )}
                 {isGenerating ? (
                   <>
                     <p>Đang tìm trong kho chính sách…</p>

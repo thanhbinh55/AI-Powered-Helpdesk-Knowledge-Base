@@ -12,6 +12,7 @@ public record AISuggestionDto(
         UUID id,
         UUID ticketId,
         UUID requestedBy,
+        String requesterName,
         AISuggestionStatus status,
         String suggestedText,
         String modelName,

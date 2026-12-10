@@ -222,20 +222,27 @@ class AISuggestionPostgresTest {
     /** FR-AI-08: history is newest first and records requester, ticket, model, prompt version and time. */
     @Test
     void frAi08HistoryIsNewestFirstWithAuditFields() {
-        UUID first = service.generateSuggestion(agent, ticketId).id();
-        UUID second = service.generateSuggestion(agent, ticketId).id();
+        var first = service.generateSuggestion(agent, ticketId);
+        assertThat(first.requesterName()).isEqualTo("Người dùng thử");
+        UUID previousAgent = UUID.randomUUID();
+        insertUser(previousAgent, "AGENT");
+        jdbc.update("UPDATE users SET full_name = 'Nhân viên cũ', enabled = FALSE WHERE id = ?", previousAgent);
+        var second = AISuggestion.insufficientEvidence(ticketId, previousAgent,
+                LLMChatProviderPort.PROMPT_VERSION, 0, first.createdAt().plusSeconds(1));
+        repository.save(second);
 
         List<AISuggestionDto> history = service.listHistory(agent, ticketId);
 
-        assertThat(history).extracting(AISuggestionDto::id).containsExactly(second, first);
+        assertThat(history).extracting(AISuggestionDto::id).containsExactly(second.getId(), first.id());
+        assertThat(history).extracting(AISuggestionDto::requesterName).containsExactly("Nhân viên cũ", "Người dùng thử");
+        assertThat(history).extracting(AISuggestionDto::requestedBy).containsExactly(previousAgent, agent.userId());
         assertThat(history).allSatisfy(item -> {
             assertThat(item.ticketId()).isEqualTo(ticketId);
-            assertThat(item.requestedBy()).isEqualTo(agent.userId());
-            assertThat(item.modelName()).isEqualTo(MockLLMProviderAdapter.MODEL_NAME);
             assertThat(item.promptVersion()).isEqualTo(LLMChatProviderPort.PROMPT_VERSION);
             assertThat(item.createdAt()).isNotNull();
             assertThat(item.citations()).allSatisfy(citation -> assertThat(citation.sourceId()).isNotNull());
         });
+        assertThat(history.getLast().modelName()).isEqualTo(MockLLMProviderAdapter.MODEL_NAME);
     }
 
     @Test
