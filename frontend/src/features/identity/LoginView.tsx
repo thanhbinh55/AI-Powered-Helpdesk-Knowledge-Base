@@ -8,6 +8,8 @@ interface LoginViewProps {
   onLoginSuccess: (user: UserProfileDto) => void;
   onNavigateRegister: () => void;
   registeredEmail?: string;
+  /** Why the previous session ended, shown until the next attempt. */
+  notice?: string;
 }
 
 const BARCODE_WIDTHS = [3, 1, 2, 1, 4, 1, 2, 1, 1, 3, 1, 2, 4, 1, 2, 1, 3, 1, 2, 1, 1, 3, 2, 1];
@@ -19,12 +21,13 @@ export const LoginView: React.FC<LoginViewProps> = ({
   onLoginSuccess,
   onNavigateRegister,
   registeredEmail = '',
+  notice,
 }) => {
   const [email, setEmail] = useState(registeredEmail);
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
-  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [errorMsg, setErrorMsg] = useState<string | null>(notice ?? null);
   const [lockMessage, setLockMessage] = useState('');
   const emailRevision = useRef(0);
 

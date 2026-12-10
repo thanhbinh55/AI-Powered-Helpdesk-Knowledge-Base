@@ -47,6 +47,14 @@ let devActorHeader: DevActorHeader | null = null;
 let activeRefreshPromise: Promise<AuthTokenResponse | null> | null = null;
 let authGeneration = 0;
 
+export type SessionEndReason = 'DISABLED' | 'EXPIRED';
+let sessionEndedHandler: ((reason: SessionEndReason) => void) | null = null;
+
+/** Called once when a signed-in request finds the account disabled or the session gone for good. */
+export function setSessionEndedHandler(handler: ((reason: SessionEndReason) => void) | null): void {
+  sessionEndedHandler = handler;
+}
+
 export function setAccessToken(token: string | null): void {
   if (token === null) {
     authGeneration += 1;
@@ -142,6 +150,7 @@ async function rawRequest<T>(path: string, options: RequestOptions = {}): Promis
   }
 
   const sentToken = inMemoryAccessToken;
+  const sentGeneration = authGeneration;
   if (sentToken && !headers.has('Authorization')) {
     headers.set('Authorization', `Bearer ${sentToken}`);
   } else if (devActorHeader) {
@@ -205,6 +214,14 @@ async function rawRequest<T>(path: string, options: RequestOptions = {}): Promis
 
   if (!response.ok) {
     const envelope = parsed as Partial<ErrorEnvelope> | null;
+    const refreshable = !skipAuthRefresh && !path.includes('/api/v1/auth/');
+    const reason: SessionEndReason | null = envelope?.error?.code === 'ACCOUNT_DISABLED' ? 'DISABLED'
+      : response.status === 401 && refreshable ? 'EXPIRED' : null;
+    // Only a request sent while signed in ends the session, and only the first one of a burst.
+    if (reason && sentToken && sentGeneration === authGeneration) {
+      setAccessToken(null);
+      sessionEndedHandler?.(reason);
+    }
     if (envelope?.error && envelope.error.code) {
       throw new ApiClientError(response.status, envelope.error);
     }
