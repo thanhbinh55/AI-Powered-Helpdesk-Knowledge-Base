@@ -73,3 +73,15 @@ test('a late logout response cannot take down the next session', async ({ page }
   await page.reload();
   await expect(page.getByText('Yêu cầu 2')).toBeVisible();
 });
+
+test('a logout that never answers still reaches the login form', async ({ page }) => {
+  const state = await ticketRoutes(page, 'AGENT');
+  await page.route('**/api/v1/auth/logout', () => {});
+  state.handle = async (route, url) => {
+    if (url.pathname !== '/api/v1/tickets') return false;
+    await fail(route, 403, 'ACCOUNT_DISABLED');
+    return true;
+  };
+  await page.goto('/');
+  await expect(page.getByRole('button', { name: 'Đăng nhập', exact: true })).toBeVisible({ timeout: 15_000 });
+});

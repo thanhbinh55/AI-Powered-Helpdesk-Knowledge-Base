@@ -44,8 +44,11 @@ export const identityApi = {
   /** UC-02 - Screen I03/I04: Logout & revoke active Refresh Session */
   async logout(): Promise<void> {
     try {
+      // Callers wait for this before showing the login form, so a hung request must give up.
+      // Aborting also keeps a late response from clearing the next session's cookie.
       await apiClient.post<void>('/api/v1/auth/logout', undefined, {
         skipAuthRefresh: true,
+        signal: AbortSignal.timeout(10_000),
       });
     } finally {
       setAccessToken(null);

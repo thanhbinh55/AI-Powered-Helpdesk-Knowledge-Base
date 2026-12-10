@@ -113,7 +113,6 @@ export function App() {
       navigate(null, true);
       setIsQueueCollapsed(false);
       // The login form waits for logout: a late response would clear the next session's token and cookie.
-      // shortcut: a hung logout keeps the loading screen, add a timeout if that shows up.
       setAuthScreen('RESTORING');
       void identityApi.logout().catch(() => undefined).then(() => setAuthScreen('LOGIN'));
     });
