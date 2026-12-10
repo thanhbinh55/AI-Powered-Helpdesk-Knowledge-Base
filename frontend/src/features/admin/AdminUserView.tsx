@@ -29,6 +29,8 @@ export const AdminUserView: React.FC<AdminUserViewProps> = ({
   isLiveAuth = false,
 }) => {
   const [liveAgents, setLiveAgents] = useState<AgentSummaryDto[]>([]);
+  const [liveAgentCount, setLiveAgentCount] = useState<number>();
+  const agentListRequest = useRef(0);
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
@@ -60,15 +62,22 @@ export const AdminUserView: React.FC<AdminUserViewProps> = ({
 
   const fetchLiveAgents = async () => {
     if (!isLiveAuth) return;
+    const request = ++agentListRequest.current;
     setLoading(true);
     setErrorMsg(null);
     try {
-      const res = await identityApi.listAgents(statusFilter, 0, 50);
+      const [res, all] = await Promise.all([
+        identityApi.listAgents(statusFilter, 0, 50),
+        statusFilter === 'ALL' ? undefined : identityApi.listAgents('ALL', 0, 1),
+      ]);
+      if (request !== agentListRequest.current) return;
       setLiveAgents(res.data);
+      setLiveAgentCount((all ?? res).page.totalElements);
     } catch (err) {
+      if (request !== agentListRequest.current) return;
       setErrorMsg(err instanceof ApiClientError ? err.message : 'Không thể tải danh sách nhân viên.');
     } finally {
-      setLoading(false);
+      if (request === agentListRequest.current) setLoading(false);
     }
   };
 
@@ -130,19 +139,7 @@ export const AdminUserView: React.FC<AdminUserViewProps> = ({
     );
   }, [isLiveAuth, liveAgents, users, statusFilter, searchTerm]);
 
-  const counts = useMemo(() => {
-    if (isLiveAuth) {
-      const active = liveAgents.filter((a) => a.enabled).length;
-      const inactive = liveAgents.filter((a) => !a.enabled).length;
-      return { all: liveAgents.length, active, inactive };
-    }
-    const agents = users.filter((u) => u.role === 'AGENT');
-    return {
-      all: agents.length,
-      active: agents.filter((a) => a.active).length,
-      inactive: agents.filter((a) => !a.active).length,
-    };
-  }, [isLiveAuth, liveAgents, users]);
+  const agentCount = isLiveAuth ? liveAgentCount : users.filter(u => u.role === 'AGENT').length;
 
   const handleCreateSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -257,7 +254,7 @@ export const AdminUserView: React.FC<AdminUserViewProps> = ({
       <div className="border-b border-[#d5ddf0] flex flex-wrap items-center gap-x-3 sm:gap-x-5">
         {(
           [
-            { key: 'ALL', label: `Tất cả${statusFilter === 'ALL' ? ` (${counts.all})` : ''}` },
+            { key: 'ALL', label: `Tất cả${agentCount === undefined ? '' : ` (${agentCount})`}` },
             { key: 'ACTIVE', label: 'Đang hoạt động' },
             { key: 'INACTIVE', label: 'Đã vô hiệu hóa' },
           ] as const
