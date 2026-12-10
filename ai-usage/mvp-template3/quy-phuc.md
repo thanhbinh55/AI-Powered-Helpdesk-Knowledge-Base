@@ -263,3 +263,17 @@
   - Lê Quý Phúc xem danh sách lỗi rồi yêu cầu sửa tất cả.
   - AI chạy trên app local với AI giả lập: `npm run build` đạt, 107/107 test Playwright đạt; chụp ảnh trước và sau để đối chiếu. Chưa thử trên Firefox, Safari hoặc điện thoại thật.
 - **Minh chứng/Commit:** `2432855`..`db61da7`.
+
+## Phiên 17 — Rà soát toàn diện UI/UX và sửa các lỗi tìm được (`SCRUM-63`)
+
+- **Thời gian:** 10/12/2026
+- **Tác giả:** Lê Quý Phúc
+- **Công cụ/Model:** Claude Code (Claude Sonnet 5.5) chia việc, review, gộp và kiểm chứng; ba Codex worker chạy qua Orca để rà soát, sửa và viết test
+- **Prompt (đã khử dữ liệu nhạy cảm):** "giao cho nhiều codex đi rà toàn diện UI/UX"; "sửa thì sửa hết luôn, giao cho codex".
+- **Nội dung AI tạo:** ba báo cáo rà soát (khách hàng, nhân viên, kho tri thức) với 31 lỗi không trùng; mã sửa 30 lỗi trong `frontend/src`, luật chỉ cho nhân viên trả lời công khai khi phiếu đã được phân công trong `backend` (UC-08), test Playwright và test PostgreSQL đi kèm.
+- **Nội dung tự quyết định, kiểm chứng & hiệu chỉnh:**
+  - Lê Quý Phúc xem bản tổng hợp rồi yêu cầu sửa hết. Giao diện tối không làm vì là tính năng mới, không phải lỗi.
+  - Trên nhánh đã gộp, với AI giả lập: `npm run build` đạt, 138/138 test Playwright đạt, 289/289 test backend đạt; chạy thử bốn luồng trên Chrome (phiếu chưa phân công, giữ bản nháp, lỗi khi đóng phiếu, lỗi tải Hỏi đáp).
+  - Sửa thêm sau khi gộp: một test cuộn trang không ổn định (sai lệch làm tròn 2px) và thông báo mất kết nối còn hiện tiếng Anh "Failed to fetch".
+  - Đối chiếu thay đổi quyền trả lời với 106 ca kiểm thử: không thấy ca nào cho nhân viên trả lời công khai trên phiếu chưa phân công. Chưa chạy lại 106 ca. Chưa thử trên Firefox, Safari, điện thoại thật hoặc trình đọc màn hình.
+- **Minh chứng/Commit:** `2e791a1`..`cdaa463`.
