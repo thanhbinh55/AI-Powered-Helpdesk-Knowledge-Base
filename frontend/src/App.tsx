@@ -64,6 +64,7 @@ export function App() {
   }, [customerScreen]);
   const [isQueueCollapsed, setIsQueueCollapsed] = useState(false);
   const [opening, setOpening] = useState({ count: 0, assign: false });
+  const [queueNotice, setQueueNotice] = useState<string>();
   const [ticketRevision, setTicketRevision] = useState(0);
   const [qaVisit, setQaVisit] = useState(0);
   const collapseQueue = useCallback(() => setIsQueueCollapsed(true), []);
@@ -110,6 +111,7 @@ export function App() {
     sessionStorage.removeItem(pendingLogout);
     setReplyDraftAccount(user.id);
     setSessionNotice(undefined);
+    setQueueNotice(undefined);
     setAuthUser(user);
     setRegisteredEmail('');
     navigate(startAt(user), true);
@@ -147,6 +149,7 @@ export function App() {
   });
 
   const handleSelectTab = (newTab: NavTab) => {
+    setQueueNotice(undefined);
     if (newTab !== activeTab) go({ tab: newTab, profile: false, selection: null, draft: undefined });
     else if (showProfile) return go({ profile: false });
     setIsQueueCollapsed(false);
@@ -259,7 +262,9 @@ export function App() {
                   mine={activeTab === 'MY_TICKETS'}
                   selectedId={selection?.id}
                   revision={ticketRevision}
+                  notice={queueNotice}
                   onSelect={({ openAssignment, ...ticket }) => {
+                    setQueueNotice(undefined);
                     setOpening(({ count }) => ({ count: count + 1, assign: !!openAssignment }));
                     go({ selection: ticket }, ticket.id === selection?.id);
                   }}
@@ -280,6 +285,12 @@ export function App() {
                       setTicketRevision((value) => value + 1);
                     }}
                     onComposeArticle={(draft) => go({ tab: 'KNOWLEDGE_BASE', selection: null, draft })}
+                    onAccessLost={() => {
+                      setQueueNotice('Bạn không còn quyền truy cập phiếu này.');
+                      go({ selection: null }, true);
+                      setIsQueueCollapsed(false);
+                      setTicketRevision(value => value + 1);
+                    }}
                     onBack={() => {
                       go({ selection: null });
                       setIsQueueCollapsed(false);

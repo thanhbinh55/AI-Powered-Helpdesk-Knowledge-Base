@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { ArrowLeft, CircleCheck, Circle, Clock } from 'lucide-react';
 import { vietnameseValidation } from '../../lib/vietnameseValidation';
 import { useKnowledgeAction } from '../knowledge/knowledgeView';
@@ -12,6 +12,8 @@ import { formatTime } from '../../lib/formatTime';
 import { errorText, recommendedAgent, statusName, useLoad } from './ticketView';
 import { useTicketSummary } from './useCopilot';
 import { buildArticleDraft } from './articleDraft';
+
+const accessDenied = (error: unknown) => error instanceof ApiClientError && (error.status === 403 || error.status === 404);
 
 const eventNames: Record<TicketEventType, string> = {
   TICKET_CREATED: 'Tạo yêu cầu', CLAIMED: 'Nhận xử lý', ASSIGNED: 'Phân công',
@@ -56,11 +58,11 @@ function CustomerAside({ ticket }: { ticket: TicketDto }) {
 type Props = {
   id: string; role: UserRole; actorId: string; openAssignment?: boolean;
   copilotSlot?: HTMLDivElement | null;
-  onBack: () => void; onChange: (claimed?: boolean) => void; onCreate?: () => void;
+  onBack: () => void; onAccessLost?: () => void; onChange: (claimed?: boolean) => void; onCreate?: () => void;
   onComposeArticle?: (draft: ArticleDraft) => void;
   onSend: (body: string, visibility: MessageVisibility, suggestionId?: string) => Promise<void>;
 };
-export function TicketDetail({ id, role, actorId, openAssignment, copilotSlot, onBack, onChange, onCreate, onComposeArticle, onSend }: Props) {
+export function TicketDetail({ id, role, actorId, openAssignment, copilotSlot, onBack, onAccessLost, onChange, onCreate, onComposeArticle, onSend }: Props) {
   const [revision, setRevision] = useState(0);
   const [history, setHistory] = useState(false);
   const [dialog, setDialog] = useState<'close' | 'assign' | 'question' | 'conflict' | null>(openAssignment ? 'assign' : null);
@@ -75,18 +77,29 @@ export function TicketDetail({ id, role, actorId, openAssignment, copilotSlot, o
   const composeButton = useRef<HTMLButtonElement>(null);
   const [stamped, setStamped] = useState<TicketBackendStatus>();
   const load = useCallback(async () => {
-    const [ticket, messages, changes] = await Promise.all([
-      ticketApi.getTicket(id), ticketApi.listMessages(id),
-      role === 'CUSTOMER' ? ticketApi.listStatusChanges(id).catch(() => undefined) : undefined,
-    ]);
-    if (role === 'CUSTOMER') {
-      return { ticket, messages, events: changes ?? [], statusChangesUnavailable: !changes };
+    try {
+      const [ticket, messages, changes] = await Promise.all([
+        ticketApi.getTicket(id), ticketApi.listMessages(id),
+        role === 'CUSTOMER' ? ticketApi.listStatusChanges(id).catch(() => undefined) : undefined,
+      ]);
+      if (role === 'CUSTOMER') {
+        return { ticket, messages, events: changes ?? [], statusChangesUnavailable: !changes };
+      }
+      const events = role === 'ADMIN' || (role === 'AGENT' && ticket.assignedAgentId === actorId)
+        ? await ticketApi.listEvents(id).catch(error => {
+          if (role === 'AGENT' && accessDenied(error)) throw error;
+          return [];
+        }) : [];
+      return { ticket, messages, events, statusChangesUnavailable: false };
+    } catch (error) {
+      if (role === 'AGENT' && accessDenied(error)) return null;
+      throw error;
     }
-    const events = role === 'ADMIN' || (role === 'AGENT' && ticket.assignedAgentId === actorId)
-      ? await ticketApi.listEvents(id).catch(() => []) : [];
-    return { ticket, messages, events, statusChangesUnavailable: false };
   }, [id, revision, role, actorId]);
   const { data, error: loadError, retry, setData } = useLoad(load, true);
+  useEffect(() => {
+    if (data === null && !(claimConflict && dialog === 'conflict')) onAccessLost?.();
+  }, [data, claimConflict, dialog, onAccessLost]);
   const ticket = data?.ticket;
   const customer = role === 'CUSTOMER';
   const recommendation = ticket && recommendedAgent(ticket, role);
@@ -111,10 +124,13 @@ export function TicketDetail({ id, role, actorId, openAssignment, copilotSlot, o
       if (fresh) {
         setData(fresh);
         if (fresh.ticket.status !== ticket?.status) setStamped(fresh.ticket.status);
-      } else setRevision(n => n + 1);
+      } else if (fresh === null) setData(null);
+      else setRevision(n => n + 1);
       return true;
     } catch (e) {
-      if (e instanceof ApiClientError && e.status === 409 && ['TICKET_VERSION_CONFLICT', 'TICKET_ALREADY_CLAIMED'].includes(e.code)) {
+      if (role === 'AGENT' && accessDenied(e)) {
+        setData(null);
+      } else if (e instanceof ApiClientError && e.status === 409 && ['TICKET_VERSION_CONFLICT', 'TICKET_ALREADY_CLAIMED'].includes(e.code)) {
         if (suggestionId && e.code === 'TICKET_VERSION_CONFLICT') {
           setError({ message: 'Phiếu vừa thay đổi. Vui lòng xem lại bản nháp trước khi gửi.', atRouting: false });
         } else {
