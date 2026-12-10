@@ -292,3 +292,35 @@ test('a status change keeps the ticket on screen and stamps it once', async ({ p
   await expect(stamp).toHaveText('Đã giải quyết');
   await expect(stamp).not.toHaveClass(/tk-stamped/);
 });
+
+test('staff transition dialogs send the public question and allow an admin to close a resolved ticket', async ({ page }) => {
+  const fixture = await ticketRoutes(page, 'ADMIN', [
+    ticketFixture('1', { status: 'IN_PROGRESS', assignedAgentId: 'agent' }), ticketFixture('2', { status: 'RESOLVED' }),
+  ]);
+  fixture.handle = async (route, url) => {
+    if (!url.pathname.endsWith('/transitions')) return false;
+    const request = route.request().postDataJSON();
+    const ticket = fixture.tickets.find(t => url.pathname.endsWith('/' + t.id + '/transitions'))!;
+    ticket.version++;
+    ticket.status = request.action === 'REQUEST_INFO' ? 'WAITING_CUSTOMER' : 'CLOSED';
+    await payload(route, ticket);
+    return true;
+  };
+  await openLedger(page);
+  await row(page, '1').click();
+  await page.getByRole('button', { name: 'Yêu cầu thêm thông tin' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Yêu cầu thêm thông tin', exact: true });
+  await expect(dialog.getByRole('button', { name: 'Gửi câu hỏi' })).toBeDisabled();
+  await dialog.getByLabel('Câu hỏi gửi cho khách hàng').fill('  TV đang dùng cổng nào?  ');
+  await dialog.getByRole('button', { name: 'Gửi câu hỏi' }).click();
+  await expect(dialog).toHaveCount(0);
+  await page.getByRole('button', { name: 'Về danh sách' }).click();
+  await row(page, '2').click();
+  await page.getByRole('button', { name: 'Xác nhận đóng' }).click();
+  await page.getByRole('button', { name: 'Đồng ý đóng' }).click();
+  await expect.poll(() => fixture.calls.filter(c => c.url.pathname.endsWith('/transitions'))
+    .map(c => JSON.parse(c.body!))).toEqual([
+    { action: 'REQUEST_INFO', version: 7, question: 'TV đang dùng cổng nào?' },
+    { action: 'CLOSE', version: 7 },
+  ]);
+});

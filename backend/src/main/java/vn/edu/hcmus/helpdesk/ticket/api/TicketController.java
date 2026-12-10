@@ -12,6 +12,7 @@ import vn.edu.hcmus.helpdesk.common.security.*;
 import vn.edu.hcmus.helpdesk.ticket.application.*;
 import vn.edu.hcmus.helpdesk.ticket.domain.*;
 import vn.edu.hcmus.helpdesk.ticket.infrastructure.TicketMessageRepository.MessageView;
+import vn.edu.hcmus.helpdesk.ticket.infrastructure.TicketEventRepository.StatusChange;
 
 @RestController
 @RequestMapping("/api/v1/tickets")
@@ -31,7 +32,7 @@ public class TicketController {
         final TicketAction domainAction;
         Action(TicketAction domainAction) { this.domainAction = domainAction; }
     }
-    record Transition(@NotNull Action action, @NotNull @PositiveOrZero Long version) {}
+    record Transition(@NotNull Action action, @NotNull @PositiveOrZero Long version, @Size(max = 5000) String question) {}
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
@@ -71,7 +72,7 @@ public class TicketController {
     @PostMapping("/{id}/transitions")
     ApiResponse<TicketDto> transitionTicket(@CurrentActor ActorPrincipal actor, @PathVariable UUID id,
                                             @Valid @RequestBody Transition request) {
-        return ApiResponse.of(service.transitionTicket(actor, id, request.action().domainAction, request.version()));
+        return ApiResponse.of(service.transitionTicket(actor, id, request.action().domainAction, request.version(), request.question()));
     }
 
     @GetMapping("/{id}/messages")
@@ -82,5 +83,10 @@ public class TicketController {
     @GetMapping("/{id}/events")
     ApiResponse<List<TicketEventDto>> listEvents(@CurrentActor ActorPrincipal actor, @PathVariable UUID id) {
         return ApiResponse.of(service.listEvents(actor, id));
+    }
+
+    @GetMapping("/{id}/status-changes")
+    ApiResponse<List<StatusChange>> customerStatusChanges(@CurrentActor ActorPrincipal actor, @PathVariable UUID id) {
+        return ApiResponse.of(service.customerStatusChanges(actor, id));
     }
 }

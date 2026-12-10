@@ -160,6 +160,23 @@ class TicketPostgresTest {
     }
 
     @Test
+    void adminCanCloseResolvedTicketButCannotReopenIt() {
+        service.claimTicket(agent, id, 0);
+        assertThatThrownBy(() -> service.transitionTicket(admin, id, TicketAction.CLOSE, 1))
+                .isInstanceOf(AppException.class);
+        var resolved = service.transitionTicket(agent, id, TicketAction.RESOLVE, 1);
+        assertThatThrownBy(() -> service.transitionTicket(agent, id, TicketAction.CLOSE, resolved.version()))
+                .isInstanceOf(AppException.class);
+        assertThatThrownBy(() -> service.transitionTicket(admin, id, TicketAction.REOPEN, resolved.version()))
+                .isInstanceOf(AppException.class);
+        var closed = service.transitionTicket(admin, id, TicketAction.CLOSE, resolved.version());
+        assertThat(closed.status()).isEqualTo(TicketStatus.CLOSED);
+        assertThat(closed.closedAt()).isNotNull();
+        assertThat(service.listEvents(admin, id)).last().satisfies(event ->
+                assertThat(event.actorId()).isEqualTo(admin.userId()));
+    }
+
+    @Test
     void ticketsCarryTheNamesOfBothPeople() {
         assertThat(service.getTicket(customer, id).assignedAgentName()).isNull();
         service.claimTicket(agent, id, 0);
@@ -174,7 +191,7 @@ class TicketPostgresTest {
         String assignment = "{\"assignedAgentId\":\"%s\",\"version\":0}";
         race(command(admin, patch(path("/assignment")), assignment.formatted(agent.userId())),
                 command(admin, patch(path("/assignment")), assignment.formatted(otherAgent.userId())));
-        race(command(admin, post(path("/transitions")), "{\"action\":\"REQUEST_INFO\",\"version\":1}"),
+        race(command(admin, post(path("/transitions")), "{\"action\":\"REQUEST_INFO\",\"version\":1,\"question\":\"Mẫu TV nào?\"}"),
                 command(admin, post(path("/transitions")), "{\"action\":\"RESOLVE\",\"version\":1}"));
         assertThat(service.getTicket(admin, id).version()).isEqualTo(2);
     }
@@ -218,7 +235,14 @@ class TicketPostgresTest {
                 .satisfies(m -> assertThat(m.authorRole()).isEqualTo(UserRole.CUSTOMER));
         assertThatThrownBy(() -> service.addMessage(customer, id, "Ghi chú", MessageVisibility.INTERNAL))
                 .isInstanceOf(AppException.class);
-        var waiting = service.transitionTicket(agent, id, TicketAction.WAIT_CUSTOMER, 2);
+        assertThatThrownBy(() -> service.transitionTicket(agent, id, TicketAction.WAIT_CUSTOMER, 2, "  "))
+                .isInstanceOf(AppException.class);
+        assertThat(service.getTicket(customer, id).status()).isEqualTo(TicketStatus.IN_PROGRESS);
+        assertThat(service.listMessages(customer, id)).hasSize(1);
+        var waiting = service.transitionTicket(agent, id, TicketAction.WAIT_CUSTOMER, 2, "Mẫu TV nào?");
+        assertThat(waiting.status()).isEqualTo(TicketStatus.WAITING_CUSTOMER);
+        assertThat(service.listMessages(customer, id)).last().satisfies(m ->
+                assertThat(m.getBody()).isEqualTo("Mẫu TV nào?"));
         service.addMessage(customer, id, "Đã kiểm tra lại.", MessageVisibility.PUBLIC);
         var resumed = service.getTicket(customer, id);
         assertThat(resumed.status()).isEqualTo(TicketStatus.IN_PROGRESS);
@@ -239,9 +263,27 @@ class TicketPostgresTest {
     }
 
     @Test
+    void customerTimelineShowsOnlyStatusChangesOnTheirOwnTicket() throws Exception {
+        service.assignTicket(admin, id, agent.userId(), 0);
+        service.assignTicket(admin, id, otherAgent.userId(), 1);
+        service.transitionTicket(otherAgent, id, TicketAction.RESOLVE, 2);
+        service.transitionTicket(customer, id, TicketAction.REOPEN, 3);
+        var changes = service.customerStatusChanges(customer, id);
+        assertThat(changes).extracting(change -> change.getStatus())
+                .containsExactly("IN_PROGRESS", "RESOLVED", "IN_PROGRESS");
+        mvc.perform(command(customer, get(path("/status-changes")), ""))
+                .andExpect(jsonPath("$.data[0].createdAt").isString())
+                .andExpect(jsonPath("$.data[0].id").isString())
+                .andExpect(jsonPath("$.data[0].length()").value(3));
+        var stranger = user(UserRole.CUSTOMER);
+        assertThatThrownBy(() -> service.customerStatusChanges(stranger, id)).isInstanceOf(AppException.class);
+        assertThatThrownBy(() -> service.listEvents(customer, id)).isInstanceOf(AppException.class);
+    }
+
+    @Test
     void reassignmentRevokesAccessAndPreservesWaitingState() {
         service.assignTicket(admin, id, agent.userId(), 0);
-        service.transitionTicket(agent, id, TicketAction.WAIT_CUSTOMER, 1);
+        service.transitionTicket(agent, id, TicketAction.WAIT_CUSTOMER, 1, "Mẫu TV nào?");
         assertThat(service.assignTicket(admin, id, otherAgent.userId(), 2).status()).isEqualTo(TicketStatus.WAITING_CUSTOMER);
         assertThatThrownBy(() -> service.getForSuggestion(id, agent)).isInstanceOf(AppException.class);
         assertThatThrownBy(() -> service.listMessages(agent, id)).isInstanceOf(AppException.class);

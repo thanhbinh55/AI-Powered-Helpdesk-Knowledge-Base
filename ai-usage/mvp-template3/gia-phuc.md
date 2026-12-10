@@ -52,3 +52,16 @@
 - **Nội dung tự kiểm chứng & hiệu chỉnh** — Build frontend và chạy trình duyệt với backend, PostgreSQL cùng gợi ý `GENERATED` được tạo sẵn. Giả lập lỗi gửi rồi thử lại, đối chiếu DB thấy đúng một tin PUBLIC có `sourceSuggestionId` và gợi ý ở trạng thái `APPLIED`. Kiểm tra thao tác bỏ gợi ý chuyển sang `DISCARDED`, giữ nội dung để gửi thủ công. Ghi chú INTERNAL gửi riêng và không xuất hiện trong hội thoại của Customer.
 - **Minh chứng/Commit** — `8df4dfb` (bản nháp và thao tác Copilot), `617c3cb` (handler trong App và UUID từ API).
 
+## Phiên 4 — Sửa màn chi tiết phiếu sau khi chạy thử (SCRUM-36)
+
+- **Thời gian** — 09/12/2026
+- **Tác giả** — Phan Gia Phúc
+- **Công cụ/Model** — OpenAI Codex (GPT-6)
+- **Prompt đã khử dữ liệu nhạy cảm** — Đối chiếu góp ý trên bản `1890108` với `origin/main` và mở ứng dụng trên localhost để kiểm tra phần còn thiếu. Tạo nhánh `fix/ticket-detail-giaphuc` và tách commit theo từng thay đổi.
+- **Nội dung AI tạo** — Bổ sung quyền xác nhận đóng phiếu `RESOLVED` cho Admin. Khi nhân viên yêu cầu thêm thông tin, giao diện mở ô nhập câu hỏi. Backend lưu câu hỏi PUBLIC và chuyển phiếu sang `WAITING_CUSTOMER` trong cùng giao dịch. Hội thoại của Customer dùng lại cách hiển thị mốc thời gian của màn nhân viên. API chỉ trả các lần đổi trạng thái trên phiếu của chính khách.
+- **Nội dung tự kiểm chứng & hiệu chỉnh** — Gia Phúc thử trên cổng khách và xác nhận thanh tiến trình tự cập nhật. Đối chiếu với hội thoại thấy còn thiếu thời điểm đổi trạng thái, nên giữ thanh tiến trình và bổ sung mốc ngay giữa các tin nhắn. Codex chạy `TicketPostgresTest` trên PostgreSQL, 7/7 ca đạt, gồm từ chối câu hỏi trống, giới hạn quyền đóng phiếu và quyền đọc lịch sử. Build frontend thành công. Chạy thêm 3 ca trên Edge với API giả lập cho thao tác Admin đóng phiếu, nhân viên gửi câu hỏi và khách xem mốc trạng thái, cả 3 ca đạt.
+- **Minh chứng/Commit** — `f441db5` (Admin đóng phiếu), `b9cf819` (gửi câu hỏi và chuyển trạng thái), `aecca18` (mốc trạng thái trong hội thoại khách).
+
+### Bổ sung sau khi ghép PR #36
+
+Đã ghép giao diện #36 vào #41, giữ câu hỏi công khai khi yêu cầu bổ sung thông tin, quyền đóng phiếu của Admin và lịch sử trạng thái của Customer. Build TypeScript/Vite trên máy thành công. Ca Playwright mới kiểm tra nội dung request và phiên bản gửi từ hai hộp thoại. Minh chứng: `6a7be96`, `6a85b4d`.

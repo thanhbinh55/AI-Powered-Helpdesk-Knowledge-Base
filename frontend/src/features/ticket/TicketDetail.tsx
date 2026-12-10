@@ -62,7 +62,8 @@ type Props = {
 export function TicketDetail({ id, role, actorId, openAssignment, copilotSlot, onBack, onChange, onCreate, onComposeArticle, onSend }: Props) {
   const [revision, setRevision] = useState(0);
   const [history, setHistory] = useState(false);
-  const [dialog, setDialog] = useState<'close' | 'assign' | 'conflict' | null>(openAssignment ? 'assign' : null);
+  const [dialog, setDialog] = useState<'close' | 'assign' | 'question' | 'conflict' | null>(openAssignment ? 'assign' : null);
+  const [question, setQuestion] = useState('');
   const [claimConflict, setClaimConflict] = useState(false);
   const [error, setError] = useState<{ message: string; atRouting: boolean }>();
   const [quickAssigning, setQuickAssigning] = useState(false);
@@ -74,11 +75,16 @@ export function TicketDetail({ id, role, actorId, openAssignment, copilotSlot, o
   const [draft, setDraft] = useState<ReplyDraft>({ PUBLIC: '', INTERNAL: '' });
   const [stamped, setStamped] = useState<TicketBackendStatus>();
   const load = useCallback(async () => {
-    const [ticket, messages] = await Promise.all([ticketApi.getTicket(id), ticketApi.listMessages(id)]);
-    // Only the assignee and admins may read events; the conversation still works without them.
+    const [ticket, messages, changes] = await Promise.all([
+      ticketApi.getTicket(id), ticketApi.listMessages(id),
+      role === 'CUSTOMER' ? ticketApi.listStatusChanges(id).catch(() => undefined) : undefined,
+    ]);
+    if (role === 'CUSTOMER') {
+      return { ticket, messages, events: changes ?? [], statusChangesUnavailable: !changes };
+    }
     const events = role === 'ADMIN' || (role === 'AGENT' && ticket.assignedAgentId === actorId)
       ? await ticketApi.listEvents(id).catch(() => []) : [];
-    return { ticket, messages, events };
+    return { ticket, messages, events, statusChangesUnavailable: false };
   }, [id, revision, role, actorId]);
   const { data, error: loadError, retry, setData } = useLoad(load, true);
   const ticket = data?.ticket;
@@ -176,7 +182,7 @@ export function TicketDetail({ id, role, actorId, openAssignment, copilotSlot, o
             {error?.atRouting && <p role="alert">{error.message}</p>}
           </div>}
           {assigned && ticket.status === 'IN_PROGRESS' && <>
-            <button disabled={busy} onClick={() => transition('REQUEST_INFO')}>Yêu cầu thêm thông tin</button>
+            <button disabled={busy} onClick={() => { setError(undefined); setDialog('question'); }}>Yêu cầu thêm thông tin</button>
             <button className="tk-primary" disabled={busy} onClick={() => transition('RESOLVE')}>Đánh dấu đã giải quyết</button></>}
           {role === 'ADMIN' && !writable && onComposeArticle && <>
             <button type="button" ref={composeButton} className="tk-primary" disabled={compose.busy} aria-describedby="tk-compose-hint"
@@ -192,6 +198,7 @@ export function TicketDetail({ id, role, actorId, openAssignment, copilotSlot, o
           <button aria-pressed={history} onClick={() => setHistory(true)}>Lịch sử yêu cầu</button></nav>}
         {history && assigned ? <EventHistory key={ticket.version} id={id} /> : <>
           <Thread messages={data.messages} events={data.events} role={role} actorId={actorId || ticket.requesterId} />
+          {data.statusChangesUnavailable && <p role="status">Chưa tải được các mốc trạng thái. <button onClick={retry}>Thử lại</button></p>}
           {ticket.status === 'WAITING_CUSTOMER' && <p className="tk-notice">{customer
             ? 'Nhân viên đang chờ bạn bổ sung thông tin.' : 'Đang chờ khách hàng phản hồi.'}</p>}
           {(assigned || (customer && writable)) && <Composer key={String(writable)} id={id} ticketNumber={ticket.ticketNumber} staff={!customer} busy={busy} readOnly={!writable} summary={summary}
@@ -199,14 +206,32 @@ export function TicketDetail({ id, role, actorId, openAssignment, copilotSlot, o
             onSend={(body, visibility, suggestionId) => change(() => onSend(body, visibility, suggestionId), { suggestionId })} />}
           {ticket.status === 'RESOLVED' && <section className="tk-notice"><h3>Phiếu đã giải quyết · Chờ xác nhận</h3>
             <p>{customer ? 'Vấn đề đã ổn chưa? Đóng phiếu nếu xong, hoặc mở lại để nhân viên xử lý tiếp.'
-              : 'Khách hàng sẽ xác nhận đóng phiếu, hoặc mở lại nếu vấn đề vẫn còn.'}</p>
-            {customer && <div className="tk-actions"><button disabled={busy} onClick={() => transition('REOPEN')}>Mở lại yêu cầu</button>
+              : role === 'ADMIN' ? 'Bạn có thể xác nhận đóng phiếu đã giải quyết.'
+              : 'Khách hàng có thể mở lại phiếu. Khách hàng hoặc quản trị viên có thể xác nhận đóng.'}</p>
+            {(customer || role === 'ADMIN') && <div className="tk-actions">
+              {customer && <button disabled={busy} onClick={() => transition('REOPEN')}>Mở lại yêu cầu</button>}
               <button className="tk-primary" disabled={busy} onClick={() => setDialog('close')}>Xác nhận đóng</button></div>}</section>}
           {ticket.status === 'CLOSED' && <section className="tk-notice"><h3>Phiếu đã đóng</h3>
             {customer && <button onClick={onCreate}>Tạo yêu cầu mới</button>}</section>}
         </>}
       </>}
-    {error && !error.atRouting && dialog !== 'assign' && <p role="alert">{error.message}</p>}
+    {error && !error.atRouting && dialog !== 'assign' && dialog !== 'question' && <p role="alert">{error.message}</p>}
+    {dialog === 'question' && ticket && <TicketDialog title="Yêu cầu thêm thông tin" onClose={() => { if (!busy) setDialog(null); }}>
+      <form onSubmit={async e => {
+        e.preventDefault();
+        if (!question.trim()) return;
+        if (await change(() => ticketApi.transitionTicket(id, {
+          action: 'REQUEST_INFO', version: ticket.version, question: question.trim(),
+        }))) setQuestion('');
+      }}>
+        <label>Câu hỏi gửi cho khách hàng
+          <textarea required maxLength={5000} value={question} disabled={busy} onChange={e => setQuestion(e.target.value)} />
+        </label>
+        {error && <p role="alert">{error.message}</p>}
+        <footer><button type="button" disabled={busy} onClick={() => setDialog(null)}>Hủy</button>
+          <button className="tk-primary" disabled={busy || !question.trim()}>Gửi câu hỏi</button></footer>
+      </form>
+    </TicketDialog>}
     {dialog === 'close' && <TicketDialog title="Xác nhận đóng yêu cầu?" onClose={() => setDialog(null)}>
       <p>Hội thoại sẽ chuyển sang chế độ chỉ đọc.</p><footer>
         <button disabled={busy} onClick={() => setDialog(null)}>Quay lại</button>

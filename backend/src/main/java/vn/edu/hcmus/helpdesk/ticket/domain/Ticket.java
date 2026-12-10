@@ -63,11 +63,16 @@ public class Ticket {
     }
 
     public TicketStatus applyTransition(TicketAction action, UserRole role, Instant now) {
-        boolean customerAction = action == TicketAction.CLOSE || action == TicketAction.REOPEN;
-        if (customerAction != (role == UserRole.CUSTOMER)) {
+        boolean allowed = switch (action) {
+            case CLOSE -> role == UserRole.CUSTOMER || role == UserRole.ADMIN;
+            case REOPEN -> role == UserRole.CUSTOMER;
+            case RESOLVE, WAIT_CUSTOMER -> role == UserRole.AGENT || role == UserRole.ADMIN;
+            default -> throw invalidTransition();
+        };
+        if (!allowed) {
             throw AppException.forbidden(ErrorCode.FORBIDDEN, "Vai trò này không được thực hiện thao tác.");
         }
-        if (customerAction && status == TicketStatus.RESOLVED) {
+        if ((action == TicketAction.CLOSE || action == TicketAction.REOPEN) && status == TicketStatus.RESOLVED) {
             if (action == TicketAction.CLOSE) {
                 closedAt = now;
                 status = TicketStatus.CLOSED;

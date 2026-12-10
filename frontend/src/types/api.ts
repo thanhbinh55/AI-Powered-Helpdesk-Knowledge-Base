@@ -199,6 +199,7 @@ export interface AssignTicketRequest {
 export interface TransitionTicketRequest {
   action: TicketAction;
   version: number;
+  question?: string;
 }
 
 export interface TicketMessageDto {
@@ -232,6 +233,12 @@ export interface TicketEventDto {
   eventType: TicketEventType;
   oldValue?: Record<string, unknown> | string | null;
   newValue?: Record<string, unknown> | string | null;
+  createdAt: string;
+}
+
+export interface TicketStatusChange {
+  id: string;
+  status: TicketBackendStatus;
   createdAt: string;
 }
 

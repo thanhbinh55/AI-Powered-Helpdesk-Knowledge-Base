@@ -164,6 +164,11 @@ public class TicketApplicationService implements TicketContextProvider {
 
     @Transactional
     public TicketDto transitionTicket(ActorPrincipal actor, UUID id, TicketAction action, long version) {
+        return transitionTicket(actor, id, action, version, null);
+    }
+
+    @Transactional
+    public TicketDto transitionTicket(ActorPrincipal actor, UUID id, TicketAction action, long version, String question) {
         Ticket ticket = visibleTicket(actor, id);
         if (actor.isAgent() && !actor.userId().equals(ticket.getAssignedAgentId())) {
             throw AppException.forbidden(ErrorCode.FORBIDDEN, "Hãy nhận xử lý phiếu trước.");
@@ -172,6 +177,9 @@ public class TicketApplicationService implements TicketContextProvider {
         Instant now = Instant.now();
         TicketStatus before = ticket.getStatus();
         ticket.applyTransition(action, actor.role(), now);
+        if (action == TicketAction.WAIT_CUSTOMER) {
+            append(ticket, actor, question, MessageVisibility.PUBLIC, null, now);
+        }
         tickets.flush();
         statusChanged(ticket, actor, before, now);
         return toDto(ticket, actor);
@@ -184,6 +192,13 @@ public class TicketApplicationService implements TicketContextProvider {
             return messages.publicThread(id);
         }
         return messages.staffThread(id);
+    }
+
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
+    public List<TicketEventRepository.StatusChange> customerStatusChanges(ActorPrincipal actor, UUID id) {
+        require(actor.isCustomer());
+        visibleTicket(actor, id);
+        return events.statusChanges(id);
     }
 
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)

@@ -1,6 +1,6 @@
 import { Dispatch, Fragment, SetStateAction, useEffect, useId, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { AISuggestionCitationDto, MessageVisibility, TicketEventDto, TicketMessageDto, UserRole } from '../../types/api';
+import { AISuggestionCitationDto, MessageVisibility, TicketEventDto, TicketMessageDto, TicketStatusChange, UserRole } from '../../types/api';
 import { stripCitationMarks } from './citationMarks';
 import { AISuggestionCard, CopilotView } from './components/AISuggestionCard';
 import { CitationModal } from './components/CitationModal';
@@ -23,28 +23,29 @@ function eventText(event: TicketEventDto, actorId: string) {
   return `${actor} giao phiếu cho ${agent || 'nhân viên khác'}`;
 }
 
-type ThreadProps = { messages: TicketMessageDto[]; events: TicketEventDto[]; role: UserRole; actorId: string };
+type ThreadProps = { messages: TicketMessageDto[]; events: (TicketEventDto | TicketStatusChange)[]; role: UserRole; actorId: string };
 
 export function Thread({ messages, events, role, actorId }: ThreadProps) {
   const list = useRef<HTMLOListElement>(null);
   const atEnd = useRef(true);
   const entries = [
     ...messages.filter(m => role !== 'CUSTOMER' || m.visibility !== 'INTERNAL').map(message => ({ at: message.createdAt, message, event: undefined })),
-    ...events.filter(e => ['CLAIMED', 'ASSIGNED', 'REASSIGNED', 'STATUS_CHANGED'].includes(e.eventType))
+    ...events.filter(e => 'status' in e || ['CLAIMED', 'ASSIGNED', 'REASSIGNED', 'STATUS_CHANGED'].includes(e.eventType))
       .map(event => ({ at: event.createdAt, event, message: undefined })),
   ].sort((a, b) => Date.parse(a.at) - Date.parse(b.at));
   const newest = entries[entries.length - 1];
-  // The staff thread scrolls on its own: show the newest entry, also when a growing reply box shrinks the thread.
+  const newestAuthor = newest?.message?.authorId ?? (newest?.event && 'actorId' in newest.event ? newest.event.actorId : undefined);
+  // The staff thread scrolls on its own: show the newest message, also when a growing reply box shrinks the thread.
   useEffect(() => {
     const thread = list.current;
     if (!thread) return;
     const toEnd = () => { thread.scrollTop = thread.scrollHeight; };
     // Do not pull someone reading older messages down when the other side replies.
-    if (atEnd.current || (newest?.message?.authorId ?? newest?.event?.actorId) === actorId) toEnd();
+    if (atEnd.current || newestAuthor === actorId) toEnd();
     const resize = new ResizeObserver(() => { if (atEnd.current) toEnd(); });
     resize.observe(thread);
     return () => resize.disconnect();
-  }, [entries.length]);
+  }, [entries.length, newestAuthor, actorId]);
   return <ol ref={list} className="tk-thread" aria-label="Hội thoại" onScroll={({ currentTarget: t }) => {
     atEnd.current = t.scrollHeight - t.scrollTop - t.clientHeight < 8;
   }}>{entries.map(({ at, message: m, event }, index) => {
@@ -52,9 +53,11 @@ export function Thread({ messages, events, role, actorId }: ThreadProps) {
     const newDay = !previous || formatDay(previous.at) !== formatDay(at);
     const day = newDay && <li className="tk-day tk-kicker">{formatDay(at)}</li>;
     if (event) {
-      const status = eventStatus(event);
+      const status = 'status' in event ? event.status : event.eventType === 'REASSIGNED' ? undefined : eventStatus(event);
       return <Fragment key={event.id}>{day}<li className="tk-event">
-        {status && event.eventType !== 'REASSIGNED' && <StatusStamp status={status} />}<small>{formatClock(at)} · {eventText(event, actorId)}</small></li></Fragment>;
+        {status && <StatusStamp status={status} customer={role === 'CUSTOMER'} />}
+        <small><time dateTime={at}>{formatClock(at)}</time>{'eventType' in event && ' · ' + eventText(event, actorId)}</small>
+      </li></Fragment>;
     }
     const own = m.authorId === actorId;
     const note = m.visibility === 'INTERNAL';
