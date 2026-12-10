@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { Eye, EyeOff, AlertCircle, Loader2 } from 'lucide-react';
+import { AlertCircle, Loader2 } from 'lucide-react';
+import { PasswordVisibilityButton } from '../../components/common/PasswordVisibilityButton';
 import { ApiClientError, identityApi } from '../../services';
 
 interface RegisterViewProps {
@@ -217,14 +218,7 @@ export const RegisterView: React.FC<RegisterViewProps> = ({
                     placeholder="Tối thiểu 8 ký tự"
                     className="w-full h-11 pl-3 pr-11 bg-white border border-[#7585b2] rounded-[6px] text-base sm:text-[14px] text-[#161a24] placeholder:text-[#5c6882] focus:outline-none focus:border-[#1d3fa8]"
                   />
-                  <button
-                    type="button"
-                    onClick={() => setShowPassword((prev) => !prev)}
-                    aria-label={showPassword ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
-                    className="absolute right-0 top-0 grid h-11 w-11 place-items-center rounded-[6px] text-[#4f5a73] hover:text-[#161a24]"
-                  >
-                    {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                  </button>
+                  <PasswordVisibilityButton visible={showPassword} onToggle={() => setShowPassword(prev => !prev)} />
                 </div>
                 <p className="text-[12px] text-[#4f5a73]">
                   Dùng mật khẩu khó đoán (tối thiểu 8 ký tự) và không dùng lại ở nơi khác.

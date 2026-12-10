@@ -4,6 +4,7 @@ import { AgentStatusFilter, AgentSummaryDto } from '../../types/api';
 import { User, UserRole } from '../../types';
 import { ApiClientError, identityApi } from '../../services';
 import { formatClock } from '../../lib/formatTime';
+import { PasswordVisibilityButton } from '../../components/common/PasswordVisibilityButton';
 
 interface AdminUserViewProps {
   /** Demo-mode fallback list & handlers (used when Backend is not connected) */
@@ -42,6 +43,7 @@ export const AdminUserView: React.FC<AdminUserViewProps> = ({
   const [newName, setNewName] = useState('');
   const [newEmail, setNewEmail] = useState('');
   const [newPassword, setNewPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [createError, setCreateError] = useState<string | null>(null);
   const [toggleError, setToggleError] = useState<string | null>(null);
   const [notice, setNotice] = useState('');
@@ -57,7 +59,7 @@ export const AdminUserView: React.FC<AdminUserViewProps> = ({
     name: string;
     currentlyEnabled: boolean;
   } | null>(null);
-  const closeCreate = () => { createDialog.current?.close(); setShowCreateModal(false); };
+  const closeCreate = () => { createDialog.current?.close(); setShowCreateModal(false); setShowPassword(false); };
   const closeToggle = () => { toggleDialog.current?.close(); setConfirmTarget(null); };
 
   const fetchLiveAgents = async () => {
@@ -444,8 +446,12 @@ export const AdminUserView: React.FC<AdminUserViewProps> = ({
               </div>
               {isLiveAuth && <div className="space-y-1">
                 <label htmlFor="admin-agent-password" className="block font-semibold text-sm">Mật khẩu khởi tạo</label>
-                <input id="admin-agent-password" type="password" value={newPassword} onChange={e => setNewPassword(e.target.value)}
-                  className={fieldClass} autoComplete="new-password" aria-describedby="admin-password-hint" required />
+                <div className="relative">
+                  <input id="admin-agent-password" type={showPassword ? 'text' : 'password'} value={newPassword}
+                    onChange={e => setNewPassword(e.target.value)} className={`${fieldClass} pr-11`}
+                    autoComplete="new-password" aria-describedby="admin-password-hint" required />
+                  <PasswordVisibilityButton visible={showPassword} onToggle={() => setShowPassword(prev => !prev)} />
+                </div>
                 <p id="admin-password-hint" className="text-xs text-[#4f5a73]">Từ 8 ký tự, có cả chữ và số.</p>
               </div>}
             </fieldset>
