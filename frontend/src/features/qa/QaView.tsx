@@ -162,17 +162,17 @@ function QaArticle({ article, query, onSearch, onUnavailable, onCreateTicket }: 
           : loading ? <p className="qa-state" role="status">Đang tải bài viết…</p>
           : content == null && !excerpt ? <LoadError error="Không thể mở bài viết. Vui lòng thử lại." onRetry={reload} />
           : <div className="qa-article-body">
-            <ArticleVotes id={documentId} initial={{
-              helpfulCount: data?.helpfulCount ?? article.helpfulCount,
-              notHelpfulCount: data?.notHelpfulCount ?? article.notHelpfulCount,
-              myVote: data?.myVote === undefined ? article.myVote : data.myVote,
-            }} />
             <div className="qa-reading">
               {content == null ? <><p className="qa-excerpt-notice">Hiện chỉ xem được đoạn trích.</p><p>{excerpt}</p></>
                 : <div className="kb-markdown"><KnowledgeMarkdown>{content}</KnowledgeMarkdown></div>}
               {error && <LoadError error="Không thể tải toàn văn bài viết." onRetry={reload} />}
               <Tags tags={data?.tags ?? article.tags} onSearch={onSearch} />
             </div>
+            <ArticleVotes id={documentId} initial={{
+              helpfulCount: data?.helpfulCount ?? article.helpfulCount,
+              notHelpfulCount: data?.notHelpfulCount ?? article.notHelpfulCount,
+              myVote: data?.myVote === undefined ? article.myVote : data.myVote,
+            }} />
           </div>}
       </article>
       {onCreateTicket && !loading && <TicketPrompt label="Vẫn chưa được?" onCreate={() => onCreateTicket(query || title)} />}

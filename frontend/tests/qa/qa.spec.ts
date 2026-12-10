@@ -338,6 +338,35 @@ test('returning from an article restores its result focus and list scroll', asyn
   await expect.poll(scroll).toBe(listScroll);
 });
 
+for (const viewport of [{ width: 390, height: 844 }, { width: 1366, height: 768 }]) {
+  test(`article reading links receive focus before votes at ${viewport.width}px`, async ({ page }) => {
+    await page.setViewportSize(viewport);
+    const fixture = await ticketRoutes(page, 'CUSTOMER', []);
+    const longContent = '[Tham khảo](https://example.com)\n\n' + 'Hướng dẫn hỗ trợ thiết bị. '.repeat(100);
+    fixture.handle = async (route, url) => {
+      if (url.pathname.endsWith('/public-search')) await payload(route, [article]);
+      else if (url.pathname.endsWith('/documents/hdmi')) {
+        await payload(route, { ...detail, tags: [], content: longContent });
+      } else return false;
+      return true;
+    };
+    await openQa(page);
+    await page.getByRole('button', { name: article.title, exact: true }).press('Enter');
+    const link = page.getByRole('link', { name: 'Tham khảo' });
+    const votes = page.getByRole('group', { name: 'Bài viết có hữu ích?' });
+    await expect(link).toBeVisible();
+    await page.getByRole('button', { name: 'Quay lại Hỏi đáp' }).focus();
+    await page.keyboard.press('Tab');
+    await expect(link).toBeFocused();
+    await page.keyboard.press('Tab');
+    await expect(votes.getByRole('button', { name: 'Hữu ích', exact: true })).toBeFocused();
+    await page.keyboard.press('Tab');
+    await expect(votes.getByRole('button', { name: 'Không hữu ích', exact: true })).toBeFocused();
+    await page.keyboard.press('Tab');
+    await expect(page.getByRole('button', { name: 'Tạo yêu cầu hỗ trợ' })).toBeFocused();
+  });
+}
+
 for (const role of ['AGENT', 'ADMIN'] as const satisfies UserRole[]) {
   test(`${role} can read but sees no customer ticket prompt`, async ({ page }) => {
     const fixture = await ticketRoutes(page, role, []);
