@@ -105,7 +105,7 @@ for (const width of [390, 1366]) {
     await openLedger(page);
     const queue = page.locator('.tk-queue');
     await expect(row(page, '1')).toContainText('Ưu tiên cao');
-    await expect(row(page, '1')).toContainText(`Gợi ý: ${longAgent}`);
+    await expect(row(page, '1').locator('.tk-row-agent')).toContainText(`Gợi ý: ${longAgent}`);
     await expect(row(page, '2')).not.toContainText('Ưu tiên');
     await expect(queue.getByRole('button', { name: 'Phân công HD-0001' })).toBeVisible();
     await capture(page, 'staff-ledger-classification', width);
@@ -183,17 +183,19 @@ for (const width of [390, 1366]) {
   });
 }
 
-for (const width of [820, 1366, 1920]) {
+for (const width of [820, 1024, 1366, 1920]) {
   test(`selected ledger column keeps classification and leaves assignment to the detail at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
     await ticketRoutes(page, 'ADMIN');
     await openLedger(page);
     await expect(row(page, '1')).toContainText(longSubject);
     await expect(row(page, '1')).toContainText(`Gợi ý: ${longAgent}`);
+    await expect(row(page, '1').locator('.tk-number')).not.toHaveCSS('border-right-style', 'dashed');
     await capture(page, 'staff-ledger-layout', width);
     await row(page, '1').click();
     const selected = page.locator('.tk-queue.with-detail');
     if (!(await selected.isVisible())) await page.getByRole('button', { name: 'Mở danh sách' }).click();
+    await expect(selected.locator('.tk-row[aria-current=true] .tk-number')).toHaveCSS('border-right-style', 'dashed');
     await expect(selected.getByText(/Gợi ý:/)).toHaveCount(0);
     await expect(selected.getByText(longCategory)).toBeVisible();
     await expect(selected.getByText('Ưu tiên cao', { exact: true })).toBeVisible();

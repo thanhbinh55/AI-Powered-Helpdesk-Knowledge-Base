@@ -52,6 +52,7 @@ export function TicketList({ role, mine, revision, selected, onSelect }: Props) 
   const [assignError, setAssignError] = useState('');
   const assignment = useRef(false);
   const customer = role === 'CUSTOMER';
+  const adminLedger = role === 'ADMIN' && !selected;
   const agentList = role === 'AGENT' && !selected;
   const openQueue = role === 'AGENT' && !mine;
   const load = useCallback(() => ticketApi.listTickets({
@@ -113,22 +114,20 @@ export function TicketList({ role, mine, revision, selected, onSelect }: Props) 
     {error ? <p role="alert">{error} <button onClick={retry}>Thử lại</button></p>
       : !data ? <p role="status">Đang tải danh sách…</p>
       : <>
-        <div className={'tk-register ' + (role === 'ADMIN' ? 'tk-ledger' : '')} aria-busy={!loaded}>
+        <div className={'tk-register ' + (adminLedger ? 'tk-ledger' : '')} aria-busy={!loaded}>
           <header className="tk-kicker">Danh sách yêu cầu
             <span>{data.page.totalElements} phiếu</span></header>
-          {role === 'ADMIN' && !selected && data.data.length > 0 && <div className="tk-ledger-columns tk-kicker" aria-hidden="true">
+          {adminLedger && data.data.length > 0 && <div className="tk-ledger-columns tk-kicker" aria-hidden="true">
             <span>Số phiếu</span><span>Yêu cầu · Khách hàng</span><span>Cập nhật</span><span>Người phụ trách</span><span>Trạng thái</span></div>}
           {data.data.map(t => {
-            const recommendation = !selected && recommendedAgent(t, role);
+            const recommendation = adminLedger && recommendedAgent(t, role);
             const quickAssign = !!(recommendation && t.recommendedAgentId);
-            const manualAssign = role === 'ADMIN' && !selected && t.status !== 'RESOLVED' && t.status !== 'CLOSED';
-            return <div key={t.id} className={role === 'ADMIN' ? 'tk-admin-row' : undefined}>
+            const manualAssign = adminLedger && t.status !== 'RESOLVED' && t.status !== 'CLOSED';
+            return <div key={t.id} className={adminLedger ? 'tk-admin-row' : undefined}>
               <button className="tk-row" aria-current={selected === t.id}
               onClick={() => onSelect(t)}>
               <span className="tk-number">{t.ticketNumber}</span>
-              <strong>{t.subject}
-                {recommendation && <span className="tk-recommendation">Gợi ý: {recommendation}</span>}
-              </strong>
+              <strong>{t.subject}</strong>
               <span className={'tk-row-fields' + (agentList ? ' tk-agent-fields' : '')}>
                 {!customer && <span className="tk-row-person"><span className="tk-kicker">Khách hàng</span>{t.requesterName || '—'}
                   {!agentList && <ClassificationBadges ticket={t} />}</span>}
@@ -136,17 +135,19 @@ export function TicketList({ role, mine, revision, selected, onSelect }: Props) 
                   {!selected ? formatTime(t.updatedAt) : formatDay(t.updatedAt) === 'Hôm nay' ? formatClock(t.updatedAt) : formatDay(t.updatedAt)}</span>
                 {agentList && <ClassificationBadges ticket={t} labelled />}
                 {(customer || role === 'ADMIN') && <span className="tk-row-agent"><span className="tk-kicker">Người phụ trách</span>
-                  {t.assignedAgentName || (customer ? 'Chờ nhân viên nhận' : 'Chưa phân công')}</span>}
+                  {t.assignedAgentName || (customer ? 'Chờ nhân viên nhận' : 'Chưa phân công')}
+                  {recommendation && <span className="tk-recommendation">Gợi ý: {recommendation}</span>}
+                </span>}
               </span>
               <StatusStamp status={t.status} customer={customer} />
               {customer && t.status === 'WAITING_CUSTOMER' &&
                 <span className="tk-row-alert">Nhân viên cần bạn bổ sung thông tin để tiếp tục xử lý.<b>Trả lời</b></span>}
               </button>
               {(quickAssign || manualAssign) && <div className="tk-assign-actions">
-                {quickAssign && <button type="button" className="tk-assign tk-assign-recommended" disabled={!!assigning || !loaded}
+                {quickAssign && <button type="button" className="tk-assign" disabled={!!assigning || !loaded}
                   aria-label={`Gán ngay cho ${recommendation}`}
                   onClick={() => void assignRecommended(t)}>{assigning === t.id ? 'Đang gán…' : 'Gán ngay'}</button>}
-                {manualAssign && <button type="button" className={t.assignedAgentId ? 'tk-assign tk-transfer' : 'tk-assign'} aria-label={'Phân công ' + t.ticketNumber}
+                {manualAssign && <button type="button" className="tk-assign" aria-label={'Phân công ' + t.ticketNumber}
                   disabled={assigning === t.id} onClick={() => onSelect(t, true)}>{t.assignedAgentId ? 'Chuyển giao' : 'Phân công'}</button>}
               </div>}
             </div>;
