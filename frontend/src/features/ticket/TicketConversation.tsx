@@ -91,6 +91,7 @@ type ComposerProps = {
 export function Composer({ id, ticketNumber, staff, busy, readOnly, requiresAssignment, copilotSlot, startCopilotClosed, summary, actorId, onSend }: ComposerProps) {
   const { draft, setDraft } = useReplyDraft(actorId, id);
   const [visibility, setVisibility] = useState<MessageVisibility>('PUBLIC');
+  const [sent, setSent] = useState<MessageVisibility>();
   const [view, setView] = useState<CopilotView>(() => staff && !readOnly && !startCopilotClosed && wide.matches && !panelDismissed ? 'suggestion' : null);
   const [pendingDiscard, setPendingDiscard] = useState<{ id: string; step: 'confirm' | 'error' } | null>(null);
   const [citation, setCitation] = useState<{ source: AISuggestionCitationDto; suggestionId: string } | null>(null);
@@ -145,6 +146,10 @@ export function Composer({ id, ticketNumber, staff, busy, readOnly, requiresAssi
   }
 
   return <section className={'tk-composer ' + (internal ? 'internal' : readOnly ? 'read-only' : '')}>
+    <p className="sr-only" role="status">
+      {draft.sending ? (draft.sending === 'INTERNAL' ? 'Đang lưu ghi chú…' : 'Đang gửi phản hồi…')
+        : sent === 'INTERNAL' ? 'Đã lưu ghi chú.' : sent === 'PUBLIC' ? 'Đã gửi phản hồi.' : ''}
+    </p>
     {staff ? <div className="tk-actions">
       {!readOnly && <>
         <button disabled={locked} aria-pressed={!internal} onClick={() => setVisibility('PUBLIC')}>Trả lời khách</button>
@@ -177,14 +182,16 @@ export function Composer({ id, ticketNumber, staff, busy, readOnly, requiresAssi
       e.preventDefault();
       if (locked || stale || !draft[visibility].trim()) return;
       const source = internal ? undefined : draft.suggestionId;
-      setDraft(previous => ({ ...previous, sending: true }));
+      setSent(undefined);
+      setDraft(previous => ({ ...previous, sending: visibility }));
       try {
         if (await onSend(draft[visibility], visibility, source)) {
           if (source) copilot.markApplied(source);
           setDraft(previous => internal ? { ...previous, INTERNAL: '' } : { ...previous, PUBLIC: '', suggestionId: undefined });
+          setSent(visibility);
         }
       } finally {
-        setDraft(previous => ({ ...previous, sending: false }));
+        setDraft(previous => ({ ...previous, sending: undefined }));
       }
     }}>
       <textarea ref={textarea} aria-label={internal ? 'Nội dung ghi chú nội bộ' : 'Nội dung phản hồi'} required maxLength={5000}

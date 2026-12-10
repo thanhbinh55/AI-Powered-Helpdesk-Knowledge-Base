@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from 'react';
+import type { MessageVisibility } from '../../types/api';
 
-type ReplyDraft = { PUBLIC: string; INTERNAL: string; suggestionId?: string; staleSuggestionId?: string; sending?: boolean };
+type ReplyDraft = { PUBLIC: string; INTERNAL: string; suggestionId?: string; staleSuggestionId?: string; sending?: MessageVisibility };
 const emptyDraft: ReplyDraft = { PUBLIC: '', INTERNAL: '' };
 const listeners = new Set<() => void>();
 let accountId: string | undefined;
