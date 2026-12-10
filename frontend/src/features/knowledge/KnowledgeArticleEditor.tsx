@@ -1,5 +1,6 @@
 import { FormEvent, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { ArrowLeft } from 'lucide-react';
+import { vietnameseValidation } from '../../lib/vietnameseValidation';
 import { knowledgeApi } from '../../services/knowledgeApi';
 import { ArticleDraft, KNOWLEDGE_CATEGORIES, KnowledgeDocumentDto, KnowledgeDocumentDetailDto } from '../../types/api';
 import { CHUNK_PAGE_SIZE, isProcessing, KnowledgeMarkdown, LoadError, MAX_TITLE_LENGTH, useKnowledgeAction, useKnowledgeResource } from './knowledgeView';
@@ -132,7 +133,7 @@ function ArticleForm({ article, draft, draftKey, onCancel, onSaved }: EditorProp
     <button className="kb-link kb-back" disabled={action.busy} onClick={cancel}><ArrowLeft size={16} /> Quay lại</button>
     <header className="kb-heading"><h1>{article ? 'Sửa bài viết' : 'Soạn bài mới'}</h1>
       {draft && <p>Bản nháp lấy từ phiếu. Bỏ tên, số điện thoại, địa chỉ và mã phiếu của khách trước khi lưu.</p>}</header>
-    <form className="kb-editor" onSubmit={submit}>
+    <form {...vietnameseValidation} className="kb-editor" onSubmit={submit}>
       <fieldset className="kb-editor-fields" disabled={action.busy}>
         <div className="kb-editor-title"><label htmlFor="kb-editor-title">Tiêu đề</label>
           <input id="kb-editor-title" value={title} maxLength={MAX_TITLE_LENGTH} required onChange={event => setTitle(event.target.value)} /></div>

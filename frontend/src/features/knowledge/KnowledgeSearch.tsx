@@ -1,5 +1,6 @@
 import { FormEvent, useCallback, useState } from 'react';
 import { Search } from 'lucide-react';
+import { vietnameseValidation } from '../../lib/vietnameseValidation';
 import { plainText } from '../../lib/plainText';
 import { knowledgeApi } from '../../services/knowledgeApi';
 import { DocumentCard, LoadError, useKnowledgeResource } from './knowledgeView';
@@ -38,7 +39,7 @@ export function KnowledgeSearch({ query, onSearch, onOpen }: {
   return <div className="kb-search-layout">
     <div><header className="kb-heading"><h1>Kho chính sách</h1>
       <p>Tìm trong các tài liệu đã công bố. Trợ lý AI chỉ trích dẫn từ những tài liệu này.</p></header>
-      <form className="kb-search-form" onSubmit={submit}>
+      <form {...vietnameseValidation} className="kb-search-form" onSubmit={submit}>
         <label className="kb-search-input"><Search size={20} /><span className="sr-only">Câu hỏi hoặc từ khóa</span>
           <input value={draft} maxLength={4000} onChange={event => setDraft(event.target.value)}
             placeholder="Nhập câu hỏi hoặc từ khóa" required /></label>

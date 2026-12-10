@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { ArrowLeft, ChevronDown, Plus, ThumbsUp } from 'lucide-react';
+import { vietnameseValidation } from '../../lib/vietnameseValidation';
 import { plainText } from '../../lib/plainText';
 import { isArticleUnavailable, knowledgeApi } from '../../services/knowledgeApi';
 import { ticketApi } from '../../services/ticketApi';
@@ -107,7 +108,7 @@ function CreateTicket({ initialSubject = '', onCreated, onBack }: { initialSubje
   }, [query, unavailable]);
   return <>
     <button className="tk-back" onClick={onBack} disabled={busy}><ArrowLeft size={16} aria-hidden="true" />Về danh sách</button>
-    <div className="tk-columns"><form className="tk-sheet" onSubmit={async e => {
+    <div className="tk-columns"><form {...vietnameseValidation} className="tk-sheet" onSubmit={async e => {
       e.preventDefault();
       if (busy) return;
       setBusy(true);

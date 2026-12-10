@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { AlertCircle, Loader2 } from 'lucide-react';
+import { vietnameseValidation } from '../../lib/vietnameseValidation';
 import { PasswordVisibilityButton } from '../../components/common/PasswordVisibilityButton';
 import { ApiClientError, identityApi } from '../../services';
 
@@ -170,7 +171,7 @@ export const RegisterView: React.FC<RegisterViewProps> = ({
               </div>
             )}
 
-            <form onSubmit={handleSubmit} className="space-y-3">
+            <form {...vietnameseValidation} onSubmit={handleSubmit} className="space-y-3">
               <div className="space-y-1">
                 <label className="block font-semibold text-[14px] text-[#161a24]" htmlFor="reg-name">
                   Họ và tên

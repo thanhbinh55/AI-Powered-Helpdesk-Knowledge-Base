@@ -1,5 +1,6 @@
 import { useCallback, useRef, useState } from 'react';
 import { ArrowLeft, CircleCheck, Circle, Clock } from 'lucide-react';
+import { vietnameseValidation } from '../../lib/vietnameseValidation';
 import { useKnowledgeAction } from '../knowledge/knowledgeView';
 import { ApiClientError } from '../../lib/apiClient';
 import { ticketApi } from '../../services/ticketApi';
@@ -217,7 +218,7 @@ export function TicketDetail({ id, role, actorId, openAssignment, copilotSlot, o
       </>}
     {error && !error.atRouting && dialog !== 'assign' && dialog !== 'question' && <p role="alert">{error.message}</p>}
     {dialog === 'question' && ticket && <TicketDialog title="Yêu cầu thêm thông tin" onClose={() => { if (!busy) setDialog(null); }}>
-      <form onSubmit={async e => {
+      <form {...vietnameseValidation} onSubmit={async e => {
         e.preventDefault();
         if (!question.trim()) return;
         if (await change(() => ticketApi.transitionTicket(id, {

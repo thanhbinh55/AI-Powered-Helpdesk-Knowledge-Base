@@ -1,5 +1,6 @@
 import React, { useRef, useState } from 'react';
 import { AlertCircle, Loader2 } from 'lucide-react';
+import { vietnameseValidation } from '../../lib/vietnameseValidation';
 import { PasswordVisibilityButton } from '../../components/common/PasswordVisibilityButton';
 import { ApiClientError, identityApi } from '../../services';
 import { UserProfileDto } from '../../types/api';
@@ -205,7 +206,7 @@ export const LoginView: React.FC<LoginViewProps> = ({
               </div>
             )}
 
-            <form onSubmit={handleSubmit} className="space-y-4">
+            <form {...vietnameseValidation} onSubmit={handleSubmit} className="space-y-4">
               <div className="space-y-1.5">
                 <label className="block font-semibold text-[14px] text-[#161a24]" htmlFor="login-email">
                   Email
