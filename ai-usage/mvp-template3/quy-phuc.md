@@ -251,3 +251,15 @@
   - Lê Quý Phúc đưa thẻ Jira để đối chiếu và yêu cầu sửa.
   - AI chạy lại `./mvnw verify` với PostgreSQL: 162/162 test đạt. Ca TC-AI-05..07 trên thẻ Jira chưa đối chiếu vì ảnh không hiện phần đó.
 - **Minh chứng/Commit:** `508bcba`..`0169a87`.
+
+## Phiên 15 — Đặc tả UC-20 đến UC-22 trong SRS (`SCRUM-63`)
+
+- **Thời gian:** 10/12/2026
+- **Tác giả:** Lê Quý Phúc
+- **Công cụ/Model:** Claude Code (Claude Sonnet 5.5)
+- **Prompt (đã khử dữ liệu nhạy cảm):** "thêm mã UC đi"; "thêm đặc tả"; chọn đặt đặc tả vào SRS; "commit và push SRS đi".
+- **Nội dung AI tạo:** đặc tả UC-20 (soạn và quản lý phiên bản bài viết), UC-21 (đánh giá bài viết), UC-22 (tóm tắt phiếu bằng AI), các dòng tương ứng trong danh sách use case và ma trận quyền của `reports/SRS-master.md`.
+- **Nội dung tự quyết định, kiểm chứng & hiệu chỉnh:**
+  - Lê Quý Phúc yêu cầu bổ sung đặc tả, chọn nơi đặt và mã Jira.
+  - AI viết theo mã nguồn trên `main`, mức P1 do AI đề xuất. Chỉ sửa tài liệu, không chạy test. Chưa có người rà lại nội dung đặc tả trước khi push.
+- **Minh chứng/Commit:** `c278b91`.
