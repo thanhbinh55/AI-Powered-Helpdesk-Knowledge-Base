@@ -68,13 +68,14 @@ export const AdminUserView: React.FC<AdminUserViewProps> = ({
     setLoading(true);
     setErrorMsg(null);
     try {
-      const [res, all] = await Promise.all([
-        identityApi.listAgents(statusFilter, 0, 50),
-        statusFilter === 'ALL' ? undefined : identityApi.listAgents('ALL', 0, 1),
-      ]);
+      const listing = identityApi.listAgents(statusFilter, 0, 50);
+      // The tab count is optional: its failure or delay must not hide the filtered list.
+      void (statusFilter === 'ALL' ? listing : identityApi.listAgents('ALL', 0, 1))
+        .then(all => all.page.totalElements, () => undefined)
+        .then(total => { if (request === agentListRequest.current) setLiveAgentCount(total); });
+      const res = await listing;
       if (request !== agentListRequest.current) return;
       setLiveAgents(res.data);
-      setLiveAgentCount((all ?? res).page.totalElements);
     } catch (err) {
       if (request !== agentListRequest.current) return;
       setErrorMsg(err instanceof ApiClientError ? err.message : 'Không thể tải danh sách nhân viên.');
