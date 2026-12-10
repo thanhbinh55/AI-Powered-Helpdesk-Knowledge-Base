@@ -137,6 +137,19 @@ class AISuggestionPostgresTest {
     }
 
     @Test
+    void citationOriginRequiresTheChunkToBelongToTheSuggestionsTicket() {
+        UUID suggestionId = service.generateSuggestion(agent, ticketId).id();
+        when(knowledge.findCitationOrigin(chunkId)).thenReturn(java.util.Optional.of("https://example.com/policy"));
+
+        assertThat(service.findCitationOrigin(agent, ticketId, suggestionId, chunkId))
+                .isEqualTo("https://example.com/policy");
+        assertThatThrownBy(() -> service.findCitationOrigin(agent, ticketId, suggestionId, UUID.randomUUID()))
+                .isInstanceOf(AppException.class);
+        assertThatThrownBy(() -> service.findCitationOrigin(agent, ticketId, UUID.randomUUID(), chunkId))
+                .isInstanceOf(AppException.class);
+    }
+
+    @Test
     void doubleSendOfTheSameSuggestionLetsOnlyOneWin() throws Exception {
         UUID suggestionId = service.generateSuggestion(agent, ticketId).id();
         var tx = new TransactionTemplate(transactions);

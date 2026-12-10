@@ -34,4 +34,11 @@ public class AISuggestionController {
     public ApiResponse<List<AISuggestionDto>> history(@PathVariable UUID ticketId, @CurrentActor ActorPrincipal actor) {
         return ApiResponse.of(service.listHistory(actor, ticketId));
     }
+
+    @GetMapping("/{suggestionId}/sources/{chunkId}/origin")
+    public ApiResponse<String> citationOrigin(
+            @PathVariable UUID ticketId, @PathVariable UUID suggestionId, @PathVariable UUID chunkId,
+            @CurrentActor ActorPrincipal actor) {
+        return ApiResponse.of(service.findCitationOrigin(actor, ticketId, suggestionId, chunkId));
+    }
 }

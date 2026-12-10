@@ -90,6 +90,12 @@ public class KnowledgeController {
         return ApiResponse.of(service.sendFeedback(actor, id, body));
     }
 
+    @DeleteMapping("/documents/{id}/feedback")
+    public ApiResponse<KnowledgeVotesDto> removeFeedback(
+            @CurrentActor ActorPrincipal actor, @PathVariable UUID id) {
+        return ApiResponse.of(service.removeFeedback(actor, id));
+    }
+
     /** Publishes a processed document. */
     @PostMapping("/documents/{id}/publish")
     public ApiResponse<KnowledgeDocumentDto> publish(

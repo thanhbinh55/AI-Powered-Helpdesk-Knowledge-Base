@@ -165,6 +165,18 @@ public class AISuggestionApplicationService implements AISuggestionCommandPort {
                 .map(AISuggestion::toDto).toList();
     }
 
+    @Transactional(readOnly = true, timeout = DB_TX_TIMEOUT_SECONDS)
+    public String findCitationOrigin(ActorPrincipal actor, UUID ticketId, UUID suggestionId, UUID chunkId) {
+        requireStaff(actor);
+        tickets.getForSuggestion(ticketId, actor);
+        var suggestion = suggestions.findByIdAndTicketId(suggestionId, ticketId)
+                .orElseThrow(AISuggestionApplicationService::notFound);
+        if (suggestion.getSources().stream().noneMatch(source -> source.getChunkId().equals(chunkId))) {
+            throw AppException.notFound("Không tìm thấy nguồn trích dẫn");
+        }
+        return knowledge.findCitationOrigin(chunkId).orElse(null);
+    }
+
     /** Step 2 of the apply workflow; the caller has already locked the ticket in the same transaction. */
     @Override
     @Transactional(propagation = Propagation.MANDATORY)
