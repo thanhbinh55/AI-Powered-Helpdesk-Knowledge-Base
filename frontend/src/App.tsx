@@ -15,6 +15,14 @@ import { AdminUserView } from './features/admin';
 import { LoginView, RegisterView, ProfileView } from './features/identity';
 import './components/layout/shell.css';
 
+const pendingLogout = 'clarune-pending-logout';
+const logoutFailed = 'Chưa thể đăng xuất khỏi máy chủ. Tải lại trang để thử đăng xuất lại.';
+
+async function finishLogout() {
+  await identityApi.logout();
+  sessionStorage.removeItem(pendingLogout);
+}
+
 type AuthScreen = 'RESTORING' | 'LOGIN' | 'REGISTER' | 'WORKSPACE';
 
 type Navigation = {
@@ -67,6 +75,14 @@ export function App() {
   // Silent session restore on F5/reload using HttpOnly Refresh Cookie
   useEffect(() => {
     let mounted = true;
+    if (sessionStorage.getItem(pendingLogout)) {
+      void finishLogout().catch(() => {
+        if (mounted) setSessionNotice(logoutFailed);
+      }).finally(() => {
+        if (mounted) setAuthScreen('LOGIN');
+      });
+      return () => { mounted = false; };
+    }
     identityApi
       .refresh()
       .then((res) => {
@@ -89,6 +105,7 @@ export function App() {
   const role = authUser?.role;
 
   const handleLoginSuccess = (user: UserProfileDto) => {
+    sessionStorage.removeItem(pendingLogout);
     setSessionNotice(undefined);
     setAuthUser(user);
     setRegisteredEmail('');
@@ -98,11 +115,17 @@ export function App() {
   };
 
   const handleLogout = async () => {
-    await identityApi.logout().catch(() => undefined);
-    setAuthUser(null);
-    navigate(null, true);
-    setIsQueueCollapsed(false);
-    setAuthScreen('LOGIN');
+    sessionStorage.setItem(pendingLogout, '1');
+    try {
+      await finishLogout();
+    } catch {
+      setSessionNotice(logoutFailed);
+    } finally {
+      setAuthUser(null);
+      navigate(null, true);
+      setIsQueueCollapsed(false);
+      setAuthScreen('LOGIN');
+    }
   };
 
   useEffect(() => {
