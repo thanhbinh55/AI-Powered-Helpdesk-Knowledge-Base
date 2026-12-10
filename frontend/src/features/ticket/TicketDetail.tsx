@@ -12,7 +12,7 @@ import { formatTime } from '../../lib/formatTime';
 import { errorText, recommendedAgent, statusName, useLoad } from './ticketView';
 import { useTicketSummary } from './useCopilot';
 import { buildArticleDraft } from './articleDraft';
-import { useReplyDraft } from './replyDrafts';
+import { setReplyDraftAccess, useReplyDraft } from './replyDrafts';
 
 const accessDenied = (error: unknown) => error instanceof ApiClientError && (error.status === 403 || error.status === 404);
 
@@ -101,20 +101,26 @@ export function TicketDetail({ id, role, actorId, openAssignment, copilotSlot, o
         ? await ticketApi.listEvents(id).catch(() => undefined) : [];
       return { ticket, messages, events: events ?? [], statusChangesUnavailable: !events };
     } catch (error) {
-      if (role === 'AGENT' && accessDenied(error)) return null;
+      if (accessDenied(error)) return null;
       throw error;
     }
   }, [id, revision, role, actorId]);
   const { data, error: loadError, retry, setData } = useLoad(load, true);
   useEffect(() => {
-    if (data === null && !(claimConflict && dialog === 'conflict')) onAccessLost?.();
-  }, [data, claimConflict, dialog, onAccessLost]);
+    if (role === 'AGENT' && data === null && !(claimConflict && dialog === 'conflict')) onAccessLost?.();
+  }, [data, role, claimConflict, dialog, onAccessLost]);
   const ticket = data?.ticket;
   const customer = role === 'CUSTOMER';
   const recommendation = ticket && recommendedAgent(ticket, role);
   const recommendedId = recommendation && ticket?.recommendedAgentId;
   const assigned = !!ticket && (role === 'ADMIN' || ticket.assignedAgentId === actorId);
-  const writable = ticket && ticket.status !== 'RESOLVED' && ticket.status !== 'CLOSED';
+  const writable = !!ticket && ticket.status !== 'RESOLVED' && ticket.status !== 'CLOSED';
+  const requiresAssignment = !customer && ticket?.status === 'OPEN';
+  useLayoutEffect(() => {
+    if (data === undefined) return;
+    setReplyDraftAccess(actorId, id, writable && (customer || assigned) && !requiresAssignment, writable && !customer && assigned);
+  }, [data, actorId, id, writable, customer, assigned, requiresAssignment]);
+
   async function change(action: () => Promise<unknown>, opts: { mode?: 'claim' | 'recommended-assignment'; suggestionId?: string } = {}) {
     if (changing.current) return false;
     const claiming = opts.mode === 'claim';
@@ -165,7 +171,8 @@ export function TicketDetail({ id, role, actorId, openAssignment, copilotSlot, o
   }
   return <><article className="tk-detail">
     <button className="tk-back" ref={backButton} onClick={onBack}><ArrowLeft size={16} aria-hidden="true" />Về danh sách</button>
-    {loadError ? <p role="alert">{loadError} <button onClick={retry}>Thử lại</button></p>
+    {loadError || (data === null && role !== 'AGENT')
+      ? <p role="alert">{loadError || 'Bạn không còn quyền truy cập phiếu này.'} <button onClick={retry}>Thử lại</button></p>
       : !data || !ticket ? <p role="status">Đang tải phiếu…</p> : <>
         <header className="tk-slip">
           <div className="tk-slip-stub tk-perforation">
@@ -232,7 +239,7 @@ export function TicketDetail({ id, role, actorId, openAssignment, copilotSlot, o
           {data.statusChangesUnavailable && <p role="status">Chưa tải được các mốc trạng thái. <button onClick={retry}>Thử lại</button></p>}
           {ticket.status === 'WAITING_CUSTOMER' && <p className="tk-notice">{customer
             ? 'Nhân viên đang chờ bạn bổ sung thông tin.' : 'Đang chờ khách hàng phản hồi.'}</p>}
-          {(assigned || (customer && writable)) && <Composer key={String(writable)} id={id} ticketNumber={ticket.ticketNumber} staff={!customer} busy={busy} readOnly={!writable} requiresAssignment={!customer && ticket.status === 'OPEN'} summary={summary}
+          {(assigned || (customer && writable)) && <Composer key={String(writable)} id={id} ticketNumber={ticket.ticketNumber} staff={!customer} busy={busy} readOnly={!writable} requiresAssignment={requiresAssignment} summary={summary}
             actorId={actorId} copilotSlot={copilotSlot} startCopilotClosed={openAssignment}
             onSend={(body, visibility, suggestionId) => change(() => onSend(body, visibility, suggestionId), { suggestionId })} />}
           {ticket.status === 'RESOLVED' && <section className="tk-notice"><h3>Phiếu đã giải quyết · Chờ xác nhận</h3>

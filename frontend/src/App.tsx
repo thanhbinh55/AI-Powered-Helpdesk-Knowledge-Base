@@ -5,7 +5,7 @@ import { aiWorkflowApi } from './services/aiWorkflowApi';
 import { identityApi } from './services/identityApi';
 import { setSessionEndedHandler } from './lib/apiClient';
 import { ticketApi } from './services/ticketApi';
-import { setReplyDraftAccount } from './features/ticket/replyDrafts';
+import { clearReplyDraftAccess, setReplyDraftAccount } from './features/ticket/replyDrafts';
 import { StaffTicketSelection, useLoad } from './features/ticket/ticketView';
 import { Navbar, Sidebar, NavTab } from './components/layout';
 import { TicketQueue, TicketWorkspace } from './features/ticket';
@@ -136,6 +136,7 @@ export function App() {
 
   useEffect(() => {
     setSessionEndedHandler(reason => {
+      clearReplyDraftAccess();
       setSessionNotice(reason === 'DISABLED' ? 'Tài khoản đã bị vô hiệu hóa. Vui lòng liên hệ Quản trị viên.'
         : 'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.');
       setAuthUser(null);

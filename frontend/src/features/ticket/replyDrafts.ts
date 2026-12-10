@@ -5,6 +5,7 @@ const emptyDraft: ReplyDraft = { PUBLIC: '', INTERNAL: '' };
 const listeners = new Set<() => void>();
 let accountId: string | undefined;
 let drafts = new Map<string, ReplyDraft>();
+const editable = new Map<string, { publicReply: boolean; internalNote: boolean }>();
 
 function subscribe(listener: () => void) {
   listeners.add(listener);
@@ -16,19 +17,40 @@ function warnBeforeUnload(event: BeforeUnloadEvent) {
   event.returnValue = true;
 }
 
-function notify() {
-  if ([...drafts.values()].some(draft => draft.PUBLIC.trim() || draft.INTERNAL.trim())) {
+function updateWarning() {
+  const hasEditableDraft = [...drafts].some(([id, draft]) => {
+    const access = editable.get(id);
+    return (access?.publicReply && draft.PUBLIC.trim()) || (access?.internalNote && draft.INTERNAL.trim());
+  });
+  if (hasEditableDraft) {
     window.addEventListener('beforeunload', warnBeforeUnload);
   } else {
     window.removeEventListener('beforeunload', warnBeforeUnload);
   }
+}
+
+function notify() {
+  updateWarning();
   listeners.forEach(listener => listener());
+}
+
+export function setReplyDraftAccess(actorId: string, ticketId: string, publicReply: boolean, internalNote: boolean) {
+  if (actorId !== accountId) return;
+  if (publicReply || internalNote) editable.set(ticketId, { publicReply, internalNote });
+  else editable.delete(ticketId);
+  updateWarning();
+}
+
+export function clearReplyDraftAccess() {
+  editable.clear();
+  updateWarning();
 }
 
 export function setReplyDraftAccount(id?: string) {
   if (accountId === id) return;
   accountId = id;
   drafts = new Map();
+  editable.clear();
   notify();
 }
 

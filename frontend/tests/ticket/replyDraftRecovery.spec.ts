@@ -116,3 +116,30 @@ test('a late send clears only the submitted ticket and leaves other drafts edita
   await open('2').click();
   await expect(composer).toHaveValue('Đang soạn trên phiếu hai');
 });
+
+for (const change of ['resolve', 'transfer']) {
+  test(`a ${change} stops the reload warning and restores it when editing is possible again`, async ({ page }) => {
+    const active = ticketFixture('1', { status: 'IN_PROGRESS', assignedAgentId: 'agent' });
+    const state = await ticketRoutes(page, 'AGENT', [active]);
+    const refresh = () => page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+    const warns = () => page.evaluate(() => !window.dispatchEvent(new Event('beforeunload', { cancelable: true })));
+    await page.goto('/');
+    await page.getByRole('button', { name: 'Phiếu của tôi' }).click();
+    const row = page.getByRole('button', { name: /^HD-0001/ });
+    await row.click();
+    const draft = page.getByRole('textbox', { name: 'Nội dung phản hồi' });
+    await draft.fill('Phản hồi cần giữ trong bộ nhớ');
+    expect(await warns()).toBe(true);
+
+    state.tickets = change === 'transfer' ? [] : [{ ...active, status: 'RESOLVED' }];
+    await refresh();
+    await expect(draft).toHaveCount(0);
+    expect(await warns()).toBe(false);
+
+    state.tickets = [active];
+    await refresh();
+    if (change === 'transfer') await row.click();
+    await expect(draft).toHaveValue('Phản hồi cần giữ trong bộ nhớ');
+    expect(await warns()).toBe(true);
+  });
+}
