@@ -9,7 +9,7 @@ interface TicketQueueProps {
   selectedId?: string;
   revision: number;
   notice?: string;
-  onSelect: (selection: StaffTicketSelection) => void;
+  onSelect: (selection: StaffTicketSelection, trigger?: HTMLButtonElement) => void;
   isCollapsed: boolean;
   onToggleCollapse: () => void;
 }
@@ -29,7 +29,7 @@ export function TicketQueue({ mine, selectedId, revision, notice, onSelect, isCo
     : ['Phiếu chưa nhận', 'Phiếu mới chưa có người phụ trách. Mở phiếu để nhận xử lý.'];
   return <>
     {isCollapsed && <button ref={toggleButton} className="tk-rail-toggle" onClick={toggle} aria-label="Mở danh sách" title="Mở danh sách"><PanelLeftOpen size={18} /></button>}
-    <main className={'tk tk-queue ' + (selectedId && !isCollapsed ? 'with-detail' : '')} hidden={isCollapsed}>
+    <div role={selectedId ? undefined : 'main'} className={'tk tk-queue ' + (selectedId && !isCollapsed ? 'with-detail' : '')} hidden={isCollapsed}>
       <header className="tk-heading">
         <div><h1 ref={heading} tabIndex={-1}>{title}</h1>{!selectedId && <p>{hint}</p>}</div>
         {selectedId && !isCollapsed && <button ref={toggleButton} onClick={toggle} className="tk-quiet" aria-label="Thu gọn danh sách" title="Thu gọn danh sách"><PanelLeftClose size={18} /></button>}
@@ -37,8 +37,8 @@ export function TicketQueue({ mine, selectedId, revision, notice, onSelect, isCo
       {notice && <p role="alert" className="tk-notice">{notice}</p>}
       {error ? <p role="alert">{error} <button onClick={retry}>Thử lại</button></p>
         : actor ? <TicketList role={actor.role} mine={mine && actor.role === 'AGENT'} selected={selectedId} revision={revision}
-          onSelect={(ticket, openAssignment) => onSelect({ id: ticket.id, role: actor.role, actorId: actor.id, openAssignment })} />
+          onSelect={(ticket, openAssignment, trigger) => onSelect({ id: ticket.id, role: actor.role, actorId: actor.id, openAssignment }, trigger)} />
         : <p>Đang tải không gian xử lý…</p>}
-    </main>
+    </div>
   </>;
 }

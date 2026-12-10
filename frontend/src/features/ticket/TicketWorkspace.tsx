@@ -37,11 +37,11 @@ export function TicketWorkspace({ selection, onCollapseQueue, onSendMessage, onC
   }, [copilotSlot, onCollapseQueue]);
 
   return <>
-    <section ref={workspace} className="tk tk-workspace" aria-label="Chi tiết yêu cầu">
+    <main ref={workspace} className="tk tk-workspace" aria-label="Chi tiết yêu cầu">
       <TicketDetail {...selection} copilotSlot={copilotSlot}
         onChange={claimed => onChange(claimed && workspace.current !== null)} onBack={onBack} onAccessLost={onAccessLost} onComposeArticle={onComposeArticle}
         onSend={(body, visibility, suggestionId) => onSendMessage(selection.id, body, visibility === 'INTERNAL', suggestionId)} />
-    </section>
+    </main>
     <div ref={setCopilotSlot} className="h-[calc(100dvh-var(--shell-top))] shrink-0" />
   </>;
 }

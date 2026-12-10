@@ -77,6 +77,11 @@ export function TicketDetail({ id, role, actorId, openAssignment, copilotSlot, o
   const assignmentButton = useRef<HTMLButtonElement>(null);
   const backButton = useRef<HTMLButtonElement>(null);
   useLayoutEffect(() => {
+    if (role !== 'CUSTOMER' && window.matchMedia('(max-width: 767px)').matches) {
+      backButton.current?.focus();
+    }
+  }, [role]);
+  useLayoutEffect(() => {
     if (dialog === 'assign') assignmentOpened.current = true;
     if (!dialog && !busy && assignmentOpened.current) {
       assignmentOpened.current = false;

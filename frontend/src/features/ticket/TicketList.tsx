@@ -166,7 +166,7 @@ export function TicketList({ role, mine, revision, selected, visible = true, onS
                   aria-label={`Gán ngay cho ${recommendation}`}
                   onClick={() => void assignRecommended(t)}>{assigning === t.id ? 'Đang gán…' : 'Gán ngay'}</button>}
                 {manualAssign && <button type="button" className="tk-assign" aria-label={'Phân công ' + t.ticketNumber}
-                  disabled={!loaded || assigning === t.id} onClick={() => onSelect(t, true)}>{t.assignedAgentId ? 'Chuyển giao' : 'Phân công'}</button>}
+                  disabled={!loaded || assigning === t.id} onClick={event => onSelect(t, true, event.currentTarget)}>{t.assignedAgentId ? 'Chuyển giao' : 'Phân công'}</button>}
               </div>}
             </div>;
           })}

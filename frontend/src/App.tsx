@@ -68,6 +68,19 @@ export function App() {
   const [ticketRevision, setTicketRevision] = useState(0);
   const [qaVisit, setQaVisit] = useState(0);
   const collapseQueue = useCallback(() => setIsQueueCollapsed(true), []);
+  const ticketTrigger = useRef<HTMLButtonElement>();
+  const wasTicketOpen = useRef(false);
+  useLayoutEffect(() => {
+    const returning = wasTicketOpen.current && !selection;
+    wasTicketOpen.current = !!selection;
+    if (!returning || showProfile || queueNotice || document.activeElement !== document.body) return;
+    const queue = shell.current?.querySelector('.tk-queue');
+    const trigger = ticketTrigger.current;
+    const target = trigger && queue?.contains(trigger) && !trigger.disabled
+      ? trigger : queue?.querySelector<HTMLInputElement>('input[type=search]') ?? queue?.querySelector('h1');
+    // The queue keeps its own scroll position when the detail closes.
+    target?.focus({ preventScroll: true });
+  }, [selection, showProfile, queueNotice]);
 
   // Runs after the editor's unmount flush, so logging out or a failed restore leaves no article text behind.
   useEffect(() => {
@@ -265,12 +278,13 @@ export function App() {
                   selectedId={selection?.id}
                   revision={ticketRevision}
                   notice={queueNotice}
-                  onSelect={({ openAssignment, ...ticket }) => {
+                  onSelect={({ openAssignment, ...ticket }, trigger) => {
+                    ticketTrigger.current = trigger;
                     setQueueNotice(undefined);
                     setOpening(({ count }) => ({ count: count + 1, assign: !!openAssignment }));
                     go({ selection: ticket }, ticket.id === selection?.id);
                   }}
-                  isCollapsed={isQueueCollapsed}
+                  isCollapsed={!!selection && isQueueCollapsed}
                   onToggleCollapse={() => setIsQueueCollapsed((value) => !value)}
                 />
                 {selection && (
