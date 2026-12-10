@@ -51,7 +51,7 @@ export function KnowledgeBaseView({ role, draft }: { role: UserRole; draft?: Art
       <ArrowLeft size={16} /> {origin === 'SEARCH' && screen === 'DETAIL' ? 'Quay lại tìm kiếm' : 'Quản lý tài liệu'}
     </button>}
     {notice && <p className="kb-success" role="status">{notice}</p>}
-    {screen === 'SEARCH' && <KnowledgeSearch key={query} query={query} onSearch={next => setView({ ...view, query: next })} onOpen={openDocument} />}
+    {screen === 'SEARCH' && <KnowledgeSearch query={query} onSearch={next => setView({ ...view, query: next })} onOpen={openDocument} />}
     {screen === 'LEDGER' && isAdmin && <KnowledgeLedger onOpen={openDocument} onUpload={() => navigate('UPLOAD')}
       onCompose={() => { setNotice(''); setView({ ...view, screen: 'EDITOR', editorId: undefined, draft: undefined }); }} />}
     {screen === 'UPLOAD' && isAdmin && <KnowledgeUpload onCancel={() => navigate('LEDGER')} onUploaded={document => {

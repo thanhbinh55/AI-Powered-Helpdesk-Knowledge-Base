@@ -543,6 +543,29 @@ test('staff search highlights only the first 20 distinct query words', async ({ 
   await expect(page.locator('.kb-excerpt strong')).toHaveText(words.slice(0, 20));
 });
 
+for (const viewport of [{ width: 1366, height: 768 }, { width: 390, height: 844 }]) {
+  test(`search keeps long results within the pane and preserves keyboard focus at ${viewport.width}px`, async ({ page }) => {
+    await page.setViewportSize(viewport);
+    const title = 'CHÍNHSÁCHBẢOHÀNH'.repeat(20).slice(0, 200);
+    await knowledgeFixture(page, 'AGENT', [documentFixture('long', { title, published: true })]);
+    const query = page.getByRole('textbox', { name: 'Câu hỏi hoặc từ khóa' });
+    const submit = page.getByRole('button', { name: 'Tìm kiếm', exact: true });
+    await query.fill('HDMI');
+    await query.press('Enter');
+    await expect(page.getByRole('heading', { name: title, exact: true })).toBeVisible();
+    for (const selector of ['.kb-view', '.kb-document-card', '.kb-side-panel']) {
+      const overflow = await page.locator(selector).evaluate(element => element.scrollWidth - element.clientWidth);
+      expect.soft(overflow, selector).toBeLessThanOrEqual(1);
+    }
+    await expect(query).toBeFocused();
+    await page.keyboard.press('Tab');
+    await expect(submit).toBeFocused();
+    await query.press('Enter');
+    await expect(page.getByRole('heading', { name: title, exact: true })).toBeVisible();
+    await expect(query).toBeFocused();
+  });
+}
+
 test('K06 loads versions lazily, recovers from errors and expands Markdown in newest-first order', async ({ page }) => {
   const state = await knowledgeFixture(page, 'ADMIN', [documentFixture('article', { content: 'Nội dung mới', viewCount: 0 })]);
   const versionsCalls = () => state.calls.filter(call => call.url.pathname.endsWith('/versions'));

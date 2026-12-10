@@ -41,7 +41,7 @@
 .kb-document-card { padding: 16px 20px; background: white; border: 1px solid var(--border-default); border-radius: 8px; }
 .kb-highlighted { outline: 2px solid var(--carbon-default); outline-offset: 2px; }
 .kb-card-label { margin-bottom: 6px; color: var(--text-secondary); font-size: 12px; font-weight: 600; }
-.kb-document-card h2 { font-weight: 600; margin-bottom: 4px; }
+.kb-document-card h2 { font-weight: 600; margin-bottom: 4px; overflow-wrap: anywhere; }
 .kb-excerpt { max-width: 80ch; white-space: pre-wrap; overflow-wrap: anywhere; }
 .kb-excerpt:not(:last-child) { margin: 10px 0; }
 .kb-side-panel { background: white; border: 1px solid var(--border-default); border-radius: 8px; overflow: hidden; }
