@@ -94,13 +94,13 @@ export function AISuggestionCard({
       aria-labelledby={titleId}
       onCancel={event => {
         event.preventDefault();
-        onClose();
+        if (!discarding) onClose();
       }}
       onKeyDown={event => {
-        if (isDesktop && event.key === 'Escape') onClose();
+        if (isDesktop && !discarding && event.key === 'Escape') onClose();
       }}
       onClick={event => {
-        if (event.target !== event.currentTarget) return;
+        if (discarding || event.target !== event.currentTarget) return;
         const bounds = event.currentTarget.getBoundingClientRect();
         if (event.clientX < bounds.left || event.clientX > bounds.right ||
             event.clientY < bounds.top || event.clientY > bounds.bottom) onClose();
@@ -115,7 +115,7 @@ export function AISuggestionCard({
               </button>
             )}
             <h2 id={titleId} ref={titleRef} tabIndex={-1} className="flex-1 text-base font-semibold leading-6">{title}</h2>
-            <button type="button" className={`copilot-icon copilot-close absolute right-0 ${isHistory ? 'top-0' : 'top-1/2 -translate-y-1/2'}`} aria-label="Đóng trợ lý AI" onClick={onClose}>
+            <button type="button" className={`copilot-icon copilot-close absolute right-0 ${isHistory ? 'top-0' : 'top-1/2 -translate-y-1/2'}`} aria-label="Đóng trợ lý AI" onClick={onClose} disabled={discarding}>
               <X size={18} />
             </button>
           </header>
@@ -276,7 +276,7 @@ export function AISuggestionCard({
                     {discardStep === 'error' ? 'Quay lại gợi ý' : 'Giữ gợi ý'}
                   </button>
                   <button type="button" className="copilot-button copilot-danger" disabled={discarding} onClick={onConfirmDiscard}>
-                    {discardStep === 'error' ? 'Thử lại' : 'Bỏ gợi ý'}
+                    {discarding ? 'Đang bỏ gợi ý…' : discardStep === 'error' ? 'Thử lại' : 'Bỏ gợi ý'}
                   </button>
                 </section>
               )}
