@@ -318,3 +318,17 @@
   - Hai test mới không đạt trên mã cũ và đạt sau khi sửa. `npm run build` đạt; test Playwright đạt 108/108 trên nhánh #51 và 161/161 trên nhánh #52. Không chạy test backend vì không đổi mã backend.
   - Giới hạn: khi trình duyệt chặn Web Storage, lần đăng xuất lỗi không được tự thử lại sau khi tải lại trang.
 - **Minh chứng/Commit:** `e7759c3` (#50), `be202ba` (#51), `84cdb56` (#52).
+
+## Phiên 20 — Rà soát và bổ sung ảnh minh chứng kiểm thử ca 26–30 và 81–106 (`SCRUM-74`)
+
+- **Thời gian:** 11/12/2026
+- **Tác giả:** Lê Quý Phúc
+- **Công cụ/Model:** Antigravity (Gemini + Playwright Chromium 1440×900 + Maven JUnit trên PostgreSQL 18.7)
+- **Prompt (đã khử dữ liệu nhạy cảm):** "dùng jira cloud, làm những task của tôi"; "dừng đã"; "tiếp tục lại"; "làm luôn từ 97 - 106"; "xong" (cấp quyền OAuth cập nhật Google Docs).
+- **Nội dung AI tạo:** 31 ảnh minh chứng `evidence/TC-*`, hồ sơ chi tiết `docs/template3/members/quy-phuc/test-cases-ticket-ai.md`, phần chèn 31 ảnh kèm chú thích vào tài liệu Template 3 trên Google Docs, và nhật ký này.
+- **Nội dung tự quyết định, kiểm chứng & hiệu chỉnh:**
+  - Chọn chạy cả 21 ca thuộc `SCRUM-74` (`26–30`, `81–96`) và 10 ca bổ sung (`97–106`) trực tiếp trên nhánh `origin/main` (`3054aa2`) trong worktree riêng `docs/t3-quy-phuc`, giữ nguyên mã nguồn `backend/`, `frontend/` và tệp `test-cases-ai.md` cũ.
+  - Khắc phục bốn sai lệch trong script chạy kiểm thử bằng cách đối chiếu mã nguồn: dùng quyền Quản trị viên để đọc `/events` ở ca 26, thêm `ensureCopilotOpen` vì bảng `Trợ lý AI` tự mở ở màn 1440px, sửa payload gửi tin thành `body`, và kiểm tra chuỗi URL trả về trực tiếp ở endpoint `/origin`.
+  - Mở kiểm tra bằng mắt toàn bộ 31 ảnh minh chứng; sau khi phát hiện tám ảnh bị mờ giữa hiệu ứng CSS (`86, 94, 95, 97, 98, 99, 101, 106`) và nhãn `"content"` ở ảnh ca 91, đã bật `reducedMotion: 'reduce'`, sửa nhãn `TC-91` thành `"body"` và chạy xuất lại toàn bộ rồi kiểm tra lại đủ 31 ảnh.
+  - Kết quả xác minh sau lần chạy cuối: **31/31 ca Passed** (`25` ca Playwright/API dùng `AI_MODE=live` kết nối Gemini thật và `7` lượt Maven JUnit integration test trên PostgreSQL 18.7; trong đó `83, 84, 88–90, 93` dùng điều kiện mô phỏng/JUnit tích hợp, còn `30, 85, 91` gọi API trực tiếp cho thao tác không có nút trên UI).
+- **Minh chứng/Commit:** `docs/template3/members/quy-phuc/test-cases-ticket-ai.md`, 31 tệp `evidence/TC-*`, và commit trên nhánh `docs/t3-quy-phuc` (`SCRUM-74`).
