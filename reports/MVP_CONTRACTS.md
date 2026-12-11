@@ -64,6 +64,8 @@ Mỗi mutation kiểm tra actor enabled, role/ownership, state và ghi event tro
 
 Bulk update bỏ qua optimistic locking tự động; không dựa riêng vào annotation `@Version`. Flush thay đổi cần thiết và clear/refresh persistence context đúng lúc; không clear làm mất thay đổi chưa flush. Không giữ entity stale rồi save lại sau claim. Event CLAIMED và ticket update cùng transaction; event lỗi thì claim rollback. [Jakarta Persistence 3.1, Bulk Update/Delete](https://jakarta.ee/specifications/persistence/3.1/jakarta-persistence-spec-3.1.html).
 
+Khi Agent đọc danh sách hoặc chi tiết phiếu OPEN chưa có người nhận, API trả thêm `claimReceipt` gắn với Agent, ID phiếu và phiên bản đã thấy. UI gửi lại `{version, claimReceipt}` khi nhận phiếu. Nếu Agent khác đã nhận xong, receipt hợp lệ cho phép trả `409 TICKET_ALREADY_CLAIMED`. Hai giao dịch cùng thấy OPEN rồi tranh cập nhật vẫn có một `200` và một `409 TICKET_VERSION_CONFLICT`. Với phiếu ngoài quyền xem, yêu cầu thiếu receipt hợp lệ trả cùng lỗi `404 RESOURCE_NOT_FOUND` như ID không tồn tại. Receipt chỉ dùng để phân loại lỗi claim.
+
 Transition không hợp lệ → **409 INVALID_TICKET_TRANSITION**; validation payload → 400. Tạo ticket trả 201, tạo message PUBLIC đầu tiên và event TICKET_CREATED nguyên tử. WAITING_CUSTOMER + customer reply → message + chuyển IN_PROGRESS + event nguyên tử. Hai update cùng version phải có đúng một winner hoặc một conflict phù hợp; test dùng PostgreSQL thật, hai connection/transaction và barrier, không chỉ mock repository hoặc hy vọng thread tự chạy cùng lúc.
 
 ## 5. Ingestion worker tối giản nhưng phục hồi được

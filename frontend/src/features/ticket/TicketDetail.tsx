@@ -121,7 +121,7 @@ export function TicketDetail({ id, role, actorId, openAssignment, copilotSlot, o
           setClaimConflict(claiming);
           setDialog('conflict');
         }
-        setRevision(n => n + 1);
+        if (!claiming) setRevision(n => n + 1);
         onChange();
       } else {
         setError({ message: errorText(e), atRouting: quickAssignment });
@@ -168,7 +168,9 @@ export function TicketDetail({ id, role, actorId, openAssignment, copilotSlot, o
           })}</ol>}
         {!customer && <div className="tk-actions">
           {role === 'AGENT' && ticket.status === 'OPEN' && <button className="tk-primary" disabled={busy}
-            onClick={() => change(() => ticketApi.claimTicket(id, { version: ticket.version }), { mode: 'claim' })}>Nhận xử lý</button>}
+            onClick={() => change(() => ticketApi.claimTicket(id, {
+              version: ticket.version, claimReceipt: ticket.claimReceipt,
+            }), { mode: 'claim' })}>Nhận xử lý</button>}
           {role === 'AGENT' && ticket.status === 'OPEN' && <small>Nhận phiếu để trả lời khách hoặc dùng trợ lý AI.</small>}
           {role === 'ADMIN' && writable && <div className="tk-slip-routing">
             {recommendation && <span className="tk-recommendation">Gợi ý: {recommendation}</span>}
@@ -241,7 +243,7 @@ export function TicketDetail({ id, role, actorId, openAssignment, copilotSlot, o
       onAssign={assignedAgentId => change(() => ticketApi.assignTicket(id, { assignedAgentId, version: ticket.version }))} />}
     {dialog === 'conflict' && <TicketDialog title={claimConflict ? 'Yêu cầu đã có nhân viên khác tiếp nhận' : 'Phiếu vừa được cập nhật'}
       onClose={() => { setDialog(null); if (claimConflict) onBack(); }}>
-      <p>Danh sách và thông tin phiếu đang được tải lại.</p>
+      <p>{claimConflict ? 'Về hàng đợi để chọn phiếu khác.' : 'Danh sách và thông tin phiếu đang được tải lại.'}</p>
       <footer><button className="tk-primary" onClick={() => { setDialog(null); if (claimConflict || loadError) onBack(); }}>
         {claimConflict ? 'Về hàng đợi' : 'Xem dữ liệu mới'}</button></footer>
     </TicketDialog>}
