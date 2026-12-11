@@ -18,9 +18,15 @@
 - Tách bước phân loại khỏi giao dịch ghi phiếu. Chỉ Agent và Admin được thấy ID và tên nhân viên gợi ý. Hai yêu cầu tóm tắt đồng thời trên cùng máy chủ dùng chung kết quả cho phiên bản phiếu hiện tại.
 - Bổ sung ca PostgreSQL với pool chỉ có một kết nối để kiểm tra truy vấn khác vẫn chạy khi provider đang chờ. Kiểm tra hai lượt gọi tóm tắt đồng thời và quyền đọc gợi ý qua API. Minh chứng: `4141073`.
 
-### Bổ sung sau đối chiếu với các PR tích hợp
+## Phiên tích hợp — Kiểm tra luồng phiếu giữa PR #36, #38 và #41 (SCRUM-36, SCRUM-70)
 
-Đã siết quyền xem gợi ý định tuyến, giới hạn lượt gọi và kích thước dữ liệu gửi AI, xử lý cache lỗi và kiểm tra lại quyền trước khi ghi. Khi Agent gửi gợi ý, giao dịch đối chiếu phiên bản phiếu, nguồn còn công bố và tài khoản đang hoạt động. V9 thêm sequence cấp mã phiếu và cột phiên bản của bản nháp. Minh chứng: `46c4e01`, các ca PostgreSQL trong `TicketAiConcurrencyPostgresTest` và `SuggestionWorkflowPostgresTest`.
+- **Thời gian** — 09/12/2026
+- **Tác giả** — Phan Gia Phúc
+- **Công cụ/Model** — OpenAI Codex (GPT-6)
+- **Prompt đã khử dữ liệu nhạy cảm** — Đối chiếu các góp ý với mã hiện tại, sửa những mục còn thiếu và ghép giao diện PR #36 vào nhánh PR #41. Giữ hộp thoại gửi câu hỏi cho khách, quyền đóng phiếu của Admin và lịch sử trạng thái phía Customer.
+- **Nội dung AI tạo** — Giới hạn lượt gọi AI và độ dài dữ liệu gửi đi, khôi phục cache tóm tắt bị lỗi và kiểm tra lại quyền trước khi lưu kết quả. Chỉ Admin thấy gợi ý phân công trên phiếu `OPEN` chưa gán khi Agent còn hoạt động. Khi Agent gửi phản hồi từ bản nháp, backend đối chiếu phiên bản phiếu và kiểm tra các nguồn còn công bố. Migration bổ sung sequence cấp mã phiếu và cột lưu phiên bản phiếu lúc tạo gợi ý. Khi ghép giao diện, bổ sung kiểm tra độ dài câu hỏi và xử lý riêng các mốc trạng thái của Customer vì dữ liệu này không có `actorId`.
+- **Nội dung tự kiểm chứng & hiệu chỉnh** — CI chạy PostgreSQL trên commit `46c4e01`, đạt 182/182 test backend. Bản ghép #36 vào #41 build thành công bằng TypeScript và Vite. Khi chạy Playwright, phép kiểm tra đóng hộp thoại ban đầu đếm cả hộp thoại khác trên màn hình. Sau khi chọn đúng hộp thoại “Yêu cầu thêm thông tin” theo tên, ca kiểm thử trên Edge với API giả lập đã đạt: request `REQUEST_INFO` có câu hỏi đã bỏ khoảng trắng thừa và đúng phiên bản, còn Admin gửi được `CLOSE` cho phiếu đã giải quyết.
+- **Minh chứng/Commit** — `46c4e01` (quyền, hạn mức AI và kiểm tra khi gửi), `7d948dc` (kiểm thử hồi quy), `6a7be96` (câu hỏi và kiểu sự kiện), `6a85b4d` (ghép giao diện), `1340c20` (lưu câu hỏi và đổi trạng thái trong cùng giao dịch). [Kết quả kiểm thử backend](https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/actions/runs/48332652892/job/148405054386) · [PR #41](https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/pull/41).
 
 ## Phiên 1 — Cài đặt và kiểm thử vòng đời ticket (SCRUM-36)
 
