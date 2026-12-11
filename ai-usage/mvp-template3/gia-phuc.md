@@ -65,3 +65,13 @@
 ### Bổ sung sau khi ghép PR #36
 
 Đã ghép giao diện #36 vào #41, giữ câu hỏi công khai khi yêu cầu bổ sung thông tin, quyền đóng phiếu của Admin và lịch sử trạng thái của Customer. Build TypeScript/Vite trên máy thành công. Ca Playwright mới kiểm tra nội dung request và phiên bản gửi từ hai hộp thoại. Minh chứng: `6a7be96`, `6a85b4d`.
+
+## Phiên 5 — Sửa lỗi quyền truy cập khi Agent nhận phiếu (SCRUM-53)
+
+- **Thời gian** — 10/12/2026
+- **Tác giả** — Phan Gia Phúc
+- **Công cụ/Model** — OpenAI Codex (GPT-6)
+- **Prompt đã khử dữ liệu nhạy cảm** — Dùng Git và GitHub CLI trên máy để đọc bình luận mới nhất của PR #41, sửa lỗi và mở PR từ nhánh có tiền tố `fix/`.
+- **Nội dung AI tạo** — Sửa `claimTicket` để kiểm tra quyền xem phiếu trước khi cập nhật người phụ trách. Bổ sung kiểm thử API cho ca `RPT-CLAIM-05` và chỉnh ca tranh nhận phiếu để hai giao dịch PostgreSQL cùng thấy phiếu ở trạng thái `OPEN` trước khi giao dịch thắng hoàn tất.
+- **Nội dung tự kiểm chứng & hiệu chỉnh** — Đối chiếu với `MVP_CONTRACTS.md`. CI chạy `TicketPostgresTest` trên PostgreSQL, 10/10 ca đạt. ID phiếu không tồn tại và phiếu đã giao cho Agent khác đều trả `404 RESOURCE_NOT_FOUND` với cùng thông báo “Không tìm thấy phiếu.”. Khi hai Agent tranh nhận phiếu `OPEN`, một yêu cầu trả `200`, yêu cầu còn lại trả `409 TICKET_VERSION_CONFLICT`. Phiên bản phiếu tăng một lần và lịch sử chỉ có một sự kiện `CLAIMED`.
+- **Minh chứng/Commit** — `381f905` (sửa quyền nhận phiếu và kiểm thử PostgreSQL). [Góp ý trên PR #41](https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/pull/41#issuecomment-7579781200) · [PR #48](https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/pull/48) · [Kết quả kiểm thử backend](https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/actions/runs/48506269412/job/149012845414).
