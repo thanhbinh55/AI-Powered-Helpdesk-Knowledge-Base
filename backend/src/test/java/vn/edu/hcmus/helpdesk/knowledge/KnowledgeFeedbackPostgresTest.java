@@ -158,6 +158,45 @@ class KnowledgeFeedbackPostgresTest {
     }
 
     @Test
+    void removingTheVoteReturnsNeutralAndPreservesOtherReadersChoices() throws Exception {
+        UUID id = publishedArticle();
+        data(vote(id, customer, true));
+        data(vote(id, otherCustomer, false));
+        for (int attempt = 0; attempt < 2; attempt++) {
+            var result = data(mvc.perform(delete("/api/v1/knowledge/documents/{id}/feedback", id)
+                    .header("Authorization", token(customer))));
+            assertThat(result.get("myVote").isNull()).isTrue();
+            assertThat(result.get("helpfulCount").asLong()).isZero();
+            assertThat(result.get("notHelpfulCount").asLong()).isEqualTo(1);
+        }
+        assertThat(votes(id)).singleElement()
+                .satisfies(row -> assertThat(row.get("user_id")).isEqualTo(otherCustomer.userId()));
+        service.archive(admin, id);
+        mvc.perform(delete("/api/v1/knowledge/documents/{id}/feedback", id)
+                .header("Authorization", token(otherCustomer))).andExpect(status().isNotFound());
+        assertThat(votes(id)).hasSize(1);
+    }
+
+    @Test
+    void sourceOriginComesFromTheCitedArticleVersionEvenAfterReplacement() {
+        String originalUrl = "https://example.com/first";
+        UUID id = service.createArticle(admin, new KnowledgeArticleRequest("TV policy",
+                "# Power instructions\nFirst check the cable.\n\n## References\n**Nguồn** — [Publisher](" + originalUrl + ")",
+                "TV", List.of())).id();
+        worker.pollAndProcessNextJob();
+        service.publish(admin, id);
+        UUID firstChunk = db.queryForObject("select id from knowledge_chunks where document_id=? and chunk_index=0", UUID.class, id);
+        assertThat(service.findCitationOrigin(firstChunk)).contains(originalUrl);
+
+        service.updateArticle(admin, id, new KnowledgeArticleRequest("Revised policy",
+                "# New policy\n**Nguồn** — [Other publisher](https://example.com/new)", "TV", List.of()));
+        worker.pollAndProcessNextJob();
+        service.publish(admin, id);
+        service.archive(admin, id);
+        assertThat(service.findCitationOrigin(firstChunk)).contains(originalUrl);
+    }
+
+    @Test
     void votesBelongToTheJwtActorAndRemainIndependentAcrossUsersAndDocuments() throws Exception {
         UUID id = publishedArticle();
         UUID other = publishedArticle();

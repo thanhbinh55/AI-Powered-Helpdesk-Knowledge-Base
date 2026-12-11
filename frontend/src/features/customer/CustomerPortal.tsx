@@ -1,5 +1,6 @@
-import { useCallback, useEffect, useId, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { ArrowLeft, ChevronDown, Plus, ThumbsUp } from 'lucide-react';
+import { vietnameseValidation } from '../../lib/vietnameseValidation';
 import { plainText } from '../../lib/plainText';
 import { isArticleUnavailable, knowledgeApi } from '../../services/knowledgeApi';
 import { ticketApi } from '../../services/ticketApi';
@@ -15,6 +16,7 @@ export type PortalView = { screen: 'list' } | { screen: 'create'; subject?: stri
 
 interface CustomerPortalProps {
   view: PortalView;
+  visible: boolean;
   onNavigate: (view: PortalView, replace?: boolean) => void;
   onSendMessage: (ticketId: string, content: string) => Promise<void>;
 }
@@ -69,12 +71,16 @@ function CreateTicket({ initialSubject = '', onCreated, onBack }: { initialSubje
   const [unavailable, setUnavailable] = useState<{ query: string; ids: Set<string> }>();
   const [documents, setDocuments] = useState(new Map<string, KnowledgeDocumentDetailDto | null>());
   const articleRequests = useRef(new Map<string, AbortController>());
+  const subjectField = useRef<HTMLInputElement>(null);
   const descriptionField = useRef<HTMLTextAreaElement>(null);
   const query = subject.trim();
+  const shortPrefill = !!initialSubject.trim() && initialSubject.trim().length < 5;
+  const titleNeedsCorrection = shortPrefill && query.length < 5;
   const articles = suggestions?.query === query ? suggestions.articles.filter(article => !unavailable?.ids.has(article.documentId)) : [];
   useEffect(() => {
-    if (initialSubject.trim()) descriptionField.current?.focus();
-  }, [initialSubject]);
+    if (shortPrefill) subjectField.current?.focus();
+    else if (initialSubject.trim()) descriptionField.current?.focus();
+  }, [initialSubject, shortPrefill]);
   useEffect(() => {
     const requests = articleRequests.current;
     return () => { requests.forEach(request => request.abort()); requests.clear(); };
@@ -107,7 +113,7 @@ function CreateTicket({ initialSubject = '', onCreated, onBack }: { initialSubje
   }, [query, unavailable]);
   return <>
     <button className="tk-back" onClick={onBack} disabled={busy}><ArrowLeft size={16} aria-hidden="true" />Về danh sách</button>
-    <div className="tk-columns"><form className="tk-sheet" onSubmit={async e => {
+    <div className="tk-columns"><form {...vietnameseValidation} className="tk-sheet" onSubmit={async e => {
       e.preventDefault();
       if (busy) return;
       setBusy(true);
@@ -117,8 +123,10 @@ function CreateTicket({ initialSubject = '', onCreated, onBack }: { initialSubje
       finally { setBusy(false); }
     }}>
       <span className="tk-kicker">Phiếu yêu cầu bảo hành</span><h1>Tạo yêu cầu</h1>
-      <label>Tiêu đề<input required minLength={5} maxLength={150} value={subject} disabled={busy}
+      <label>Tiêu đề<input ref={subjectField} required minLength={5} maxLength={150} value={subject} disabled={busy}
+        aria-invalid={titleNeedsCorrection || undefined} aria-describedby={titleNeedsCorrection ? "tk-title-tip" : undefined}
         onChange={e => setSubject(e.target.value)} placeholder="Ví dụ: TV mất tiếng khi kết nối HDMI" /></label>
+      {titleNeedsCorrection && <small id="tk-title-tip">Tiêu đề cần ít nhất 5 ký tự. Hãy bổ sung mô tả ngắn cho yêu cầu.</small>}
       <div className="sr-only" role="status">{articles.length > 0 ? `Có ${articles.length} bài viết có thể hữu ích.` : ''}</div>
       {unavailable?.query === query && <p className="qa-state" role="alert">Bài viết không còn khả dụng</p>}
       {articles.length > 0 && <section className="tk-article-suggestions">
@@ -157,12 +165,19 @@ const stampGuide: [TicketBackendStatus, string][] = [
   ['CLOSED', 'Yêu cầu đã kết thúc'],
 ];
 
-function CustomerList({ name, revision, open, create }: { name?: string; revision: number; open: (id: string) => void; create: () => void }) {
-  const counts = useLoad(useCallback(() => Promise.all([
-    ticketApi.listTickets({ status: 'WAITING_CUSTOMER', size: 1 }),
-    ticketApi.listTickets({ status: 'IN_PROGRESS', size: 1 }),
-  ]), [revision]), true);
-  const [waiting, active] = counts.data?.map(result => result.page.totalElements) ?? [];
+function CustomerList({ name, revision, visible, open, create }: {
+  name?: string; revision: number; visible: boolean; open: (id: string, button?: HTMLButtonElement) => void; create: () => void;
+}) {
+  const counts = useLoad(useCallback(async () => {
+    if (!visible) return;
+    return Promise.all([
+      ticketApi.listTickets({ status: 'WAITING_CUSTOMER', size: 1 }),
+      ticketApi.listTickets({ status: 'IN_PROGRESS', size: 1 }),
+    ]);
+  }, [revision, visible]), visible);
+  const lastCounts = useRef(counts.data);
+  if (counts.data) lastCounts.current = counts.data;
+  const [waiting, active] = lastCounts.current?.map(result => result.page.totalElements) ?? [];
   return <><header className="tk-hero">
     <h1>{name ? `Xin chào, ${name.trim().split(/\s+/).pop()}` : 'Yêu cầu của tôi'}</h1>
     {!!(waiting || active) && <div className="tk-counters">
@@ -170,23 +185,54 @@ function CustomerList({ name, revision, open, create }: { name?: string; revisio
       {!!active && <span>{active} yêu cầu đang xử lý</span>}</div>}
     <button className="tk-blank" onClick={create}><Plus size={18} aria-hidden="true" />Tạo yêu cầu mới</button>
     <span className="perforated-edge" aria-hidden="true" />
-  </header><div className="tk-columns"><TicketList role="CUSTOMER" revision={revision} onSelect={t => open(t.id)} />
+  </header><div className="tk-columns"><TicketList role="CUSTOMER" revision={revision} visible={visible} onSelect={(ticket, _, button) => open(ticket.id, button)} />
     <aside className="tk-aside"><PrepareNote />
       <section className="tk-info tk-guide"><h2>Cách đọc dấu trên phiếu</h2><dl>{stampGuide.map(([status, text]) =>
         <div key={status}><dt><StatusStamp status={status} customer /></dt><dd>{text}</dd></div>)}</dl></section>
     </aside></div></>;
 }
 
-export function CustomerPortal({ view, onNavigate, onSendMessage }: CustomerPortalProps) {
+export function CustomerPortal({ view, visible, onNavigate, onSendMessage }: CustomerPortalProps) {
   const actor = useLoad(currentActor);
   const [revision, setRevision] = useState(0);
+  const listContent = useRef<HTMLDivElement>(null);
+  const resumeList = useRef<{ scrollTop: number; row?: { button: HTMLButtonElement; top: number } }>();
+  useLayoutEffect(() => {
+    if (view.screen !== 'list' || !resumeList.current) return;
+    const position = resumeList.current;
+    const frame = requestAnimationFrame(() => {
+      const row = position.row;
+      const shell = listContent.current?.closest('.shell');
+      if (row?.button.isConnected && !row.button.disabled) {
+        if (shell) shell.scrollTop += row.button.getBoundingClientRect().top - row.top;
+        row.button.focus({ preventScroll: true });
+      } else {
+        shell?.scrollTo(0, position.scrollTop);
+        listContent.current?.querySelector<HTMLInputElement>('input[type=search]')?.focus({ preventScroll: true });
+      }
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [view.screen]);
   const list = () => onNavigate({ screen: 'list' });
-  const create = () => onNavigate({ screen: 'create' });
+  const create = () => {
+    if (view.screen === 'list') {
+      resumeList.current = { scrollTop: listContent.current?.closest('.shell')?.scrollTop ?? 0 };
+    }
+    onNavigate({ screen: 'create' });
+  };
   if (actor.error) return <main className="tk tk-customer"><p role="alert">{actor.error} <button onClick={actor.retry}>Thử lại</button></p></main>;
   if (!actor.data) return <main className="tk tk-customer">Đang tải cổng khách hàng…</main>;
   if (actor.data.role !== 'CUSTOMER') return <main className="tk tk-customer">Cổng này dành cho tài khoản khách hàng.</main>;
   return <main className="tk tk-customer"><div className="tk-container">
-    {view.screen === 'list' && <CustomerList name={actor.data.fullName} revision={revision} open={id => onNavigate({ screen: 'detail', id })} create={create} />}
+    <div ref={listContent} hidden={view.screen !== 'list'}>
+      <CustomerList name={actor.data.fullName} revision={revision} visible={visible && view.screen === 'list'} open={(id, button) => {
+        resumeList.current = {
+          scrollTop: listContent.current?.closest('.shell')?.scrollTop ?? 0,
+          row: button ? { button, top: button.getBoundingClientRect().top } : undefined,
+        };
+        onNavigate({ screen: 'detail', id });
+      }} create={create} />
+    </div>
     {view.screen === 'create' && <CreateTicket initialSubject={view.subject?.slice(0, 150)} onCreated={id => onNavigate({ screen: 'detail', id }, true)} onBack={list} />}
     {view.screen === 'detail' && <TicketDetail key={view.id} id={view.id} role="CUSTOMER" actorId={actor.data.id} onBack={list}
       onSend={body => onSendMessage(view.id, body)}

@@ -13,7 +13,8 @@ Nguồn chuẩn: [SRS Mục 11](SRS-master.md), [MVP_CONTRACTS](MVP_CONTRACTS.md
 | POST | /api/v1/knowledge/documents | Admin, multipart upload 202 |
 | GET | /api/v1/knowledge/search | Agent/Admin; nguồn READY + published |
 | POST | /api/v1/tickets/{id}/ai-suggestions | Assigned Agent/Admin, không tự gửi message |
-| GET | /api/v1/tickets/{id}/ai-suggestions | Quyền ticket hiện tại, không Customer |
+| GET | /api/v1/tickets/{id}/ai-suggestions | Quyền ticket hiện tại, không Customer. Mỗi mục có `requestedBy` và `requesterName` |
+| GET | /api/v1/tickets/{id}/ai-suggestions/{suggestionId}/sources/{chunkId}/origin | Quyền đọc lịch sử phiếu và đoạn phải thuộc gợi ý. Trả URL HTTP(S) khai báo ở phiên bản được trích dẫn, hoặc `data: null` khi chưa có link. |
 | POST | /api/v1/tickets/{id}/messages | Body/visibility/suggestionId; recheck quyền/state, message+APPLIED nguyên tử |
 | POST | /api/v1/ai-suggestions/{id}/discard | Assigned Agent/Admin; GENERATED → DISCARDED |
 
@@ -41,6 +42,7 @@ SCRUM-47, chốt ngày 07/12/2026: upload sai extension/MIME thực tế/magic b
 | GET | `/api/v1/knowledge/documents?category=&tag=&status=&q=` | Admin enabled; PageResponse metadata, AND các bộ lọc, giữ page/size |
 | GET | `/api/v1/knowledge/documents/{id}` | Admin mọi trạng thái; Agent chỉ READY/published; Customer chỉ WEB_EDITOR/READY/published. 200 + detail và tăng viewCount |
 | POST | `/api/v1/knowledge/documents/{id}/feedback` | Customer chỉ WEB_EDITOR/READY/published; Agent/Admin tài liệu READY/published được đọc, gồm UPLOAD nội bộ. 200 + `data: KnowledgeVotesDto` |
+| DELETE | `/api/v1/knowledge/documents/{id}/feedback` | Cùng quyền với POST. Xóa lựa chọn của người gọi. 200 + `data: KnowledgeVotesDto` với `myVote: null`. |
 | GET | `/api/v1/knowledge/public-search?q=&limit=` | Customer/Agent/Admin enabled; chỉ WEB_EDITOR/READY/published. 200 + `data: PublicArticleDto[]`; q rỗng trả bài mới nhất |
 
 POST/PUT dùng JSON đúng tên trường `{ title, content, category, tags }`; `content` là Markdown, không đổi tên thành markdownContent. Title 1–200, content không rỗng/tối đa 2.000.000 ký tự và 10 MiB UTF-8, category 1–100; tags bắt buộc là array, tối đa 20 phần tử, mỗi phần tử tối đa 50 ký tự và không null. Trim title/category/tags, bỏ tag rỗng và trùng không phân biệt hoa/thường; giữ nguyên Markdown source. Validation trả 400 theo envelope chung; không chấp nhận ký tự NUL trong các trường văn bản.
@@ -61,7 +63,7 @@ Mỗi GET detail thành công, kể cả polling hoặc đọc trang chunk tiế
 
 Feedback nhận JSON `{ helpful: true|false }`; helpful là Boolean bắt buộc. Thiếu/null trả 400/VALIDATION_FAILED; JSON sai cấu trúc hoặc chuỗi/số/array/object thay boolean trả 400/MALFORMED_JSON, sai Content-Type trả 415/UNSUPPORTED_MEDIA_TYPE. Parser boolean nghiêm ngặt chỉ áp dụng cho field này, không đổi coercion của API khác. user_id luôn lấy từ principal đã kiểm tra enabled; userId trong body hoặc header tự khai không được dùng để chọn người bình chọn.
 
-Transaction feedback lấy khóa ghi document trước kiểm tra visibility, upsert theo PK(document_id,user_id), rồi đọc tổng helpful/notHelpful/myVote trực tiếp từ bảng feedback trong cùng transaction. Request lặp giữ một row; đổi true↔false thay phiếu cũ, không cộng dồn. Response chỉ có `{ helpfulCount, notHelpfulCount, myVote }`, myVote của chính actor. Không cập nhật viewCount, updatedAt nội dung hoặc version/job/chunk. Không nhận vote ở UPLOADED/PROCESSING/FAILED/ARCHIVED hoặc READY chưa công bố, kể cả Admin; trả 404 cho tài liệu không khả dụng. Thiếu JWT 401, disabled 403.
+Transaction feedback giữ khóa chia sẻ trên tài liệu khi kiểm tra quyền, cập nhật phiếu và đọc lại tổng. POST upsert theo PK(document_id,user_id). Đổi true↔false thay phiếu trước đó. DELETE chỉ xóa hàng của người gọi và có thể lặp lại khi họ chưa có phiếu. Response trả `{ helpfulCount, notHelpfulCount, myVote }` với `myVote` của chính người gọi. Cả hai thao tác giữ nguyên lượt xem, thời điểm cập nhật và phiên bản nội dung. Tài liệu UPLOADED/PROCESSING/FAILED/ARCHIVED hoặc READY chưa công bố trả 404. Thiếu JWT trả 401. Tài khoản bị vô hiệu hóa nhận 403.
 
 Khóa document được giữ đến commit, serialize vote với edit/archive và các vote khác trên cùng tài liệu. Nếu edit/archive commit trước, request đang chờ phải xét lại trạng thái và từ chối mà không đổi phiếu cũ. Nếu vote giữ khóa trước thì vote có thể commit hợp lệ, sau đó archive giữ nguyên feedback. Tổng trong response đúng tại thời điểm transaction đọc; không cam kết bất biến sau các lượt vote tiếp theo. Lỗi sau SQL upsert rollback cả insert/update và timestamp phiếu.
 

@@ -1,5 +1,7 @@
 import React, { useState } from 'react';
-import { Eye, EyeOff, AlertCircle, Loader2 } from 'lucide-react';
+import { AlertCircle, Loader2 } from 'lucide-react';
+import { vietnameseValidation } from '../../lib/vietnameseValidation';
+import { PasswordVisibilityButton } from '../../components/common/PasswordVisibilityButton';
 import { ApiClientError, identityApi } from '../../services';
 
 interface RegisterViewProps {
@@ -66,7 +68,7 @@ export const RegisterView: React.FC<RegisterViewProps> = ({
   };
 
   return (
-    <div className="min-h-screen bg-[#1d3fa8] flex flex-col items-center justify-center p-4 sm:p-10 relative overflow-hidden">
+    <main className="min-h-screen bg-[#1d3fa8] flex flex-col items-center justify-center p-4 sm:p-10 relative overflow-hidden">
       <p
         aria-hidden
         className="hidden lg:block pointer-events-none select-none absolute right-[-20px] top-[-60px] font-clarune-condensed font-bold text-[200px] leading-[0.9] tracking-[-4px] text-transparent"
@@ -134,7 +136,7 @@ export const RegisterView: React.FC<RegisterViewProps> = ({
             </div>
 
             <div className="hidden md:block space-y-1.5 pt-2">
-              <p className="font-clarune-condensed font-semibold text-[12px] tracking-[0.72px] text-[#c9d4f5]">
+              <p className="font-clarune-condensed font-semibold text-[12px] tracking-[0.72px] text-[var(--nav-fg)]">
                 PHIẾU MẪU
               </p>
               <p className="font-clarune-condensed font-bold text-[34px] leading-[40px]">HD-0001</p>
@@ -169,7 +171,7 @@ export const RegisterView: React.FC<RegisterViewProps> = ({
               </div>
             )}
 
-            <form onSubmit={handleSubmit} className="space-y-3">
+            <form {...vietnameseValidation} onSubmit={handleSubmit} className="space-y-3">
               <div className="space-y-1">
                 <label className="block font-semibold text-[14px] text-[#161a24]" htmlFor="reg-name">
                   Họ và tên
@@ -217,14 +219,7 @@ export const RegisterView: React.FC<RegisterViewProps> = ({
                     placeholder="Tối thiểu 8 ký tự"
                     className="w-full h-11 pl-3 pr-11 bg-white border border-[#7585b2] rounded-[6px] text-base sm:text-[14px] text-[#161a24] placeholder:text-[#5c6882] focus:outline-none focus:border-[#1d3fa8]"
                   />
-                  <button
-                    type="button"
-                    onClick={() => setShowPassword((prev) => !prev)}
-                    aria-label={showPassword ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
-                    className="absolute right-0 top-0 grid h-11 w-11 place-items-center rounded-[6px] text-[#4f5a73] hover:text-[#161a24]"
-                  >
-                    {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                  </button>
+                  <PasswordVisibilityButton visible={showPassword} onToggle={() => setShowPassword(prev => !prev)} />
                 </div>
                 <p className="text-[12px] text-[#4f5a73]">
                   Dùng mật khẩu khó đoán (tối thiểu 8 ký tự) và không dùng lại ở nơi khác.
@@ -275,6 +270,6 @@ export const RegisterView: React.FC<RegisterViewProps> = ({
       <p className="text-[13px] text-[#c9d4f5] text-center mt-4 md:mt-14">
         Dành cho khách hàng và nhân viên chăm sóc khách hàng của chuỗi điện máy Clarune
       </p>
-    </div>
+    </main>
   );
 };

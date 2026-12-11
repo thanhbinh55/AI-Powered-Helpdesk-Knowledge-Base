@@ -61,6 +61,7 @@ class SuggestionWorkflowPostgresTest {
     static final String EXCERPT = "Chính sách bảo hành trong 24 tháng.";
     final UUID ticket = UUID.randomUUID(), otherTicket = UUID.randomUUID(), suggestion = UUID.randomUUID();
     final UUID agent = UUID.randomUUID(), customer = UUID.randomUUID(), replacement = UUID.randomUUID();
+    final UUID admin = UUID.randomUUID();
 
     @BeforeEach
     void seed() {
@@ -102,7 +103,7 @@ class SuggestionWorkflowPostgresTest {
         db.update("delete from knowledge_chunks where id = ?", chunk);
         db.update("delete from knowledge_documents where id = ?", document);
         db.update("delete from tickets where id in (?,?)", ticket, otherTicket);
-        db.update("delete from users where id in (?,?,?)", agent, customer, replacement);
+        db.update("delete from users where id in (?,?,?,?)", agent, customer, replacement, admin);
     }
 
     private MockHttpServletRequestBuilder apply(UUID id) {
@@ -171,6 +172,17 @@ class SuggestionWorkflowPostgresTest {
                 .andExpect(jsonPath("$.data.promptVersion").value(LLMChatProviderPort.PROMPT_VERSION));
         return UUID.fromString(JsonPath.read(
                 generated.andReturn().getResponse().getContentAsString(), "$.data.id"));
+    }
+
+    @Test
+    void adminCannotSendSuggestionOnAnOpenTicket() throws Exception {
+        user(admin, "ADMIN");
+        db.update("update tickets set status='OPEN', assigned_agent_id=null where id=?", ticket);
+        mvc.perform(apply(ticket).header("X-Actor-Id", admin).header("X-Actor-Role", "ADMIN"))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.error.code").value("INVALID_TICKET_TRANSITION"));
+        assertMessages(0);
+        assertThat(storedStatus()).isEqualTo("GENERATED");
     }
 
     @Test

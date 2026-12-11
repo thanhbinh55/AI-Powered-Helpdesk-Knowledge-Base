@@ -24,6 +24,10 @@ public class KnowledgeFeedbackRepository {
                 """, documentId, userId, helpful);
     }
 
+    public void deleteVote(UUID documentId, UUID userId) {
+        db.update("DELETE FROM knowledge_document_feedback WHERE document_id = ? AND user_id = ?", documentId, userId);
+    }
+
     /** Reads totals and the supplied actor's nullable choice from the same statement. */
     public Votes readVotes(UUID documentId, UUID userId) {
         return db.queryForObject("""

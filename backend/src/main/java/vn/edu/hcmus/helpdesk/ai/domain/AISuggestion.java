@@ -139,12 +139,12 @@ public class AISuggestion {
         }
     }
 
-    public AISuggestionDto toDto() {
+    public AISuggestionDto toDto(String requesterName) {
         var citations = sources.stream().map(source -> new AISuggestionDto.CitationDto(
                 source.getId(), source.getChunkId(), source.getCitationOrder(), source.getScore(),
                 source.getDocumentTitleSnapshot(), source.getExcerptSnapshot(), source.getPageNumberSnapshot()))
                 .toList();
-        return new AISuggestionDto(id, ticketId, requestedBy, status, suggestedText, modelName, promptVersion,
+        return new AISuggestionDto(id, ticketId, requestedBy, requesterName, status, suggestedText, modelName, promptVersion,
                 latencyMs, errorCode, createdAt, appliedAt, citations);
     }
 }

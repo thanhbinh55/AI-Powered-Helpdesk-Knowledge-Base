@@ -1,4 +1,5 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { useHistoryState } from '../../lib/useHistoryState';
 import { formatTime } from '../../lib/formatTime';
 import { knowledgeApi } from '../../services/knowledgeApi';
 import { KNOWLEDGE_CATEGORIES, KnowledgeDocumentDto, PageResponse } from '../../types/api';
@@ -11,20 +12,22 @@ const hasPendingDocuments = (result: PageResponse<KnowledgeDocumentDto>) => resu
 export function KnowledgeLedger({ onOpen, onUpload, onCompose }: {
   onOpen: (id: string) => void; onUpload: () => void; onCompose: () => void;
 }) {
-  const [page, setPage] = useState(0);
-  const [category, setCategory] = useState('');
-  const [tag, setTag] = useState('');
-  const [tagDraft, setTagDraft] = useState('');
+  const [filter, setFilter] = useHistoryState('knowledgeLedger', { page: 0, category: '', tag: '' });
+  const { page, category, tag } = filter;
+  const [tagDraft, setTagDraft] = useState(tag);
+  useEffect(() => setTagDraft(tag), [tag]);
   const [archiveTarget, setArchiveTarget] = useState<KnowledgeDocumentDto | null>(null);
   const [notice, setNotice] = useState('');
+  const statusRef = useRef<HTMLParagraphElement>(null);
   const load = useCallback((signal: AbortSignal) => knowledgeApi.listDocuments(page, DOCUMENT_PAGE_SIZE, signal, { category, tag }), [page, category, tag]);
   const { data, error, loading, pollingStopped, reload } = useKnowledgeResource(load, hasPendingDocuments);
   const action = useKnowledgeAction();
+  const publishing = action.busy && !archiveTarget;
   const completed = (message: string) => { setNotice(message); setArchiveTarget(null); reload(); };
   const applyTag = (value: string) => {
     const next = value.trim();
     setTagDraft(next);
-    if (next !== tag) { setTag(next); setPage(0); }
+    if (next !== tag) setFilter({ ...filter, tag: next, page: 0 }, true);
   };
   return <>
     <header className="kb-heading kb-heading-actions"><div><h1>Quản lý tài liệu</h1>
@@ -33,7 +36,7 @@ export function KnowledgeLedger({ onOpen, onUpload, onCompose }: {
         <button className="kb-primary" onClick={onCompose}>Soạn bài mới</button></div></header>
     <form className="kb-filters" onSubmit={event => { event.preventDefault(); applyTag(tagDraft); }}>
       <div><label htmlFor="kb-filter-category">Danh mục</label>
-        <select id="kb-filter-category" value={category} onChange={event => { setCategory(event.target.value); setPage(0); }}>
+        <select id="kb-filter-category" value={category} onChange={event => setFilter({ ...filter, category: event.target.value, page: 0 }, true)}>
         <option value="">Tất cả danh mục</option>
         {KNOWLEDGE_CATEGORIES.map(item => <option key={item}>{item}</option>)}
         </select></div>
@@ -42,10 +45,11 @@ export function KnowledgeLedger({ onOpen, onUpload, onCompose }: {
       <div className="kb-actions">
         <button type="submit" disabled={tagDraft.trim() === tag}>Lọc theo thẻ</button>
         {(category || tag || tagDraft) && <button type="button" className="kb-link"
-          onClick={() => { setCategory(''); applyTag(''); setPage(0); }}>Xóa bộ lọc</button>}
+          onClick={() => { setTagDraft(''); setFilter({ category: '', tag: '', page: 0 }, true); }}>Xóa bộ lọc</button>}
       </div>
     </form>
-    {notice && <p className="kb-success" role="status">{notice}</p>}
+    <p ref={statusRef} role="status" tabIndex={-1} className={publishing ? 'kb-caption' : notice ? 'kb-success' : 'sr-only'}>
+      {publishing ? 'Đang công bố tài liệu…' : notice}</p>
     {action.error && !archiveTarget && <p className="kb-alert" role="alert">{action.error}</p>}
     {error && <LoadError error={error} onRetry={reload} />}
     {pollingStopped && <PollingNotice onRefresh={reload} />}
@@ -70,8 +74,15 @@ export function KnowledgeLedger({ onOpen, onUpload, onCompose }: {
           <td><ProcessingStatus document={document} /></td>
           <td><PublicationStatus document={document} /></td>
           <td><div className="kb-row-actions">
-            {document.status === 'READY' && !document.published && <button disabled={action.busy}
-              onClick={() => action.run(signal => knowledgeApi.publishDocument(document.id, signal), () => completed('Đã công bố tài liệu.'))}>Công bố</button>}
+            {document.status === 'READY' && !document.published && <button aria-disabled={action.busy}
+              onClick={event => {
+                if (action.busy) return;
+                const trigger = event.currentTarget;
+                void action.run(signal => knowledgeApi.publishDocument(document.id, signal), () => {
+                  if (trigger.ownerDocument.activeElement === trigger) statusRef.current?.focus();
+                  completed('Đã công bố tài liệu.');
+                });
+              }}>Công bố</button>}
             {document.status === 'READY' && <button className="kb-link" disabled={action.busy}
               onClick={() => { action.clearError(); setArchiveTarget(document); }}>Lưu trữ</button>}
             {document.status === 'FAILED' && <button className="kb-link" onClick={() => onOpen(document.id)}>Xem chi tiết</button>}
@@ -82,7 +93,7 @@ export function KnowledgeLedger({ onOpen, onUpload, onCompose }: {
       </table></div>
       {!data.data.length && <p className="kb-empty" role="status">{category || tag
         ? 'Không có tài liệu phù hợp với bộ lọc.' : 'Chưa có tài liệu. Tải lên tài liệu đầu tiên để bắt đầu.'}</p>}
-      {data.page.totalElements > 0 && <Pagination page={data.page} onChange={setPage} unit="tài liệu" />}
+      {data.page.totalElements > 0 && <Pagination page={data.page} onChange={page => setFilter({ ...filter, page }, true)} unit="tài liệu" />}
     </div>}
     {archiveTarget && <ArchiveDialog document={archiveTarget} busy={action.busy} error={action.error}
       onClose={() => { action.clearError(); setArchiveTarget(null); }} onConfirm={() => action.run(signal => knowledgeApi.archiveDocument(archiveTarget.id, signal),

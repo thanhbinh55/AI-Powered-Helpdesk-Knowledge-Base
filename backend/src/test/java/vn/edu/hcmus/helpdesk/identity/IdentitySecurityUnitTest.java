@@ -225,6 +225,7 @@ class IdentitySecurityUnitTest {
                 authService.login(new LoginRequest("lock@example.com", wrongPass)));
         assertThat(lockedEx.getHttpStatus().value()).isEqualTo(423);
         assertThat(lockedEx.getErrorCode()).isEqualTo(ErrorCode.ACCOUNT_LOCKED);
+        assertThat(lockedEx.getMessage()).contains("nhập sai mật khẩu 5 lần");
         assertThat(lockedEx.getDetails()).containsKey("lockedUntil");
 
         AppException stillLockedEx = catchAppException(() ->

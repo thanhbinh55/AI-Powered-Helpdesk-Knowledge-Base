@@ -30,6 +30,11 @@ export const aiWorkflowApi = {
     return apiClient.get<AISuggestionDto[]>(`/api/v1/tickets/${ticketId}/ai-suggestions`);
   },
 
+  async getCitationOrigin(ticketId: string, suggestionId: string, chunkId: string, signal?: AbortSignal): Promise<string | null> {
+    return apiClient.get<string | null>(
+      `/api/v1/tickets/${ticketId}/ai-suggestions/${suggestionId}/sources/${chunkId}/origin`, { signal });
+  },
+
   /**
    * UC-15 - Screen A03: Agent reviews/edits AI draft and sends it as a PUBLIC reply.
    * Handled by `WorkflowController` (`POST /api/v1/tickets/{id}/messages` with `suggestionId`),

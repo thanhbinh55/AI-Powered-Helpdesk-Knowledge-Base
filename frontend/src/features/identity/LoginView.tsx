@@ -1,5 +1,7 @@
 import React, { useRef, useState } from 'react';
-import { Eye, EyeOff, AlertCircle, Loader2 } from 'lucide-react';
+import { AlertCircle, Loader2 } from 'lucide-react';
+import { vietnameseValidation } from '../../lib/vietnameseValidation';
+import { PasswordVisibilityButton } from '../../components/common/PasswordVisibilityButton';
 import { ApiClientError, identityApi } from '../../services';
 import { UserProfileDto } from '../../types/api';
 import { formatClock } from '../../lib/formatTime';
@@ -8,6 +10,8 @@ interface LoginViewProps {
   onLoginSuccess: (user: UserProfileDto) => void;
   onNavigateRegister: () => void;
   registeredEmail?: string;
+  /** Why the previous session ended, shown until the next attempt. */
+  notice?: string;
 }
 
 const BARCODE_WIDTHS = [3, 1, 2, 1, 4, 1, 2, 1, 1, 3, 1, 2, 4, 1, 2, 1, 3, 1, 2, 1, 1, 3, 2, 1];
@@ -19,19 +23,20 @@ export const LoginView: React.FC<LoginViewProps> = ({
   onLoginSuccess,
   onNavigateRegister,
   registeredEmail = '',
+  notice,
 }) => {
   const [email, setEmail] = useState(registeredEmail);
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
-  const [errorMsg, setErrorMsg] = useState<string | null>(null);
-  const [lockMessage, setLockMessage] = useState('');
+  const [errorMsg, setErrorMsg] = useState<string | null>(notice ?? null);
+  const [lockNotice, setLockNotice] = useState<{ message: string; unlockMessage: string } | null>(null);
   const emailRevision = useRef(0);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMsg(null);
-    setLockMessage('');
+    setLockNotice(null);
 
     if (!email.trim() || !password) {
       setErrorMsg('Vui lòng nhập đầy đủ email và mật khẩu.');
@@ -53,10 +58,11 @@ export const LoginView: React.FC<LoginViewProps> = ({
           const until = err.details?.lockedUntil;
           const timestamp = typeof until === 'string' ? Date.parse(until) : NaN;
           const minutes = Math.ceil((timestamp - Date.now()) / 60_000);
-          setLockMessage(typeof until !== 'string' || !Number.isFinite(timestamp)
+          const unlockMessage = typeof until !== 'string' || !Number.isFinite(timestamp)
             ? 'Vui lòng thử lại sau ít phút.'
             : minutes > 0 ? `Mở khóa lúc ${formatClock(until)} (còn\u00a0${minutes}\u00a0phút).`
-              : 'Bạn có thể thử đăng nhập lại ngay.');
+              : 'Bạn có thể thử đăng nhập lại ngay.';
+          setLockNotice({ message: err.message, unlockMessage });
         } else if (err.code === 'ACCOUNT_DISABLED') {
           setErrorMsg('Tài khoản đã bị vô hiệu hóa. Vui lòng liên hệ Quản trị viên.');
         } else if (err.status === 401) {
@@ -73,7 +79,7 @@ export const LoginView: React.FC<LoginViewProps> = ({
   };
 
   return (
-    <div className="min-h-screen bg-[#1d3fa8] flex flex-col items-center justify-center p-4 sm:p-10 relative overflow-hidden">
+    <main className="min-h-screen bg-[#1d3fa8] flex flex-col items-center justify-center p-4 sm:p-10 relative overflow-hidden">
       {/* Watermark Hero Text (Figma I01) */}
       <p
         aria-hidden
@@ -148,7 +154,7 @@ export const LoginView: React.FC<LoginViewProps> = ({
             </div>
 
             <div className="hidden md:block space-y-1.5 pt-2">
-              <p className="font-clarune-condensed font-semibold text-[12px] tracking-[0.72px] text-[#c9d4f5]">
+              <p className="font-clarune-condensed font-semibold text-[12px] tracking-[0.72px] text-[var(--nav-fg)]">
                 PHIẾU MẪU
               </p>
               <p className="font-clarune-condensed font-bold text-[34px] leading-[40px]">HD-0001</p>
@@ -189,18 +195,18 @@ export const LoginView: React.FC<LoginViewProps> = ({
               </div>
             )}
 
-            {lockMessage && (
+            {lockNotice && (
               <div role="alert" className="mb-4 flex items-start gap-2 rounded-[6px] border border-current bg-[var(--status-warning-bg)] p-3 text-[13px] text-[var(--status-warning-fg)]">
                 <AlertCircle aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0" />
                 <div>
                   <p className="font-semibold">Tài khoản đang tạm khóa</p>
-                  <p>Bạn đã nhập sai mật khẩu quá nhiều lần.</p>
-                  <p className="mt-1">{lockMessage}</p>
+                  <p>{lockNotice.message}</p>
+                  <p className="mt-1">{lockNotice.unlockMessage}</p>
                 </div>
               </div>
             )}
 
-            <form onSubmit={handleSubmit} className="space-y-4">
+            <form {...vietnameseValidation} onSubmit={handleSubmit} className="space-y-4">
               <div className="space-y-1.5">
                 <label className="block font-semibold text-[14px] text-[#161a24]" htmlFor="login-email">
                   Email
@@ -211,7 +217,7 @@ export const LoginView: React.FC<LoginViewProps> = ({
                   autoComplete="email"
                   required
                   value={email}
-                  onChange={(e) => { emailRevision.current++; setEmail(e.target.value); setLockMessage(''); }}
+                  onChange={(e) => { emailRevision.current++; setEmail(e.target.value); setLockNotice(null); }}
                   placeholder="khachhang.mau@vidu.vn"
                   className="w-full h-[44px] px-3 bg-white border border-[#7585b2] rounded-[6px] text-base sm:text-[14px] text-[#161a24] placeholder:text-[#5c6882] focus:outline-none focus:border-[#1d3fa8]"
                 />
@@ -232,14 +238,7 @@ export const LoginView: React.FC<LoginViewProps> = ({
                     placeholder="Nhập mật khẩu"
                     className="w-full h-[44px] pl-3 pr-11 bg-white border border-[#7585b2] rounded-[6px] text-base sm:text-[14px] text-[#161a24] placeholder:text-[#5c6882] focus:outline-none focus:border-[#1d3fa8]"
                   />
-                  <button
-                    type="button"
-                    onClick={() => setShowPassword((prev) => !prev)}
-                    aria-label={showPassword ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
-                    className="absolute right-0 top-0 grid h-11 w-11 place-items-center rounded-[6px] text-[#4f5a73] hover:text-[#161a24]"
-                  >
-                    {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                  </button>
+                  <PasswordVisibilityButton visible={showPassword} onToggle={() => setShowPassword(prev => !prev)} />
                 </div>
               </div>
 
@@ -271,6 +270,6 @@ export const LoginView: React.FC<LoginViewProps> = ({
       <p className="text-[13px] text-[#c9d4f5] text-center mt-4 md:mt-14">
         Dành cho khách hàng và nhân viên chăm sóc khách hàng của chuỗi điện máy Clarune
       </p>
-    </div>
+    </main>
   );
 };

@@ -4,6 +4,7 @@ import { AgentStatusFilter, AgentSummaryDto } from '../../types/api';
 import { User, UserRole } from '../../types';
 import { ApiClientError, identityApi } from '../../services';
 import { formatClock } from '../../lib/formatTime';
+import { PasswordVisibilityButton } from '../../components/common/PasswordVisibilityButton';
 
 interface AdminUserViewProps {
   /** Demo-mode fallback list & handlers (used when Backend is not connected) */
@@ -29,6 +30,8 @@ export const AdminUserView: React.FC<AdminUserViewProps> = ({
   isLiveAuth = false,
 }) => {
   const [liveAgents, setLiveAgents] = useState<AgentSummaryDto[]>([]);
+  const [liveAgentCount, setLiveAgentCount] = useState<number>();
+  const agentListRequest = useRef(0);
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
@@ -40,6 +43,7 @@ export const AdminUserView: React.FC<AdminUserViewProps> = ({
   const [newName, setNewName] = useState('');
   const [newEmail, setNewEmail] = useState('');
   const [newPassword, setNewPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [createError, setCreateError] = useState<string | null>(null);
   const [toggleError, setToggleError] = useState<string | null>(null);
   const [notice, setNotice] = useState('');
@@ -55,20 +59,28 @@ export const AdminUserView: React.FC<AdminUserViewProps> = ({
     name: string;
     currentlyEnabled: boolean;
   } | null>(null);
-  const closeCreate = () => { createDialog.current?.close(); setShowCreateModal(false); };
+  const closeCreate = () => { createDialog.current?.close(); setShowCreateModal(false); setShowPassword(false); };
   const closeToggle = () => { toggleDialog.current?.close(); setConfirmTarget(null); };
 
   const fetchLiveAgents = async () => {
     if (!isLiveAuth) return;
+    const request = ++agentListRequest.current;
     setLoading(true);
     setErrorMsg(null);
     try {
-      const res = await identityApi.listAgents(statusFilter, 0, 50);
+      const listing = identityApi.listAgents(statusFilter, 0, 50);
+      // The tab count is optional: its failure or delay must not hide the filtered list.
+      void (statusFilter === 'ALL' ? listing : identityApi.listAgents('ALL', 0, 1))
+        .then(all => all.page.totalElements, () => undefined)
+        .then(total => { if (request === agentListRequest.current) setLiveAgentCount(total); });
+      const res = await listing;
+      if (request !== agentListRequest.current) return;
       setLiveAgents(res.data);
     } catch (err) {
+      if (request !== agentListRequest.current) return;
       setErrorMsg(err instanceof ApiClientError ? err.message : 'Không thể tải danh sách nhân viên.');
     } finally {
-      setLoading(false);
+      if (request === agentListRequest.current) setLoading(false);
     }
   };
 
@@ -130,19 +142,7 @@ export const AdminUserView: React.FC<AdminUserViewProps> = ({
     );
   }, [isLiveAuth, liveAgents, users, statusFilter, searchTerm]);
 
-  const counts = useMemo(() => {
-    if (isLiveAuth) {
-      const active = liveAgents.filter((a) => a.enabled).length;
-      const inactive = liveAgents.filter((a) => !a.enabled).length;
-      return { all: liveAgents.length, active, inactive };
-    }
-    const agents = users.filter((u) => u.role === 'AGENT');
-    return {
-      all: agents.length,
-      active: agents.filter((a) => a.active).length,
-      inactive: agents.filter((a) => !a.active).length,
-    };
-  }, [isLiveAuth, liveAgents, users]);
+  const agentCount = isLiveAuth ? liveAgentCount : users.filter(u => u.role === 'AGENT').length;
 
   const handleCreateSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -227,7 +227,7 @@ export const AdminUserView: React.FC<AdminUserViewProps> = ({
   };
 
   return (
-    <div className="flex-1 min-w-0 bg-[#f5f7fc] h-[calc(100dvh-var(--shell-top))] overflow-y-auto px-4 sm:px-10 py-4 sm:py-7 space-y-5 text-left">
+    <main className="flex-1 min-w-0 bg-[#f5f7fc] h-[calc(100dvh-var(--shell-top))] overflow-y-auto px-4 sm:px-10 py-4 sm:py-7 space-y-5 text-left">
       {/* Header (Figma D02) */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
@@ -257,7 +257,7 @@ export const AdminUserView: React.FC<AdminUserViewProps> = ({
       <div className="border-b border-[#d5ddf0] flex flex-wrap items-center gap-x-3 sm:gap-x-5">
         {(
           [
-            { key: 'ALL', label: `Tất cả${statusFilter === 'ALL' ? ` (${counts.all})` : ''}` },
+            { key: 'ALL', label: `Tất cả${agentCount === undefined ? '' : ` (${agentCount})`}` },
             { key: 'ACTIVE', label: 'Đang hoạt động' },
             { key: 'INACTIVE', label: 'Đã vô hiệu hóa' },
           ] as const
@@ -372,7 +372,7 @@ export const AdminUserView: React.FC<AdminUserViewProps> = ({
                 {agent.lockedUntil && (
                   <div className="flex items-center justify-between gap-2 text-[13px] text-[#8a5a00]">
                     <span>Nhập sai mật khẩu nhiều lần. Tự mở lúc {formatClock(agent.lockedUntil)}.</span>
-                    <button type="button" aria-label={`Mở khóa ${agent.fullName}`} disabled={!!unlocking}
+                    <button type="button" aria-label={`${unlocking === agent.id ? 'Đang mở…' : 'Mở khóa'} ${agent.fullName} (${agent.email})`} disabled={!!unlocking}
                       onClick={() => void unlock(agent.id, agent.fullName)}
                       className="min-h-11 shrink-0 rounded-md border border-[#1d3fa8] bg-white px-3 font-semibold text-[#1d3fa8] hover:bg-[#eef2fb] disabled:opacity-60">
                       {unlocking === agent.id ? 'Đang mở…' : 'Mở khóa'}
@@ -396,6 +396,7 @@ export const AdminUserView: React.FC<AdminUserViewProps> = ({
 
                   <button
                     type="button"
+                    aria-label={`${agent.enabled ? 'Vô hiệu hóa' : 'Kích hoạt lại'} ${agent.fullName} (${agent.email})`}
                     onClick={() => {
                       setToggleError(null);
                       setNotice('');
@@ -447,8 +448,12 @@ export const AdminUserView: React.FC<AdminUserViewProps> = ({
               </div>
               {isLiveAuth && <div className="space-y-1">
                 <label htmlFor="admin-agent-password" className="block font-semibold text-sm">Mật khẩu khởi tạo</label>
-                <input id="admin-agent-password" type="password" value={newPassword} onChange={e => setNewPassword(e.target.value)}
-                  className={fieldClass} autoComplete="new-password" aria-describedby="admin-password-hint" required />
+                <div className="relative">
+                  <input id="admin-agent-password" type={showPassword ? 'text' : 'password'} value={newPassword}
+                    onChange={e => setNewPassword(e.target.value)} className={`${fieldClass} pr-11`}
+                    autoComplete="new-password" aria-describedby="admin-password-hint" required />
+                  <PasswordVisibilityButton visible={showPassword} onToggle={() => setShowPassword(prev => !prev)} />
+                </div>
                 <p id="admin-password-hint" className="text-xs text-[#4f5a73]">Từ 8 ký tự, có cả chữ và số.</p>
               </div>}
             </fieldset>
@@ -485,6 +490,6 @@ export const AdminUserView: React.FC<AdminUserViewProps> = ({
           </footer>
         </dialog>
       )}
-    </div>
+    </main>
   );
 };

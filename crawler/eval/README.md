@@ -8,7 +8,7 @@
 ## Cách chạy
 
 1. Dùng Python 3.9 trở lên. Khởi động backend với `AI_MODE=live`, cơ sở dữ liệu PostgreSQL có pgvector dành riêng cho đánh giá và thư mục `KNOWLEDGE_STORAGE_DIR` riêng. Giữ `AI_TOP_K=5` và `AI_MIN_SIMILARITY=0.72`. Cấu hình nhà cung cấp trong môi trường của backend.
-2. Trong môi trường chạy script, đặt `ADMIN_BOOTSTRAP_PASSWORD`, `DEMO_USER_PASSWORD` và `ADMIN_BOOTSTRAP_EMAIL` nếu email khác `admin@clarune.vn`. `API_BASE_URL` mặc định là `http://localhost:8080`. Từ thư mục gốc, nạp dữ liệu mẫu rồi chạy đánh giá với đường dẫn đầu ra mới.
+2. Trong môi trường chạy script, đặt `BOOTSTRAP_ADMIN_PASSWORD`, `DEMO_USER_PASSWORD` và `BOOTSTRAP_ADMIN_EMAIL` nếu email khác `admin@clarune.vn`. `API_BASE_URL` mặc định là `http://localhost:8080`. Từ thư mục gốc, nạp dữ liệu mẫu rồi chạy đánh giá với đường dẫn đầu ra mới.
 
    ```sh
    python3 infra/seed-electronics-demo.py

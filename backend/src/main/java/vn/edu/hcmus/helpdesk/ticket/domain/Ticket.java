@@ -100,8 +100,10 @@ public class Ticket {
     }
 
     public boolean canAcceptMessage(UserRole role, MessageVisibility visibility) {
-        return status != TicketStatus.CLOSED && status != TicketStatus.RESOLVED
-                && (role != UserRole.CUSTOMER || visibility == MessageVisibility.PUBLIC);
+        if (status == TicketStatus.CLOSED || status == TicketStatus.RESOLVED) return false;
+        if (role == UserRole.CUSTOMER) return visibility == MessageVisibility.PUBLIC;
+        if (visibility == MessageVisibility.INTERNAL) return true;
+        return status == TicketStatus.IN_PROGRESS || status == TicketStatus.WAITING_CUSTOMER;
     }
 
     public void messageAdded(Instant now) {

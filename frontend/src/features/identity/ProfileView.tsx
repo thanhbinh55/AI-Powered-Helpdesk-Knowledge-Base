@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { AlertCircle, ArrowLeft, CheckCircle2, Loader2 } from 'lucide-react';
+import { vietnameseValidation } from '../../lib/vietnameseValidation';
 import { ApiClientError, identityApi } from '../../services';
 import { UserProfileDto } from '../../types/api';
 
@@ -119,7 +120,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
   };
 
   return (
-    <div className="flex-1 bg-[#f5f7fc] min-h-[calc(100vh-3.5rem)] overflow-y-auto">
+    <main className="flex-1 bg-[#f5f7fc] min-h-[calc(100vh-3.5rem)] overflow-y-auto">
       {/* Blue banner for customers (Figma I03), plain heading beside the staff rail (I04) */}
       <div className={staff ? 'pt-4' : 'bg-[#1d3fa8] pt-2 pb-6 text-white relative overflow-hidden'}>
         <div className={container}>
@@ -205,7 +206,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
 
           <div className="relative z-10 bg-[#fff9ec] border border-[#d5ddf0] rounded-[8px] shadow-[0_2px_4px_rgba(22,26,36,0.08),0_20px_44px_rgba(22,26,36,0.16)] overflow-hidden">
             {/* Section 01: Personal Info */}
-            <form onSubmit={handleSaveProfile} className="px-4 sm:px-6 py-5 space-y-4">
+            <form {...vietnameseValidation} onSubmit={handleSaveProfile} className="px-4 sm:px-6 py-5 space-y-4">
               <div className="flex flex-wrap items-center gap-x-3">
                 <span className="font-clarune-condensed font-bold text-[20px] text-[#1d3fa8]">01</span>
                 <h2 className="font-semibold text-[16px] text-[#161a24]">Thông tin cá nhân</h2>
@@ -261,7 +262,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
             </form>
 
             {/* Section 02: Change Password */}
-            <form
+            <form {...vietnameseValidation}
               onSubmit={handleChangePassword}
               className="px-4 sm:px-6 py-5 space-y-4 border-t-2 border-dashed border-[#afbde3] relative"
             >
@@ -333,6 +334,6 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
           </div>
         </div>
       </div>
-    </div>
+    </main>
   );
 };

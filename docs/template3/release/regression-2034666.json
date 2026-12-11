@@ -1,0 +1,290 @@
+{
+  "commit": "2034666571a74aeaa38d5b044c8d845f49ca3df0",
+  "date": "2026-12-10",
+  "scope": "Bản mã ứng dụng từ Git ở 2034666. Database PostgreSQL/pgvector riêng cho regression. AI mock và provider lỗi giả lập.",
+  "catalog": {
+    "passed": 25,
+    "failed": 0,
+    "cases": [
+      {
+        "id": "RPT-LOGIN-01",
+        "title": "Thông tin hợp lệ",
+        "context": "Email/tài khoản enabled, đúng mật khẩu",
+        "expected": "200, access/refresh đúng role, không lộ password",
+        "method": "HTTP API + PostgreSQL; AI mock",
+        "result": "PASS",
+        "actual": "HTTP 200, role CUSTOMER, access token, refresh cookie HttpOnly; không trả mật khẩu."
+      },
+      {
+        "id": "RPT-LOGIN-02",
+        "title": "Sai mật khẩu",
+        "context": "Email có thật, mật khẩu sai",
+        "expected": "401 generic error, không tạo phiên",
+        "method": "HTTP API + PostgreSQL; AI mock",
+        "result": "PASS",
+        "actual": "HTTP 401 INVALID_CREDENTIALS; không cấp token/cookie."
+      },
+      {
+        "id": "RPT-LOGIN-03",
+        "title": "Email không tồn tại",
+        "context": "Email không có trong fixture",
+        "expected": "401 cùng thông báo generic, không leak existence",
+        "method": "HTTP API + PostgreSQL; AI mock",
+        "result": "PASS",
+        "actual": "HTTP 401 INVALID_CREDENTIALS, thông báo khớp ca sai mật khẩu; không cấp token/cookie."
+      },
+      {
+        "id": "RPT-LOGIN-04",
+        "title": "Thiếu mật khẩu",
+        "context": "Password rỗng/thiếu",
+        "expected": "400 validation, không tạo phiên",
+        "method": "HTTP API + PostgreSQL; AI mock",
+        "result": "PASS",
+        "actual": "HTTP 400 VALIDATION_FAILED; không cấp token/cookie."
+      },
+      {
+        "id": "RPT-LOGIN-05",
+        "title": "Tài khoản disabled",
+        "context": "Credential đúng nhưng enabled=false",
+        "expected": "403/account disabled theo contract, không cấp phiên",
+        "method": "HTTP API + PostgreSQL; AI mock",
+        "result": "PASS",
+        "actual": "HTTP 403 ACCOUNT_DISABLED; không cấp token/cookie."
+      },
+      {
+        "id": "RPT-CREATE-01",
+        "title": "Payload hợp lệ",
+        "context": "Customer đã login,subject/description hợp lệ",
+        "expected": "201 OPEN/NORMAL, ticket + public message đầu + event cùng commit",
+        "method": "HTTP API + PostgreSQL; AI mock",
+        "result": "PASS",
+        "actual": "HTTP 201 OPEN/NORMAL; một tin nhắn đầu và một event TICKET_CREATED."
+      },
+      {
+        "id": "RPT-CREATE-02",
+        "title": "Subject dưới biên",
+        "context": "Subject 4 ký tự",
+        "expected": "400 validation,không tạo ticket/message/event",
+        "method": "HTTP API + PostgreSQL; AI mock",
+        "result": "PASS",
+        "actual": "HTTP 400 VALIDATION_FAILED; số ticket không đổi."
+      },
+      {
+        "id": "RPT-CREATE-03",
+        "title": "Subject vượt biên",
+        "context": "Subject 151 ký tự",
+        "expected": "400 validation,không tạo dữ liệu",
+        "method": "HTTP API + PostgreSQL; AI mock",
+        "result": "PASS",
+        "actual": "HTTP 400 VALIDATION_FAILED; số ticket không đổi."
+      },
+      {
+        "id": "RPT-CREATE-04",
+        "title": "Description dưới biên",
+        "context": "Description 9 ký tự",
+        "expected": "400 validation,không tạo dữ liệu",
+        "method": "HTTP API + PostgreSQL; AI mock",
+        "result": "PASS",
+        "actual": "HTTP 400 VALIDATION_FAILED; số ticket không đổi."
+      },
+      {
+        "id": "RPT-CREATE-05",
+        "title": "Không xác thực",
+        "context": "POST hợp lệ nhưng thiếu token",
+        "expected": "401,không tạo ticket",
+        "method": "HTTP API + PostgreSQL; AI mock",
+        "result": "PASS",
+        "actual": "HTTP 401 UNAUTHORIZED; số ticket không đổi."
+      },
+      {
+        "id": "RPT-CLAIM-01",
+        "title": "Claim OPEN hợp lệ",
+        "context": "EnabledAgent,OPEN/unassigned",
+        "expected": "200/đúngagent,IN_PROGRESS,versiontăng,event cùng commit",
+        "method": "HTTP API + PostgreSQL; AI mock",
+        "result": "PASS",
+        "actual": "HTTP 200 IN_PROGRESS; đúng assignee, version tăng và một event CLAIMED."
+      },
+      {
+        "id": "RPT-CLAIM-02",
+        "title": "Hai Agent cùng claim",
+        "context": "Hai transaction/barriercùngOPEN",
+        "expected": "Một success,một409,tốiđamộtassignee/eventclaimthắng",
+        "method": "HTTP API + PostgreSQL; AI mock",
+        "result": "PASS",
+        "actual": "Hai request đồng thời: một HTTP 200, một HTTP 409, một assignee/event."
+      },
+      {
+        "id": "RPT-CLAIM-03",
+        "title": "Claim lại",
+        "context": "CùngAgent claim lạiticketđãnhận",
+        "expected": "409,không eventclaimthứhai",
+        "method": "HTTP API + PostgreSQL; AI mock",
+        "result": "PASS",
+        "actual": "Claim lại với version mới trả HTTP 409; giữ một event."
+      },
+      {
+        "id": "RPT-CLAIM-04",
+        "title": "Customer claim",
+        "context": "Customer gọi endpointclaim",
+        "expected": "403,không đổidữ liệu",
+        "method": "HTTP API + PostgreSQL; AI mock",
+        "result": "PASS",
+        "actual": "HTTP 403; ticket còn OPEN, không có event CLAIMED."
+      },
+      {
+        "id": "RPT-CLAIM-05",
+        "title": "Ticket không truy cập",
+        "context": "Ticketkhôngtồntại hoặc ngoàiownership",
+        "expected": "404 thốngnhấtpolicy,không leak",
+        "method": "HTTP API + PostgreSQL; AI mock",
+        "result": "PASS",
+        "actual": "Cả hai trả HTTP 404 RESOURCE_NOT_FOUND cùng thông báo; assignee, version và số event giữ nguyên."
+      },
+      {
+        "id": "RPT-UPLOAD-01",
+        "title": "PDF text hợp lệ",
+        "context": "Admin,PDFtextđúngtype≤10MiB",
+        "expected": "202,jobtạo;sauworkerREADY/unpublished",
+        "method": "HTTP API + PostgreSQL; AI mock",
+        "result": "PASS",
+        "actual": "HTTP 202; worker READY, có chunk và published=false."
+      },
+      {
+        "id": "RPT-UPLOAD-02",
+        "title": "Quá dung lượng",
+        "context": "File>10MiB",
+        "expected": "413,không để file/job mồ côi",
+        "method": "HTTP API + PostgreSQL; AI mock",
+        "result": "PASS",
+        "actual": "HTTP 413 FILE_TOO_LARGE; số metadata và file giữ nguyên."
+      },
+      {
+        "id": "RPT-UPLOAD-03",
+        "title": "Giả extension",
+        "context": "Exe/khôngPDFđổiđuôi.pdf",
+        "expected": "415 UNSUPPORTED_FILE_TYPE, không execute",
+        "method": "HTTP API + PostgreSQL; AI mock",
+        "result": "PASS",
+        "actual": "HTTP 415 UNSUPPORTED_FILE_TYPE; số metadata và file giữ nguyên."
+      },
+      {
+        "id": "RPT-UPLOAD-04",
+        "title": "PDF scan",
+        "context": "AdminuploadPDFảnhkhôngtext",
+        "expected": "202nếuhợp lệ;workerFAILED/UNSUPPORTED_SCANNED_PDF",
+        "method": "HTTP API + PostgreSQL; AI mock",
+        "result": "PASS",
+        "actual": "HTTP 202; worker FAILED/UNSUPPORTED_SCANNED_PDF; tài liệu chưa công bố."
+      },
+      {
+        "id": "RPT-UPLOAD-05",
+        "title": "Agent upload",
+        "context": "Agentkhông Admin gọi upload",
+        "expected": "403,không tạo metadata/job",
+        "method": "HTTP API + PostgreSQL; AI mock",
+        "result": "PASS",
+        "actual": "HTTP 403 FORBIDDEN; số metadata và file giữ nguyên."
+      },
+      {
+        "id": "RPT-GENERATE-01",
+        "title": "Có evidence",
+        "context": "AssignedAgent+nguồnREADY/published",
+        "expected": "GENERATED,draft/sourceIDđúng,không tạomessage",
+        "method": "HTTP API + PostgreSQL; AI mock",
+        "result": "PASS",
+        "actual": "HTTP 201 GENERATED; trích dẫn đúng tài liệu; không tạo tin nhắn."
+      },
+      {
+        "id": "RPT-GENERATE-02",
+        "title": "Không evidence",
+        "context": "Retrieverkết quảrỗng/dướingưỡng",
+        "expected": "INSUFFICIENT_EVIDENCE,nulltext,citationsrỗng,không bịa",
+        "method": "HTTP API + PostgreSQL; AI mock",
+        "result": "PASS",
+        "actual": "HTTP 201 INSUFFICIENT_EVIDENCE; không có trích dẫn."
+      },
+      {
+        "id": "RPT-GENERATE-03",
+        "title": "Citation bị bịa",
+        "context": "Providerfake trả sourceID ngoài tập retrieve",
+        "expected": "502 AI_PROVIDER_ERROR, lưu FAILED, không có bản nháp",
+        "method": "Spring MVC và PostgreSQL với provider giả lập",
+        "result": "PASS",
+        "actual": "HTTP 502 AI_PROVIDER_ERROR, lịch sử FAILED/AI_INVALID_CITATION và luồng tin nhắn không đổi."
+      },
+      {
+        "id": "RPT-GENERATE-04",
+        "title": "Provider timeout",
+        "context": "Fakeproviderhếttimeoutcókiểmsoát",
+        "expected": "504/errorrõ,TicketAPIsvẫnchạybìnhthường",
+        "method": "Spring MVC và PostgreSQL với provider giả lập",
+        "result": "PASS",
+        "actual": "HTTP 504 AI_PROVIDER_TIMEOUT, lịch sử FAILED/AI_PROVIDER_TIMEOUT, đọc lại tin nhắn trả HTTP 200 và không đổi."
+      },
+      {
+        "id": "RPT-GENERATE-05",
+        "title": "Agent không assigned",
+        "context": "Agentkhácngườiphụtráchgọigenerate",
+        "expected": "404ownership,khôngcallprovider/không lộcontext",
+        "method": "HTTP API + PostgreSQL; AI mock",
+        "result": "PASS",
+        "actual": "Agent khác: POST/GET 404. Customer: POST 403. Lịch sử của assignee vẫn trống."
+      }
+    ]
+  },
+  "uiChecks": {
+    "knowledgeRealApi": {
+      "passed": 2,
+      "failed": 0,
+      "actual": "Luồng Admin upload/công bố/thu hồi và Agent tìm đọc đều đạt với test đã sửa."
+    },
+    "claruneLogo": {
+      "roles": [
+        "CUSTOMER",
+        "AGENT",
+        "ADMIN"
+      ],
+      "widths": [
+        390,
+        1024,
+        1440
+      ],
+      "result": "PASS"
+    },
+    "citationOrigin": {
+      "result": "PASS",
+      "actual": "Link chính thức trả về cho các chunk thuộc bài có dòng Nguồn, dù đoạn trích không chứa URL."
+    },
+    "voteUndo": {
+      "result": "PASS",
+      "scores": [
+        1,
+        0,
+        -1,
+        0
+      ]
+    }
+  },
+  "playwrightFixtures": {
+    "passed": 97,
+    "failed": 0
+  },
+  "focusedBackend": {
+    "tests": 40,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+  },
+  "githubFullBackendSameTree": {
+    "tests": 287,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0,
+    "url": "https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/actions/runs/48512764676/job/149034945090"
+  },
+  "relatedPullRequest": {
+    "number": 46,
+    "included": false
+  }
+}
