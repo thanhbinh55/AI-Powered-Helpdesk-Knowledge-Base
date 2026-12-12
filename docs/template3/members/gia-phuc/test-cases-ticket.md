@@ -360,3 +360,43 @@ Passed
 ![Minh chứng test case 39](evidence/image55.png)
 
 Hình 39.1. Khách A yêu cầu nhận phiếu thất bại (request kiểm thử trực tiếp, HTTP 403).
+
+## Test case 40
+
+**Test case**
+
+Nhận phiếu ngoài quyền xem hoặc không tồn tại
+
+**Related Use case**
+
+UC-07 – Tiếp nhận và phân công ticket
+
+**Context**
+
+Một phiếu đã được nhân viên khác phụ trách. Mã phiếu còn lại không tồn tại.
+
+**Input Data**
+
+Hai yêu cầu nhận phiếu, gửi bằng cùng một tài khoản nhân viên không phụ trách phiếu thứ nhất.
+
+**Expected Output**
+
+Cả hai yêu cầu cùng báo “Không tìm thấy phiếu.” Dữ liệu phiếu đang được người khác xử lý giữ nguyên.
+
+**Test steps**
+
+1. Lần lượt gửi yêu cầu cho hai mã phiếu.
+2. So sánh thông báo nhận được.
+3. Kiểm tra lại người phụ trách và lịch sử với quyền quản trị.
+
+**Actual Output**
+
+B không thể truy cập phiếu đang giao cho A (HTTP 404). Mã thử không tồn tại không thể truy cập (HTTP 404).
+
+**Result**
+
+Passed
+
+![Minh chứng test case 40](evidence/image22.png)
+
+Hình 40.1. B truy cập phiếu đang giao cho A thất bại (request kiểm thử trực tiếp, HTTP 404). Truy cập mã phiếu thử không tồn tại thất bại (request kiểm thử trực tiếp, HTTP 404).
