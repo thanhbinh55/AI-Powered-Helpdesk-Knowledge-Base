@@ -562,3 +562,47 @@ Passed
 ![Minh chứng test case 44](evidence/image27.png)
 
 Hình 44.2. Chủ phiếu HD-1000034 đọc được nguyên văn phản hồi về cổng HDMI ngay sau khi nhân viên gửi.
+
+## Test case 45
+
+**Test case**
+
+Nhân viên thêm ghi chú nội bộ
+
+**Related Use case**
+
+UC-08 – Gửi tin nhắn công khai và ghi chú nội bộ
+
+**Context**
+
+Phiếu đã được nhận xử lý và có một tin nhắn công khai ban đầu.
+
+**Input Data**
+
+Ghi chú “Ghi chú riêng” do nhân viên phụ trách nhập.
+
+**Expected Output**
+
+Ghi chú được lưu và nhân viên phụ trách đọc được. Khách hàng chỉ thấy tin nhắn công khai ban đầu.
+
+**Test steps**
+
+1. Thêm ghi chú nội bộ.
+2. Mở hội thoại với quyền nhân viên phụ trách.
+3. Mở lại hội thoại với quyền khách hàng.
+
+**Actual Output**
+
+Trên HD-1000032, nhân viên đọc được tin ban đầu và “Ghi chú riêng”. Ở phiên khách, hội thoại chỉ có tin công khai ban đầu.
+
+**Result**
+
+Passed
+
+![Minh chứng test case 45](evidence/image114.png)
+
+Hình 45.1. Nhân viên phụ trách đọc được mục Ghi chú nội bộ trong hội thoại HD-1000032.
+
+![Minh chứng test case 45](evidence/image49.png)
+
+Hình 45.2. Khách không thấy được ghi chú nội bộ trên phiếu HD-1000032.
