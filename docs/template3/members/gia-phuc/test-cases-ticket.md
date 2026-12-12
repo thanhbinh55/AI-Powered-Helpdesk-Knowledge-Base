@@ -850,3 +850,47 @@ Passed
 ![Minh chứng test case 51](evidence/image108.png)
 
 Hình 51.1. Các thao tác của Nhân viên và Quản trị viên và giao diện phiếu của Quản trị viên có trạng thái Đã đóng và tìm HD-1000025 sau thao tác đóng phiếu.
+
+## Test case 52
+
+**Test case**
+
+Hai yêu cầu chuyển trạng thái đồng thời trên cùng một phiếu
+
+**Related Use case**
+
+UC-09 – Chuyển trạng thái ticket
+
+**Context**
+
+Quản trị viên có quyền thao tác trên một phiếu ở trạng thái Đang xử lý.
+
+**Input Data**
+
+Cùng lúc gửi yêu cầu bổ sung thông tin và đánh dấu đã giải quyết, từ cùng trạng thái ban đầu.
+
+**Expected Output**
+
+Một thao tác thành công. Thao tác còn lại báo phiếu đã thay đổi. Phiếu chỉ ghi nhận một lần cập nhật.
+
+**Test steps**
+
+1. Chuẩn bị hai yêu cầu từ cùng thông tin ban đầu của phiếu.
+2. Gửi đồng thời hai yêu cầu.
+3. Kiểm tra cả hai phản hồi và lần cập nhật được lưu.
+
+**Actual Output**
+
+Thao tác Yêu cầu thêm thông tin thất bại và nhật ký chỉ lưu nhận thao tác chuyển trạng thái phiếu thành công.
+
+**Result**
+
+Passed
+
+![Minh chứng test case 52](evidence/image59.png)
+
+Hình 52.1. Quản trị viên không thể yêu cầu thêm thông tin từ khách sau khi đã đánh dấu Đã giải quyết trên phiếu.
+
+![Minh chứng test case 52](evidence/image35.png)
+
+Hình 52.2. Lịch sử chỉ ghi nhận 1 thao tác Đổi trạng thái thành công.
