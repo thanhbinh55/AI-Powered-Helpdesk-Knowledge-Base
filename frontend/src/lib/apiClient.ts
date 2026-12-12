@@ -2,6 +2,7 @@ import {
   ApiResponse,
   AuthTokenResponse,
   BackendErrorCode,
+  CursorPageResponse,
   ErrorBody,
   ErrorEnvelope,
   PageResponse,
@@ -283,6 +284,10 @@ export const apiClient = {
 
   async getPage<T>(path: string, options?: RequestOptions): Promise<PageResponse<T>> {
     return rawRequest<PageResponse<T>>(path, { ...options, method: 'GET' });
+  },
+
+  async getCursorPage<T>(path: string, options?: RequestOptions): Promise<CursorPageResponse<T>> {
+    return rawRequest<CursorPageResponse<T>>(path, { ...options, method: 'GET' });
   },
 
   async post<T>(path: string, body?: unknown, options?: RequestOptions): Promise<T> {

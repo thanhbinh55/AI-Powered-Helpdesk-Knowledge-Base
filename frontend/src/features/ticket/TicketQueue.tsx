@@ -23,13 +23,14 @@ export function TicketQueue({ mine, selectedId, revision, notice, onSelect, isCo
     onToggleCollapse();
     requestAnimationFrame(() => toggleButton.current?.focus());
   }
-  const [title, hint] = actor?.role === 'ADMIN'
+  const isAdmin = actor?.role === 'ADMIN';
+  const [title, hint] = isAdmin
     ? ['Tất cả phiếu', 'Theo dõi mọi phiếu, phân công và chuyển giao cho nhân viên.']
     : mine ? ['Phiếu của tôi', 'Các phiếu bạn đang phụ trách.']
     : ['Phiếu chưa nhận', 'Phiếu mới chưa có người phụ trách. Mở phiếu để nhận xử lý.'];
   return <>
     {isCollapsed && <button ref={toggleButton} className="tk-rail-toggle" onClick={toggle} aria-label="Mở danh sách" title="Mở danh sách"><PanelLeftOpen size={18} /></button>}
-    <div role={selectedId ? undefined : 'main'} className={'tk tk-queue ' + (selectedId && !isCollapsed ? 'with-detail' : '')} hidden={isCollapsed}>
+    <div role={selectedId ? undefined : 'main'} className={'tk tk-queue ' + (isAdmin ? 'tk-queue-admin ' : '') + (selectedId && !isCollapsed ? 'with-detail' : '')} hidden={isCollapsed}>
       <header className="tk-heading">
         <div><h1 ref={heading} tabIndex={-1}>{title}</h1>{!selectedId && <p>{hint}</p>}</div>
         {selectedId && !isCollapsed && <button ref={toggleButton} onClick={toggle} className="tk-quiet" aria-label="Thu gọn danh sách" title="Thu gọn danh sách"><PanelLeftClose size={18} /></button>}

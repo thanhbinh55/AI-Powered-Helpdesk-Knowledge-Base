@@ -49,6 +49,11 @@
 .qa-counts { display: flex; gap: 16px; margin-left: auto; color: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums; }
 .qa-counts span { display: inline-flex; align-items: center; gap: 5px; }
 
+.qa-feed-footer { display: grid; justify-items: center; gap: 10px; margin-top: 16px; min-height: 8px; }
+.qa-feed-status, .qa-feed-end { color: var(--muted); font-size: 13px; text-align: center; }
+.qa .qa-load-more { min-height: 44px; padding: 8px 18px; background: white; }
+.qa-feed-error { width: 100%; margin: 0; }
+
 .qa .tk-note p { margin: 6px 0 14px; }
 
 .qa-sheet {
