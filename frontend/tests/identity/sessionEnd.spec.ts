@@ -1,10 +1,12 @@
 import { expect, test } from '@playwright/test';
 import { fail, payload, ticketRoutes } from '../ticket/fixture';
 
+const isTicketListPath = (pathname: string) => pathname === '/api/v1/tickets' || pathname === '/api/v1/tickets/cursor';
+
 test('a disabled account is signed out with the reason and its session revoked', async ({ page }) => {
   const state = await ticketRoutes(page, 'AGENT');
   state.handle = async (route, url) => {
-    if (url.pathname !== '/api/v1/tickets') return false;
+    if (!isTicketListPath(url.pathname)) return false;
     await fail(route, 403, 'ACCOUNT_DISABLED', 'Tài khoản đã bị vô hiệu hóa');
     return true;
   };
@@ -20,7 +22,7 @@ test('a session that cannot be refreshed returns to login', async ({ page }) => 
   await expect(page.getByText('Yêu cầu 2')).toBeVisible();
   await page.route('**/api/v1/auth/refresh', route => fail(route, 401, 'REFRESH_TOKEN_REVOKED'));
   state.handle = async (route, url) => {
-    if (url.pathname !== '/api/v1/tickets') return false;
+    if (!isTicketListPath(url.pathname)) return false;
     await fail(route, 401, 'UNAUTHORIZED');
     return true;
   };
@@ -51,7 +53,7 @@ test('a late logout response cannot take down the next session', async ({ page }
   });
   let disabled = true;
   state.handle = async (route, url) => {
-    if (url.pathname !== '/api/v1/tickets') return false;
+    if (!isTicketListPath(url.pathname)) return false;
     tokens.push(route.request().headers().authorization);
     if (!disabled) return false;
     await fail(route, 403, 'ACCOUNT_DISABLED');
@@ -78,7 +80,7 @@ test('a logout that never answers still reaches the login form', async ({ page }
   const state = await ticketRoutes(page, 'AGENT');
   await page.route('**/api/v1/auth/logout', () => {});
   state.handle = async (route, url) => {
-    if (url.pathname !== '/api/v1/tickets') return false;
+    if (!isTicketListPath(url.pathname)) return false;
     await fail(route, 403, 'ACCOUNT_DISABLED');
     return true;
   };
@@ -96,7 +98,7 @@ test('a temporary refresh service failure retains the signed-in workspace', asyn
   await page.route('**/api/v1/auth/refresh', route => refreshUnavailable
     ? fail(route, 503, 'SERVICE_UNAVAILABLE') : route.fallback());
   state.handle = async (route, url) => {
-    if (url.pathname !== '/api/v1/tickets') return false;
+    if (!isTicketListPath(url.pathname)) return false;
     if (!refreshUnavailable && ++recoveringTicketRequests > 1) return false;
     await fail(route, 401, 'UNAUTHORIZED');
     return true;
@@ -131,7 +133,7 @@ test('manual and automatic sign-out wait for the same logout request', async ({ 
   await expect.poll(() => logoutRequests).toBe(1);
 
   state.handle = async (route, url) => {
-    if (url.pathname !== '/api/v1/tickets') return false;
+    if (!isTicketListPath(url.pathname)) return false;
     await fail(route, 403, 'ACCOUNT_DISABLED');
     return true;
   };

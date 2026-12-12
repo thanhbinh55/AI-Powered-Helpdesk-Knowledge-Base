@@ -86,14 +86,17 @@ export const identityApi = {
   async listAgents(
     status: AgentStatusFilter = 'ALL',
     page = 0,
-    size = 20
+    size = 20,
+    q?: string,
+    signal?: AbortSignal
   ): Promise<PageResponse<AgentSummaryDto>> {
     const params = new URLSearchParams({
       status,
       page: String(page),
       size: String(size),
     });
-    return apiClient.getPage<AgentSummaryDto>(`/api/v1/admin/agents?${params.toString()}`);
+    if (q && q.trim()) params.set('q', q.trim());
+    return apiClient.getPage<AgentSummaryDto>(`/api/v1/admin/agents?${params.toString()}`, { signal });
   },
 
   /** UC-04 - Screen D02-Thêm: Admin creates new Support Agent */
