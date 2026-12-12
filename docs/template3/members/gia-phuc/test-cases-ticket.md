@@ -729,3 +729,43 @@ Passed
 ![Minh chứng test case 48](evidence/image23.png)
 
 Hình 48.1. Khách A gửi thêm tin trên phiếu đã đóng thất bại (dùng request kiểm thử trực tiếp nhận HTTP 409).
+
+## Test case 49
+
+**Test case**
+
+Yêu cầu khách hàng bổ sung thông tin với câu hỏi bỏ trống
+
+**Related Use case**
+
+UC-09 – Chuyển trạng thái ticket
+
+**Context**
+
+Nhân viên đang phụ trách phiếu. Hội thoại công khai đang có một tin nhắn.
+
+**Input Data**
+
+Nội dung câu hỏi chỉ gồm khoảng trắng.
+
+**Expected Output**
+
+Hệ thống từ chối yêu cầu bổ sung. Phiếu vẫn Đang xử lý và không phát sinh tin nhắn công khai.
+
+**Test steps**
+
+1. Chuẩn bị phiếu đang xử lý.
+2. Gửi yêu cầu bổ sung với câu hỏi bỏ trống.
+3. Kiểm tra lại trạng thái và hội thoại.
+
+**Actual Output**
+
+Câu hỏi chỉ gồm ba khoảng trắng bị từ chối (HTTP 400). HD-1000023 vẫn Đang xử lý, khách thấy một tin công khai.
+
+**Result**
+
+Passed
+
+![Minh chứng test case 49](evidence/image110.png)
+
+Hình 49.1. Nhân viên nhập ba khoảng trắng. Nút Gửi câu hỏi trong hộp thoại Yêu cầu thêm thông tin bị vô hiệu hóa. Request trực tiếp cũng bị từ chối.
