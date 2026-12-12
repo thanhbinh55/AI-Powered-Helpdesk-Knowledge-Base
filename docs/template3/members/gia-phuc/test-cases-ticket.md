@@ -440,3 +440,43 @@ Passed
 ![Minh chứng test case 41](evidence/image36.png)
 
 Hình 41.2. Quản trị viên xem dòng HD-TEST-0041 sau khi chọn Gán ngay.
+
+## Test case 42
+
+**Test case**
+
+Đổi người phụ trách khi phiếu đang chờ khách hàng
+
+**Related Use case**
+
+UC-07 – Tiếp nhận và phân công ticket
+
+**Context**
+
+Phiếu đang Chờ khách hàng phản hồi và do nhân viên A phụ trách.
+
+**Input Data**
+
+Quản trị viên chuyển phiếu sang nhân viên B đang hoạt động.
+
+**Expected Output**
+
+Phiếu giữ trạng thái đang chờ. Nhân viên A không còn truy cập được hội thoại hoặc gợi ý của phiếu.
+
+**Test steps**
+
+1. Chuyển người phụ trách từ A sang B.
+2. Kiểm tra trạng thái của phiếu.
+3. Kiểm tra quyền của A sau khi chuyển.
+
+**Actual Output**
+
+Trên phiếu HD-1000051, Quản trị chuyển A sang B thành công (HTTP 200). A sau bàn giao không xem được tin nhắn (HTTP 404). A sau bàn giao không thể dùng ai-suggestions (HTTP 404). Lượt trước trên Render — HD-1000028 giữ trạng thái Chờ khách sau khi chuyển A sang B. A nhận HTTP 404 ở hội thoại và HTTP 404 ở gợi ý. B mở được hội thoại.
+
+**Result**
+
+Passed
+
+![Minh chứng test case 42](evidence/image116.png)
+
+Hình 42.1. Các thao tác của A thất bại và giao diện phiếu của B có thể sử dụng đầy đủ các tính năng.
