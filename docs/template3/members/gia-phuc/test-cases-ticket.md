@@ -810,3 +810,43 @@ Passed
 ![Minh chứng test case 50](evidence/image73.png)
 
 Hình 50.1. Ngay sau khi khách trả lời “Đã kiểm tra lại.” trên HD-1000034, hội thoại hiện mốc Chờ khách rồi Đang xử lý.
+
+## Test case 51
+
+**Test case**
+
+Quản trị viên đóng phiếu đúng trạng thái
+
+**Related Use case**
+
+UC-09 – Chuyển trạng thái ticket
+
+**Context**
+
+Phiếu do nhân viên phụ trách. Nhân viên và quản trị viên đều có tài khoản đang hoạt động.
+
+**Input Data**
+
+Thử đóng phiếu khi đang xử lý. Sau khi phiếu được giải quyết, thử nhân viên đóng, quản trị viên mở lại và quản trị viên đóng.
+
+**Expected Output**
+
+Chỉ thao tác quản trị viên đóng phiếu đã giải quyết được chấp nhận. Phiếu có thời điểm đóng và ghi đúng người thực hiện.
+
+**Test steps**
+
+1. Thực hiện các thao tác theo từng trạng thái và vai trò nêu trên.
+2. Đọc phản hồi sau mỗi thao tác.
+3. Kiểm tra trạng thái cuối, thời điểm đóng và lịch sử.
+
+**Actual Output**
+
+Quản trị thực hiện đóng khi đang xử lý thất bại (HTTP 409). Nhân viên đóng sau giải quyết thất bại (HTTP 403). Quản trị viên mở lại phiếu thất bại (HTTP 403). Quản trị viên xác nhận đóng thành công (HTTP 200). Phiếu có giờ đóng và nhật ký ghi đúng người thực hiện.
+
+**Result**
+
+Passed
+
+![Minh chứng test case 51](evidence/image108.png)
+
+Hình 51.1. Các thao tác của Nhân viên và Quản trị viên và giao diện phiếu của Quản trị viên có trạng thái Đã đóng và tìm HD-1000025 sau thao tác đóng phiếu.
