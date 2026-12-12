@@ -139,7 +139,8 @@ export type TicketBackendStatus =
   | 'RESOLVED'
   | 'CLOSED';
 
-export type TicketBackendPriority = 'LOW' | 'NORMAL' | 'HIGH' | 'URGENT';
+export type ManualTicketPriority = 'LOW' | 'NORMAL' | 'HIGH';
+export type TicketBackendPriority = ManualTicketPriority | 'URGENT';
 
 export type TicketAction = 'REQUEST_INFO' | 'RESOLVE' | 'CLOSE' | 'REOPEN';
 
@@ -151,9 +152,10 @@ export type TicketEventType =
   | 'ASSIGNED'
   | 'REASSIGNED'
   | 'STATUS_CHANGED'
-  | 'PRIORITY_CHANGED'; // PRIORITY_CHANGED is P1 (PLANNED)
+  | 'PRIORITY_CHANGED';
 
 export interface TicketDto {
+  attachmentName?: string | null;
   claimReceipt?: string | null;
   id: string;
   ticketNumber: string;
@@ -180,10 +182,15 @@ export interface CreateTicketRequest {
   description: string;
 }
 
+export type TicketSort = 'UPDATED_DESC' | 'UPDATED_ASC' | 'CREATED_DESC' | 'CREATED_ASC';
+
 export interface TicketListQuery {
   status?: TicketBackendStatus;
   assignedTo?: 'me' | string;
   q?: string;
+  createdFrom?: string;
+  createdBefore?: string;
+  sort?: TicketSort;
   page?: number;
   size?: number;
 }

@@ -1,5 +1,41 @@
 import { randomUUID } from 'node:crypto';
+import { readFile } from 'node:fs/promises';
 import { expect, Page, test } from '@playwright/test';
+
+test('a customer corrects an invalid attachment and downloads the original image', async ({ page, request }) => {
+  const email = `attachment-${randomUUID()}@example.test`;
+  const password = randomUUID() + 'Aa1!';
+  const registered = await request.post('/api/v1/auth/register', {
+    data: { email, password, confirmPassword: password, fullName: 'Khách kiểm thử' },
+  });
+  expect(registered.status()).toBe(201);
+  await page.goto('/');
+  await page.locator('#login-email').fill(email);
+  await page.locator('#login-password').fill(password);
+  await page.getByRole('button', { name: 'Đăng nhập', exact: true }).click();
+  await page.getByRole('button', { name: 'Tạo yêu cầu mới' }).click();
+  await page.getByLabel('Tiêu đề', { exact: true }).fill('Màn hình bị sọc');
+  await page.getByLabel('Mô tả vấn đề').fill('Màn hình có sọc ngang khi bật nguồn.');
+  const input = page.getByLabel('Tệp đính kèm', { exact: true });
+  const submit = page.getByRole('button', { name: 'Gửi yêu cầu' });
+  await input.setInputFiles({ name: 'ảnh.txt', mimeType: 'text/plain', buffer: Buffer.from('text') });
+  await expect(submit).toBeDisabled();
+  await page.getByRole('button', { name: 'Gỡ tệp' }).click();
+  await expect(submit).toBeEnabled();
+  const image = { name: 'màn hình.png', mimeType: 'image/png' };
+  await input.setInputFiles({ ...image, buffer: Buffer.from('invalid') });
+  await submit.click();
+  await expect(page.getByRole('alert')).toContainText('PNG');
+  const buffer = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=', 'base64');
+  await input.setInputFiles({ ...image, buffer });
+  await submit.click();
+  await expect(page.getByText(image.name, { exact: true })).toBeVisible();
+  const downloading = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Tải tệp' }).click();
+  const download = await downloading;
+  expect(download.suggestedFilename()).toBe(image.name);
+  expect(await readFile(await download.path())).toEqual(buffer);
+});
 
 // Run against a disposable database with the same admin fixture as the Knowledge real-API suite.
 test('two Agents open one ticket, then claim it in order from separate browsers', async ({ browser, page, request, baseURL }) => {

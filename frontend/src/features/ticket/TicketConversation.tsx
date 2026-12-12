@@ -8,13 +8,14 @@ import { CitationModal } from './components/CitationModal';
 import { useCopilot, type useTicketSummary } from './useCopilot';
 import { formatClock, formatDay } from '../../lib/formatTime';
 import { StatusStamp } from './TicketList';
-import { eventStatus } from './ticketView';
+import { eventStatus, priorityChange } from './ticketView';
 import { useReplyDraft } from './replyDrafts';
 
 function eventText(event: TicketEventDto, actorId: string) {
   const actor = event.actorId === actorId ? 'Bạn' : event.actorName || 'Hệ thống';
   const agent = typeof event.newValue === 'object' && event.newValue?.assignedAgentName;
   if (event.eventType === 'CLAIMED') return `${actor} nhận xử lý phiếu`;
+  if (event.eventType === 'PRIORITY_CHANGED') return `${actor} đổi mức ưu tiên · ${priorityChange(event)}`;
   if (event.eventType === 'STATUS_CHANGED') {
     const reopened = typeof event.oldValue === 'object' && event.oldValue?.status === 'RESOLVED';
     return actor + {
@@ -32,7 +33,7 @@ export function Thread({ messages, events, role, actorId }: ThreadProps) {
   const atEnd = useRef(true);
   const entries = [
     ...messages.filter(m => role !== 'CUSTOMER' || m.visibility !== 'INTERNAL').map(message => ({ at: message.createdAt, message, event: undefined })),
-    ...events.filter(e => 'status' in e || ['CLAIMED', 'ASSIGNED', 'REASSIGNED', 'STATUS_CHANGED'].includes(e.eventType))
+    ...events.filter(e => 'status' in e || ['CLAIMED', 'ASSIGNED', 'REASSIGNED', 'STATUS_CHANGED', 'PRIORITY_CHANGED'].includes(e.eventType))
       .map(event => ({ at: event.createdAt, event, message: undefined })),
   ].sort((a, b) => Date.parse(a.at) - Date.parse(b.at));
   const newest = entries[entries.length - 1];

@@ -144,15 +144,27 @@
 .tk-sheet, .tk-dialog { padding: clamp(15px, 2.5vw, 32px); }
 .tk-sheet h1 { margin: 4px 0 20px; }
 .tk-sheet label { margin-bottom: 16px; }
-.tk-sheet input, .tk-sheet textarea, .tk-filters select { margin-top: 6px; }
+.tk-sheet input, .tk-sheet textarea { margin-top: 6px; }
 .tk .tk-sheet textarea { min-height: clamp(120px, 22dvh, 180px); }
 .tk-sheet footer { display: flex; }
+.tk-attachment { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; grid-column: 1 / -1; margin-top: 8px; }
+.tk-sheet .tk-attachment { margin: 16px 0; }
+.tk-attachment button { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; }
+.tk-attachment span { flex: 1 1 120px; min-width: 0; font-size: 13px; }
+.tk-attachment small, .tk-attachment [role=alert] { flex-basis: 100%; }
 :is(.tk-sheet, .tk-dialog) footer { justify-content: flex-end; gap: 8px; }
 .tk-sheet footer, .tk-composer footer, .tk-dialog footer { border-top: 1px dashed #a99b87; padding-top: 12px; margin-top: 12px; }
 .tk-filters { align-items: flex-end; margin: 16px 0; }
 .tk-filters label { flex: 1 1 130px; min-width: 0; }
 .tk-filters .tk-search { flex: 2 1 165px; position: relative; }
-.tk-queue:not(.with-detail) .tk-filters label:not(.tk-search) { flex-basis: 164px; max-width: 320px; }
+.tk-filters .tk-sort { flex: 1 1 180px; }
+.tk-queue:not(.with-detail) .tk-filters > label:not(.tk-search) { flex-basis: 180px; max-width: 320px; }
+.tk button.tk-date-toggle { display: inline-flex; align-items: center; justify-content: center; gap: 6px; border-color: var(--border-input); font-size: 13px; }
+.tk button.tk-date-toggle[aria-expanded=true] { color: var(--teal); border-color: currentColor; background: var(--teal-bg); }
+.tk-date-range { display: flex; flex: 1 0 100%; flex-wrap: wrap; align-items: end; gap: 8px; }
+.tk-date-range label { flex: 1 1 150px; max-width: 220px; }
+.tk-date-range input { display: block; margin-top: 4px; min-width: 0; }
+.with-detail .tk-date-range label { max-width: none; }
 .tk-search svg { position: absolute; top: 12px; left: 10px; color: var(--muted); }
 .tk .tk-search input { padding-left: 32px; }
 .tk-status-tabs { gap: 0 20px; }
@@ -292,7 +304,11 @@
 .tk-slip-fields strong, .tk-slip-fields time { color: var(--text-primary); font-size: 13px; font-weight: 600; }
 .tk-slip-body > .tk-stamp { transform: rotate(-4deg); }
 .tk-slip-fields .tk-stamp { margin-left: auto; transform: rotate(3deg); }
-.tk-slip-body > .tk-classification { display: block; margin-top: 6px; }
+.tk-priority { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 12px; margin-top: 6px; }
+.tk .tk-priority button {
+  padding: 4px 8px; font-size: 13px; color: var(--teal);
+  background: var(--bg-surface); border-color: var(--border-input);
+}
 /* Timings from DESIGN.md; rotate adds to the tilt the stamp already has. */
 .tk-stamped { animation: stamp .35s; }
 @keyframes stamp {
@@ -370,9 +386,8 @@
 .tk-dialog fieldset { margin: 14px 0; }
 .tk [role=alert] { margin: 12px 0; color: #983833; }
 @media (max-width: 767px) {
-  .tk-queue:not(.with-detail) .tk-filters .tk-search { flex-basis: 100%; }
+  .tk-filters .tk-search { flex-basis: 100%; }
   .tk-queue:not(.with-detail) .tk-filters label:not(.tk-search) { max-width: none; }
-  .tk-queue:not(.with-detail) .tk-filters select { margin-top: 0; }
   .tk-workspace { position: fixed; inset: var(--shell-top) 0 0; z-index: 22; padding: 8px 16px 34px; }
   .tk-slip { grid-template-columns: minmax(0, 1fr); }
   .tk-slip-stub {
@@ -420,7 +435,7 @@
   .tk-agent-fields { display: grid; grid-template-columns: 128px 112px minmax(0, 1fr); column-gap: 16px; align-items: start; }
   .tk-workspace .tk-slip-body { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 12px; align-items: start; }
   .tk-workspace .tk-slip-body > .tk-stamp { grid-area: 1 / 2; }
-  .tk-workspace .tk-slip-fields, .tk-workspace .tk-slip-body > .tk-classification { grid-column: 1 / -1; }
+  .tk-workspace .tk-slip-fields, .tk-workspace .tk-priority { grid-column: 1 / -1; }
   .tk .tk-queue:not(.with-detail) .tk-row, .tk-customer .tk-row { min-height: 84px; }
   .tk-customer .tk-slip { grid-template-columns: 176px minmax(0, 1fr); }
 }

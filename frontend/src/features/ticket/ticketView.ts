@@ -1,7 +1,20 @@
 import { useEffect, useRef, useState } from 'react';
 import { getAccessToken, getDevActorHeader } from '../../lib/apiClient';
 import { identityApi } from '../../services/identityApi';
-import { TicketBackendStatus, TicketDto, TicketEventDto, UserRole } from '../../types/api';
+import { TicketBackendPriority, TicketBackendStatus, TicketDto, TicketEventDto, UserRole } from '../../types/api';
+
+export const priorityName: Record<TicketBackendPriority, string> = {
+  LOW: 'Thấp', NORMAL: 'Bình thường', HIGH: 'Cao', URGENT: 'Khẩn cấp',
+};
+
+export function priorityChange(event: TicketEventDto) {
+  const before = typeof event.oldValue === 'object' && event.oldValue?.priority;
+  const after = typeof event.newValue === 'object' && event.newValue?.priority;
+  if (typeof before !== 'string' || typeof after !== 'string') return '';
+  const from = priorityName[before as TicketBackendPriority];
+  const to = priorityName[after as TicketBackendPriority];
+  return from && to ? `${from} → ${to}` : '';
+}
 
 export const statusName: Record<TicketBackendStatus, string> = {
   OPEN: 'Mới', IN_PROGRESS: 'Đang xử lý', WAITING_CUSTOMER: 'Chờ khách',
