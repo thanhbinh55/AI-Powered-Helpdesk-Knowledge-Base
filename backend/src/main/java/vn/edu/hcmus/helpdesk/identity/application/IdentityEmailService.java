@@ -84,7 +84,7 @@ public class IdentityEmailService {
         if (fullName != null) {
             switch (emailCheck.check(email)) {
                 case INACTIVE_MAILBOX -> PasswordPolicy.fail("email",
-                        "Không tìm thấy hộp thư đang hoạt động cho địa chỉ này. Vui lòng kiểm tra hoặc sửa email.");
+                        "Địa chỉ email này có thể không tồn tại hoặc hộp thư đã ngừng hoạt động. Vui lòng kiểm tra lại.");
                 case MAIL_DOMAIN_UNAVAILABLE -> PasswordPolicy.fail("email",
                         "Chưa tìm thấy máy chủ nhận thư cho tên miền này. Kiểm tra phần sau dấu @ hoặc thử lại sau.");
                 case BUSY -> throw new AppException(ErrorCode.AUTH_RATE_LIMITED,
