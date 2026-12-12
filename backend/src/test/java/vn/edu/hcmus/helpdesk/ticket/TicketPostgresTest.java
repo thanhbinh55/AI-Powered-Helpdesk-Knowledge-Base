@@ -38,6 +38,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @AutoConfigureMockMvc
 @EnabledIfEnvironmentVariable(named = "DB_URL", matches = "jdbc:postgresql:.*")
 class TicketPostgresTest {
+    private static final String SUMMARY = "/api/v1/admin/analytics/tickets/summary";
     @Autowired TicketApplicationService service;
     @Autowired jakarta.persistence.EntityManager entityManager;
     @Autowired JdbcTemplate db;
@@ -78,6 +79,63 @@ class TicketPostgresTest {
         db.update("delete from ticket_messages where ticket_id = ?", id);
         db.update("delete from tickets where id = ?", id);
         users.forEach(user -> db.update("delete from users where id = ?", user));
+    }
+
+    @Test
+    void onlyActiveAdminsCanReadTicketAnalytics() throws Exception {
+        mvc.perform(get(SUMMARY)).andExpect(status().isUnauthorized()).andExpect(jsonPath("$.data").doesNotExist());
+        for (var actor : List.of(customer, agent)) {
+            mvc.perform(command(actor, get(SUMMARY), "")).andExpect(status().isForbidden())
+                    .andExpect(jsonPath("$.error.code").value("FORBIDDEN"))
+                    .andExpect(jsonPath("$.data").doesNotExist());
+        }
+        mvc.perform(command(admin, get(SUMMARY), "").header("X-Actor-Enabled", "false"))
+                .andExpect(status().isForbidden()).andExpect(jsonPath("$.error.code").value("ACCOUNT_DISABLED"))
+                .andExpect(jsonPath("$.data").doesNotExist());
+    }
+
+    @Test
+    @Transactional
+    void analyticsCountsEveryStatusAndKeepsDisabledAndUnassignedGroups() throws Exception {
+        // Isolate exact totals from any tickets already present in the test database.
+        entityManager.flush();
+        db.execute("create temporary table tickets (like tickets including defaults including constraints) on commit drop");
+        var empty = ticketSummary();
+        assertThat(empty.totalTickets()).isZero();
+        assertThat(empty.byStatus()).containsOnlyKeys(TicketStatus.values());
+        assertThat(empty.byStatus().values()).containsOnly(0L);
+        assertThat(empty.byAssignee()).containsExactly(new TicketAnalyticsDto.AssigneeCount(null, "Chưa phân công", null, 0));
+
+        db.update("update users set enabled = false where id = ?", otherAgent.userId());
+        insertForAnalytics(TicketStatus.OPEN, null);
+        insertForAnalytics(TicketStatus.IN_PROGRESS, agent.userId());
+        insertForAnalytics(TicketStatus.WAITING_CUSTOMER, otherAgent.userId());
+        insertForAnalytics(TicketStatus.RESOLVED, agent.userId());
+        insertForAnalytics(TicketStatus.CLOSED, otherAgent.userId());
+        insertForAnalytics(TicketStatus.CLOSED, agent.userId());
+        var summary = ticketSummary();
+        assertThat(summary.generatedAt()).isNotNull();
+        assertThat(summary.totalTickets()).isEqualTo(6);
+        assertThat(summary.byStatus()).containsExactlyInAnyOrderEntriesOf(Map.of(
+                TicketStatus.OPEN, 1L, TicketStatus.IN_PROGRESS, 1L, TicketStatus.WAITING_CUSTOMER, 1L,
+                TicketStatus.RESOLVED, 1L, TicketStatus.CLOSED, 2L));
+        assertThat(summary.byAssignee()).containsExactlyInAnyOrder(
+                new TicketAnalyticsDto.AssigneeCount(agent.userId(), "AGENT", true, 3),
+                new TicketAnalyticsDto.AssigneeCount(otherAgent.userId(), "AGENT", false, 2),
+                new TicketAnalyticsDto.AssigneeCount(null, "Chưa phân công", null, 1));
+    }
+
+    private void insertForAnalytics(TicketStatus status, UUID assignee) {
+        db.update("""
+                insert into tickets (id, ticket_number, requester_id, subject, status, assigned_agent_id)
+                values (?, nextval('ticket_number_seq')::text, ?, 'Thống kê', ?, ?)
+                """, UUID.randomUUID(), customer.userId(), status.name(), assignee);
+    }
+
+    private TicketAnalyticsDto ticketSummary() throws Exception {
+        var response = mvc.perform(command(admin, get(SUMMARY), "")).andExpect(status().isOk())
+                .andExpect(header().string("Cache-Control", "no-store")).andReturn().getResponse();
+        return mapper.treeToValue(mapper.readTree(response.getContentAsByteArray()).get("data"), TicketAnalyticsDto.class);
     }
 
     @Test

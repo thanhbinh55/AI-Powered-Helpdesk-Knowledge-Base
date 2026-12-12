@@ -2,12 +2,31 @@ package vn.edu.hcmus.helpdesk.ticket.infrastructure;
 
 import jakarta.persistence.LockModeType;
 import java.time.Instant;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.data.jpa.repository.*;
 import vn.edu.hcmus.helpdesk.ticket.domain.Ticket;
 
 public interface TicketRepository extends JpaRepository<Ticket, UUID>, JpaSpecificationExecutor<Ticket> {
+    interface AnalyticsCount {
+        String getStatus();
+        UUID getAgentId();
+        String getAgentName();
+        Boolean getEnabled();
+        long getTicketCount();
+    }
+
+    // Both breakdowns use one PostgreSQL snapshot. Only assignee rows have a null status.
+    @Query(value = """
+            SELECT t.status, t.assigned_agent_id AS "agentId", u.full_name AS "agentName",
+                   u.enabled, count(*) AS "ticketCount"
+            FROM tickets t LEFT JOIN users u ON u.id = t.assigned_agent_id
+            GROUP BY GROUPING SETS ((t.status), (t.assigned_agent_id, u.full_name, u.enabled))
+            ORDER BY u.full_name, t.assigned_agent_id
+            """, nativeQuery = true)
+    List<AnalyticsCount> countByStatusAndAssignee();
+
     interface AttachmentView {
         String getFilename();
         byte[] getContent();

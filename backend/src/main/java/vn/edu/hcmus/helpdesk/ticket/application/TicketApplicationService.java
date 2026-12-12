@@ -59,6 +59,30 @@ public class TicketApplicationService implements TicketContextProvider {
     }
 
     @Transactional(readOnly = true)
+    public TicketAnalyticsDto getTicketSummary(ActorPrincipal actor) {
+        require(actor.enabled() && actor.isAdmin());
+        var byStatus = new EnumMap<TicketStatus, Long>(TicketStatus.class);
+        for (TicketStatus status : TicketStatus.values()) byStatus.put(status, 0L);
+        var byAssignee = new ArrayList<TicketAnalyticsDto.AssigneeCount>();
+        long unassigned = 0;
+        long total = 0;
+        Instant generatedAt = Instant.now();
+        for (var row : tickets.countByStatusAndAssignee()) {
+            if (row.getStatus() != null) {
+                byStatus.put(TicketStatus.valueOf(row.getStatus()), row.getTicketCount());
+                total += row.getTicketCount();
+            } else if (row.getAgentId() == null) {
+                unassigned = row.getTicketCount();
+            } else {
+                byAssignee.add(new TicketAnalyticsDto.AssigneeCount(
+                        row.getAgentId(), row.getAgentName(), row.getEnabled(), row.getTicketCount()));
+            }
+        }
+        byAssignee.add(new TicketAnalyticsDto.AssigneeCount(null, "Chưa phân công", null, unassigned));
+        return new TicketAnalyticsDto(generatedAt, total, byStatus, byAssignee);
+    }
+
+    @Transactional(readOnly = true)
     public PageResponse<TicketDto> listTickets(ActorPrincipal actor, TicketListQuery criteria, int page, int size) {
         var paging = criteria.paging(page, size);
         UUID assignee = parseAssignee(actor, criteria.assignedTo());
