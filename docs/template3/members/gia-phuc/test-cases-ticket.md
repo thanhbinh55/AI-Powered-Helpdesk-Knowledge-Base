@@ -649,3 +649,43 @@ Hình 46.1. Khách A mở chi tiết phiếu, có quyền soạn tin (thao tác 
 ![Minh chứng test case 46](evidence/image25.png)
 
 Hình 46.2. Khách A gửi request tạo ghi chú nội bộ thất bại (HTTP 403).
+
+## Test case 47
+
+**Test case**
+
+Thêm ghi chú sau khi phiếu đã giải quyết
+
+**Related Use case**
+
+UC-08 – Gửi tin nhắn công khai và ghi chú nội bộ
+
+**Context**
+
+Nhân viên phụ trách vừa đánh dấu phiếu Đã giải quyết.
+
+**Input Data**
+
+Một yêu cầu thêm ghi chú nội bộ vào phiếu đã giải quyết.
+
+**Expected Output**
+
+Hệ thống từ chối thêm ghi chú khi phiếu đã ngừng nhận tin nhắn.
+
+**Test steps**
+
+1. Giải quyết phiếu.
+2. Thử thêm ghi chú nội bộ.
+3. Kiểm tra kết quả.
+
+**Actual Output**
+
+Nhân viên A gửi ghi chú sau giải quyết thất bại (HTTP 409). Số mục trong hội thoại giữ nguyên.
+
+**Result**
+
+Passed
+
+![Minh chứng test case 47](evidence/image102.png)
+
+Hình 47.1. Nhân viên A gửi ghi chú sau giải quyết thất bại (request kiểm thử trực tiếp nhận HTTP 409).
