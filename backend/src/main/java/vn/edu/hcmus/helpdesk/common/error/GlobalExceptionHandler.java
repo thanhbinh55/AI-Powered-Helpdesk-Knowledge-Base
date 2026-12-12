@@ -1,7 +1,9 @@
 package vn.edu.hcmus.helpdesk.common.error;
 
 import jakarta.persistence.OptimisticLockException;
+import jakarta.servlet.http.HttpServletResponse;
 import lombok.extern.slf4j.Slf4j;
+import org.apache.catalina.connector.ClientAbortException;
 import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
@@ -15,6 +17,7 @@ import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.context.request.WebRequest;
+import org.springframework.web.context.request.async.AsyncRequestNotUsableException;
 import org.springframework.web.multipart.MaxUploadSizeExceededException;
 import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler;
 
@@ -88,6 +91,12 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
             };
         };
         return super.handleExceptionInternal(ex, envelope, headers, status, request);
+    }
+
+    // The servlet output stream is unusable. A second JSON response would fail again.
+    @ExceptionHandler({AsyncRequestNotUsableException.class, ClientAbortException.class})
+    public void handleClosedResponse(Exception ex, HttpServletResponse response) {
+        log.debug("Response stream closed ({})", ex.getClass().getSimpleName());
     }
 
     @ExceptionHandler(Exception.class)
