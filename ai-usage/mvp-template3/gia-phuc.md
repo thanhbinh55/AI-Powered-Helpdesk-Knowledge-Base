@@ -151,3 +151,9 @@ Ca PostgreSQL trước đó giữ giao dịch đầu mở cho đến khi giao d�
 Đối chiếu lần lượt tiêu chí nghiệm thu của SCRUM-75, SCRUM-80, SCRUM-81 và SCRUM-82 với mã nguồn và các ca đã chạy. Riêng SCRUM-82, phần giao diện D03 được tách sang SCRUM-83 và giao cho Quý Phúc. Còn hai trường hợp chưa có ca kiểm thử tự động riêng là chuyển trang khi nhiều phiếu trùng thời điểm và mất kết nối giữa lúc tải tệp lên.
 
 Cả bốn commit trên `feat/ticket-update` ban đầu cùng ghi SCRUM-36. Codex sửa mã Jira trong từng commit rồi dùng Git đối chiếu với bản trước khi sửa, nội dung các tệp giữ nguyên.
+
+### Hiệu chỉnh sau khi đối chiếu với màn D03 (SCRUM-82, SCRUM-83)
+
+Gia Phúc yêu cầu đối chiếu API trong [PR #64](https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/pull/64) với [mẫu phản hồi D03](https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/blob/87f76f7f7cd2421f6c259ec2716e097f69250e04/reports/04-api-contract.md#L91-L122) trên nhánh `feat/ui-d03-ticket-analytics`. Bản đầu trả `byStatus` dưới dạng đối tượng và thêm một dòng “Chưa phân công” vào `byAssignee`. Trong khi đó, màn D03 tìm từng trạng thái trong một mảng và tự thêm dòng này từ `unassignedCount`. Codex sửa API để trả đủ năm cặp `status`, `count` trong mảng `byStatus` và tách số phiếu chưa phân công ra khỏi danh sách nhân viên.
+
+Chạy lại `TicketPostgresTest` với MockMvc và PostgreSQL trên máy, 22/22 ca đạt. Khi chưa có phiếu, cả năm trạng thái đều có số đếm bằng 0, `byAssignee` rỗng và `unassignedCount` bằng 0. Với 6 phiếu thử, API trả đúng hai nhân viên phụ trách 3 và 2 phiếu, kể cả nhân viên đã bị vô hiệu hóa. Cộng thêm 1 phiếu chưa phân công thì khớp với tổng theo trạng thái. Chưa chạy ghép giao diện D03 với API thật. Minh chứng là commit `049d3f6` và ca `analyticsCountsEveryStatusAndKeepsDisabledAndUnassignedGroups`.
