@@ -400,3 +400,43 @@ Passed
 ![Minh chứng test case 40](evidence/image22.png)
 
 Hình 40.1. B truy cập phiếu đang giao cho A thất bại (request kiểm thử trực tiếp, HTTP 404). Truy cập mã phiếu thử không tồn tại thất bại (request kiểm thử trực tiếp, HTTP 404).
+
+## Test case 41
+
+**Test case**
+
+Quản trị viên phân công một phiếu mới
+
+**Related Use case**
+
+UC-07 – Tiếp nhận và phân công ticket
+
+**Context**
+
+Phiếu đang Mới tạo. Có nhân viên được đề xuất để nhận phiếu. Giao diện được kiểm tra với dữ liệu mô phỏng.
+
+**Input Data**
+
+Chọn Gán ngay cho nhân viên được đề xuất.
+
+**Expected Output**
+
+Danh sách cập nhật phiếu thành Đang xử lý và bỏ nút gán nhanh trên phiếu đó.
+
+**Test steps**
+
+1. Mở danh sách phiếu của quản trị viên.
+2. Chọn Gán ngay.
+3. Đối chiếu dòng phiếu sau khi thao tác thành công.
+
+**Actual Output**
+
+Gán ngay gửi đúng nhân viên được đề xuất. Dòng HD-TEST-0041 hiển thị Đang xử lý, nút Gán ngay biến mất.
+
+**Result**
+
+Passed
+
+![Minh chứng test case 41](evidence/image36.png)
+
+Hình 41.2. Quản trị viên xem dòng HD-TEST-0041 sau khi chọn Gán ngay.
