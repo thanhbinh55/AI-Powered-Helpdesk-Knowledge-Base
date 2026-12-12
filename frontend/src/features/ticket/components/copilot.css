@@ -82,6 +82,23 @@
   border-top: 1px solid var(--copilot-source-line);
 }
 .copilot-source:hover { color: var(--copilot-accent); }
+.copilot-feedback button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 0 8px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  color: var(--copilot-muted);
+  font-weight: 600;
+}
+.copilot-feedback button:hover { border-color: currentColor; }
+.copilot-feedback button[aria-pressed=true] { background: var(--copilot-muted); color: var(--copilot-background); }
+.copilot-feedback button:disabled { opacity: .65; cursor: wait; }
+.copilot-feedback [role=alert] { color: var(--copilot-danger-text); }
+
 .copilot-history-row { border-color: var(--copilot-border); }
 .copilot-history-row:hover { background: var(--copilot-tint); }
 .copilot-history-status[data-status='GENERATED'] { color: var(--copilot-ready); }

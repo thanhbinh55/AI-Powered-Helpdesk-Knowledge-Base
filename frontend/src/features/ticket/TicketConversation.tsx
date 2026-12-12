@@ -85,10 +85,11 @@ type ComposerProps = {
   startCopilotClosed?: boolean;
   summary: ReturnType<typeof useTicketSummary>;
   actorId: string;
+  canRateFeedback: boolean;
   onSend: (body: string, visibility: MessageVisibility, suggestionId?: string) => Promise<boolean>;
 };
 
-export function Composer({ id, ticketNumber, staff, busy, readOnly, requiresAssignment, copilotSlot, startCopilotClosed, summary, actorId, onSend }: ComposerProps) {
+export function Composer({ id, ticketNumber, staff, busy, readOnly, requiresAssignment, copilotSlot, startCopilotClosed, summary, actorId, canRateFeedback, onSend }: ComposerProps) {
   const { draft, setDraft } = useReplyDraft(actorId, id);
   const [visibility, setVisibility] = useState<MessageVisibility>('PUBLIC');
   const [sent, setSent] = useState<MessageVisibility>();
@@ -163,6 +164,7 @@ export function Composer({ id, ticketNumber, staff, busy, readOnly, requiresAssi
       <AISuggestionCard id={panelId} ticketNumber={ticketNumber} isDesktop={desktop} view={view}
         current={current} history={copilot.history} historyStatus={copilot.historyStatus} summary={summary}
         isGenerating={copilot.isGenerating} generateError={copilot.generateError} discarding={copilot.discarding}
+        canRateFeedback={canRateFeedback} feedbackStatus={copilot.feedbackStatus} onRate={copilot.rate}
         canGenerate={!readOnly && !locked} readOnly={readOnly} discardStep={pendingDiscard?.step ?? null} onClose={() => { panelDismissed = true; closePanel(); }}
         onToggleHistory={() => {
           setPendingDiscard(null);

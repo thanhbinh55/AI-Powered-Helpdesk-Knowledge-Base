@@ -369,7 +369,17 @@ export interface AISuggestionCitationDto {
   pageNumber?: number | null;
 }
 
+export type AISuggestionFeedbackRating = 'HELPFUL' | 'NOT_HELPFUL';
+
+export interface AISuggestionFeedbackDto {
+  suggestionId: string;
+  rating: AISuggestionFeedbackRating;
+  createdAt: string;
+  updatedAt: string;
+}
+
 export interface AISuggestionDto {
+  myFeedback?: AISuggestionFeedbackRating | null;
   id: string;
   ticketId: string;
   requestedBy: string;
