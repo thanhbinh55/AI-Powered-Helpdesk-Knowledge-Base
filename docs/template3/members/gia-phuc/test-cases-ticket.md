@@ -319,3 +319,44 @@ Passed
 ![Minh chứng test case 38](evidence/image82.png)
 
 Hình 38.1. A nhận lại bằng phiên bản mới nhất thất bại (request kiểm thử trực tiếp, HTTP 409). Thông tin phiếu trước đó giữ nguyên.
+
+## Test case 39
+
+**Test case**
+
+Khách hàng thử nhận xử lý phiếu
+
+**Related Use case**
+
+UC-07 – Tiếp nhận và phân công ticket
+
+**Context**
+
+Khách hàng đã đăng nhập và là người tạo phiếu. Phiếu vẫn Mới tạo.
+
+**Input Data**
+
+Yêu cầu nhận xử lý phiếu gửi dưới quyền khách hàng.
+
+**Expected Output**
+
+Hệ thống từ chối vì khách hàng không có quyền nhận xử lý. Phiếu giữ nguyên trạng thái và chưa có người phụ trách.
+
+**Test steps**
+
+1. Dùng quyền khách hàng để gửi yêu cầu nhận phiếu.
+2. Đối chiếu trạng thái và lịch sử bằng tài khoản có quyền quản lý.
+
+**Actual Output**
+
+Khách A yêu cầu nhận phiếu thất bại (HTTP 403).
+
+**Result**
+
+Passed
+
+![Minh chứng test case 39](evidence/image56.png)
+
+![Minh chứng test case 39](evidence/image55.png)
+
+Hình 39.1. Khách A yêu cầu nhận phiếu thất bại (request kiểm thử trực tiếp, HTTP 403).
