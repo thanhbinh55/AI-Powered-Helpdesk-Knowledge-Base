@@ -332,3 +332,16 @@
   - Mở kiểm tra bằng mắt toàn bộ 31 ảnh minh chứng; sau khi phát hiện tám ảnh bị mờ giữa hiệu ứng CSS (`86, 94, 95, 97, 98, 99, 101, 106`) và nhãn `"content"` ở ảnh ca 91, đã bật `reducedMotion: 'reduce'`, sửa nhãn `TC-91` thành `"body"` và chạy xuất lại toàn bộ rồi kiểm tra lại đủ 31 ảnh.
   - Kết quả xác minh sau lần chạy cuối: **31/31 ca Passed** (`25` ca Playwright/API dùng `AI_MODE=live` kết nối Gemini thật và `7` lượt Maven JUnit integration test trên PostgreSQL 18.7; trong đó `83, 84, 88–90, 93` dùng điều kiện mô phỏng/JUnit tích hợp, còn `30, 85, 91` gọi API trực tiếp cho thao tác không có nút trên UI).
 - **Minh chứng/Commit:** `docs/template3/members/quy-phuc/test-cases-ticket-ai.md`, 31 tệp `evidence/TC-*`, và commit trên nhánh `docs/t3-quy-phuc` (`SCRUM-74`).
+
+## Phiên 21 — Phân trang cursor, màn Admin vừa một màn hình, nút đánh giá bài viết (`SCRUM-63`, `SCRUM-67`)
+
+- **Thời gian:** 12/12/2026
+- **Tác giả:** Lê Quý Phúc
+- **Công cụ/Model:** Antigravity (viết phần lớn mã phân trang), Claude Code (Claude Sonnet 5.5) hoàn thiện, sửa lỗi và làm nút đánh giá
+- **Prompt (đã khử dữ liệu nhạy cảm):** "hỏi đáp, phiếu của tôi, phiếu chưa nhận làm cursor-based pagination dạng infinite scroll; các màn Admin vừa một view và phân trang số"; "cái vote hữu ích xấu quá, dùng unslop sửa"; "A, làm thêm animation"; "phần dưới màu vàng nhạt với nét đứt bị lặp quá"; "commit push mở pr đi".
+- **Nội dung AI tạo:** endpoint cursor cho phiếu và Hỏi đáp, tìm nhân viên phía server, hook cuộn vô hạn, component phân trang, ba màn Admin, nút đánh giá có hiệu ứng đóng dấu, test và mục hợp đồng API.
+- **Nội dung tự quyết định, kiểm chứng & hiệu chỉnh:**
+  - Người làm chọn kiểu phân trang cho từng màn, chọn phương án nút A trong ba phương án, bỏ nền vàng và nét đứt ở chân bài, chọn mã Jira cho commit.
+  - AI sửa trước khi commit: danh sách cuộn vô hạn mất tự làm mới, quay lại từ bài viết mất vị trí cuộn, trang đầu bị gọi hai lần ở chế độ dev, một test backend còn gọi chữ ký cũ.
+  - Sau khi rebase lên `main`: `npm run build` đạt, 204/204 test Playwright đạt (API giả), test backend không cần database đạt. Test PostgreSQL chưa chạy trên máy (chạy trên CI). Chưa thử với backend thật.
+- **Minh chứng/Commit:** `97943a2`..`4ebc544`.
