@@ -50,7 +50,10 @@ test('registration maps validation errors to fields and shows the email cooldown
   await expect(page.getByLabel('Email', { exact: true })).toBeEditable();
 });
 
-for (const [action, title] of [['verify-email', 'Hoàn tất đăng ký'], ['reset-password', 'Đặt lại mật khẩu']] as const) {
+for (const [action, title, passwordLabel] of [
+  ['verify-email', 'Hoàn tất đăng ký', 'Mật khẩu'],
+  ['reset-password', 'Đặt lại mật khẩu', 'Mật khẩu mới'],
+] as const) {
   test(`email action ${action} submits only after confirmation`, async ({ page }) => {
     const token = 'a'.repeat(43);
     const password = 'Ab7!xQ9z';
@@ -63,18 +66,51 @@ for (const [action, title] of [['verify-email', 'Hoàn tất đăng ký'], ['res
     });
     await page.goto(`/#${action}=${token}`);
     await expect(page.getByRole('heading', { name: title })).toBeVisible();
+    if (action === 'verify-email') {
+      await expect(page.getByText('Mật khẩu mới')).toHaveCount(0);
+    }
     expect(new URL(page.url()).hash).toBe('');
     expect(submissions).toBe(0);
+    const passwordInput = page.getByLabel(passwordLabel, { exact: true });
+    const confirmInput = page.getByLabel('Nhập lại mật khẩu', { exact: true });
+    await expect(passwordInput).toHaveAttribute('type', 'password');
+    await page.getByRole('button', { name: 'Hiện mật khẩu', exact: true }).click();
+    await expect(passwordInput).toHaveAttribute('type', 'text');
+    await page.getByRole('button', { name: 'Ẩn mật khẩu', exact: true }).click();
+    await expect(passwordInput).toHaveAttribute('type', 'password');
     const save = page.getByRole('button', { name: 'Lưu mật khẩu' });
-    await page.getByLabel('Mật khẩu mới').fill(password.slice(0, -1));
-    await page.getByLabel('Nhập lại mật khẩu').fill(password.slice(0, -1));
+    await passwordInput.fill(password.slice(0, -1));
+    await confirmInput.fill(password.slice(0, -1));
     await save.click();
     await expect(page.getByRole('alert')).toContainText('ít nhất 8 ký tự');
     expect(submissions).toBe(0);
-    await page.getByLabel('Mật khẩu mới').fill(password);
-    await page.getByLabel('Nhập lại mật khẩu').fill(password);
+    await passwordInput.fill(password);
+    await confirmInput.fill(password);
     await save.click();
     await expect(page.getByRole('status')).toContainText('đã được');
     expect(submissions).toBe(1);
+  });
+}
+
+for (const viewport of [{ width: 1366, height: 768 }, { width: 390, height: 844 }]) {
+  test(`email action screens fit without overflow at ${viewport.width}px`, async ({ page }) => {
+    await page.setViewportSize(viewport);
+    await page.route('**/api/v1/auth/refresh', route => route.fulfill({ status: 401 }));
+    await page.route('**/api/v1/auth/register', route => route.fulfill({ status: 202, json: { data: { retryAfterSeconds: 60 } } }));
+
+    await page.goto('/');
+    await page.getByRole('button', { name: 'Đăng ký', exact: true }).click();
+    await page.getByLabel('Họ và tên').fill('Khách Hàng');
+    await page.getByLabel('Email', { exact: true }).fill('khach@example.com');
+    await page.getByRole('button', { name: 'Gửi email xác minh' }).click();
+    await expect(page.getByRole('heading', { name: 'Kiểm tra hộp thư', exact: true })).toBeVisible();
+    await expect(page.getByRole('main')).toHaveCount(1);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
+
+    await page.goto('about:blank');
+    await page.goto(`/#verify-email=${'a'.repeat(43)}`);
+    await expect(page.getByRole('heading', { name: 'Hoàn tất đăng ký', exact: true })).toBeVisible();
+    await expect(page.getByRole('main')).toHaveCount(1);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
   });
 }
