@@ -1,8 +1,8 @@
 import { useEffect, useId, useRef } from 'react';
-import { ArrowLeft, CircleAlert, Paperclip, X } from 'lucide-react';
+import { ArrowLeft, CircleAlert, Paperclip, ThumbsDown, ThumbsUp, X } from 'lucide-react';
 import { formatTime } from '../../../lib/formatTime';
-import type { AISuggestionCitationDto, AISuggestionDto, AISuggestionStatus } from '../../../types/api';
-import type { HistoryStatus, useTicketSummary } from '../useCopilot';
+import type { AISuggestionCitationDto, AISuggestionDto, AISuggestionFeedbackRating, AISuggestionStatus } from '../../../types/api';
+import type { FeedbackStatus, HistoryStatus, useTicketSummary } from '../useCopilot';
 import './copilot.css';
 
 const statusLabels: Record<AISuggestionStatus, string> = {
@@ -12,6 +12,8 @@ const statusLabels: Record<AISuggestionStatus, string> = {
   INSUFFICIENT_EVIDENCE: 'Thiếu căn cứ',
   FAILED: 'Tạo thất bại',
 };
+
+const feedbackLabels = { HELPFUL: 'Hữu ích', NOT_HELPFUL: 'Không hữu ích' };
 
 export type CopilotView = 'suggestion' | 'history' | null;
 
@@ -27,6 +29,9 @@ interface AISuggestionCardProps {
   generateError: string;
   discarding: boolean;
   canGenerate: boolean;
+  canRateFeedback: boolean;
+  feedbackStatus?: FeedbackStatus;
+  onRate: (id: string, rating: AISuggestionFeedbackRating) => void;
   readOnly: boolean;
   ticketNumber: string;
   discardStep: 'confirm' | 'error' | null;
@@ -46,6 +51,7 @@ interface AISuggestionCardProps {
 /** Copilot panel: A03 draft + citations, A05 generating, A-AIError, A-DiscardConfirm and A11 history. */
 export function AISuggestionCard({
   id, isDesktop, view, current, history, historyStatus, summary, isGenerating, generateError, discarding, canGenerate, readOnly,
+  canRateFeedback, feedbackStatus, onRate,
   ticketNumber, discardStep, onClose, onToggleHistory, onReloadHistory, onSelect, onGenerate, onInsert, onDiscard,
   onConfirmDiscard, onCancelDiscard, onContinueManually, onViewCitation,
 }: AISuggestionCardProps) {
@@ -89,6 +95,7 @@ export function AISuggestionCard({
     discardTitleRef.current?.parentElement?.scrollIntoView({ block: 'end' });
   }, [discardStep]);
 
+  const saving = feedbackStatus === 'saving';
   const isHistory = view === 'history';
   const failed = !!generateError || current?.status === 'FAILED';
   const ready = !failed && current?.status === 'GENERATED';
@@ -163,6 +170,9 @@ export function AISuggestionCard({
                         <span className="copilot-muted block break-words text-[13px]">
                           Người yêu cầu: {record.requesterName ?? 'Không rõ'}
                         </span>
+                        {canRateFeedback && record.myFeedback && (
+                          <span className="copilot-muted block text-[13px]">Đã đánh giá: {feedbackLabels[record.myFeedback]}</span>
+                        )}
                         <span className="block text-[13px]">
                           {record.suggestedText != null ? `${record.citations.length} nguồn`
                             : record.status === 'INSUFFICIENT_EVIDENCE' ? 'Không có câu trả lời phù hợp'
@@ -247,6 +257,31 @@ export function AISuggestionCard({
                     : current?.status === 'INSUFFICIENT_EVIDENCE'
                       ? 'Kho chính sách chưa đủ căn cứ để đề xuất câu trả lời.'
                       : 'Trợ lý AI tìm trong kho chính sách đã công bố và soạn câu trả lời kèm nguồn. Bạn kiểm tra trước khi gửi cho khách.'}</p>
+                )}
+                {canRateFeedback && !isGenerating && !generateError && current &&
+                  (current.status === 'GENERATED' || current.status === 'APPLIED') && (
+                  <div className="copilot-feedback text-[13px]">
+                    <div role="group" aria-label="Đánh giá gợi ý" aria-busy={saving} className="flex flex-wrap gap-2">
+                      {(['HELPFUL', 'NOT_HELPFUL'] as const).map(rating => {
+                        const Icon = rating === 'HELPFUL' ? ThumbsUp : ThumbsDown;
+                        return (
+                          <button key={rating} type="button" disabled={saving} aria-pressed={current.myFeedback === rating}
+                            onClick={() => onRate(current.id, rating)}>
+                            <Icon size={16} aria-hidden="true" />{feedbackLabels[rating]}
+                          </button>
+                        );
+                      })}
+                    </div>
+                    {feedbackStatus === 'error' ? (
+                      <p role="alert" className="mt-1 flex items-center gap-1">
+                        <CircleAlert size={16} className="shrink-0" aria-hidden="true" />Chưa lưu được đánh giá. Vui lòng thử lại.
+                      </p>
+                    ) : (
+                      <p role="status" className="copilot-muted">
+                        {saving ? 'Đang lưu đánh giá…' : current.myFeedback ? 'Đã lưu đánh giá' : ''}
+                      </p>
+                    )}
+                  </div>
                 )}
               </section>
 

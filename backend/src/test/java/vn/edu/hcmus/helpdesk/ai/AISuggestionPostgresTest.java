@@ -50,9 +50,11 @@ import static org.mockito.ArgumentMatchers.anyDouble;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.when;
+import static vn.edu.hcmus.helpdesk.ai.domain.AISuggestionFeedbackRating.HELPFUL;
+import static vn.edu.hcmus.helpdesk.ai.domain.AISuggestionFeedbackRating.NOT_HELPFUL;
 
 /**
- * Runs against the Flyway V1-V5 schema (Hibernate validates the entity mapping on startup).
+ * Runs against the Flyway V1-V11 schema (Hibernate validates the entity mapping on startup).
  * BR-12 citation snapshot survives archive; MVP_CONTRACTS double-send and send/discard: only one action wins.
  */
 @DataJpaTest
@@ -112,6 +114,72 @@ class AISuggestionPostgresTest {
         when(knowledge.search(anyString(), any(), anyInt(), anyDouble())).thenReturn(List.of(new RetrievedChunk(
                 chunkId, documentId, "Chính sách bảo hành tivi", 0, 3, EXCERPT, 0.93)));
         when(knowledge.areChunksStillPublishable(any())).thenReturn(true);
+    }
+
+    @Test
+    void concurrentRatingsOnAnAppliedSuggestionShareOneRow() throws Exception {
+        UUID id = service.generateSuggestion(agent, ticketId).id();
+        new TransactionTemplate(transactions).executeWithoutResult(status -> {
+            service.lockGenerated(id, ticketId, 0);
+            service.markApplied(id, Instant.now());
+        });
+        var start = new CountDownLatch(1);
+        try (var pool = Executors.newFixedThreadPool(2)) {
+            var first = pool.submit(() -> {
+                start.await();
+                return service.submitFeedback(agent, ticketId, id, HELPFUL);
+            });
+            var second = pool.submit(() -> {
+                start.await();
+                return service.submitFeedback(agent, ticketId, id, NOT_HELPFUL);
+            });
+            start.countDown();
+            var helpful = first.get(5, TimeUnit.SECONDS);
+            var unhelpful = second.get(5, TimeUnit.SECONDS);
+            assertThat(helpful.rating()).isEqualTo(HELPFUL);
+            assertThat(unhelpful.rating()).isEqualTo(NOT_HELPFUL);
+            assertThat(helpful.createdAt()).isEqualTo(unhelpful.createdAt());
+        }
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM ai_suggestion_feedback WHERE suggestion_id = ?", Long.class, id))
+                .isOne();
+        assertThat(repository.findById(id).orElseThrow().getStatus()).isEqualTo(AISuggestionStatus.APPLIED);
+    }
+
+    @Test
+    void feedbackSurvivesRetriesAndReassignmentWithoutChangingTheConversation() {
+        var suggestion = service.generateSuggestion(agent, ticketId);
+        assertThat(suggestion.myFeedback()).isNull();
+        UUID id = suggestion.id();
+        var first = service.submitFeedback(agent, ticketId, id, HELPFUL);
+        var repeated = service.submitFeedback(agent, ticketId, id, HELPFUL);
+        var changed = service.submitFeedback(agent, ticketId, id, NOT_HELPFUL);
+        assertThat(first.rating()).isEqualTo(HELPFUL);
+        assertThat(repeated.createdAt()).isEqualTo(first.createdAt());
+        assertThat(repeated.updatedAt()).isAfter(first.updatedAt());
+        assertThat(changed.createdAt()).isEqualTo(first.createdAt());
+        assertThat(changed.updatedAt()).isAfter(repeated.updatedAt());
+        assertThat(service.listHistory(agent, ticketId).getFirst().myFeedback()).isEqualTo(NOT_HELPFUL);
+
+        var next = new ActorPrincipal(UUID.randomUUID(), "next@example.test", UserRole.AGENT, true);
+        insertUser(next.userId(), "AGENT");
+        jdbc.update("UPDATE tickets SET assigned_agent_id = ? WHERE id = ?", next.userId(), ticketId);
+        when(principals.loadActiveActor(next.userId())).thenReturn(next);
+        when(tickets.getForSuggestion(ticketId, next)).thenReturn(new TicketContext(ticketId, "TK-1",
+                "Tivi không lên nguồn", TicketStatus.IN_PROGRESS, UUID.randomUUID(), next.userId(), 0, List.of()));
+        assertThat(service.listHistory(next, ticketId).getFirst().myFeedback()).isNull();
+        service.submitFeedback(next, ticketId, id, HELPFUL);
+        var history = service.listHistory(next, ticketId).getFirst();
+        assertThat(history.myFeedback()).isEqualTo(HELPFUL);
+        assertThat(history.status()).isEqualTo(AISuggestionStatus.GENERATED);
+        assertThat(history.suggestedText()).isEqualTo(suggestion.suggestedText());
+        assertThat(history.citations()).isEqualTo(suggestion.citations());
+        var admin = new ActorPrincipal(UUID.randomUUID(), "admin@example.test", UserRole.ADMIN, true);
+        assertThat(service.listHistory(admin, ticketId).getFirst().myFeedback()).isNull();
+        assertThat(jdbc.queryForList("SELECT rating FROM ai_suggestion_feedback WHERE suggestion_id = ?", String.class, id))
+                .containsExactlyInAnyOrder("HELPFUL", "NOT_HELPFUL");
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM ticket_messages WHERE ticket_id = ?", Long.class, ticketId))
+                .isZero();
+        assertThat(jdbc.queryForObject("SELECT version FROM tickets WHERE id = ?", Long.class, ticketId)).isZero();
     }
 
     @Test

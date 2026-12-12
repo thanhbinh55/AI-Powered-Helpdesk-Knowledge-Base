@@ -9,11 +9,14 @@ import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionTemplate;
 import vn.edu.hcmus.helpdesk.ai.domain.AISuggestion;
+import vn.edu.hcmus.helpdesk.ai.domain.AISuggestionFeedbackRating;
 import vn.edu.hcmus.helpdesk.ai.domain.AISuggestionStatus;
+import vn.edu.hcmus.helpdesk.ai.infrastructure.AISuggestionFeedbackRepository;
 import vn.edu.hcmus.helpdesk.ai.infrastructure.AISuggestionRepository;
 import vn.edu.hcmus.helpdesk.ai.infrastructure.LLMChatProviderPort;
 import vn.edu.hcmus.helpdesk.ai.port.AISuggestionCommandPort;
 import vn.edu.hcmus.helpdesk.ai.port.AISuggestionDto;
+import vn.edu.hcmus.helpdesk.ai.port.AISuggestionFeedbackDto;
 import vn.edu.hcmus.helpdesk.common.error.AppException;
 import vn.edu.hcmus.helpdesk.common.error.ErrorCode;
 import vn.edu.hcmus.helpdesk.common.security.ActorPrincipal;
@@ -68,6 +71,7 @@ public class AISuggestionApplicationService implements AISuggestionCommandPort {
     private final KnowledgeRetriever knowledge;
     private final LLMChatProviderPort llm;
     private final AISuggestionRepository suggestions;
+    private final AISuggestionFeedbackRepository feedback;
     private final TransactionTemplate tx;
     private final int topK;
     private final double minSimilarity;
@@ -81,7 +85,8 @@ public class AISuggestionApplicationService implements AISuggestionCommandPort {
     // then. Remove it after both providers are merged so a missing bean fails at startup again.
     public AISuggestionApplicationService(@Lazy TicketContextProvider tickets, @Lazy KnowledgeRetriever knowledge,
                                           LLMChatProviderPort llm, AISuggestionRepository suggestions,
-                                          UserPrincipalPort principals, PlatformTransactionManager transactions,
+                                          AISuggestionFeedbackRepository feedback, UserPrincipalPort principals,
+                                          PlatformTransactionManager transactions,
                                           @Value("${app.ai.top-k:5}") int topK,
                                           @Value("${app.ai.min-similarity:0.72}") double minSimilarity,
                                           @Value("${app.ai.provider-timeout:12s}") Duration providerTimeout,
@@ -97,6 +102,7 @@ public class AISuggestionApplicationService implements AISuggestionCommandPort {
         this.knowledge = knowledge;
         this.llm = llm;
         this.suggestions = suggestions;
+        this.feedback = feedback;
         this.tx = new TransactionTemplate(transactions);
         this.tx.setTimeout(DB_TX_TIMEOUT_SECONDS);
         this.topK = topK;
@@ -168,7 +174,37 @@ public class AISuggestionApplicationService implements AISuggestionCommandPort {
         for (var requester : suggestions.findRequesterNames(ids)) {
             names.put(requester.getId(), requester.getFullName());
         }
-        return history.stream().map(suggestion -> suggestion.toDto(names.get(suggestion.getRequestedBy()))).toList();
+        Map<UUID, AISuggestionFeedbackRating> ratings = new HashMap<>();
+        if (actor.isAgent()) {
+            var suggestionIds = history.stream().map(AISuggestion::getId).toList();
+            for (var item : feedback.findBySuggestionIdInAndAgentId(suggestionIds, actor.userId())) {
+                ratings.put(item.getSuggestionId(), item.getRating());
+            }
+        }
+        return history.stream().map(s -> s.toDto(names.get(s.getRequestedBy()), ratings.get(s.getId()))).toList();
+    }
+
+    @Transactional(timeout = DB_TX_TIMEOUT_SECONDS)
+    public AISuggestionFeedbackDto submitFeedback(ActorPrincipal actor, UUID ticketId, UUID suggestionId,
+                                                   AISuggestionFeedbackRating rating) {
+        requireAuthenticated(actor);
+        ActorPrincipal current = principals.loadActiveActor(actor.userId());
+        if (!current.isAgent()) {
+            throw AppException.forbidden(ErrorCode.FORBIDDEN, "Chỉ nhân viên hỗ trợ được đánh giá gợi ý.");
+        }
+        // Feedback remains available after resolution or closure, independently of reply permissions.
+        TicketContext context = tickets.getForSuggestion(ticketId, current);
+        if (!current.userId().equals(context.assignedAgentId())) {
+            throw AppException.forbidden(ErrorCode.FORBIDDEN, "Bạn không được phân công phiếu này.");
+        }
+        var suggestion = suggestions.findByIdAndTicketId(suggestionId, ticketId)
+                .orElseThrow(AISuggestionApplicationService::notFound);
+        if (suggestion.getStatus() != AISuggestionStatus.GENERATED && suggestion.getStatus() != AISuggestionStatus.APPLIED) {
+            throw AppException.conflict(ErrorCode.SUGGESTION_NOT_APPLICABLE, "Không thể đánh giá gợi ý này.");
+        }
+        feedback.upsert(UUID.randomUUID(), suggestionId, current.userId(), rating.name());
+        var saved = feedback.findBySuggestionIdAndAgentId(suggestionId, current.userId()).orElseThrow();
+        return new AISuggestionFeedbackDto(suggestionId, saved.getRating(), saved.getCreatedAt(), saved.getUpdatedAt());
     }
 
     @Transactional(readOnly = true, timeout = DB_TX_TIMEOUT_SECONDS)
@@ -313,10 +349,14 @@ public class AISuggestionApplicationService implements AISuggestionCommandPort {
         return Duration.ofNanos(nanosLeft);
     }
 
-    private static void requireStaff(ActorPrincipal actor) {
+    private static void requireAuthenticated(ActorPrincipal actor) {
         if (actor == null || actor.userId() == null) {
             throw AppException.unauthorized(ErrorCode.UNAUTHORIZED, "Yêu cầu đăng nhập hợp lệ.");
         }
+    }
+
+    private static void requireStaff(ActorPrincipal actor) {
+        requireAuthenticated(actor);
         if (!actor.enabled()) throw AppException.forbidden(ErrorCode.ACCOUNT_DISABLED, "Tài khoản đã bị vô hiệu hóa.");
         if (!actor.isAgent() && !actor.isAdmin()) {
             throw AppException.forbidden(ErrorCode.FORBIDDEN, "Chỉ nhân viên hỗ trợ được dùng Trợ lý AI.");

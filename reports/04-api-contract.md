@@ -13,7 +13,8 @@ Nguồn chuẩn: [SRS Mục 11](SRS-master.md), [MVP_CONTRACTS](MVP_CONTRACTS.md
 | POST | /api/v1/knowledge/documents | Admin, multipart upload 202 |
 | GET | /api/v1/knowledge/search | Agent/Admin; nguồn READY + published |
 | POST | /api/v1/tickets/{id}/ai-suggestions | Assigned Agent/Admin, không tự gửi message |
-| GET | /api/v1/tickets/{id}/ai-suggestions | Quyền ticket hiện tại, không Customer. Mỗi mục có `requestedBy` và `requesterName` |
+| GET | /api/v1/tickets/{id}/ai-suggestions | Quyền ticket hiện tại, không Customer. Mỗi mục có `requestedBy` và `requesterName`, kèm `myFeedback` |
+| PUT | /api/v1/tickets/{id}/ai-suggestions/{suggestionId}/feedback | Agent đang được giao phiếu, kể cả RESOLVED/CLOSED. Chỉ đánh giá GENERATED hoặc APPLIED. |
 | GET | /api/v1/tickets/{id}/ai-suggestions/{suggestionId}/sources/{chunkId}/origin | Quyền đọc lịch sử phiếu và đoạn phải thuộc gợi ý. Trả URL HTTP(S) khai báo ở phiên bản được trích dẫn, hoặc `data: null` khi chưa có link. |
 | POST | /api/v1/tickets/{id}/messages | Body/visibility/suggestionId; recheck quyền/state, message+APPLIED nguyên tử |
 | POST | /api/v1/ai-suggestions/{id}/discard | Assigned Agent/Admin; GENERATED → DISCARDED |
@@ -21,6 +22,13 @@ Nguồn chuẩn: [SRS Mục 11](SRS-master.md), [MVP_CONTRACTS](MVP_CONTRACTS.md
 Không dùng endpoint gốc `/articles/*`, `/ai/classify-ticket` hoặc KB search public của bản khung cũ. API authoring mới của SCRUM-69 nằm dưới `/api/v1/knowledge/articles`, được mô tả riêng phía dưới. Mẫu JSON, nullability, pagination, timeout và mapping prototype có trong SRS/contract; phải bổ sung fixtures/OpenAPI và chạy fake/real cùng contract trước khi coi xong DEV-0.
 
 HTTP: 400 validation, 401 token sai/thiếu, 403 sai role/disabled, 404 không tồn tại hoặc không có quyền tài nguyên, 409 state/version, 413 upload quá lớn, 429 quota, 502 provider/output lỗi, 504 timeout. Không lộ raw secrets/provider error. Suggestion sourceId là **chunk UUID**, suggestionId là JSON còn source_suggestion_id là cột DB.
+
+## Đánh giá gợi ý AI · UC-19 / FR-AI-10
+
+- `AISuggestionDto.myFeedback` trong lịch sử là `HELPFUL` hoặc `NOT_HELPFUL` của chính Agent hiện tại. Giá trị là `null` khi chưa đánh giá, khi vừa tạo gợi ý hoặc khi Admin xem.
+- PUT nhận `{"rating":"HELPFUL"}` hoặc `{"rating":"NOT_HELPFUL"}`. HTTP 200 trả `data` gồm `suggestionId` (UUID), `rating`, `createdAt` và `updatedAt` (UTC ISO 8601).
+- Gửi lại hoặc đổi lựa chọn chỉ cập nhật bản ghi của cặp gợi ý và Agent, giữ `createdAt` và cập nhật `updatedAt`. Khi chuyển phân công, Agent mới có đánh giá riêng. Không gửi tin nhắn, thay đổi phiếu hay gợi ý.
+- Lỗi gồm 400 `VALIDATION_FAILED` khi thiếu hoặc sai rating, 401 `UNAUTHORIZED` khi chưa đăng nhập, 403 `ACCOUNT_DISABLED` hoặc `FORBIDDEN` khi tài khoản bị khóa hoặc sai vai trò, 404 `RESOURCE_NOT_FOUND` khi không truy cập được phiếu hoặc gợi ý không thuộc phiếu, 409 `SUGGESTION_NOT_APPLICABLE` khi trạng thái gợi ý không hợp lệ.
 
 ## Knowledge · SCRUM-37, triển khai cục bộ 06/12/2026
 

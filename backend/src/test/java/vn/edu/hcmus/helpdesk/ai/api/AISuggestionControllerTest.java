@@ -1,6 +1,8 @@
 package vn.edu.hcmus.helpdesk.ai.api;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
 import org.springframework.boot.test.mock.mockito.MockBean;
@@ -9,6 +11,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import vn.edu.hcmus.helpdesk.ai.application.AISuggestionApplicationService;
 import vn.edu.hcmus.helpdesk.ai.domain.AISuggestionStatus;
 import vn.edu.hcmus.helpdesk.ai.port.AISuggestionDto;
+import vn.edu.hcmus.helpdesk.ai.port.AISuggestionFeedbackDto;
 import vn.edu.hcmus.helpdesk.common.error.AppException;
 import vn.edu.hcmus.helpdesk.common.error.ErrorCode;
 import vn.edu.hcmus.helpdesk.common.security.ActorPrincipal;
@@ -23,8 +26,10 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import static vn.edu.hcmus.helpdesk.ai.domain.AISuggestionFeedbackRating.HELPFUL;
 import static vn.edu.hcmus.helpdesk.ai.infrastructure.LLMChatProviderPort.PROMPT_VERSION;
 
 /** MVP_CONTRACTS Section 8: {data} wrapper, error envelope and status codes on the Copilot routes. */
@@ -38,6 +43,43 @@ class AISuggestionControllerTest {
     private MockMvc mvc;
     @MockBean
     private AISuggestionApplicationService service;
+
+    private static final String FEEDBACK = ROUTE + "/{suggestionId}/feedback";
+
+    @Test
+    void feedbackReturnsSavedRating() throws Exception {
+        UUID id = UUID.randomUUID();
+        var now = Instant.now();
+        when(service.submitFeedback(any(ActorPrincipal.class), eq(ticketId), eq(id), eq(HELPFUL)))
+                .thenReturn(new AISuggestionFeedbackDto(id, HELPFUL, now, now));
+
+        mvc.perform(put(FEEDBACK, ticketId, id).header("X-Actor-Id", agentId).header("X-Actor-Role", "AGENT")
+                        .contentType("application/json").content("{\"rating\":\"HELPFUL\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.suggestionId").value(id.toString()))
+                .andExpect(jsonPath("$.data.rating").value("HELPFUL"))
+                .andExpect(jsonPath("$.data.createdAt").exists())
+                .andExpect(jsonPath("$.data.updatedAt").exists());
+    }
+
+    @Test
+    void feedbackNeedsAuthentication() throws Exception {
+        mvc.perform(put(FEEDBACK, ticketId, UUID.randomUUID())
+                        .contentType("application/json").content("{\"rating\":\"HELPFUL\"}"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.error.code").value("UNAUTHORIZED"));
+        verifyNoInteractions(service);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"{}", "{\"rating\":null}", "{\"rating\":\"\"}", "{\"rating\":\"BAD\"}"})
+    void feedbackRejectsInvalidRating(String body) throws Exception {
+        mvc.perform(put(FEEDBACK, ticketId, UUID.randomUUID()).header("X-Actor-Id", agentId)
+                        .header("X-Actor-Role", "AGENT").contentType("application/json").content(body))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error.code").value("VALIDATION_FAILED"));
+        verifyNoInteractions(service);
+    }
 
     @Test
     void generateReturns201WithTheSuggestionInData() throws Exception {
