@@ -180,10 +180,15 @@ export interface CreateTicketRequest {
   description: string;
 }
 
+export type TicketSort = 'UPDATED_DESC' | 'UPDATED_ASC' | 'CREATED_DESC' | 'CREATED_ASC';
+
 export interface TicketListQuery {
   status?: TicketBackendStatus;
   assignedTo?: 'me' | string;
   q?: string;
+  createdFrom?: string;
+  createdBefore?: string;
+  sort?: TicketSort;
   page?: number;
   size?: number;
 }

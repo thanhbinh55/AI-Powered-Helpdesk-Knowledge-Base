@@ -49,13 +49,10 @@ public class TicketApplicationService implements TicketContextProvider {
     }
 
     @Transactional(readOnly = true)
-    public PageResponse<TicketDto> listTickets(ActorPrincipal actor, TicketStatus status, String assignedTo,
-                                              String keyword, int page, int size) {
-        if (page < 0 || size < 1 || size > 100) {
-            throw AppException.badRequest(ErrorCode.VALIDATION_FAILED, "Trang hoặc kích thước trang không hợp lệ.");
-        }
-        UUID assignee = parseAssignee(actor, assignedTo);
-        var paging = PageRequest.of(page, size, Sort.by(Sort.Direction.DESC, "updatedAt", "id"));
+    public PageResponse<TicketDto> listTickets(ActorPrincipal actor, TicketListQuery criteria, int page, int size) {
+        var paging = criteria.paging(page, size);
+        UUID assignee = parseAssignee(actor, criteria.assignedTo());
+        String keyword = criteria.q();
         Page<Ticket> result = tickets.findAll((root, query, cb) -> {
             List<Predicate> filters = new ArrayList<>();
             if (actor.isCustomer()) filters.add(cb.equal(root.get("requesterId"), actor.userId()));
@@ -63,8 +60,14 @@ public class TicketApplicationService implements TicketContextProvider {
                 filters.add(cb.or(cb.equal(root.get("assignedAgentId"), actor.userId()),
                         cb.and(cb.equal(root.get("status"), TicketStatus.OPEN), cb.isNull(root.get("assignedAgentId")))));
             }
-            if (status != null) filters.add(cb.equal(root.get("status"), status));
+            if (criteria.status() != null) filters.add(cb.equal(root.get("status"), criteria.status()));
             if (assignee != null) filters.add(cb.equal(root.get("assignedAgentId"), assignee));
+            if (criteria.createdFrom() != null) {
+                filters.add(cb.greaterThanOrEqualTo(root.get("createdAt"), criteria.createdFrom()));
+            }
+            if (criteria.createdBefore() != null) {
+                filters.add(cb.lessThan(root.get("createdAt"), criteria.createdBefore()));
+            }
             if (keyword != null && !keyword.isBlank()) {
                 String term = keyword.strip().toLowerCase(Locale.ROOT);
                 filters.add(cb.or(cb.gt(cb.locate(cb.lower(root.get("subject")), term), 0),

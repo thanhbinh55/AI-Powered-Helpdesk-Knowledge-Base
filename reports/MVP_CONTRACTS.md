@@ -115,6 +115,8 @@ Discard dùng cùng kiểm tra quyền/state; chỉ GENERATED → DISCARDED. Sen
 
 ## 8. HTTP và adapter frontend
 
+`GET /api/v1/tickets` kết hợp `q`, `status`, `assignedTo` và hai mốc UTC ISO 8601 tùy chọn. `createdFrom` tính cả thời điểm bắt đầu, `createdBefore` loại trừ thời điểm kết thúc. UI lấy đầu ngày đầu tiên và đầu ngày kế tiếp ngày cuối theo múi giờ trình duyệt để tính trọn các ngày đã chọn. `sort` nhận `UPDATED_DESC` (mặc định), `UPDATED_ASC`, `CREATED_DESC` hoặc `CREATED_ASC`. Khi trùng thời điểm, hệ thống sắp theo `id` cùng chiều trước khi phân trang. Khoảng thời gian rỗng, đảo ngược hoặc tiêu chí sai trả HTTP 400 `VALIDATION_FAILED`.
+
 API wrapper `{data:...}`, pagination `{data:[],page:{number,size,totalElements,totalPages}}`, error `{error:{code,message,requestId}}`; timestamps UTC ISO 8601. TicketStatus gồm **WAITING_CUSTOMER**; priority chỉ LOW/NORMAL/HIGH. HTTP 400 validation, 401 auth, 403 role/disabled, 404 resource/ownership, 409 state/version, 413 size, 429 quota; 502 output/provider lỗi, 504 AI timeout. Không trả raw provider error chứa secrets.
 
 Prototype React đang có dữ liệu mock; chưa coi `frontend/src/types/index.ts` là API contract. Trong task frontend của từng module, tạo API DTO và adapter vào view model; không đổi tên SQL/DTO cho khớp mock một cách tự phát.

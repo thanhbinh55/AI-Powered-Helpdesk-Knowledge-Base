@@ -41,10 +41,9 @@ public class TicketController {
     }
 
     @GetMapping
-    PageResponse<TicketDto> listTickets(@CurrentActor ActorPrincipal actor, @RequestParam(required = false) TicketStatus status,
-            @RequestParam(required = false) String assignedTo, @RequestParam(required = false) String q,
+    PageResponse<TicketDto> listTickets(@CurrentActor ActorPrincipal actor, @ModelAttribute TicketListQuery filters,
             @RequestParam(defaultValue = "0") int page, @RequestParam(defaultValue = "20") int size) {
-        return service.listTickets(actor, status, assignedTo, q, page, size);
+        return service.listTickets(actor, filters, page, size);
     }
 
     @GetMapping("/{id}")

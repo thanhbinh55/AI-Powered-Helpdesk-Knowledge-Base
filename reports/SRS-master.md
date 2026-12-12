@@ -987,7 +987,7 @@ Authentication: Bearer access JWT; refresh cookie HttpOnly và CSRF theo baselin
 | Method | Path | Quyền | Chức năng |
 |---|---|---|---|
 | POST | `/tickets` | Customer | Tạo ticket |
-| GET | `/tickets` | User | List theo quyền, filter, paging |
+| GET | `/tickets` | User | Lọc theo quyền, `q`, `status`, `assignedTo` và ngày tạo (`createdFrom` ≤ thời điểm tạo < `createdBefore`, UTC). Sắp xếp theo `sort` (`UPDATED_DESC` mặc định, `UPDATED_ASC`, `CREATED_DESC`, `CREATED_ASC`) trước khi phân trang. |
 | GET | `/tickets/{id}` | Owner/Assigned/Admin hoặc Open queue | Detail theo quyền |
 | POST | `/tickets/{id}/claim` | Agent/Admin | Nhận ticket OPEN |
 | PATCH | `/tickets/{id}/assignment` | Admin | Gán/chuyển Agent |

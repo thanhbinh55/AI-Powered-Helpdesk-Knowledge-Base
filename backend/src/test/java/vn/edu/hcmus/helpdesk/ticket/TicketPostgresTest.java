@@ -31,6 +31,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @EnabledIfEnvironmentVariable(named = "DB_URL", matches = "jdbc:postgresql:.*")
 class TicketPostgresTest {
     @Autowired TicketApplicationService service;
+    @Autowired jakarta.persistence.EntityManager entityManager;
     @Autowired JdbcTemplate db;
     @Autowired MockMvc mvc;
     @Autowired ObjectMapper mapper;
@@ -72,6 +73,57 @@ class TicketPostgresTest {
     }
 
     @Test
+    @Transactional
+    void filtersCreationInstantsBeforePagingAndSortsOnlyVisibleTickets() throws Exception {
+        String from = "2026-12-11T17:00:00Z";
+        String before = "2026-12-12T17:00:00Z";
+        entityManager.flush();
+        db.update("update tickets set created_at = ?::timestamptz, updated_at = '2026-12-14T00:00Z' where id = ?", from, id);
+        var late = datedTicket(customer, "2026-12-12T16:59:59.999999Z");
+        datedTicket(customer, "2026-12-11T16:59:59Z");
+        datedTicket(customer, before);
+        datedTicket(user(UserRole.CUSTOMER), from);
+        entityManager.clear();
+
+        for (String order : List.of("CREATED_ASC", "CREATED_DESC", "UPDATED_ASC", "UPDATED_DESC")) {
+            boolean firstIsLate = order.equals("CREATED_DESC") || order.equals("UPDATED_ASC");
+            mvc.perform(command(customer, get("/api/v1/tickets")
+                            .param("createdFrom", from).param("createdBefore", before)
+                            .param("status", "OPEN").param("q", "Thiết bị").param("sort", order).param("size", "1"), ""))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.page.totalElements").value(2))
+                    .andExpect(jsonPath("$.data[0].id").value((firstIsLate ? late : id).toString()));
+        }
+        mvc.perform(command(customer, get("/api/v1/tickets").param("createdFrom", from), ""))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.page.totalElements").value(3))
+                .andExpect(jsonPath("$.data[0].id").value(id.toString()));
+        mvc.perform(command(customer, get("/api/v1/tickets").param("createdBefore", before), ""))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.page.totalElements").value(3));
+    }
+
+    private UUID datedTicket(ActorPrincipal owner, String createdAt) {
+        var ticket = service.createTicket(owner, "Thiết bị hỏng", "TV không có âm thanh.");
+        entityManager.flush();
+        db.update("update tickets set created_at = ?::timestamptz, updated_at = ?::timestamptz where id = ?",
+                createdAt, createdAt, ticket.id());
+        return ticket.id();
+    }
+
+    @Test
+    void rejectsInvalidTicketDatesAndUnsupportedSorts() throws Exception {
+        for (var request : List.of(get("/api/v1/tickets").param("sort", "requesterId"),
+                get("/api/v1/tickets").param("createdFrom", "invalid"),
+                get("/api/v1/tickets").param("createdFrom", "2026-12-13T00:00:00Z")
+                        .param("createdBefore", "2026-12-12T00:00:00Z"))) {
+            mvc.perform(command(customer, request, ""))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.error.code").value("VALIDATION_FAILED"));
+        }
+    }
+
+    @Test
     void openTicketAcceptsCustomerRepliesAndInternalNotesButRejectsStaffPublicReplies() {
         assertThatThrownBy(() -> service.addMessage(admin, id, "Public reply", MessageVisibility.PUBLIC))
                 .isInstanceOfSatisfying(AppException.class,
@@ -100,7 +152,7 @@ class TicketPostgresTest {
                 .andExpect(jsonPath("$.data.priority").value("URGENT"))
                 .andExpect(jsonPath("$.data.recommendedAgentId").isEmpty())
                 .andExpect(jsonPath("$.data.recommendedAgentName").isEmpty());
-        var saved = service.listTickets(customer, TicketStatus.OPEN, null, "Bảo hành", 0, 20).data();
+        var saved = service.listTickets(customer, new TicketListQuery(TicketStatus.OPEN, null, "Bảo hành", null, null, null), 0, 20).data();
         assertThat(saved).singleElement().satisfies(t -> {
             assertThat(t.recommendedAgentId()).isNull();
             assertThat(t.recommendedAgentName()).isNull();
@@ -253,7 +305,8 @@ class TicketPostgresTest {
     void ticketsCarryTheNamesOfBothPeople() {
         assertThat(service.getTicket(customer, id).assignedAgentName()).isNull();
         service.claimTicket(agent, id, 0);
-        assertThat(service.listTickets(agent, null, "me", null, 0, 20).data()).singleElement().satisfies(t -> {
+        var mine = new TicketListQuery(null, "me", null, null, null, null);
+        assertThat(service.listTickets(agent, mine, 0, 20).data()).singleElement().satisfies(t -> {
             assertThat(t.requesterName()).isEqualTo("CUSTOMER");
             assertThat(t.assignedAgentName()).isEqualTo("AGENT");
         });
@@ -361,9 +414,10 @@ class TicketPostgresTest {
         assertThatThrownBy(() -> service.getForSuggestion(id, agent)).isInstanceOf(AppException.class);
         assertThatThrownBy(() -> service.listMessages(agent, id)).isInstanceOf(AppException.class);
         assertThatThrownBy(() -> service.listEvents(customer, id)).isInstanceOf(AppException.class);
-        assertThat(service.listTickets(agent, null, null, service.getTicket(admin, id).ticketNumber(), 0, 20).data()).isEmpty();
+        var byNumber = new TicketListQuery(null, null, service.getTicket(admin, id).ticketNumber(), null, null, null);
+        assertThat(service.listTickets(agent, byNumber, 0, 20).data()).isEmpty();
         var stranger = user(UserRole.CUSTOMER);
         assertThatThrownBy(() -> service.getTicket(stranger, id)).isInstanceOf(AppException.class);
-        assertThat(service.listTickets(stranger, null, null, null, 0, 20).data()).isEmpty();
+        assertThat(service.listTickets(stranger, new TicketListQuery(null, null, null, null, null, null), 0, 20).data()).isEmpty();
     }
 }
