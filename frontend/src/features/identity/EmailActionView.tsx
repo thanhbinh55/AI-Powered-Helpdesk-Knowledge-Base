@@ -1,11 +1,17 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import { identityApi } from '../../services';
 import { authErrorMessage, fieldErrors, passwordProblem } from './authForm';
 
 type LinkMode = 'verify-email' | 'reset-password';
-type RequestMode = 'resend-verification' | 'forgot-password';
-export type EmailAction = { mode: LinkMode; token: string } | { mode: RequestMode; email?: string };
+export type EmailAction =
+  | { mode: LinkMode; token: string }
+  | { mode: 'forgot-password'; email?: string }
+  | { mode: 'resend-verification'; email: string; retryAfterSeconds?: number };
+
+function resendDeadline(now: number, seconds = 60) {
+  return now + seconds * 1000;
+}
 
 export function readEmailAction(): EmailAction | null {
   const link = /^#(verify-email|reset-password)=([A-Za-z0-9_-]{43})$/.exec(window.location.hash);
@@ -29,16 +35,33 @@ export function EmailActionView({ action, onLogin, onEditEmail }: {
   const [password, setPassword] = useState('');
   const [confirmation, setConfirmation] = useState('');
   const [notice, setNotice] = useState(action.mode === 'resend-verification'
-    ? 'Kiểm tra Hộp thư đến và Thư rác của địa chỉ bên dưới. Nếu sau 1 phút vẫn chưa thấy thư, hãy kiểm tra lại email hoặc gửi lại liên kết.' : '');
+    ? 'Kiểm tra Hộp thư đến và Thư rác. Nếu chưa thấy thư, bạn có thể sửa email ngay hoặc gửi lại liên kết khi hết thời gian chờ.' : '');
   const [error, setError] = useState('');
   const [errors, setErrors] = useState<Partial<Record<'email' | 'password' | 'confirmPassword', string>>>({});
   const [busy, setBusy] = useState(false);
   const [complete, setComplete] = useState(false);
   const pending = useRef(false);
+  const [now, setNow] = useState(Date.now);
+  const [cooldownUntil, setCooldownUntil] = useState(() => action.mode === 'resend-verification'
+    ? resendDeadline(now, action.retryAfterSeconds) : 0);
+  const secondsLeft = Math.max(0, Math.ceil((cooldownUntil - now) / 1000));
+
+  useEffect(() => {
+    if (cooldownUntil <= Date.now()) {
+      setNow(Date.now());
+      return;
+    }
+    const timer = window.setInterval(() => {
+      const time = Date.now();
+      setNow(time);
+      if (time >= cooldownUntil) window.clearInterval(timer);
+    }, 250);
+    return () => window.clearInterval(timer);
+  }, [cooldownUntil]);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (pending.current || complete) return;
+    if (pending.current || complete || (action.mode === 'resend-verification' && Date.now() < cooldownUntil)) return;
     setError('');
     setErrors({});
     setNotice('');
@@ -60,7 +83,12 @@ export function EmailActionView({ action, onLogin, onEditEmail }: {
         setNotice(action.mode === 'verify-email' ? 'Tài khoản đã được xác minh. Bạn có thể đăng nhập.'
           : 'Mật khẩu đã được đặt lại. Vui lòng đăng nhập lại.');
       } else {
-        await identityApi.requestEmail(action.mode, email.trim());
+        const accepted = await identityApi.requestEmail(action.mode, email.trim());
+        if (action.mode === 'resend-verification') {
+          const time = Date.now();
+          setNow(time);
+          setCooldownUntil(resendDeadline(time, accepted?.retryAfterSeconds));
+        }
         setNotice('Nếu địa chỉ đủ điều kiện, chúng tôi sẽ gửi liên kết vào hộp thư.');
       }
     } catch (failure) {
@@ -102,8 +130,10 @@ export function EmailActionView({ action, onLogin, onEditEmail }: {
           </label>
           {errors.email && <p id="email-action-email-error" role="alert" className="text-sm text-[#9e1028]">{errors.email}</p>}
         </>}
-        <button type="submit" disabled={busy} className="rounded-md bg-[#1d3fa8] px-4 py-2 text-white disabled:opacity-60">
-          {busy ? 'Đang xử lý…' : 'token' in action ? 'Lưu mật khẩu' : action.mode === 'resend-verification' ? 'Gửi lại liên kết' : 'Gửi liên kết'}
+        <button type="submit" disabled={busy || secondsLeft > 0} className="rounded-md bg-[#1d3fa8] px-4 py-2 text-white disabled:opacity-60">
+          {busy ? 'Đang xử lý…' : 'token' in action ? 'Lưu mật khẩu' : action.mode === 'resend-verification'
+            ? `Gửi lại liên kết${secondsLeft > 0 ? ` (${secondsLeft}s)` : ''}`
+            : 'Gửi liên kết'}
         </button>
       </form>}
       {onEditEmail && <button type="button" onClick={onEditEmail} disabled={busy}

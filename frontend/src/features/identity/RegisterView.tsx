@@ -5,7 +5,7 @@ import { identityApi } from '../../services';
 import { authErrorMessage, fieldErrors } from './authForm';
 
 interface RegisterViewProps {
-  onRegisterSuccess: (email: string, fullName: string) => void;
+  onRegisterSuccess: (email: string, fullName: string, retryAfterSeconds?: number) => void;
   initialEmail?: string;
   initialFullName?: string;
   onNavigateLogin: () => void;
@@ -41,8 +41,8 @@ export const RegisterView: React.FC<RegisterViewProps> = ({
     submitting.current = true;
     setLoading(true);
     try {
-      await identityApi.register({ fullName: fullName.trim(), email: email.trim() });
-      onRegisterSuccess(email.trim(), fullName.trim());
+      const accepted = await identityApi.register({ fullName: fullName.trim(), email: email.trim() });
+      onRegisterSuccess(email.trim(), fullName.trim(), accepted?.retryAfterSeconds);
     } catch (error) {
       const fields = fieldErrors(error, ['fullName', 'email'] as const);
       setErrors(fields);

@@ -16,6 +16,8 @@ public final class AuthDtos {
 
     private AuthDtos() {}
 
+    public record EmailRequestAccepted(long retryAfterSeconds) {}
+
     public record StartRegistration(
             @NotBlank(message = "Họ và tên không được để trống")
             @Size(min = 2, max = 120, message = "Họ và tên phải từ 2 đến 120 ký tự") String fullName,

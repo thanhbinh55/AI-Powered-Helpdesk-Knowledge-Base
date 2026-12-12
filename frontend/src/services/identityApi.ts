@@ -12,6 +12,8 @@ import {
   UserProfileDto,
 } from '../types/api';
 
+type EmailRequestAccepted = { retryAfterSeconds: number };
+
 let activeLogout: Promise<void> | null = null;
 
 /**
@@ -20,14 +22,14 @@ let activeLogout: Promise<void> | null = null;
  */
 export const identityApi = {
   /** UC-01 (Flow A) - Screen I02: Register new CUSTOMER account */
-  async register(payload: { fullName: string; email: string }): Promise<void> {
-    return apiClient.post<void>('/api/v1/auth/register', payload, {
+  async register(payload: { fullName: string; email: string }): Promise<EmailRequestAccepted | undefined> {
+    return apiClient.post<EmailRequestAccepted>('/api/v1/auth/register', payload, {
       skipAuthRefresh: true,
     });
   },
 
   requestEmail(action: 'resend-verification' | 'forgot-password', email: string) {
-    return apiClient.post<void>(`/api/v1/auth/${action}`, { email }, { skipAuthRefresh: true });
+    return apiClient.post<EmailRequestAccepted | undefined>(`/api/v1/auth/${action}`, { email }, { skipAuthRefresh: true });
   },
 
   completeEmail(action: 'verify-email' | 'reset-password', token: string, password: string, confirmPassword: string) {

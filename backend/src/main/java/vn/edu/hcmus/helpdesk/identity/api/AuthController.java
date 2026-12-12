@@ -20,6 +20,7 @@ import vn.edu.hcmus.helpdesk.identity.api.dto.AuthDtos.AuthTokenResponse;
 import vn.edu.hcmus.helpdesk.identity.api.dto.AuthDtos.LoginRequest;
 import vn.edu.hcmus.helpdesk.identity.api.dto.AuthDtos.StartRegistration;
 import vn.edu.hcmus.helpdesk.identity.api.dto.AuthDtos.EmailRequest;
+import vn.edu.hcmus.helpdesk.identity.api.dto.AuthDtos.EmailRequestAccepted;
 import vn.edu.hcmus.helpdesk.identity.api.dto.AuthDtos.CompleteEmailAction;
 import vn.edu.hcmus.helpdesk.identity.application.IdentityEmailService;
 import vn.edu.hcmus.helpdesk.identity.infrastructure.IdentityRateLimits;
@@ -70,15 +71,20 @@ public class AuthController {
     }
 
     @PostMapping("/register")
-    public ResponseEntity<Void> register(@Valid @RequestBody StartRegistration request) {
+    public ResponseEntity<ApiResponse<EmailRequestAccepted>> register(@Valid @RequestBody StartRegistration request) {
         emailActions.startRegistration(request.email(), request.fullName());
-        return ResponseEntity.accepted().build();
+        return verificationRequested();
     }
 
     @PostMapping("/resend-verification")
-    public ResponseEntity<Void> resend(@Valid @RequestBody EmailRequest request) {
+    public ResponseEntity<ApiResponse<EmailRequestAccepted>> resend(@Valid @RequestBody EmailRequest request) {
         emailActions.resendVerification(request.email());
-        return ResponseEntity.accepted().build();
+        return verificationRequested();
+    }
+
+    private ResponseEntity<ApiResponse<EmailRequestAccepted>> verificationRequested() {
+        return ResponseEntity.accepted()
+                .body(ApiResponse.of(new EmailRequestAccepted(emailActions.verificationResendDelaySeconds())));
     }
 
     @PostMapping("/verify-email")

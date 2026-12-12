@@ -65,6 +65,10 @@ public class IdentityEmailService {
         this.resetTtl = resetTtl;
     }
 
+    public long verificationResendDelaySeconds() {
+        return cooldown;
+    }
+
     @Transactional
     public void startRegistration(String rawEmail, String name) {
         String email = publicEmail(rawEmail);

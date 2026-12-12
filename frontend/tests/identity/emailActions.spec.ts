@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test';
 
 test('registration maps validation errors to fields and shows the email cooldown', async ({ page }) => {
+  await page.clock.install();
   await page.route('**/api/v1/auth/refresh', route => route.fulfill({ status: 401 }));
   let submissions = 0;
   await page.route('**/api/v1/auth/register', route => {
@@ -12,7 +13,12 @@ test('registration maps validation errors to fields and shows the email cooldown
     if (submissions === 2) return route.fulfill({ status: 429, headers: { 'Retry-After': '25' } });
     if (submissions === 3) return route.fulfill({ status: 429, headers: { 'Retry-After': '3' },
       json: { error: { code: 'AUTH_RATE_LIMITED', details: { emailCheckBusy: true } } } });
-    return route.fulfill({ status: 202 });
+    return route.fulfill({ status: 202, json: { data: { retryAfterSeconds: 3 } } });
+  });
+  let resends = 0;
+  await page.route('**/api/v1/auth/resend-verification', route => {
+    resends++;
+    return route.fulfill({ status: 202, json: { data: { retryAfterSeconds: 2 } } });
   });
   await page.goto('/');
   await page.getByRole('button', { name: 'Đăng ký', exact: true }).click();
@@ -28,7 +34,16 @@ test('registration maps validation errors to fields and shows the email cooldown
   await expect(page.getByRole('alert')).toHaveText('Dịch vụ kiểm tra email đang bận. Hãy thử lại sau 3 giây.');
   await submit.click();
   await expect(page.getByRole('heading', { name: 'Kiểm tra hộp thư' })).toBeVisible();
-  await expect(page.getByRole('status')).toContainText('sau 1 phút');
+  await expect(page.getByRole('status')).toContainText('hết thời gian chờ');
+  const countdown = page.getByRole('button', { name: /^Gửi lại liên kết \([1-3]s\)$/ });
+  await expect(countdown).toBeDisabled();
+  expect(resends).toBe(0);
+  await page.clock.fastForward(3_250);
+  const resend = page.getByRole('button', { name: 'Gửi lại liên kết', exact: true });
+  await expect(resend).toBeEnabled();
+  await resend.click();
+  await expect(page.getByRole('button', { name: /^Gửi lại liên kết \([12]s\)$/ })).toBeDisabled();
+  expect(resends).toBe(1);
   await expect(page.getByLabel('Email', { exact: true })).toHaveValue('khach@example.com');
   await page.getByRole('button', { name: 'Sửa email', exact: true }).click();
   await expect(page.getByLabel('Họ và tên')).toHaveValue('Khách Hàng');

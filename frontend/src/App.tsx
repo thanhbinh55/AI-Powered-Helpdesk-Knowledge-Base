@@ -263,9 +263,9 @@ export function App() {
       <RegisterView
         initialEmail={registrationDraft.email}
         initialFullName={registrationDraft.fullName}
-        onRegisterSuccess={(email, fullName) => {
+        onRegisterSuccess={(email, fullName, retryAfterSeconds) => {
           setRegistrationDraft({ email, fullName });
-          setEmailAction({ mode: 'resend-verification', email });
+          setEmailAction({ mode: 'resend-verification', email, retryAfterSeconds });
           setAuthScreen('LOGIN');
         }}
         onNavigateLogin={() => setAuthScreen('LOGIN')}

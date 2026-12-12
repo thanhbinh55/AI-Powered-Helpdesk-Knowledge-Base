@@ -86,7 +86,8 @@ class IdentityPostgresTest {
                         .content(objectMapper.writeValueAsString(java.util.Map.of(
                                 "fullName", "Nguyen Van A", "email", email.toUpperCase(), "role", "ADMIN",
                                 "password", "attacker supplied password"))))
-                .andExpect(status().isAccepted());
+                .andExpect(status().isAccepted())
+                .andExpect(jsonPath("$.data.retryAfterSeconds").value(60));
         assertThat(db.queryForObject("SELECT count(*) FROM users WHERE email = ?", Long.class, email)).isZero();
         var captor = ArgumentCaptor.forClass(String.class);
         verify(mail).verification(eq(email), captor.capture());
@@ -95,7 +96,8 @@ class IdentityPostgresTest {
         submitToken("verify-email", captor.getValue(), password).andExpect(status().isBadRequest());
 
         requestEmail("register", java.util.Map.of("fullName", "Duplicate User", "email", email))
-                .andExpect(status().isAccepted()).andExpect(result -> assertThat(result.getResponse().getContentAsString()).isEmpty());
+                .andExpect(status().isAccepted())
+                .andExpect(jsonPath("$.data.retryAfterSeconds").value(60));
         verify(mail, times(1)).verification(eq(email), anyString());
     }
 
