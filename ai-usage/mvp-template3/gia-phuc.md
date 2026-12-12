@@ -95,3 +95,13 @@ Sau khi ghép, bổ sung `@Transactional` cho phương thức nhận câu hỏi 
 ### Hiệu chỉnh sau khi thử bằng hai trình duyệt ngày 11/12/2026
 
 Ca PostgreSQL trước đó giữ giao dịch đầu mở cho đến khi giao dịch thứ hai chờ cập nhật. Gia Phúc phát hiện một trường hợp khác trên UI: cả hai Agent đã mở phiếu nhưng Agent thứ hai bấm nhận sau khi yêu cầu đầu hoàn tất. Codex chạy lại bằng hai phiên Edge riêng với API thật trên localhost và PostgreSQL riêng. Trên commit `677dfe5`, hai yêu cầu lần lượt trả `200` và `404`. Sau khi UI gửi lại `claimReceipt` của phiên bản đã xem, cùng ca kiểm thử trả `200` và `409 TICKET_ALREADY_CLAIMED`. Agent thứ hai thấy thông báo và quay về hàng đợi, lịch sử có đúng một sự kiện `CLAIMED`. Minh chứng: `frontend/tests/ticket/real-api.spec.ts` và 11/11 ca trong `TicketPostgresTest` đạt trên máy.
+
+## Phiên 6 — Bổ sung minh chứng kiểm thử phiếu cho Template 3 (SCRUM-72)
+
+- **Thời gian** — 12/12/2026
+- **Tác giả** — Phan Gia Phúc
+- **Công cụ/Model** — OpenAI Codex (GPT-6)
+- **Prompt đã khử dữ liệu nhạy cảm** — Chạy lại các ca kiểm thử phiếu trên localhost. Chụp giao diện và phần General của request tương ứng trong tab Network, rồi cập nhật mục 3.2 của Template 3. Với ca 46, thử tạo ghi chú nội bộ từ phiên Customer trên cùng mã phiếu dù phiếu đã đóng.
+- **Nội dung AI tạo** — Thay bảng minh chứng của 15 ca bằng ảnh giao diện và ảnh Network. Chú thích ghi mã phiếu, vai trò, thao tác và mã HTTP. Với thao tác gửi request trực tiếp từ phiên thử, ghi rõ điều kiện chạy trong báo cáo.
+- **Nội dung tự kiểm chứng & hiệu chỉnh** — Ở ca 37, hai Agent cùng nhận HD-1000048. A nhận thành công (HTTP 200), B thấy “Yêu cầu đã có nhân viên khác tiếp nhận” (HTTP 409). Phiếu do A phụ trách, phiên bản tăng lên 1 và lịch sử có đúng một sự kiện `CLAIMED`. Cập nhật kết quả trên localhost thành Passed. Ở ca 46, ảnh ban đầu chỉ ghi nhận HTTP 200 khi Customer mở chi tiết HD-1000054. Chạy lại khi phiếu ở trạng thái `CLOSED`, gửi request `POST` tạo ghi chú `INTERNAL` từ phiên Customer và ghi nhận HTTP 403. Bổ sung ảnh General của chính request này vào Hình 46.2.
+- **Minh chứng/Commit** — [Template 3, mục 3.2](https://docs.google.com/document/d/1xczx2-ZIpk1optPVunAbMWxj3WDv2yXIVjYA6P-iWA4/edit#heading=h.x6evo75udnfo), ca 37 và Hình 46.2.
