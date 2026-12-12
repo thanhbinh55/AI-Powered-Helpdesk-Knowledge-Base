@@ -102,9 +102,11 @@ class TicketPostgresTest {
         db.execute("create temporary table tickets (like tickets including defaults including constraints) on commit drop");
         var empty = ticketSummary();
         assertThat(empty.totalTickets()).isZero();
-        assertThat(empty.byStatus()).containsOnlyKeys(TicketStatus.values());
-        assertThat(empty.byStatus().values()).containsOnly(0L);
-        assertThat(empty.byAssignee()).containsExactly(new TicketAnalyticsDto.AssigneeCount(null, "Chưa phân công", null, 0));
+        assertThat(empty.byStatus()).extracting(TicketAnalyticsDto.StatusCount::status)
+                .containsExactly(TicketStatus.values());
+        assertThat(empty.byStatus()).extracting(TicketAnalyticsDto.StatusCount::count).containsOnly(0L);
+        assertThat(empty.byAssignee()).isEmpty();
+        assertThat(empty.unassignedCount()).isZero();
 
         db.update("update users set enabled = false where id = ?", otherAgent.userId());
         insertForAnalytics(TicketStatus.OPEN, null);
@@ -116,13 +118,16 @@ class TicketPostgresTest {
         var summary = ticketSummary();
         assertThat(summary.generatedAt()).isNotNull();
         assertThat(summary.totalTickets()).isEqualTo(6);
-        assertThat(summary.byStatus()).containsExactlyInAnyOrderEntriesOf(Map.of(
-                TicketStatus.OPEN, 1L, TicketStatus.IN_PROGRESS, 1L, TicketStatus.WAITING_CUSTOMER, 1L,
-                TicketStatus.RESOLVED, 1L, TicketStatus.CLOSED, 2L));
+        assertThat(summary.byStatus()).containsExactly(
+                new TicketAnalyticsDto.StatusCount(TicketStatus.OPEN, 1),
+                new TicketAnalyticsDto.StatusCount(TicketStatus.IN_PROGRESS, 1),
+                new TicketAnalyticsDto.StatusCount(TicketStatus.WAITING_CUSTOMER, 1),
+                new TicketAnalyticsDto.StatusCount(TicketStatus.RESOLVED, 1),
+                new TicketAnalyticsDto.StatusCount(TicketStatus.CLOSED, 2));
         assertThat(summary.byAssignee()).containsExactlyInAnyOrder(
                 new TicketAnalyticsDto.AssigneeCount(agent.userId(), "AGENT", true, 3),
-                new TicketAnalyticsDto.AssigneeCount(otherAgent.userId(), "AGENT", false, 2),
-                new TicketAnalyticsDto.AssigneeCount(null, "Chưa phân công", null, 1));
+                new TicketAnalyticsDto.AssigneeCount(otherAgent.userId(), "AGENT", false, 2));
+        assertThat(summary.unassignedCount()).isEqualTo(1);
     }
 
     private void insertForAnalytics(TicketStatus status, UUID assignee) {
@@ -134,8 +139,21 @@ class TicketPostgresTest {
 
     private TicketAnalyticsDto ticketSummary() throws Exception {
         var response = mvc.perform(command(admin, get(SUMMARY), "")).andExpect(status().isOk())
-                .andExpect(header().string("Cache-Control", "no-store")).andReturn().getResponse();
-        return mapper.treeToValue(mapper.readTree(response.getContentAsByteArray()).get("data"), TicketAnalyticsDto.class);
+                .andExpect(header().string("Cache-Control", "no-store"))
+                .andExpect(jsonPath("$.data.generatedAt").isString())
+                .andExpect(jsonPath("$.data.totalTickets").isNumber())
+                .andExpect(jsonPath("$.data.byStatus").isArray())
+                .andExpect(jsonPath("$.data.byStatus[0].status").value("OPEN"))
+                .andExpect(jsonPath("$.data.byStatus[0].count").isNumber())
+                .andExpect(jsonPath("$.data.byAssignee").isArray())
+                .andExpect(jsonPath("$.data.unassignedCount").isNumber())
+                .andReturn().getResponse();
+        var summary = mapper.treeToValue(mapper.readTree(response.getContentAsByteArray()).get("data"), TicketAnalyticsDto.class);
+        assertThat(summary.byStatus().stream().mapToLong(TicketAnalyticsDto.StatusCount::count).sum())
+                .isEqualTo(summary.totalTickets());
+        assertThat(summary.byAssignee().stream().mapToLong(TicketAnalyticsDto.AssigneeCount::count).sum()
+                + summary.unassignedCount()).isEqualTo(summary.totalTickets());
+        return summary;
     }
 
     @Test

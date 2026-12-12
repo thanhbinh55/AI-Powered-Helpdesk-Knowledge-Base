@@ -61,15 +61,14 @@ public class TicketApplicationService implements TicketContextProvider {
     @Transactional(readOnly = true)
     public TicketAnalyticsDto getTicketSummary(ActorPrincipal actor) {
         require(actor.enabled() && actor.isAdmin());
-        var byStatus = new EnumMap<TicketStatus, Long>(TicketStatus.class);
-        for (TicketStatus status : TicketStatus.values()) byStatus.put(status, 0L);
+        var counts = new EnumMap<TicketStatus, Long>(TicketStatus.class);
         var byAssignee = new ArrayList<TicketAnalyticsDto.AssigneeCount>();
         long unassigned = 0;
         long total = 0;
         Instant generatedAt = Instant.now();
         for (var row : tickets.countByStatusAndAssignee()) {
             if (row.getStatus() != null) {
-                byStatus.put(TicketStatus.valueOf(row.getStatus()), row.getTicketCount());
+                counts.put(TicketStatus.valueOf(row.getStatus()), row.getTicketCount());
                 total += row.getTicketCount();
             } else if (row.getAgentId() == null) {
                 unassigned = row.getTicketCount();
@@ -78,8 +77,10 @@ public class TicketApplicationService implements TicketContextProvider {
                         row.getAgentId(), row.getAgentName(), row.getEnabled(), row.getTicketCount()));
             }
         }
-        byAssignee.add(new TicketAnalyticsDto.AssigneeCount(null, "Chưa phân công", null, unassigned));
-        return new TicketAnalyticsDto(generatedAt, total, byStatus, byAssignee);
+        var byStatus = Arrays.stream(TicketStatus.values())
+                .map(status -> new TicketAnalyticsDto.StatusCount(status, counts.getOrDefault(status, 0L)))
+                .toList();
+        return new TicketAnalyticsDto(generatedAt, total, byStatus, byAssignee, unassigned);
     }
 
     @Transactional(readOnly = true)
