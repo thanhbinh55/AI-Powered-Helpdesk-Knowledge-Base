@@ -275,6 +275,25 @@ test('K06 shows scanned PDF failure and preserves the server retry budget', asyn
   expect(state.documents[0].published).toBe(false);
 });
 
+test('K06 renders clear Vietnamese messages for OCR failures', async ({ page }) => {
+  await knowledgeFixture(page, 'ADMIN', [
+    documentFixture('ocr-no-text', { title: 'Scan trang trang', status: 'FAILED', attempts: 1, failureCode: 'OCR_NO_TEXT' }),
+    documentFixture('ocr-limit', { title: 'Scan qua trang', status: 'FAILED', attempts: 1, failureCode: 'OCR_PAGE_LIMIT_EXCEEDED' }),
+    documentFixture('ocr-temp', { title: 'Scan loi tam thoi', status: 'FAILED', attempts: 2, failureCode: 'OCR_FAILED' }),
+  ]);
+  await page.locator('tr', { hasText: 'Scan trang trang' }).getByRole('button', { name: 'Xem chi tiết', exact: true }).click();
+  await expect(page.getByText(/Không nhận diện được văn bản từ PDF bản quét/)).toBeVisible();
+  await page.getByRole('button', { name: 'Quản lý tài liệu' }).first().click();
+
+  await page.locator('tr', { hasText: 'Scan qua trang' }).getByRole('button', { name: 'Xem chi tiết', exact: true }).click();
+  await expect(page.getByText(/vượt quá giới hạn số trang hỗ trợ OCR/)).toBeVisible();
+  await page.getByRole('button', { name: 'Quản lý tài liệu' }).first().click();
+
+  await page.locator('tr', { hasText: 'Scan loi tam thoi' }).getByRole('button', { name: 'Xem chi tiết', exact: true }).click();
+  await expect(page.getByText(/Nhận diện chữ \(OCR\) thất bại do lỗi tạm thời/)).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Thử lại xử lý', exact: true })).toBeEnabled();
+});
+
 test('K06 disables retry after the third attempt and archive preserves its sections', async ({ page }) => {
   await knowledgeFixture(page, 'ADMIN', [documentFixture('failed', { status: 'FAILED', attempts: 3 })]);
   await page.getByRole('button', { name: 'Xem chi tiết', exact: true }).click();

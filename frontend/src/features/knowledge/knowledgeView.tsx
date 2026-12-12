@@ -112,6 +112,9 @@ export function PublicationStatus({ document }: { document: KnowledgeDocumentDto
 export function FailureReason({ code }: { code?: string | null }) {
   const reasons: Record<string, string> = {
     UNSUPPORTED_SCANNED_PDF: 'PDF bản quét chỉ có ảnh chưa được hỗ trợ. Hãy tải PDF có lớp chữ, TXT hoặc MD.',
+    OCR_NO_TEXT: 'Không nhận diện được văn bản từ PDF bản quét. Hãy kiểm tra chất lượng ảnh quét hoặc tải tệp rõ nét hơn.',
+    OCR_PAGE_LIMIT_EXCEEDED: 'PDF bản quét vượt quá giới hạn số trang hỗ trợ OCR (tối đa 20 trang). Hãy chia nhỏ tệp.',
+    OCR_FAILED: 'Nhận diện chữ (OCR) thất bại do lỗi tạm thời. Vui lòng thử lại sau.',
     EMPTY_DOCUMENT: 'Tệp không có nội dung văn bản.',
     DOCUMENT_LIMIT_EXCEEDED: 'Tài liệu quá dài để xử lý. Hãy chia thành các tệp nhỏ hơn.',
     AI_RATE_LIMITED: 'Dịch vụ xử lý đang quá tải. Vui lòng thử lại sau.',
