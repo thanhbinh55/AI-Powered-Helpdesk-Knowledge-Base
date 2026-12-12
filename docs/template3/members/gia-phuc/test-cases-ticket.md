@@ -606,3 +606,46 @@ Hình 45.1. Nhân viên phụ trách đọc được mục Ghi chú nội bộ t
 ![Minh chứng test case 45](evidence/image49.png)
 
 Hình 45.2. Khách không thấy được ghi chú nội bộ trên phiếu HD-1000032.
+
+## Test case 46
+
+**Test case**
+
+Khách hàng thử tạo ghi chú nội bộ
+
+**Related Use case**
+
+UC-08 – Gửi tin nhắn công khai và ghi chú nội bộ
+
+**Context**
+
+Khách hàng đã đăng nhập và là người tạo phiếu đang được xử lý.
+
+**Input Data**
+
+Yêu cầu lưu “Ghi chú” dưới dạng ghi chú nội bộ bằng quyền khách hàng.
+
+**Expected Output**
+
+Hệ thống từ chối vì khách hàng không có quyền tạo ghi chú nội bộ.
+
+**Test steps**
+
+1. Gửi yêu cầu tạo ghi chú bằng tài khoản khách hàng.
+2. Kiểm tra phản hồi.
+
+**Actual Output**
+
+Khách A mở chi tiết phiếu HD-1000054 thành công (GET, HTTP 200). Request POST tạo ghi chú nội bộ từ cùng phiên khách bị từ chối (HTTP 403 Forbidden).
+
+**Result**
+
+Passed
+
+![Minh chứng test case 46](evidence/image115.png)
+
+Hình 46.1. Khách A mở chi tiết phiếu, có quyền soạn tin (thao tác UI, HTTP 200).
+
+![Minh chứng test case 46](evidence/image25.png)
+
+Hình 46.2. Khách A gửi request tạo ghi chú nội bộ thất bại (HTTP 403).
