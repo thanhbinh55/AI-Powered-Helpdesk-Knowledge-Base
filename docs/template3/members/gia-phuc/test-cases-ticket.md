@@ -480,3 +480,46 @@ Passed
 ![Minh chứng test case 42](evidence/image116.png)
 
 Hình 42.1. Các thao tác của A thất bại và giao diện phiếu của B có thể sử dụng đầy đủ các tính năng.
+
+## Test case 43
+
+**Test case**
+
+Hai thao tác phân công trên cùng một phiếu
+
+**Related Use case**
+
+UC-07 – Tiếp nhận và phân công ticket
+
+**Context**
+
+Phiếu mới chưa được phân công. Hai thao tác bắt đầu từ cùng thông tin phiếu.
+
+**Input Data**
+
+Hai yêu cầu phân công đồng thời cho hai nhân viên khác nhau.
+
+**Expected Output**
+
+Chỉ một thao tác thành công. Thao tác còn lại báo phiếu đã thay đổi.
+
+**Test steps**
+
+1. Gửi cùng lúc hai yêu cầu phân công.
+2. Đối chiếu kết quả của hai yêu cầu.
+
+**Actual Output**
+
+Trên phiếu HD-1000049, Phiên quản trị 2 gán B thành công (HTTP 200). Phiên quản trị 1 gán A thất bại (HTTP 409). Phiếu Đang xử lý, phiên bản 1, do B phụ trách. Nhật ký có một sự kiện phân công.
+
+**Result**
+
+Passed
+
+![Minh chứng test case 43](evidence/image117.png)
+
+Hình 43.1. Phiên quản trị 2 gán B thành công (thao tác UI, HTTP 200). Phiên quản trị 1 gán A thất bại (thao tác UI, HTTP 409).
+
+![Minh chứng test case 43](evidence/image40.png)
+
+Hình 43.2. Người phụ trách và trạng thái Đang xử lý của HD-1000049 sau hai thao tác phân công đồng thời. Nhật ký chỉ lưu một sự kiện phân công thành công.
