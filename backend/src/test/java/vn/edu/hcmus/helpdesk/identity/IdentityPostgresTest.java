@@ -173,6 +173,29 @@ class IdentityPostgresTest {
     }
 
     @Test
+    void registrationRateLimitHasAFiveMinuteWindow() throws Exception {
+        int attempts = 0;
+        // Near a fixed-window boundary, some requests can land in the previous bucket.
+        while (attempts < 21) {
+            var response = mvc.perform(post("/api/v1/auth/register")
+                            .contentType(MediaType.APPLICATION_JSON).content("{}"))
+                    .andReturn().getResponse();
+            attempts++;
+            if (response.getStatus() == 429) {
+                assertThat(attempts).isGreaterThanOrEqualTo(11);
+                assertThat(Integer.parseInt(response.getHeader("Retry-After"))).isBetween(1, 300);
+                assertThat(db.queryForObject("""
+                        SELECT count(*) FROM identity_rate_limits
+                        WHERE scope = 'register-ip' AND expires_at = to_timestamp((bucket + 1) * 300)
+                        """, Long.class)).isPositive();
+                return;
+            }
+            assertThat(response.getStatus()).isEqualTo(400);
+        }
+        throw new AssertionError("Registration rate limit did not trigger");
+    }
+
+    @Test
     void limitsAreSharedByConcurrentInstances() throws Exception {
         var one = new IdentityRateLimits(db, "test-shared-limiter");
         var two = new IdentityRateLimits(db, "test-shared-limiter");

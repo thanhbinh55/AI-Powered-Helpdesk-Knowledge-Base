@@ -16,7 +16,7 @@ public class IdentityAuthRateConfig implements WebMvcConfigurer {
     private record Window(String setting, int max, int seconds) {}
     private static final String PREFIX = "/api/v1/auth/";
     private static final Map<String, Window> WINDOWS = Map.of(
-            PREFIX + "register", new Window("register", 10, 900),
+            PREFIX + "register", new Window("register", 10, 300),
             PREFIX + "resend-verification", new Window("resend", 5, 900),
             PREFIX + "verify-email", new Window("verify", 20, 900),
             PREFIX + "forgot-password", new Window("forgot", 5, 900),
