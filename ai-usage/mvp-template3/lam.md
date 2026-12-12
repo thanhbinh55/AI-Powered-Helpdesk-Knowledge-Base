@@ -1,5 +1,15 @@
 # Nhật ký sử dụng AI — Code MVP & Template 3 (Nguyễn Đức Lãm - `24120083`)
 
+## SCRUM-73 · Kiểm thử kho tri thức và bàn giao Template 3
+
+- **Thời gian bàn giao** — 12/12/2026 (UTC+7).
+- **Người phụ trách** — Nguyễn Đức Lãm.
+- **Công cụ/Model** — OpenAI Codex.
+- **Yêu cầu tóm tắt** — Kiểm tra các ca 56–80 của phân hệ kho tri thức, chuẩn bị ảnh minh chứng và chuyển kết quả từ Template 3 sang Markdown.
+- **Nội dung AI hỗ trợ** — Soạn kịch bản kiểm thử giao diện bằng Playwright và đối chiếu phản hồi qua API trên bản Clarune triển khai tại Render. Tạo ảnh đối chiếu HTTP và JSON khi cần, đồng thời chuyển các bảng đặc tả và kết quả sang Markdown.
+- **Nội dung người phụ trách đối chiếu và hiệu chỉnh** — Hồ sơ bàn giao ghi nhận 25/25 ca đạt. Ở ca 57, môi trường cục bộ trả HTTP 413 cho tệp vượt 10 MiB đúng một byte. Trên Render, kết nối bị ngắt khi gửi tệp và số tài liệu giữ nguyên ở mức 60. Ở ca 69, ba đoạn nội dung vẫn được lưu sau khi tài liệu được lưu trữ. Ca 72 đối chiếu kết quả tìm kiếm tiếng Việt có dấu và không dấu. Ca 80 được chạy lại trên bài viết chưa có lượt đánh giá. Người phụ trách đã kiểm tra các ảnh minh chứng trước khi bàn giao.
+- **Minh chứng** — [Đặc tả và kết quả từng ca](../../docs/template3/members/lam/lam.md), [thư mục ảnh minh chứng](../../docs/template3/members/lam/evidence/) và [PR #56](https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/pull/56).
+
 ## SCRUM-69 · Phiên 8 · Phase 8, tích hợp tạm và hồ sơ bàn giao
 
 - **Thời gian** — 09/12/2026 (UTC+7).
