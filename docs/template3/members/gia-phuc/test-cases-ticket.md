@@ -195,3 +195,43 @@ Passed
 ![Minh chứng test case 35](evidence/image89.png)
 
 Hình 35.1. Khách B tìm HD-1000047 của khách A trong Yêu cầu của tôi và nhận danh sách rỗng. Khách B mở mã phiếu của A thất bại (request kiểm thử trực tiếp, HTTP 404).
+
+## Test case 36
+
+**Test case**
+
+Nhận xử lý phiếu mới
+
+**Related Use case**
+
+UC-07 – Tiếp nhận và phân công ticket
+
+**Context**
+
+Nhân viên đang hoạt động. Phiếu ở trạng thái Mới tạo và chưa có người xử lý.
+
+**Input Data**
+
+Một phiếu mới trong hàng đợi.
+
+**Expected Output**
+
+Phiếu chuyển sang Đang xử lý, gán cho nhân viên vừa nhận và ghi đúng một sự kiện nhận phiếu.
+
+**Test steps**
+
+1. Mở phiếu mới bằng tài khoản nhân viên.
+2. Thực hiện nhận xử lý.
+3. Kiểm tra trạng thái, người phụ trách và lịch sử phiếu.
+
+**Actual Output**
+
+HD-1000033 chuyển sang Đang xử lý, gán cho nhân viên A và ghi đúng một sự kiện CLAIMED.
+
+**Result**
+
+Passed
+
+![Minh chứng test case 36](evidence/image45.png)
+
+Hình 36.1. Nhật ký của nhân viên A ghi sự kiện Nhận xử lý và trạng thái Đang xử lý.
