@@ -523,3 +523,42 @@ Hình 43.1. Phiên quản trị 2 gán B thành công (thao tác UI, HTTP 200). 
 ![Minh chứng test case 43](evidence/image40.png)
 
 Hình 43.2. Người phụ trách và trạng thái Đang xử lý của HD-1000049 sau hai thao tác phân công đồng thời. Nhật ký chỉ lưu một sự kiện phân công thành công.
+
+## Test case 44
+
+**Test case**
+
+Nhân viên gửi phản hồi thủ công
+
+**Related Use case**
+
+UC-08 – Gửi tin nhắn công khai và ghi chú nội bộ
+
+**Context**
+
+Phiếu đang Đang xử lý và do nhân viên gửi phản hồi phụ trách.
+
+**Input Data**
+
+Nội dung “Bạn kiểm tra lại cổng HDMI giúp mình.” được nhân viên tự soạn.
+
+**Expected Output**
+
+Phản hồi được lưu dưới dạng công khai. Khách hàng xem được đúng nội dung đã gửi.
+
+**Test steps**
+
+1. Nhập và gửi phản hồi công khai.
+2. Đọc lại hội thoại bằng quyền khách hàng.
+
+**Actual Output**
+
+Khách mở HD-1000034 và đọc đúng “Bạn kiểm tra lại cổng HDMI giúp mình.”. Tin nhắn được lưu dưới dạng PUBLIC.
+
+**Result**
+
+Passed
+
+![Minh chứng test case 44](evidence/image27.png)
+
+Hình 44.2. Chủ phiếu HD-1000034 đọc được nguyên văn phản hồi về cổng HDMI ngay sau khi nhân viên gửi.
