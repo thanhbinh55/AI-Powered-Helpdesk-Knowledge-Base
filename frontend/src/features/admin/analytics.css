@@ -24,7 +24,6 @@
   --status-success-fg: #80dca5;
   --status-neutral-fg: #bac5db;
   --internal-bg: #401c26;
-  --internal-fg: #ff9bac;
   --teal-fg: #74cce6;
 }
 .analytics header, .analytics [role="alert"] {
@@ -53,12 +52,7 @@
 .analytics-copy {
   position: absolute;
   inset: 16px 0 -18px 2px;
-  display: flex;
-  align-items: end;
-  justify-content: end;
-  padding-right: 24px;
   background: var(--internal-bg);
-  color: var(--internal-fg);
   border: 1px solid var(--stamp-default);
   border-radius: 8px;
   transform: rotate(.5deg);
@@ -73,8 +67,7 @@
 }
 .analytics article header { border-bottom: 1px dashed var(--border-strong); padding-bottom: 10px; }
 .analytics h2 { font-weight: 700; font-size: 20px; color: var(--carbon-default); }
-.analytics time, .analytics-copy { font-size: 12px; font-weight: 600; }
-.analytics time { color: var(--ink-form); }
+.analytics time { font-size: 12px; font-weight: 600; color: var(--ink-form); }
 .analytics-skeleton {
   height: 240px;
   background: repeating-linear-gradient(transparent 0 24px, var(--border-default) 24px 36px, transparent 36px 48px);
