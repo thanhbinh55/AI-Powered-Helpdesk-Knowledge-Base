@@ -77,3 +77,43 @@ Passed
 ![Minh chứng test case 32](evidence/image72.png)
 
 Hình 32.1. Khách hàng lọc trạng thái Mới và tìm “Bảo hành”. Kết quả có HD-1000024.
+
+## Test case 33
+
+**Test case**
+
+Xem danh sách phiếu mình phụ trách
+
+**Related Use case**
+
+UC-06 – Xem danh sách và chi tiết ticket
+
+**Context**
+
+Nhân viên đã nhận một phiếu. Có thông tin người gửi và người phụ trách.
+
+**Input Data**
+
+Chọn phạm vi Phiếu của tôi.
+
+**Expected Output**
+
+Danh sách có phiếu đang được nhân viên phụ trách và hiển thị thông tin hai bên.
+
+**Test steps**
+
+1. Nhận xử lý một phiếu.
+2. Yêu cầu xem các phiếu của mình.
+3. Kiểm tra tên các thông tin.
+
+**Actual Output**
+
+Danh sách Phiếu của tôi hiển thị đúng phiếu HD-1000023 và tên khách hàng. Phản hồi API có thông tin của cả khách hàng và người phụ trách. Trên giao diện, danh sách thiếu tên người phụ trách so với kết quả mong đợi.
+
+**Result**
+
+Failed
+
+![Minh chứng test case 33](evidence/image88.png)
+
+Hình 33.1. Phiếu của tôi hiển thị tên khách trên HD-1000023.
