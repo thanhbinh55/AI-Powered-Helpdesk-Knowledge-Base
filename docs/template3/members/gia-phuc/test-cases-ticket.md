@@ -689,3 +689,43 @@ Passed
 ![Minh chứng test case 47](evidence/image102.png)
 
 Hình 47.1. Nhân viên A gửi ghi chú sau giải quyết thất bại (request kiểm thử trực tiếp nhận HTTP 409).
+
+## Test case 48
+
+**Test case**
+
+Khách hàng gửi thêm tin nhắn vào phiếu đã đóng
+
+**Related Use case**
+
+UC-08 – Gửi tin nhắn công khai và ghi chú nội bộ
+
+**Context**
+
+Phiếu đã được khách hàng xác nhận đóng.
+
+**Input Data**
+
+Nội dung “Thêm” được gửi dưới dạng công khai.
+
+**Expected Output**
+
+Hệ thống từ chối tin nhắn mới trên phiếu đã đóng.
+
+**Test steps**
+
+1. Mở phiếu đã đóng.
+2. Thử gửi thêm một tin nhắn công khai.
+3. Kiểm tra kết quả.
+
+**Actual Output**
+
+Khách A gửi thêm tin nhắn trên phiếu đã đóng thất bại (HTTP 409).
+
+**Result**
+
+Passed
+
+![Minh chứng test case 48](evidence/image23.png)
+
+Hình 48.1. Khách A gửi thêm tin trên phiếu đã đóng thất bại (dùng request kiểm thử trực tiếp nhận HTTP 409).
