@@ -87,3 +87,36 @@ Vector sai trả 502/AI_PROVIDER_ERROR; lỗi quota/provider/timeout giữ 429/5
 Phase 8 sửa helper trạng thái frontend: cột Xử lý theo status (`ARCHIVED` → Lưu trữ), cột Công bố theo boolean published (archive → Chưa công bố); không dùng badge công bố để biểu diễn lưu trữ. Trường JSON/status/enum backend không đổi. Client PR #36 hiện gửi category/tag; status/q ledger được kiểm bằng HTTP, chưa thêm điều khiển UI cho hai filter đó.
 
 Head PR #36 còn guard `supportsArticles` dựa trên metadata nên có thể hiện history cho UPLOAD V7. [Patch bàn giao riêng](../docs/testing/assets/scrum69/pr36-upload-history.patch) giới hạn tab theo content khác null và thêm regression; build + 34 fixture Knowledge/QA liên quan đạt trên bản kết hợp. Backend giữ history chỉ cho WEB_EDITOR; owner frontend hợp nhất patch, không đổi API để trả history cho file. Smoke API thật chạy trước patch này, nhánh ẩn tab được kiểm bằng fixture riêng.
+
+## Thống kê phiếu D03 · SCRUM-82 / SCRUM-83 (UC-17, FR-TK-12)
+
+`GET /api/v1/admin/analytics/tickets/summary` chỉ dành cho Admin đang hoạt động.
+Máy chủ kiểm tra quyền trước khi trả dữ liệu. Chưa đăng nhập nhận `401`, Customer hoặc Agent nhận `403 FORBIDDEN`. Phản hồi lỗi không chứa số liệu.
+
+Ví dụ phản hồi `200 OK`
+
+```json
+{
+  "data": {
+    "generatedAt": "2026-11-16T04:10:00Z",
+    "totalTickets": 10,
+    "byStatus": [
+      { "status": "OPEN", "count": 2 },
+      { "status": "IN_PROGRESS", "count": 3 },
+      { "status": "WAITING_CUSTOMER", "count": 1 },
+      { "status": "RESOLVED", "count": 1 },
+      { "status": "CLOSED", "count": 3 }
+    ],
+    "byAssignee": [
+      { "agentId": "a1", "agentName": "Trần Quốc Bảo", "enabled": true, "count": 6 },
+      { "agentId": "a2", "agentName": "Lý Gia Huy", "enabled": false, "count": 2 }
+    ],
+    "unassignedCount": 2
+  }
+}
+```
+
+- `generatedAt` là thời điểm lấy số liệu theo ISO 8601 UTC. Hai bảng dùng cùng tập phiếu tại thời điểm đó. Mọi số đếm là số nguyên không âm.
+- Mỗi phiếu thuộc đúng một trong năm trạng thái trên. API trả đủ năm nhóm, kể cả nhóm có số đếm bằng 0. `sum(byStatus.count) = totalTickets`.
+- Nhóm theo `agentId` của người phụ trách hiện tại. Giữ nhân viên đã vô hiệu hóa (`enabled: false`) nếu vẫn còn phiếu gắn với họ. Chỉ phiếu chưa có người phụ trách mới tính vào `unassignedCount`. `sum(byAssignee.count) + unassignedCount = totalTickets`.
+- Khi hệ thống chưa có phiếu, trả `200` với `totalTickets: 0`, cả năm nhóm trạng thái bằng 0, `unassignedCount: 0` và `byAssignee` rỗng hoặc chỉ có nhóm bằng 0.

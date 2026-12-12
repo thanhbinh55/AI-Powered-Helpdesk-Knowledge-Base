@@ -1,0 +1,122 @@
+.analytics {
+  flex: 1;
+  min-width: 0;
+  overflow: auto;
+  padding: 28px clamp(16px, 2.8vw, 40px) 56px;
+  background: var(--bg-canvas);
+  color: var(--text-primary);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.dark .analytics {
+  --bg-canvas: #10141f;
+  --bg-paper: #27241f;
+  --bg-surface: #1b2130;
+  --bg-subtle: #353c4d;
+  --border-default: #434d66;
+  --border-strong: #69799d;
+  --text-primary: #f5f7fc;
+  --text-secondary: #c9d4e5;
+  --ink-form: #d4b9a0;
+  --carbon-default: #9cbaff;
+  --stamp-default: #ff879a;
+  --status-warning-fg: #ffd078;
+  --status-success-fg: #80dca5;
+  --status-neutral-fg: #bac5db;
+  --internal-bg: #401c26;
+  --internal-fg: #ff9bac;
+  --teal-fg: #74cce6;
+}
+.analytics header, .analytics [role="alert"] {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  justify-content: space-between;
+}
+.analytics h1 { font-size: clamp(26px, 3vw, 36px); font-weight: 700; }
+.analytics p { margin-top: 8px; color: var(--text-secondary); }
+.analytics button {
+  min-height: 44px;
+  padding: 0 16px;
+  border: 1px solid;
+  border-radius: 6px;
+  background: var(--bg-surface);
+  color: var(--carbon-default);
+  font-size: 14px;
+  font-weight: 600;
+}
+.analytics button:hover { background: var(--bg-subtle); }
+.analytics button:disabled { opacity: .6; cursor: wait; }
+.analytics [role="alert"] { justify-content: flex-start; color: var(--stamp-default); margin-top: 24px; }
+.analytics-stack { position: relative; margin-top: 16px; }
+.analytics-copy {
+  position: absolute;
+  inset: 16px 0 -18px 2px;
+  display: flex;
+  align-items: end;
+  justify-content: end;
+  padding-right: 24px;
+  background: var(--internal-bg);
+  color: var(--internal-fg);
+  border: 1px solid var(--stamp-default);
+  border-radius: 8px;
+  transform: rotate(.5deg);
+}
+.analytics article {
+  position: relative;
+  padding: 20px 24px;
+  border: 1px solid var(--border-default);
+  border-radius: 8px;
+  background: var(--bg-paper);
+  box-shadow: 0 2px 4px #161a2414, 0 8px 24px #161a241a;
+}
+.analytics article header { border-bottom: 1px dashed var(--border-strong); padding-bottom: 10px; }
+.analytics h2 { font-weight: 700; font-size: 20px; color: var(--carbon-default); }
+.analytics time, .analytics-copy { font-size: 12px; font-weight: 600; }
+.analytics time { color: var(--ink-form); }
+.analytics-skeleton {
+  height: 240px;
+  background: repeating-linear-gradient(transparent 0 24px, var(--border-default) 24px 36px, transparent 36px 48px);
+}
+.analytics-columns { display: grid; grid-template-columns: 1fr 1fr; margin-top: 10px; align-items: start; }
+.analytics section { min-width: 0; padding: 12px 32px 10px 0; }
+.analytics section + section { padding-inline: 24px 12px; border-left: 1px dashed var(--border-strong); }
+.analytics h3 { font-size: 16px; font-weight: 600; margin-bottom: 12px; }
+.analytics ul { margin-bottom: 16px; }
+.analytics li {
+  display: grid;
+  grid-template-columns: 160px 1fr minmax(28px, auto);
+  align-items: center;
+  gap: 12px;
+  padding-block: 13px;
+}
+.analytics-stamp {
+  justify-self: start;
+  border: 2px solid;
+  border-radius: 4px;
+  padding: 3px 10px;
+  font-weight: 700;
+  letter-spacing: .04em;
+}
+.analytics-name, .analytics strong { color: var(--text-primary); }
+.analytics small { display: block; color: var(--text-secondary); font-size: 12px; }
+.analytics strong { text-align: right; font-weight: 600; font-size: 14px; }
+.analytics-track, .analytics-track span { display: block; height: 10px; border-radius: 4px; }
+.analytics-track { background: var(--bg-subtle); }
+.analytics-track span { background: currentColor; }
+
+@media (max-width: 1100px) {
+  .analytics-columns { grid-template-columns: 1fr; }
+  .analytics section, .analytics section + section { padding: 14px 0; }
+  .analytics section + section { border-left: 0; border-top: 1px dashed var(--border-strong); }
+  .analytics li { padding-block: 8px; }
+  .analytics-copy { transform: none; }
+}
+@media (max-width: 600px) {
+  .analytics { padding-top: 16px; }
+  .analytics article { padding: 16px; }
+  .analytics h2 { font-size: 17px; }
+  .analytics li { grid-template-columns: 46% 1fr minmax(24px, auto); gap: 8px; }
+  .analytics-stamp { padding-inline: 5px; font-size: 12px; }
+}

@@ -139,6 +139,26 @@ export type TicketBackendStatus =
   | 'RESOLVED'
   | 'CLOSED';
 
+export interface TicketStatusMetricDto {
+  status: TicketBackendStatus;
+  count: number;
+}
+
+export interface TicketAssigneeMetricDto {
+  agentId: string;
+  agentName: string;
+  enabled: boolean;
+  count: number;
+}
+
+export interface TicketAnalyticsSummaryDto {
+  generatedAt: string; // ISO-8601 UTC
+  totalTickets: number;
+  byStatus: TicketStatusMetricDto[];
+  byAssignee: TicketAssigneeMetricDto[];
+  unassignedCount: number;
+}
+
 export type ManualTicketPriority = 'LOW' | 'NORMAL' | 'HIGH';
 export type TicketBackendPriority = ManualTicketPriority | 'URGENT';
 
