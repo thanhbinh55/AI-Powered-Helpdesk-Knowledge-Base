@@ -1,0 +1,18 @@
+{
+  "total" : 56,
+  "categoryCorrect" : 30,
+  "categoryAccuracy" : 0.5357142857142857,
+  "nonOther" : 45,
+  "falseOther" : 16,
+  "falseOtherRate" : 0.35555555555555557,
+  "urgentTP" : 4,
+  "urgentFP" : 3,
+  "urgentFN" : 14,
+  "urgentPrecision" : 0.5714285714285714,
+  "urgentRecall" : 0.2222222222222222,
+  "urgentF1" : 0.32,
+  "categoryErrors" : [ "P01", "P02", "P05", "P06", "P07", "P08", "P09", "P10", "P11", "P13", "P14", "P15", "P16", "S01", "S03", "S04", "S05", "S06", "N01", "N02", "N03", "N04", "U07", "U14", "I01", "I02" ],
+  "falseOtherIds" : [ "P01", "P02", "P05", "P06", "P07", "P08", "P09", "P10", "P11", "P13", "P14", "P15", "P16", "S05", "U07", "U14" ],
+  "falseUrgentIds" : [ "C01", "C02", "C03" ],
+  "missedUrgentIds" : [ "U03", "U04", "U05", "U06", "U07", "U08", "U09", "U10", "U11", "U12", "U13", "U14", "U15", "U16" ]
+}

@@ -1,0 +1,18 @@
+{
+  "total" : 56,
+  "categoryCorrect" : 56,
+  "categoryAccuracy" : 1.0,
+  "nonOther" : 45,
+  "falseOther" : 0,
+  "falseOtherRate" : 0.0,
+  "urgentTP" : 18,
+  "urgentFP" : 0,
+  "urgentFN" : 0,
+  "urgentPrecision" : 1.0,
+  "urgentRecall" : 1.0,
+  "urgentF1" : 1.0,
+  "categoryErrors" : [ ],
+  "falseOtherIds" : [ ],
+  "falseUrgentIds" : [ ],
+  "missedUrgentIds" : [ ]
+}
