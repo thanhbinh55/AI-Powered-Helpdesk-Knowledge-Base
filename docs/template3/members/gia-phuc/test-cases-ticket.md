@@ -939,3 +939,42 @@ Hình 53.1. Nhân viên phụ trách thấy được ghi chú nội bộ và cá
 ![Minh chứng test case 53](evidence/image5.png)
 
 Hình 53.2. Khách A xem các mốc Đang xử lý, Đã giải quyết và Đang xử lý trên HD-1000053, không thấy ghi chú nội bộ.
+
+## Test case 54
+
+**Test case**
+
+Xem người thực hiện thao tác đóng phiếu
+
+**Related Use case**
+
+UC-10 – Xem lịch sử sự kiện ticket
+
+**Context**
+
+Quản trị viên vừa đóng một phiếu đã giải quyết.
+
+**Input Data**
+
+Sự kiện mới nhất trong nhật ký xử lý của phiếu.
+
+**Expected Output**
+
+Nhật ký ghi nhận đúng quản trị viên thực hiện thao tác đóng.
+
+**Test steps**
+
+1. Đóng phiếu bằng quyền quản trị.
+2. Mở nhật ký xử lý và đối chiếu người thực hiện sự kiện cuối.
+
+**Actual Output**
+
+Sự kiện cuối của HD-1000025 ghi RESOLVED → CLOSED và mã người thực hiện khớp tài khoản quản trị đã đóng phiếu.
+
+**Result**
+
+Passed
+
+![Minh chứng test case 54](evidence/image80.png)
+
+Hình 54.2. Quản trị viên xem sự kiện Đã đóng và tên người thực hiện trong nhật ký HD-1000025.
