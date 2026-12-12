@@ -18,7 +18,7 @@ import java.time.Duration;
 @Component
 public class AbstractEmailCheck {
     private static final Logger log = LoggerFactory.getLogger(AbstractEmailCheck.class);
-    private static final Duration REQUEST_TIMEOUT = Duration.ofSeconds(3);
+    private static final Duration REQUEST_TIMEOUT = Duration.ofSeconds(10);
     private final ObjectMapper json;
     private final HttpClient client;
     private final URI endpoint;
@@ -39,8 +39,12 @@ public class AbstractEmailCheck {
         this.apiKey = apiKey.strip();
     }
 
-    public boolean isInactiveMailbox(String email) {
-        if (apiKey.isEmpty() || !tryStart()) return false;
+    public enum Problem {
+        NONE, INACTIVE_MAILBOX, MAIL_DOMAIN_UNAVAILABLE
+    }
+
+    public Problem check(String email) {
+        if (apiKey.isEmpty() || !tryStart()) return Problem.NONE;
 
         try {
             URI uri = UriComponentsBuilder.fromUri(endpoint)
@@ -57,20 +61,26 @@ public class AbstractEmailCheck {
                         || response.statusCode() == 422 || response.statusCode() == 429) {
                     pauseChecks();
                 }
-                return false;
+                return Problem.NONE;
             }
             var result = json.readTree(response.body());
-            if (result == null) return false;
+            if (result == null) return Problem.NONE;
             var delivery = result.path("email_deliverability");
-            return email.equalsIgnoreCase(result.path("email_address").asText())
-                    && "undeliverable".equals(delivery.path("status").asText())
-                    && "invalid_mailbox".equals(delivery.path("status_detail").asText());
+            if (!email.equalsIgnoreCase(result.path("email_address").asText())
+                    || !"undeliverable".equals(delivery.path("status").asText())) {
+                return Problem.NONE;
+            }
+            return switch (delivery.path("status_detail").asText()) {
+                case "invalid_mailbox" -> Problem.INACTIVE_MAILBOX;
+                case "dns_record_not_found" -> Problem.MAIL_DOMAIN_UNAVAILABLE;
+                default -> Problem.NONE;
+            };
         } catch (IOException exception) {
             log.warn("Abstract email check unavailable ({})", exception.getClass().getSimpleName());
-            return false;
+            return Problem.NONE;
         } catch (InterruptedException exception) {
             Thread.currentThread().interrupt();
-            return false;
+            return Problem.NONE;
         } finally {
             finish();
         }

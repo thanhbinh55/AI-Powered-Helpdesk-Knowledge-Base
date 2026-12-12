@@ -105,6 +105,6 @@ Sau khi **Audience** hiển thị **In production**, chạy lại `authorize_gma
 
 ### Kiểm tra hộp thư khi đăng ký
 
-Đặt `ABSTRACT_EMAIL_API_KEY` ở backend để bật Abstract Email Intelligence API. Khi gửi biểu mẫu đăng ký, backend chỉ gửi địa chỉ email tới Abstract và chỉ dùng trường khả năng nhận thư. Phản hồi `undeliverable / invalid_mailbox` hiển thị lỗi ngay tại ô email. Các kết quả khác, hết hạn mức hoặc lỗi kết nối vẫn tiếp tục qua luồng xác minh bằng thư. Gửi lại thư xác minh và đặt lại mật khẩu dùng cấu hình gửi thư hiện có.
+Đặt `ABSTRACT_EMAIL_API_KEY` ở backend để bật Abstract Email Intelligence API. Khi gửi biểu mẫu đăng ký, backend chỉ gửi địa chỉ email tới Abstract và chỉ dùng trường khả năng nhận thư. Phản hồi `undeliverable / invalid_mailbox` hiện lỗi hộp thư tại ô email. Phản hồi `undeliverable / dns_record_not_found` hướng dẫn người dùng kiểm tra tên miền hoặc thử lại. Các kết quả khác, hết hạn mức hoặc lỗi kết nối vẫn tiếp tục qua luồng xác minh bằng thư. Gửi lại thư xác minh và đặt lại mật khẩu dùng cấu hình gửi thư hiện có.
 
-Giữ khóa trong `.env` hoặc biến môi trường bí mật trên Render. Xóa biến và khởi động lại để tắt kiểm tra. Mỗi tiến trình backend dùng tối đa một yêu cầu Abstract mỗi giây, với thời gian chờ ba giây.
+Giữ khóa trong `.env` hoặc biến môi trường bí mật trên Render. Xóa biến và khởi động lại để tắt kiểm tra. Mỗi tiến trình backend dùng tối đa một yêu cầu Abstract mỗi giây, với thời gian chờ tối đa mười giây.

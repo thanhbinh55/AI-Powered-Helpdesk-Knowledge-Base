@@ -12,6 +12,8 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.net.http.HttpTimeoutException;
 
+import static vn.edu.hcmus.helpdesk.identity.infrastructure.AbstractEmailCheck.Problem.NONE;
+
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
@@ -22,19 +24,19 @@ class AbstractEmailCheckTest {
 
     @ParameterizedTest
     @CsvSource({
-            "undeliverable, invalid_mailbox, true",
-            "undeliverable, full_mailbox, false",
-            "undeliverable, dns_record_not_found, false",
-            "undeliverable, unavailable_server, false",
-            "unknown, invalid_mailbox, false",
-            "deliverable, valid_email, false"
+            "undeliverable, invalid_mailbox, INACTIVE_MAILBOX",
+            "undeliverable, full_mailbox, NONE",
+            "undeliverable, dns_record_not_found, MAIL_DOMAIN_UNAVAILABLE",
+            "undeliverable, unavailable_server, NONE",
+            "unknown, invalid_mailbox, NONE",
+            "deliverable, valid_email, NONE"
     })
-    void rejectsOnlyDefiniteInactiveMailbox(String status, String detail, boolean rejects) throws Exception {
+    void reportsMailboxAndDomainProblemsSeparately(String status, String detail, AbstractEmailCheck.Problem problem) throws Exception {
         reply(200, """
                 {"email_address":"%s","email_deliverability":{"status":"%s","status_detail":"%s"}}
                 """.formatted(EMAIL, status, detail));
 
-        assertThat(check("test+key").isInactiveMailbox(EMAIL)).isEqualTo(rejects);
+        assertThat(check("test+key").check(EMAIL)).isEqualTo(problem);
         var request = ArgumentCaptor.forClass(HttpRequest.class);
         verify(http).send(request.capture(), any());
         assertThat(request.getValue().uri().getRawQuery())
@@ -43,7 +45,7 @@ class AbstractEmailCheckTest {
 
     @Test
     void missingKeySkipsProvider() {
-        assertThat(check("").isInactiveMailbox(EMAIL)).isFalse();
+        assertThat(check("").check(EMAIL)).isEqualTo(NONE);
         verifyNoInteractions(http);
     }
 
@@ -51,21 +53,21 @@ class AbstractEmailCheckTest {
     void timeoutAndRapidRetryKeepRegistrationAvailable() throws Exception {
         when(http.send(any(), any())).thenThrow(new HttpTimeoutException("timeout"));
         var check = check("test");
-        assertThat(check.isInactiveMailbox(EMAIL)).isFalse();
-        assertThat(check.isInactiveMailbox("second@gmail.com")).isFalse();
+        assertThat(check.check(EMAIL)).isEqualTo(NONE);
+        assertThat(check.check("second@gmail.com")).isEqualTo(NONE);
         verify(http).send(any(), any());
     }
 
     @Test
     void quotaErrorKeepsRegistrationAvailable() throws Exception {
         reply(429, "{}");
-        assertThat(check("test").isInactiveMailbox(EMAIL)).isFalse();
+        assertThat(check("test").check(EMAIL)).isEqualTo(NONE);
     }
 
     @Test
     void invalidPayloadKeepsRegistrationAvailable() throws Exception {
         reply(200, "not JSON");
-        assertThat(check("test").isInactiveMailbox(EMAIL)).isFalse();
+        assertThat(check("test").check(EMAIL)).isEqualTo(NONE);
     }
 
     @Test
@@ -73,7 +75,7 @@ class AbstractEmailCheckTest {
         reply(200, """
                 {"email_address":"other@gmail.com","email_deliverability":{"status":"undeliverable","status_detail":"invalid_mailbox"}}
                 """);
-        assertThat(check("test").isInactiveMailbox(EMAIL)).isFalse();
+        assertThat(check("test").check(EMAIL)).isEqualTo(NONE);
     }
 
     private AbstractEmailCheck check(String key) {

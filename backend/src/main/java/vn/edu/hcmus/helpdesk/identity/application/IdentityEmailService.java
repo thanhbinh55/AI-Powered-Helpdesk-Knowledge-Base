@@ -80,8 +80,14 @@ public class IdentityEmailService {
 
     private void queueVerification(String email, String fullName) {
         requireMail();
-        if (fullName != null && emailCheck.isInactiveMailbox(email)) {
-            PasswordPolicy.fail("email", "Không tìm thấy hộp thư đang hoạt động cho địa chỉ này. Vui lòng kiểm tra hoặc sửa email.");
+        if (fullName != null) {
+            switch (emailCheck.check(email)) {
+                case INACTIVE_MAILBOX -> PasswordPolicy.fail("email",
+                        "Không tìm thấy hộp thư đang hoạt động cho địa chỉ này. Vui lòng kiểm tra hoặc sửa email.");
+                case MAIL_DOMAIN_UNAVAILABLE -> PasswordPolicy.fail("email",
+                        "Chưa tìm thấy máy chủ nhận thư cho tên miền này. Kiểm tra phần sau dấu @ hoặc thử lại sau.");
+                case NONE -> { }
+            }
         }
         if (!allowMail(Purpose.VERIFY, email)) return;
         if (users.existsByEmailIgnoreCase(email)) return;
