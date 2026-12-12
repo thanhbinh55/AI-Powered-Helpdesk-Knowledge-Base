@@ -760,7 +760,7 @@ Hệ thống từ chối yêu cầu bổ sung. Phiếu vẫn Đang xử lý và 
 
 **Actual Output**
 
-Câu hỏi chỉ gồm ba khoảng trắng bị từ chối (HTTP 400). HD-1000023 vẫn Đang xử lý, khách thấy một tin công khai.
+Câu hỏi chỉ gồm ba khoảng trắng bị từ chối (HTTP 400). HD-1000054 vẫn Đang xử lý, khách thấy một tin công khai.
 
 **Result**
 
@@ -849,7 +849,7 @@ Passed
 
 ![Minh chứng test case 51](evidence/image108.png)
 
-Hình 51.1. Các thao tác của Nhân viên và Quản trị viên và giao diện phiếu của Quản trị viên có trạng thái Đã đóng và tìm HD-1000025 sau thao tác đóng phiếu.
+Hình 51.1. Các thao tác của Nhân viên và Quản trị viên và giao diện phiếu của Quản trị viên có trạng thái Đã đóng và tìm HD-1000052 sau thao tác đóng phiếu.
 
 ## Test case 52
 
