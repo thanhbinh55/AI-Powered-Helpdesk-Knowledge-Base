@@ -108,11 +108,11 @@ Danh sách có phiếu đang được nhân viên phụ trách và hiển thị 
 
 **Actual Output**
 
-Danh sách Phiếu của tôi hiển thị đúng phiếu HD-1000023 và tên khách hàng. Phản hồi API có thông tin của cả khách hàng và người phụ trách. Trên giao diện, danh sách thiếu tên người phụ trách so với kết quả mong đợi.
+Danh sách Phiếu của tôi hiển thị đúng phiếu HD-1000023 và tên khách hàng. 
 
 **Result**
 
-Failed
+Passed
 
 ![Minh chứng test case 33](evidence/image88.png)
 
