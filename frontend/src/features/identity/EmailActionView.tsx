@@ -20,12 +20,16 @@ const titles = {
   'forgot-password': 'Quên mật khẩu',
 };
 
-export function EmailActionView({ action, onLogin }: { action: EmailAction; onLogin: () => void }) {
+export function EmailActionView({ action, onLogin, onEditEmail }: {
+  action: EmailAction;
+  onLogin: () => void;
+  onEditEmail?: () => void;
+}) {
   const [email, setEmail] = useState('email' in action ? action.email ?? '' : '');
   const [password, setPassword] = useState('');
   const [confirmation, setConfirmation] = useState('');
   const [notice, setNotice] = useState(action.mode === 'resend-verification'
-    ? 'Nếu địa chỉ đủ điều kiện, chúng tôi sẽ gửi liên kết xác minh.' : '');
+    ? 'Kiểm tra Hộp thư đến và Thư rác của địa chỉ bên dưới. Nếu sau 1 phút vẫn chưa thấy thư, hãy kiểm tra lại email hoặc gửi lại liên kết.' : '');
   const [error, setError] = useState('');
   const [errors, setErrors] = useState<Partial<Record<'email' | 'password' | 'confirmPassword', string>>>({});
   const [busy, setBusy] = useState(false);
@@ -92,7 +96,7 @@ export function EmailActionView({ action, onLogin }: { action: EmailAction; onLo
           {errors.confirmPassword && <p id="email-action-confirm-error" role="alert" className="text-sm text-[#9e1028]">{errors.confirmPassword}</p>}
         </> : <>
           <label className="block">Email
-            <input type="email" autoComplete="email" required className={inputClass} value={email}
+            <input type="email" autoComplete="email" required readOnly={Boolean(onEditEmail)} className={inputClass} value={email}
               aria-invalid={Boolean(errors.email)} aria-describedby={errors.email ? 'email-action-email-error' : undefined}
               onChange={event => setEmail(event.target.value)} />
           </label>
@@ -102,6 +106,8 @@ export function EmailActionView({ action, onLogin }: { action: EmailAction; onLo
           {busy ? 'Đang xử lý…' : 'token' in action ? 'Lưu mật khẩu' : action.mode === 'resend-verification' ? 'Gửi lại liên kết' : 'Gửi liên kết'}
         </button>
       </form>}
+      {onEditEmail && <button type="button" onClick={onEditEmail} disabled={busy}
+        className="mt-4 mr-4 min-h-11 text-sm font-semibold text-[#1d3fa8]">Sửa email</button>}
       <button type="button" onClick={onLogin} className="mt-4 min-h-11 text-sm font-semibold text-[#1d3fa8]">Về trang đăng nhập</button>
     </section>
   </main>;

@@ -24,6 +24,11 @@ test('registration maps validation errors to fields and shows the email cooldown
   await expect(page.getByRole('alert')).toContainText('25 giây');
   await submit.click();
   await expect(page.getByRole('heading', { name: 'Kiểm tra hộp thư' })).toBeVisible();
+  await expect(page.getByRole('status')).toContainText('sau 1 phút');
+  await expect(page.getByLabel('Email', { exact: true })).toHaveValue('khach@example.com');
+  await page.getByRole('button', { name: 'Sửa email', exact: true }).click();
+  await expect(page.getByLabel('Họ và tên')).toHaveValue('Khách Hàng');
+  await expect(page.getByLabel('Email', { exact: true })).toBeEditable();
 });
 
 for (const [action, title] of [['verify-email', 'Hoàn tất đăng ký'], ['reset-password', 'Đặt lại mật khẩu']] as const) {

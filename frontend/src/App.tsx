@@ -72,6 +72,7 @@ export function App() {
   const [authScreen, setAuthScreen] = useState<AuthScreen>('RESTORING');
   const [authUser, setAuthUser] = useState<UserProfileDto | null>(null);
   const [registeredEmail, setRegisteredEmail] = useState('');
+  const [registrationDraft, setRegistrationDraft] = useState({ email: '', fullName: '' });
   const [sessionNotice, setSessionNotice] = useState<string>();
 
   const [stored, navigate] = useHistoryState<Navigation | null>('app', null, true);
@@ -233,7 +234,10 @@ export function App() {
   if (emailAction) return <EmailActionView key={emailAction.mode} action={emailAction} onLogin={() => {
     setEmailAction(null);
     setAuthScreen('LOGIN');
-  }} />;
+  }} onEditEmail={emailAction.mode === 'resend-verification' ? () => {
+    setEmailAction(null);
+    setAuthScreen('REGISTER');
+  } : undefined} />;
 
   if (authScreen === 'RESTORING') return <div className="min-h-screen bg-[#1d3fa8]" role="status" aria-label="Đang mở Clarune" />;
 
@@ -246,6 +250,7 @@ export function App() {
         onNavigateRegister={() => {
           setSessionNotice(undefined);
           setRegisteredEmail('');
+          setRegistrationDraft({ email: '', fullName: '' });
           setAuthScreen('REGISTER');
         }}
         registeredEmail={registeredEmail}
@@ -256,7 +261,10 @@ export function App() {
   if (authScreen === 'REGISTER') {
     return (
       <RegisterView
-        onRegisterSuccess={(email) => {
+        initialEmail={registrationDraft.email}
+        initialFullName={registrationDraft.fullName}
+        onRegisterSuccess={(email, fullName) => {
+          setRegistrationDraft({ email, fullName });
           setEmailAction({ mode: 'resend-verification', email });
           setAuthScreen('LOGIN');
         }}

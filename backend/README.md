@@ -101,3 +101,10 @@ Chọn đúng tài khoản gửi thư khi Google mở trình duyệt. Script yê
 Với Google OAuth External ở trạng thái **Testing**, quyền gửi và refresh token hết hạn sau 7 ngày. Để dùng cho buổi chấm, chuyển dự án OAuth sang **In production** trong **Google Auth Platform → Audience → Publish app**. Nếu Google yêu cầu bổ sung thông tin, hoàn tất các mục được báo trong **Branding**. Việc đổi trạng thái OAuth diễn ra trong Google Cloud Console. [Trạng thái phát hành OAuth](https://support.google.com/cloud/answer/15549945)
 
 Sau khi **Audience** hiển thị **In production**, chạy lại `authorize_gmail.py` với OAuth client **Desktop app** và cùng hộp thư gửi. Cấp quyền lại để lưu refresh token mới vào `.env`. Khi triển khai, cập nhật `AUTH_GMAIL_REFRESH_TOKEN` bằng token mới và đặt `AUTH_PUBLIC_URL` bằng URL HTTPS của ứng dụng. Chủ hộp thư gửi là người cấp quyền OAuth. Bài kiểm tra sau deploy dùng một hộp thư nhận khác và kiểm tra cả xác minh đăng ký lẫn quên mật khẩu. [Các trường hợp token hết hiệu lực](https://developers.google.com/identity/protocols/oauth2#expiration)
+
+
+### Kiểm tra hộp thư khi đăng ký
+
+Đặt `ABSTRACT_EMAIL_API_KEY` ở backend để bật Abstract Email Intelligence API. Khi gửi biểu mẫu đăng ký, backend chỉ gửi địa chỉ email tới Abstract và chỉ dùng trường khả năng nhận thư. Phản hồi `undeliverable / invalid_mailbox` hiển thị lỗi ngay tại ô email. Các kết quả khác, hết hạn mức hoặc lỗi kết nối vẫn tiếp tục qua luồng xác minh bằng thư. Gửi lại thư xác minh và đặt lại mật khẩu dùng cấu hình gửi thư hiện có.
+
+Giữ khóa trong `.env` hoặc biến môi trường bí mật trên Render. Xóa biến và khởi động lại để tắt kiểm tra. Mỗi tiến trình backend dùng tối đa một yêu cầu Abstract mỗi giây, với thời gian chờ ba giây.

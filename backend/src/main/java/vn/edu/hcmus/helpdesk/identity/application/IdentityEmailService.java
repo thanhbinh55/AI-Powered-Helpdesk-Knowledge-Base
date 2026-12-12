@@ -11,6 +11,7 @@ import vn.edu.hcmus.helpdesk.common.error.ErrorCode;
 import vn.edu.hcmus.helpdesk.identity.domain.User;
 import vn.edu.hcmus.helpdesk.identity.infrastructure.AuthSessionRepository;
 import vn.edu.hcmus.helpdesk.identity.infrastructure.IdentityMail;
+import vn.edu.hcmus.helpdesk.identity.infrastructure.AbstractEmailCheck;
 import vn.edu.hcmus.helpdesk.identity.infrastructure.IdentityRateLimits;
 import vn.edu.hcmus.helpdesk.identity.infrastructure.JwtTokenProvider;
 import vn.edu.hcmus.helpdesk.identity.infrastructure.UserRepository;
@@ -31,6 +32,7 @@ public class IdentityEmailService {
     private final PasswordPolicy passwordPolicy;
     private final IdentityRateLimits limits;
     private final IdentityMail mail;
+    private final AbstractEmailCheck emailCheck;
     private final int mailPerHour;
     private final long cooldown;
     private final long verifyTtl;
@@ -39,7 +41,8 @@ public class IdentityEmailService {
     public IdentityEmailService(JdbcTemplate jdbc, UserRepository users, AuthSessionRepository sessions,
                                 JwtTokenProvider tokens, PasswordEncoder passwords, PasswordPolicy passwordPolicy,
                                 IdentityRateLimits limits,
-                                IdentityMail mail, @Value("${app.identity.mail-per-hour:3}") int mailPerHour,
+                                IdentityMail mail, AbstractEmailCheck emailCheck,
+                                @Value("${app.identity.mail-per-hour:3}") int mailPerHour,
                                 @Value("${app.identity.mail-cooldown-seconds:60}") long cooldown,
                                 @Value("${app.identity.verify-ttl-seconds:86400}") long verifyTtl,
                                 @Value("${app.identity.reset-ttl-seconds:1800}") long resetTtl) {
@@ -54,6 +57,7 @@ public class IdentityEmailService {
         this.passwordPolicy = passwordPolicy;
         this.limits = limits;
         this.mail = mail;
+        this.emailCheck = emailCheck;
         this.mailPerHour = mailPerHour;
         this.cooldown = cooldown;
         this.verifyTtl = verifyTtl;
@@ -76,6 +80,9 @@ public class IdentityEmailService {
 
     private void queueVerification(String email, String fullName) {
         requireMail();
+        if (fullName != null && emailCheck.isInactiveMailbox(email)) {
+            PasswordPolicy.fail("email", "Không tìm thấy hộp thư đang hoạt động cho địa chỉ này. Vui lòng kiểm tra hoặc sửa email.");
+        }
         if (!allowMail(Purpose.VERIFY, email)) return;
         if (users.existsByEmailIgnoreCase(email)) return;
         if (fullName == null) {

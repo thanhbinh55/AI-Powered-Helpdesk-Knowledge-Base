@@ -55,6 +55,7 @@ app:
       secure: ${AUTH_COOKIE_SECURE:false}
   identity:
     public-url: ${AUTH_PUBLIC_URL:}
+    abstract-email-api-key: ${ABSTRACT_EMAIL_API_KEY:}
     mail-provider: ${AUTH_MAIL_PROVIDER:resend}
     brevo-api-key: ${AUTH_BREVO_API_KEY:}
     brevo-from: ${AUTH_BREVO_FROM:}

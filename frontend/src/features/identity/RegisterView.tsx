@@ -5,7 +5,9 @@ import { identityApi } from '../../services';
 import { authErrorMessage, fieldErrors } from './authForm';
 
 interface RegisterViewProps {
-  onRegisterSuccess: (email: string) => void;
+  onRegisterSuccess: (email: string, fullName: string) => void;
+  initialEmail?: string;
+  initialFullName?: string;
   onNavigateLogin: () => void;
 }
 
@@ -17,9 +19,11 @@ const BARCODE_WIDTHS = [3, 1, 2, 1, 4, 1, 2, 1, 1, 3, 1, 2, 4, 1, 2, 1, 3, 1, 2,
 export const RegisterView: React.FC<RegisterViewProps> = ({
   onRegisterSuccess,
   onNavigateLogin,
+  initialEmail = '',
+  initialFullName = '',
 }) => {
-  const [fullName, setFullName] = useState('');
-  const [email, setEmail] = useState('');
+  const [fullName, setFullName] = useState(initialFullName);
+  const [email, setEmail] = useState(initialEmail);
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [errors, setErrors] = useState<Partial<Record<'fullName' | 'email', string>>>({});
@@ -38,7 +42,7 @@ export const RegisterView: React.FC<RegisterViewProps> = ({
     setLoading(true);
     try {
       await identityApi.register({ fullName: fullName.trim(), email: email.trim() });
-      onRegisterSuccess(email.trim());
+      onRegisterSuccess(email.trim(), fullName.trim());
     } catch (error) {
       const fields = fieldErrors(error, ['fullName', 'email'] as const);
       setErrors(fields);
@@ -195,11 +199,11 @@ export const RegisterView: React.FC<RegisterViewProps> = ({
               <button
                 type="submit"
                 disabled={loading}
-                aria-label={loading ? 'Đang tạo tài khoản…' : undefined}
+                aria-label={loading ? 'Đang kiểm tra email…' : undefined}
                 className="w-full h-11 bg-[#1d3fa8] hover:bg-[#16338a] disabled:opacity-60 text-white font-semibold text-[14px] rounded-[6px] transition flex items-center justify-center gap-2 mt-1"
               >
                 {loading && <Loader2 aria-hidden="true" className="w-4 h-4 animate-spin" />}
-                <span role={loading ? 'status' : undefined}>{loading ? 'Đang tạo tài khoản…' : 'Gửi email xác minh'}</span>
+                <span role={loading ? 'status' : undefined}>{loading ? 'Đang kiểm tra email…' : 'Gửi email xác minh'}</span>
               </button>
             </form>
 

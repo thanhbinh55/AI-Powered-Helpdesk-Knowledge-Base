@@ -1,0 +1,94 @@
+package vn.edu.hcmus.helpdesk.identity.infrastructure;
+
+import com.fasterxml.jackson.databind.ObjectMapper;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.stereotype.Component;
+import org.springframework.web.util.UriComponentsBuilder;
+
+import java.io.IOException;
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.time.Duration;
+
+@Component
+public class AbstractEmailCheck {
+    private static final Logger log = LoggerFactory.getLogger(AbstractEmailCheck.class);
+    private static final Duration REQUEST_TIMEOUT = Duration.ofSeconds(3);
+    private final ObjectMapper json;
+    private final HttpClient client;
+    private final URI endpoint;
+    private final String apiKey;
+    private boolean inFlight;
+    private long nextCallNanos = System.nanoTime();
+
+    @Autowired
+    AbstractEmailCheck(ObjectMapper json, @Value("${app.identity.abstract-email-api-key:}") String apiKey) {
+        this(json, HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(2)).build(),
+                URI.create("https://emailreputation.abstractapi.com/v1/"), apiKey);
+    }
+
+    AbstractEmailCheck(ObjectMapper json, HttpClient client, URI endpoint, String apiKey) {
+        this.json = json;
+        this.client = client;
+        this.endpoint = endpoint;
+        this.apiKey = apiKey.strip();
+    }
+
+    public boolean isInactiveMailbox(String email) {
+        if (apiKey.isEmpty() || !tryStart()) return false;
+
+        try {
+            URI uri = UriComponentsBuilder.fromUri(endpoint)
+                    .queryParam("api_key", "{key}")
+                    .queryParam("email", "{email}")
+                    .queryParam("fields", "email_deliverability")
+                    .encode().buildAndExpand(apiKey, email).toUri();
+            HttpRequest request = HttpRequest.newBuilder(uri).timeout(REQUEST_TIMEOUT)
+                    .header("Accept", "application/json").GET().build();
+            var response = client.send(request, HttpResponse.BodyHandlers.ofString());
+            if (response.statusCode() != 200) {
+                log.warn("Abstract email check returned HTTP {}", response.statusCode());
+                if (response.statusCode() == 401 || response.statusCode() == 403
+                        || response.statusCode() == 422 || response.statusCode() == 429) {
+                    pauseChecks();
+                }
+                return false;
+            }
+            var result = json.readTree(response.body());
+            if (result == null) return false;
+            var delivery = result.path("email_deliverability");
+            return email.equalsIgnoreCase(result.path("email_address").asText())
+                    && "undeliverable".equals(delivery.path("status").asText())
+                    && "invalid_mailbox".equals(delivery.path("status_detail").asText());
+        } catch (IOException exception) {
+            log.warn("Abstract email check unavailable ({})", exception.getClass().getSimpleName());
+            return false;
+        } catch (InterruptedException exception) {
+            Thread.currentThread().interrupt();
+            return false;
+        } finally {
+            finish();
+        }
+    }
+
+    private synchronized boolean tryStart() {
+        long now = System.nanoTime();
+        if (inFlight || now - nextCallNanos < 0) return false;
+        inFlight = true;
+        nextCallNanos = now + Duration.ofSeconds(1).toNanos();
+        return true;
+    }
+
+    private synchronized void pauseChecks() {
+        nextCallNanos = System.nanoTime() + Duration.ofMinutes(5).toNanos();
+    }
+
+    private synchronized void finish() {
+        inFlight = false;
+    }
+}
