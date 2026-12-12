@@ -769,3 +769,44 @@ Passed
 ![Minh chứng test case 49](evidence/image110.png)
 
 Hình 49.1. Nhân viên nhập ba khoảng trắng. Nút Gửi câu hỏi trong hộp thoại Yêu cầu thêm thông tin bị vô hiệu hóa. Request trực tiếp cũng bị từ chối.
+
+## Test case 50
+
+**Test case**
+
+Khách hàng trả lời phiếu đang chờ
+
+**Related Use case**
+
+UC-08 – Gửi tin nhắn công khai và ghi chú nội bộ
+UC-09 – Chuyển trạng thái ticket
+
+**Context**
+
+Nhân viên đã gửi câu hỏi “Mẫu TV nào?”. Phiếu đang Chờ khách hàng phản hồi.
+
+**Input Data**
+
+Khách hàng gửi tin nhắn công khai “Đã kiểm tra lại.”
+
+**Expected Output**
+
+Phiếu tự chuyển về Đang xử lý sau khi khách hàng phản hồi. Lịch sử ghi nhận chuyển trạng thái.
+
+**Test steps**
+
+1. Đọc trạng thái của phiếu trước khi trả lời.
+2. Gửi phản hồi bằng tài khoản khách hàng.
+3. Kiểm tra trạng thái mới và sự kiện cuối trong lịch sử.
+
+**Actual Output**
+
+Sau phản hồi của khách, HD-1000034 chuyển từ Chờ khách sang Đang xử lý. Sự kiện cuối ghi đúng hai trạng thái.
+
+**Result**
+
+Passed
+
+![Minh chứng test case 50](evidence/image73.png)
+
+Hình 50.1. Ngay sau khi khách trả lời “Đã kiểm tra lại.” trên HD-1000034, hội thoại hiện mốc Chờ khách rồi Đang xử lý.
