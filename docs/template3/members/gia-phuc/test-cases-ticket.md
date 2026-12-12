@@ -978,3 +978,50 @@ Passed
 ![Minh chứng test case 54](evidence/image80.png)
 
 Hình 54.2. Quản trị viên xem sự kiện Đã đóng và tên người thực hiện trong nhật ký HD-1000025.
+
+## Test case 55
+
+**Test case**
+
+Kiểm tra quyền xem nhật ký sau khi đổi người phụ trách
+
+**Related Use case**
+
+UC-10 – Xem lịch sử sự kiện ticket
+
+**Context**
+
+Phiếu có hai sự kiện trong nhật ký và đã chuyển từ nhân viên A sang nhân viên B.
+
+**Input Data**
+
+Ba yêu cầu xem nhật ký từ quản trị viên, B và A.
+
+**Expected Output**
+
+Quản trị viên và B xem được nhật ký. A không còn quyền xem sau khi bàn giao.
+
+**Test steps**
+
+1. Dùng từng tài khoản để yêu cầu xem nhật ký của cùng phiếu sau khi đổi người phụ trách.
+2. Đối chiếu số sự kiện và phản hồi.
+
+**Actual Output**
+
+Quản trị viên và Nhân viên B (Trương Minh Ngọc) đọc được nhật ký. Nhân viên A (Phan Anh Thư) không đọc được nhật ký.
+
+**Result**
+
+Passed
+
+![Minh chứng test case 55](evidence/image32.png)
+
+Hình 55.1. Nhân viên A không còn xem được nhật ký trên HD-1000058 sau khi Quản trị viên đã chuyển đổi người phụ trách phiếu.
+
+![Minh chứng test case 55](evidence/image84.png)
+
+Hình 55.2. Quản trị viên mở nhật ký HD-1000058 và đọc sự kiện chuyển người phụ trách đầy đủ.
+
+![Minh chứng test case 55](evidence/image9.png)
+
+Hình 55.3. Nhân viên B mở nhật ký HD-1000058 và đọc sự kiện chuyển người phụ trách đầy đủ như Quản trị viên
