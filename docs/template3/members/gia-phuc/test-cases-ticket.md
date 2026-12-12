@@ -235,3 +235,47 @@ Passed
 ![Minh chứng test case 36](evidence/image45.png)
 
 Hình 36.1. Nhật ký của nhân viên A ghi sự kiện Nhận xử lý và trạng thái Đang xử lý.
+
+## Test case 37
+
+**Test case**
+
+Hai nhân viên cùng nhận một phiếu
+
+**Related Use case**
+
+UC-07 – Tiếp nhận và phân công ticket
+
+**Context**
+
+Cả hai nhân viên đều thấy cùng một phiếu mới, chưa có người xử lý.
+
+**Input Data**
+
+Hai yêu cầu nhận cùng một phiếu được gửi đồng thời.
+
+**Expected Output**
+
+Chỉ một yêu cầu thành công. Yêu cầu còn lại báo xung đột. Hệ thống lưu một người phụ trách và một sự kiện nhận phiếu.
+
+**Test steps**
+
+1. Chuẩn bị chung một phiếu cho hai nhân viên.
+2. Gửi đồng thời hai yêu cầu nhận xử lý.
+3. Đối chiếu hai phản hồi và lịch sử phiếu.
+
+**Actual Output**
+
+Trên localhost, A nhận HD-1000048 thành công (HTTP 200). B nhận HTTP 409 và thấy “Yêu cầu đã có nhân viên khác tiếp nhận” cùng nút “Về hàng đợi”. Phiếu ở trạng thái Đang xử lý, phiên bản 1, do A phụ trách, với đúng một sự kiện CLAIMED.
+
+**Result**
+
+Passed
+
+![Minh chứng test case 37](evidence/image37.png)
+
+Hình 37.1. B nhận phiếu thất bại (thao tác UI, HTTP 409). A nhận phiếu thành công (thao tác UI, HTTP 200).
+
+![Minh chứng test case 37](evidence/image14.png)
+
+Hình 37.2. Trong Phiếu của tôi, nhân viên A thấy HD-1000048 ở trạng thái Đang xử lý. Nhật ký ghi một lần Nhận xử lý.
