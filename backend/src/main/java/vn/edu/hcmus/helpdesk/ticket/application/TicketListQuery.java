@@ -15,21 +15,43 @@ public record TicketListQuery(TicketStatus status, String assignedTo, String q,
         CREATED_DESC("createdAt", Sort.Direction.DESC),
         CREATED_ASC("createdAt", Sort.Direction.ASC);
 
+        private final String field;
+        private final Sort.Direction direction;
         private final Sort ordering;
 
         Order(String field, Sort.Direction direction) {
-            ordering = Sort.by(direction, field, "id");
+            this.field = field;
+            this.direction = direction;
+            this.ordering = Sort.by(direction, field, "id");
+        }
+
+        String field() {
+            return field;
+        }
+
+        boolean descending() {
+            return direction == Sort.Direction.DESC;
         }
     }
 
-    PageRequest paging(int page, int size) {
-        if (page < 0 || size < 1 || size > 100) {
+    Order effectiveOrder() {
+        return sort == null ? Order.UPDATED_DESC : sort;
+    }
+
+    void validateCursorParams(int size) {
+        if (size < 1 || size > 100) {
             throw AppException.badRequest(ErrorCode.VALIDATION_FAILED, "Trang hoặc kích thước trang không hợp lệ.");
         }
         if (createdFrom != null && createdBefore != null && !createdFrom.isBefore(createdBefore)) {
             throw AppException.badRequest(ErrorCode.VALIDATION_FAILED, "Khoảng ngày tạo không hợp lệ.");
         }
-        Order order = sort == null ? Order.UPDATED_DESC : sort;
-        return PageRequest.of(page, size, order.ordering);
+    }
+
+    PageRequest paging(int page, int size) {
+        if (page < 0) {
+            throw AppException.badRequest(ErrorCode.VALIDATION_FAILED, "Trang hoặc kích thước trang không hợp lệ.");
+        }
+        validateCursorParams(size);
+        return PageRequest.of(page, size, effectiveOrder().ordering);
     }
 }

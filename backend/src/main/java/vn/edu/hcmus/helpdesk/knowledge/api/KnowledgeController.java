@@ -8,6 +8,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 import vn.edu.hcmus.helpdesk.common.api.ApiResponse;
+import vn.edu.hcmus.helpdesk.common.api.CursorPageResponse;
 import vn.edu.hcmus.helpdesk.common.api.PageResponse;
 import vn.edu.hcmus.helpdesk.common.security.ActorPrincipal;
 import vn.edu.hcmus.helpdesk.common.security.CurrentActor;
@@ -128,6 +129,17 @@ public class KnowledgeController {
             @RequestParam(required = false) String category,
             @RequestParam(defaultValue = "10") int limit) {
         return ApiResponse.of(service.searchPublic(actor, q, category, limit));
+    }
+
+    /** Cursor-paginated variant of public web articles for infinite scroll in Hỏi đáp. */
+    @GetMapping("/public-search/cursor")
+    public CursorPageResponse<PublicArticleDto> searchPublicCursor(
+            @CurrentActor ActorPrincipal actor,
+            @RequestParam(required = false) String q,
+            @RequestParam(required = false) String category,
+            @RequestParam(required = false) String cursor,
+            @RequestParam(defaultValue = "10") int limit) {
+        return service.searchPublicCursor(actor, q, category, cursor, limit);
     }
 
     /** Searches only READY and published sources through the shared retrieval implementation. */

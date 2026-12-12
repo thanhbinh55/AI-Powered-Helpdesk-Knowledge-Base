@@ -11,6 +11,8 @@ import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.multipart.MultipartFile;
+import vn.edu.hcmus.helpdesk.common.api.CursorCodec;
+import vn.edu.hcmus.helpdesk.common.api.CursorPageResponse;
 import vn.edu.hcmus.helpdesk.common.api.PageResponse;
 import vn.edu.hcmus.helpdesk.common.api.PageResponse.PageMetadata;
 import vn.edu.hcmus.helpdesk.common.error.AppException;
@@ -478,13 +480,7 @@ public class KnowledgeApplicationService implements KnowledgeRetriever {
     /** Embeds nonempty queries outside transactions with rate-limit, concurrency cap, and TTL cache. */
     @Transactional(propagation = Propagation.NEVER)
     public List<PublicArticleDto> searchPublic(ActorPrincipal actor, String query, String category, int limit) {
-        requireEnabledActor(actor);
-        String normalizedCategory = normalizedFilter(category, 100);
-        if (limit < 1 || limit > 20 || (query != null
-                && (query.length() > PUBLIC_SEARCH_MAX_QUERY_LENGTH || query.indexOf('\0') >= 0))) {
-            throw AppException.badRequest(ErrorCode.INVALID_REQUEST,
-                    "Truy vấn tối đa " + PUBLIC_SEARCH_MAX_QUERY_LENGTH + " ký tự, không chứa NUL; limit 1–20");
-        }
+        String normalizedCategory = validatePublicSearchParams(actor, query, category, limit);
         String normalized = query == null ? "" : query.strip();
         if (normalized.isEmpty()) {
             return transactions.execute(transaction -> publicSearch.newest(actor.userId(), normalizedCategory, limit));
@@ -493,6 +489,92 @@ public class KnowledgeApplicationService implements KnowledgeRetriever {
         float[] vector = resolvePublicQueryEmbedding(normalized);
         return transactions.execute(transaction -> publicSearch.search(actor.userId(), normalized,
                 normalizedCategory, vector, limit, publicSearchMinVectorSimilarity));
+    }
+
+    /** Keyset cursor variant of public article browsing/search for infinite scroll in Hỏi đáp. */
+    @Transactional(propagation = Propagation.NEVER)
+    public CursorPageResponse<PublicArticleDto> searchPublicCursor(
+            ActorPrincipal actor, String query, String category, String cursor, int limit) {
+        String normalizedCategory = validatePublicSearchParams(actor, query, category, limit);
+        String normalized = query == null ? "" : query.strip();
+        boolean hasCursor = cursor != null && !cursor.isBlank();
+        if (normalized.isEmpty()) {
+            Instant cursorUpdatedAt = null;
+            UUID cursorId = null;
+            if (hasCursor) {
+                String[] parts = CursorCodec.decode(cursor, 4);
+                if (!"N".equals(parts[0])) {
+                    throw CursorCodec.invalidCursor();
+                }
+                cursorUpdatedAt = CursorCodec.parseInstant(parts[1], parts[2]);
+                cursorId = CursorCodec.parseUuid(parts[3]);
+            }
+            Instant at = cursorUpdatedAt;
+            UUID id = cursorId;
+            List<PublicArticleDto> rows = transactions.execute(
+                    tx -> publicSearch.newestPage(actor.userId(), normalizedCategory, at, id, limit));
+            boolean hasNext = rows.size() > limit;
+            List<PublicArticleDto> items = hasNext ? rows.subList(0, limit) : rows;
+            String nextCursor = null;
+            if (hasNext && !items.isEmpty()) {
+                PublicArticleDto last = items.getLast();
+                nextCursor = CursorCodec.encode(
+                        "N",
+                        Long.toString(last.updatedAt().getEpochSecond()),
+                        Integer.toString(last.updatedAt().getNano()),
+                        last.documentId().toString());
+            }
+            return CursorPageResponse.of(items, limit, hasNext, nextCursor, null);
+        }
+
+        Double cursorScore = null;
+        Instant cursorUpdatedAt = null;
+        UUID cursorId = null;
+        if (hasCursor) {
+            String[] parts = CursorCodec.decode(cursor, 5);
+            if (!"S".equals(parts[0])) {
+                throw CursorCodec.invalidCursor();
+            }
+            cursorScore = CursorCodec.parseDoubleHex(parts[1]);
+            cursorUpdatedAt = CursorCodec.parseInstant(parts[2], parts[3]);
+            cursorId = CursorCodec.parseUuid(parts[4]);
+        }
+        enforcePublicSearchQuota(actor.userId());
+        float[] vector = resolvePublicQueryEmbedding(normalized);
+        Double score = cursorScore;
+        Instant at = cursorUpdatedAt;
+        UUID id = cursorId;
+        List<KnowledgePublicSearchRepository.ScoredPublicArticle> rows = transactions.execute(
+                tx -> publicSearch.searchPage(actor.userId(), normalized, normalizedCategory, vector,
+                        score, at, id, limit, publicSearchMinVectorSimilarity));
+        boolean hasNext = rows.size() > limit;
+        List<KnowledgePublicSearchRepository.ScoredPublicArticle> pageRows = hasNext ? rows.subList(0, limit) : rows;
+        List<PublicArticleDto> items = pageRows.stream()
+                .map(KnowledgePublicSearchRepository.ScoredPublicArticle::article)
+                .toList();
+        String nextCursor = null;
+        if (hasNext && !pageRows.isEmpty()) {
+            var last = pageRows.getLast();
+            PublicArticleDto doc = last.article();
+            nextCursor = CursorCodec.encode(
+                    "S",
+                    Long.toHexString(Double.doubleToRawLongBits(last.score())),
+                    Long.toString(doc.updatedAt().getEpochSecond()),
+                    Integer.toString(doc.updatedAt().getNano()),
+                    doc.documentId().toString());
+        }
+        return CursorPageResponse.of(items, limit, hasNext, nextCursor, null);
+    }
+
+    private String validatePublicSearchParams(ActorPrincipal actor, String query, String category, int limit) {
+        requireEnabledActor(actor);
+        String normalizedCategory = normalizedFilter(category, 100);
+        if (limit < 1 || limit > 20 || (query != null
+                && (query.length() > PUBLIC_SEARCH_MAX_QUERY_LENGTH || query.indexOf('\0') >= 0))) {
+            throw AppException.badRequest(ErrorCode.INVALID_REQUEST,
+                    "Truy vấn tối đa " + PUBLIC_SEARCH_MAX_QUERY_LENGTH + " ký tự, không chứa NUL; limit 1–20");
+        }
+        return normalizedCategory;
     }
 
     /** Clears per-actor rate-limit windows and query cache (intended for test isolation). */

@@ -26,6 +26,7 @@ import vn.edu.hcmus.helpdesk.identity.port.UserPrincipalPort;
 import java.time.Instant;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
@@ -140,11 +141,35 @@ public class UserApplicationService implements UserPrincipalPort {
 
     @Transactional(readOnly = true)
     public PageResponse<AgentSummaryDto> listAgents(AgentStatusFilter status, Pageable pageable) {
-        Page<User> page = switch (status) {
-            case ACTIVE -> userRepository.findByRoleAndEnabled(UserRole.AGENT, true, pageable);
-            case INACTIVE -> userRepository.findByRoleAndEnabled(UserRole.AGENT, false, pageable);
-            case ALL -> userRepository.findByRole(UserRole.AGENT, pageable);
-        };
+        return listAgents(status, null, pageable);
+    }
+
+    @Transactional(readOnly = true)
+    public PageResponse<AgentSummaryDto> listAgents(AgentStatusFilter status, String query, Pageable pageable) {
+        Page<User> page;
+        if (query != null && !query.isBlank()) {
+            String trimmed = query.strip();
+            if (trimmed.length() > 200 || trimmed.indexOf('\0') >= 0) {
+                throw AppException.badRequest(ErrorCode.VALIDATION_FAILED, "Từ khóa tìm kiếm nhân viên không hợp lệ.");
+            }
+            String escaped = trimmed.toLowerCase(Locale.ROOT)
+                    .replace("!", "!!")
+                    .replace("%", "!%")
+                    .replace("_", "!_");
+            String pattern = "%" + escaped + "%";
+            Boolean enabledFilter = switch (status) {
+                case ACTIVE -> Boolean.TRUE;
+                case INACTIVE -> Boolean.FALSE;
+                case ALL -> null;
+            };
+            page = userRepository.searchAgents(UserRole.AGENT, enabledFilter, pattern, pageable);
+        } else {
+            page = switch (status) {
+                case ACTIVE -> userRepository.findByRoleAndEnabled(UserRole.AGENT, true, pageable);
+                case INACTIVE -> userRepository.findByRoleAndEnabled(UserRole.AGENT, false, pageable);
+                case ALL -> userRepository.findByRole(UserRole.AGENT, pageable);
+            };
+        }
         Map<UUID, Long> openCounts = loadOpenTicketCounts(page.getContent().stream().map(User::getId).toList());
         return PageResponse.from(page.map(agent ->
                 AgentSummaryDto.from(agent, openCounts.getOrDefault(agent.getId(), 0L))));

@@ -128,3 +128,16 @@ Ví dụ phản hồi `200 OK`
 - Mỗi phiếu thuộc đúng một trong năm trạng thái trên. API trả đủ năm nhóm, kể cả nhóm có số đếm bằng 0. `sum(byStatus.count) = totalTickets`.
 - Nhóm theo `agentId` của người phụ trách hiện tại. Giữ nhân viên đã vô hiệu hóa (`enabled: false`) nếu vẫn còn phiếu gắn với họ. Chỉ phiếu chưa có người phụ trách mới tính vào `unassignedCount`. `sum(byAssignee.count) + unassignedCount = totalTickets`.
 - Khi hệ thống chưa có phiếu, trả `200` với `totalTickets: 0`, cả năm nhóm trạng thái bằng 0, `unassignedCount: 0` và `byAssignee` rỗng hoặc chỉ có nhóm bằng 0.
+
+## Phân trang Cursor (Infinite Scroll) & Admin 1 màn hình
+
+| Method | Endpoint | Quyền / kết quả |
+| --- | --- | --- |
+| GET | `/api/v1/tickets/cursor` | Customer/Agent/Admin theo cùng phạm vi và bộ lọc `GET /api/v1/tickets`; trả `CursorPageResponse<TicketDto>` |
+| GET | `/api/v1/knowledge/public-search/cursor` | Customer/Agent/Admin enabled; trả `CursorPageResponse<PublicArticleDto>` cho màn hình Hỏi đáp |
+| GET | `/api/v1/admin/agents?status=&q=&page=&size=` | Admin enabled; tìm không phân biệt hoa/thường theo `fullName` hoặc `email`, xếp `createdAt DESC, id ASC` |
+
+- `GET /api/v1/tickets/cursor` nhận `cursor` (tùy chọn), `size` (`1..100`, mặc định `12`), `sort` (`UPDATED_DESC`, `UPDATED_ASC`, `CREATED_DESC`, `CREATED_ASC`), `status`, `assignedTo`, `q`, `createdFrom`, `createdBefore`. Cursor Base64url mã hóa `(order, epochSecond, nano, id)` và bị từ chối với `400 INVALID_REQUEST` nếu sai định dạng hoặc không khớp thứ tự sắp xếp hiện tại.
+- `GET /api/v1/knowledge/public-search/cursor` nhận `q` (tối đa `500` ký tự), `category` (tùy chọn), `cursor` (tùy chọn) và `limit` (`1..20`, mặc định `10`). Nhánh duyệt mới nhất mã hóa `(NEWEST, updatedAtEpochSecond, nano, documentId)`; nhánh tìm kiếm lai mã hóa `(HYBRID, scoreBits, updatedAtEpochSecond, nano, documentId)` trên cùng tập ứng viên tối đa `500` bài. Cursor sai định dạng hoặc lệch chế độ trả `400 INVALID_REQUEST`.
+- Cả hai endpoint đều giữ nguyên `GET /api/v1/tickets`, `GET /api/v1/knowledge/public-search` và `GET /api/v1/knowledge/documents` để tương thích với bộ đếm Sidebar (`size=1`), gợi ý khi tạo phiếu (`limit=3`) và màn hình quản trị phân trang số (`size=6` với Admin Tickets/Agents, `size=5` với Knowledge Ledger).
+- Response envelope dùng `{ data: T[], page: { size, hasNext, nextCursor, totalElements } }`, trong đó `totalElements` có thể `null` ở các trang sau trang đầu.
