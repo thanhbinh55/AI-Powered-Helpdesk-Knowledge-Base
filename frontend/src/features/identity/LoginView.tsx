@@ -11,7 +11,7 @@ interface LoginViewProps {
   onLoginSuccess: (user: UserProfileDto) => void;
   onForgotPassword: () => void;
   onNavigateRegister: () => void;
-  registeredEmail?: string;
+  passwordChangedEmail?: string;
   /** Why the previous session ended, shown until the next attempt. */
   notice?: string;
 }
@@ -25,10 +25,10 @@ export const LoginView: React.FC<LoginViewProps> = ({
   onLoginSuccess,
   onNavigateRegister,
   onForgotPassword,
-  registeredEmail = '',
+  passwordChangedEmail = '',
   notice,
 }) => {
-  const [email, setEmail] = useState(registeredEmail);
+  const [email, setEmail] = useState(passwordChangedEmail);
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -187,9 +187,9 @@ export const LoginView: React.FC<LoginViewProps> = ({
               Dùng email và mật khẩu đã đăng ký.
             </p>
 
-            {registeredEmail && (
-              <div className="mb-4 p-3 rounded-[6px] bg-emerald-50 border border-emerald-200 text-emerald-800 text-[13px]">
-                Tạo tài khoản thành công cho {registeredEmail}. Nhập mật khẩu để đăng nhập.
+            {passwordChangedEmail && (
+              <div role="status" className="mb-4 p-3 rounded-[6px] bg-emerald-50 border border-emerald-200 text-emerald-800 text-[13px]">
+                Đã đổi mật khẩu thành công. Vui lòng đăng nhập lại bằng mật khẩu mới.
               </div>
             )}
 

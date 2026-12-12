@@ -1,4 +1,4 @@
-import { passwordProblem } from '../identity/authForm';
+import { passwordHint, passwordProblem } from '../identity/authForm';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { AlertCircle, Loader2, Search, UserPlus, X } from 'lucide-react';
 import { AgentStatusFilter, AgentSummaryDto } from '../../types/api';
@@ -456,7 +456,7 @@ export const AdminUserView: React.FC<AdminUserViewProps> = ({
                     autoComplete="new-password" aria-describedby="admin-password-hint" required />
                   <PasswordVisibilityButton visible={showPassword} onToggle={() => setShowPassword(prev => !prev)} />
                 </div>
-                <p id="admin-password-hint" className="text-xs text-[#4f5a73]">Tối thiểu 8 ký tự. Có thể dùng cụm mật khẩu.</p>
+                <p id="admin-password-hint" className="text-xs text-[#4f5a73]">{passwordHint}. Có thể dùng cụm mật khẩu.</p>
               </div>}
             </fieldset>
             {createError && <p role="alert" className="rounded-md border border-[#f5c2ca] bg-[#fce9ec] p-3 text-sm text-[#9e1028]">{createError}</p>}
