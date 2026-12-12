@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { ArrowLeft, CircleCheck, Circle, Clock } from 'lucide-react';
+import { ArrowLeft, CircleCheck, Circle, Clock, Download } from 'lucide-react';
 import { vietnameseValidation } from '../../lib/vietnameseValidation';
 import { useKnowledgeAction } from '../knowledge/knowledgeView';
 import { ApiClientError } from '../../lib/apiClient';
@@ -44,6 +44,34 @@ const nextStep: Record<TicketBackendStatus, string> = {
   RESOLVED: 'Nhân viên đã đánh dấu giải quyết xong. Hãy xác nhận đóng, hoặc mở lại nếu vấn đề vẫn còn.',
   CLOSED: 'Phiếu đã kết thúc. Nếu cần hỗ trợ thêm, hãy tạo yêu cầu mới.',
 };
+
+function AttachmentDownload({ id, name }: { id: string; name: string }) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  async function download() {
+    setBusy(true);
+    setError('');
+    try {
+      const blob = await ticketApi.downloadAttachment(id);
+      const link = document.createElement('a');
+      link.href = URL.createObjectURL(blob);
+      link.download = name;
+      link.click();
+      window.setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+    } catch (err) {
+      setError(errorText(err));
+    } finally {
+      setBusy(false);
+    }
+  }
+  return <div className="tk-attachment">
+    <button type="button" disabled={busy} onClick={download}>
+      <Download size={16} aria-hidden="true" />{busy ? 'Đang tải…' : 'Tải tệp'}
+    </button>
+    <span>{name}</span>
+    {error && <p role="alert">{error}</p>}
+  </div>;
+}
 
 function CustomerAside({ ticket }: { ticket: TicketDto }) {
   return <aside className="tk-aside">
@@ -200,6 +228,7 @@ export function TicketDetail({ id, role, actorId, openAssignment, copilotSlot, o
             </div>
             {!customer && <StatusStamp key={ticket.status} status={ticket.status} stamped={stamped === ticket.status} />}
             {!customer && <ClassificationBadges ticket={ticket} />}
+            {ticket.attachmentName && <AttachmentDownload key={ticket.id} id={ticket.id} name={ticket.attachmentName} />}
           </div>
         </header>
         {customer && <ol className="tk-progress" aria-label="Tiến trình yêu cầu">

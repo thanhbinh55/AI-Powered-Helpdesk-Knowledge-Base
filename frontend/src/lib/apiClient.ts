@@ -126,7 +126,7 @@ export interface RequestOptions extends Omit<RequestInit, 'body'> {
   skipAuthRefresh?: boolean;
 }
 
-async function rawRequest<T>(path: string, options: RequestOptions = {}): Promise<T> {
+async function rawRequest<T>(path: string, options: RequestOptions = {}, responseType: 'json' | 'blob' = 'json'): Promise<T> {
   const { body, headers: customHeaders, skipAuthRefresh, ...rest } = options;
 
   const headers = new Headers(customHeaders);
@@ -193,6 +193,7 @@ async function rawRequest<T>(path: string, options: RequestOptions = {}): Promis
   if (response.status === 204) {
     return undefined as T;
   }
+  if (response.ok && responseType === 'blob') return await response.blob() as T;
 
   const text = await response.text();
   let parsed: unknown = null;
@@ -254,6 +255,10 @@ async function rawRequest<T>(path: string, options: RequestOptions = {}): Promis
  * Helper to unwrap `ApiResponse<T>` (`{ data: T }`) returned by Backend controllers.
  */
 export const apiClient = {
+  async download(path: string): Promise<Blob> {
+    return rawRequest<Blob>(path, { method: 'GET', headers: { Accept: 'application/octet-stream, application/json' } }, 'blob');
+  },
+
   async get<T>(path: string, options?: RequestOptions): Promise<T> {
     const res = await rawRequest<ApiResponse<T>>(path, { ...options, method: 'GET' });
     return res.data;

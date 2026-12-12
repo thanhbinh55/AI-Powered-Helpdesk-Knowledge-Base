@@ -115,6 +115,10 @@ Discard dùng cùng kiểm tra quyền/state; chỉ GENERATED → DISCARDED. Sen
 
 ## 8. HTTP và adapter frontend
 
+`POST /api/v1/tickets` nhận JSON gồm `subject`, `description`. Khi đính kèm tệp (UC-05, FR-TK-11), dùng `multipart/form-data` với hai trường trên và một trường `file` (PNG, JPEG hoặc PDF không mã hóa, từ 1 byte đến 10 MiB). Backend kiểm tra tên, định dạng và nội dung trước khi lưu vào `ticket_attachments` cùng giao dịch tạo phiếu. Tệp rỗng hoặc tên sai trả 400, quá dung lượng trả 413, định dạng không hỗ trợ trả 415.
+
+Kết quả tạo và chi tiết phiếu trả `attachmentName` khi có tệp. `GET /api/v1/tickets/{id}/attachment` kiểm tra lại quyền xem phiếu tại thời điểm tải, trả `application/octet-stream` với `Content-Disposition: attachment` và `Cache-Control: no-store`. Khi phiếu nằm ngoài phạm vi được xem hoặc thiếu tệp, API trả 404.
+
 `GET /api/v1/tickets` kết hợp `q`, `status`, `assignedTo` và hai mốc UTC ISO 8601 tùy chọn. `createdFrom` tính cả thời điểm bắt đầu, `createdBefore` loại trừ thời điểm kết thúc. UI lấy đầu ngày đầu tiên và đầu ngày kế tiếp ngày cuối theo múi giờ trình duyệt để tính trọn các ngày đã chọn. `sort` nhận `UPDATED_DESC` (mặc định), `UPDATED_ASC`, `CREATED_DESC` hoặc `CREATED_ASC`. Khi trùng thời điểm, hệ thống sắp theo `id` cùng chiều trước khi phân trang. Khoảng thời gian rỗng, đảo ngược hoặc tiêu chí sai trả HTTP 400 `VALIDATION_FAILED`.
 
 API wrapper `{data:...}`, pagination `{data:[],page:{number,size,totalElements,totalPages}}`, error `{error:{code,message,requestId}}`; timestamps UTC ISO 8601. TicketStatus gồm **WAITING_CUSTOMER**; priority chỉ LOW/NORMAL/HIGH. HTTP 400 validation, 401 auth, 403 role/disabled, 404 resource/ownership, 409 state/version, 413 size, 429 quota; 502 output/provider lỗi, 504 AI timeout. Không trả raw provider error chứa secrets.

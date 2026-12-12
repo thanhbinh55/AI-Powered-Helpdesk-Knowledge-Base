@@ -793,6 +793,14 @@ reports/
 
 Indexes: `(requester_id, created_at DESC)`, `(assigned_agent_id, status, updated_at DESC)`, `(status, created_at DESC)`.
 
+#### `ticket_attachments` (P1, FR-TK-11)
+
+| Cột | Kiểu | Ràng buộc |
+|---|---|---|
+| `ticket_id` | uuid | PK, FK tickets, xóa cùng phiếu |
+| `filename` | varchar(255) | Tên tệp đã loại bỏ đường dẫn và xử lý ký tự không an toàn |
+| `content` | bytea | Từ 1 byte đến 10 MiB, lưu trong giao dịch tạo phiếu |
+
 #### `ticket_messages`
 
 | Cột | Kiểu | Ràng buộc |
@@ -986,7 +994,8 @@ Authentication: Bearer access JWT; refresh cookie HttpOnly và CSRF theo baselin
 
 | Method | Path | Quyền | Chức năng |
 |---|---|---|---|
-| POST | `/tickets` | Customer | Tạo ticket |
+| POST | `/tickets` | Customer | Tạo ticket bằng JSON hoặc multipart kèm một tệp PNG, JPEG hoặc PDF tối đa 10 MiB (P1) |
+| GET | `/tickets/{id}/attachment` | Người có quyền xem phiếu | Tải tệp đính kèm (P1) |
 | GET | `/tickets` | User | Lọc theo quyền, `q`, `status`, `assignedTo` và ngày tạo (`createdFrom` ≤ thời điểm tạo < `createdBefore`, UTC). Sắp xếp theo `sort` (`UPDATED_DESC` mặc định, `UPDATED_ASC`, `CREATED_DESC`, `CREATED_ASC`) trước khi phân trang. |
 | GET | `/tickets/{id}` | Owner/Assigned/Admin hoặc Open queue | Detail theo quyền |
 | POST | `/tickets/{id}/claim` | Agent/Admin | Nhận ticket OPEN |

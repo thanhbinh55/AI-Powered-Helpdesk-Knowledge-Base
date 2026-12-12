@@ -8,6 +8,21 @@ import org.springframework.data.jpa.repository.*;
 import vn.edu.hcmus.helpdesk.ticket.domain.Ticket;
 
 public interface TicketRepository extends JpaRepository<Ticket, UUID>, JpaSpecificationExecutor<Ticket> {
+    interface AttachmentView {
+        String getFilename();
+        byte[] getContent();
+    }
+
+    @Modifying(flushAutomatically = true)
+    @Query(value = "insert into ticket_attachments(ticket_id, filename, content) values (:id, :filename, :content)", nativeQuery = true)
+    void addAttachment(UUID id, String filename, byte[] content);
+
+    @Query(value = "select filename from ticket_attachments where ticket_id = :id", nativeQuery = true)
+    Optional<String> attachmentName(UUID id);
+
+    @Query(value = "select filename, content from ticket_attachments where ticket_id = :id", nativeQuery = true)
+    Optional<AttachmentView> attachment(UUID id);
+
     @Query(value = "select id, full_name from users where id in (:ids) and enabled and role = 'AGENT'", nativeQuery = true)
     java.util.List<Object[]> findEnabledAgentNames(java.util.Collection<UUID> ids);
 

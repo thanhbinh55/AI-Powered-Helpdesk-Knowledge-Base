@@ -8,6 +8,7 @@ import org.springframework.data.domain.*;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.*;
 import org.springframework.transaction.support.TransactionTemplate;
+import org.springframework.web.multipart.MultipartFile;
 import vn.edu.hcmus.helpdesk.common.api.PageResponse;
 import vn.edu.hcmus.helpdesk.common.ai.PromptRedactor;
 import vn.edu.hcmus.helpdesk.common.error.*;
@@ -31,13 +32,19 @@ public class TicketApplicationService implements TicketContextProvider {
     private final UserPrincipalPort principals;
 
     public TicketDto createTicket(ActorPrincipal actor, String subject, String description) {
-        require(actor.isCustomer());
-        var classification = triage.classify(actor.userId(), subject, description,
-                () -> transactions.execute(tx -> userNames(Set.of(actor.userId())).values()));
-        return transactions.execute(status -> persistTicket(actor, subject, description, classification));
+        return createTicket(actor, subject, description, null);
     }
 
-    private TicketDto persistTicket(ActorPrincipal actor, String subject, String description, TicketTriage.Result classification) {
+    public TicketDto createTicket(ActorPrincipal actor, String subject, String description, MultipartFile file) {
+        require(actor.isCustomer());
+        var attachment = file == null ? null : TicketAttachment.read(file);
+        var classification = triage.classify(actor.userId(), subject, description,
+                () -> transactions.execute(tx -> userNames(Set.of(actor.userId())).values()));
+        return transactions.execute(status -> persistTicket(actor, subject, description, classification, attachment));
+    }
+
+    private TicketDto persistTicket(ActorPrincipal actor, String subject, String description,
+                                    TicketTriage.Result classification, TicketAttachment attachment) {
         UUID recommendation = principals.findLeastLoadedEnabledAgent().map(UserPrincipalPort.AgentCandidate::id).orElse(null);
         Instant now = Instant.now();
         String number = "HD-" + tickets.nextTicketNumber();
@@ -45,6 +52,9 @@ public class TicketApplicationService implements TicketContextProvider {
                 classification.priority(), recommendation, now));
         messages.save(TicketMessage.createPublic(ticket.getId(), actor.userId(), description, null, now));
         record(ticket, actor, TicketEventType.TICKET_CREATED, null, state(ticket.getStatus()), now);
+        if (attachment != null) {
+            tickets.addAttachment(ticket.getId(), attachment.filename(), attachment.content());
+        }
         return toDto(ticket, actor);
     }
 
@@ -77,7 +87,7 @@ public class TicketApplicationService implements TicketContextProvider {
         }, paging);
         Map<UUID, String> names = userNames(result.getContent());
         var eligible = eligibleRecommendations(result.getContent(), actor);
-        return PageResponse.from(result.map(t -> TicketDto.from(t, names, eligible, openClaimReceipt(t, actor))));
+        return PageResponse.from(result.map(t -> TicketDto.from(t, names, eligible, openClaimReceipt(t, actor), null)));
     }
 
     private UUID parseAssignee(ActorPrincipal actor, String value) {
@@ -93,6 +103,12 @@ public class TicketApplicationService implements TicketContextProvider {
     @Transactional(readOnly = true)
     public TicketDto getTicket(ActorPrincipal actor, UUID id) {
         return toDto(visibleTicket(actor, id), actor);
+    }
+
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
+    public TicketRepository.AttachmentView downloadAttachment(ActorPrincipal actor, UUID id) {
+        visibleTicket(actor, id);
+        return tickets.attachment(id).orElseThrow(() -> AppException.notFound("Phiếu không có tệp đính kèm."));
     }
 
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
@@ -234,7 +250,7 @@ public class TicketApplicationService implements TicketContextProvider {
 
     private TicketDto toDto(Ticket ticket, ActorPrincipal actor) {
         return TicketDto.from(ticket, userNames(List.of(ticket)), eligibleRecommendations(List.of(ticket), actor),
-                openClaimReceipt(ticket, actor));
+                openClaimReceipt(ticket, actor), tickets.attachmentName(ticket.getId()).orElse(null));
     }
 
     private static boolean inOpenQueue(Ticket ticket) {

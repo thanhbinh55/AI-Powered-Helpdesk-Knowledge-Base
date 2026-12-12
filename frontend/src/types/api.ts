@@ -154,6 +154,7 @@ export type TicketEventType =
   | 'PRIORITY_CHANGED'; // PRIORITY_CHANGED is P1 (PLANNED)
 
 export interface TicketDto {
+  attachmentName?: string | null;
   claimReceipt?: string | null;
   id: string;
   ticketNumber: string;

@@ -147,6 +147,11 @@
 .tk-sheet input, .tk-sheet textarea { margin-top: 6px; }
 .tk .tk-sheet textarea { min-height: clamp(120px, 22dvh, 180px); }
 .tk-sheet footer { display: flex; }
+.tk-attachment { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; grid-column: 1 / -1; margin-top: 8px; }
+.tk-sheet .tk-attachment { margin: 16px 0; }
+.tk-attachment button { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; }
+.tk-attachment span { flex: 1 1 120px; min-width: 0; font-size: 13px; }
+.tk-attachment small, .tk-attachment [role=alert] { flex-basis: 100%; }
 :is(.tk-sheet, .tk-dialog) footer { justify-content: flex-end; gap: 8px; }
 .tk-sheet footer, .tk-composer footer, .tk-dialog footer { border-top: 1px dashed #a99b87; padding-top: 12px; margin-top: 12px; }
 .tk-filters { align-items: flex-end; margin: 16px 0; }

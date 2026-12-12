@@ -2,12 +2,16 @@ package vn.edu.hcmus.helpdesk.ticket.api;
 
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.*;
+import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
-import org.springframework.http.HttpStatus;
+import org.springframework.http.*;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.multipart.MultipartFile;
 import vn.edu.hcmus.helpdesk.common.api.*;
+import vn.edu.hcmus.helpdesk.common.error.AppException;
+import vn.edu.hcmus.helpdesk.common.error.ErrorCode;
 import vn.edu.hcmus.helpdesk.common.security.*;
 import vn.edu.hcmus.helpdesk.ticket.application.*;
 import vn.edu.hcmus.helpdesk.ticket.domain.*;
@@ -34,10 +38,29 @@ public class TicketController {
     }
     record Transition(@NotNull Action action, @NotNull @PositiveOrZero Long version, @Size(max = 5000) String question) {}
 
-    @PostMapping
+    @PostMapping(consumes = MediaType.APPLICATION_JSON_VALUE)
     @ResponseStatus(HttpStatus.CREATED)
     ApiResponse<TicketDto> createTicket(@CurrentActor ActorPrincipal actor, @Valid @RequestBody Create request) {
         return ApiResponse.of(service.createTicket(actor, request.subject(), request.description()));
+    }
+
+    @PostMapping(consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @ResponseStatus(HttpStatus.CREATED)
+    ApiResponse<TicketDto> createWithAttachment(@CurrentActor ActorPrincipal actor, @Valid @ModelAttribute Create request,
+                                               @RequestParam("file") List<MultipartFile> files) {
+        if (files.size() != 1) {
+            throw AppException.badRequest(ErrorCode.VALIDATION_FAILED, "Chỉ được đính kèm một tệp.");
+        }
+        return ApiResponse.of(service.createTicket(actor, request.subject(), request.description(), files.getFirst()));
+    }
+
+    @GetMapping("/{id}/attachment")
+    ResponseEntity<byte[]> downloadAttachment(@CurrentActor ActorPrincipal actor, @PathVariable UUID id) {
+        var file = service.downloadAttachment(actor, id);
+        var disposition = ContentDisposition.attachment().filename(file.getFilename(), StandardCharsets.UTF_8).build();
+        return ResponseEntity.ok().contentType(MediaType.APPLICATION_OCTET_STREAM)
+                .header(HttpHeaders.CONTENT_DISPOSITION, disposition.toString())
+                .cacheControl(CacheControl.noStore()).body(file.getContent());
     }
 
     @GetMapping

@@ -1,16 +1,22 @@
 package vn.edu.hcmus.helpdesk.ticket;
 
+import java.awt.image.BufferedImage;
+import java.io.ByteArrayOutputStream;
 import java.time.Duration;
 import java.util.*;
 import java.util.concurrent.*;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import javax.imageio.ImageIO;
+import org.apache.pdfbox.pdmodel.PDDocument;
+import org.apache.pdfbox.pdmodel.PDPage;
 import org.junit.jupiter.api.*;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.context.transaction.TestTransaction;
 import org.springframework.transaction.annotation.Transactional;
@@ -23,6 +29,8 @@ import vn.edu.hcmus.helpdesk.ticket.domain.*;
 import static org.assertj.core.api.Assertions.*;
 import static org.awaitility.Awaitility.await;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -121,6 +129,67 @@ class TicketPostgresTest {
                     .andExpect(status().isBadRequest())
                     .andExpect(jsonPath("$.error.code").value("VALIDATION_FAILED"));
         }
+    }
+
+    private MockHttpServletRequestBuilder upload(ActorPrincipal actor, String name, byte[] content) {
+        return multipart("/api/v1/tickets").file(new MockMultipartFile("file", name, "image/png", content))
+                .param("subject", "Màn hình hỏng").param("description", "Màn hình bị sọc ngang.")
+                .header("X-Actor-Id", actor.userId()).header("X-Actor-Role", actor.role().name());
+    }
+
+    @Test
+    @Transactional
+    void attachmentFollowsCurrentTicketAccessAndDownloadsAsBytes() throws Exception {
+        byte[] png = Base64.getDecoder().decode(
+                "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=");
+        var response = mvc.perform(upload(customer, "../ảnh.png", png))
+                .andExpect(status().isCreated()).andExpect(jsonPath("$.data.attachmentName").value("ảnh.png"))
+                .andReturn().getResponse();
+        UUID created = UUID.fromString(mapper.readTree(response.getContentAsByteArray()).at("/data/id").asText());
+        String detail = "/api/v1/tickets/" + created;
+        String download = detail + "/attachment";
+        mvc.perform(command(customer, get(detail), "")).andExpect(jsonPath("$.data.attachmentName").value("ảnh.png"));
+        for (var viewer : List.of(customer, agent, admin)) {
+            mvc.perform(command(viewer, get(download), ""))
+                    .andExpect(status().isOk()).andExpect(content().bytes(png))
+                    .andExpect(content().contentType("application/octet-stream"))
+                    .andExpect(header().string("Content-Disposition", org.hamcrest.Matchers.startsWith("attachment;")))
+                    .andExpect(header().string("Cache-Control", "no-store"));
+        }
+        service.claimTicket(agent, created, 0);
+        service.assignTicket(admin, created, otherAgent.userId(), 1);
+        mvc.perform(command(otherAgent, get(download), "")).andExpect(status().isOk()).andExpect(content().bytes(png));
+        mvc.perform(command(agent, get(download), "")).andExpect(status().isNotFound());
+        mvc.perform(command(user(UserRole.CUSTOMER), get(download), "")).andExpect(status().isNotFound());
+        mvc.perform(command(customer, get(path("/attachment")), "")).andExpect(status().isNotFound());
+    }
+
+    @Test
+    @Transactional
+    void acceptsPdfAndJpegAndChecksTheActualImageFormat() throws Exception {
+        try (var pdf = new PDDocument(); var output = new ByteArrayOutputStream()) {
+            pdf.addPage(new PDPage());
+            pdf.save(output);
+            mvc.perform(upload(customer, "hoa-don.PDF", output.toByteArray())).andExpect(status().isCreated());
+        }
+        var image = new ByteArrayOutputStream();
+        ImageIO.write(new BufferedImage(2, 2, BufferedImage.TYPE_INT_RGB), "jpeg", image);
+        mvc.perform(upload(customer, "screen.jpeg", image.toByteArray())).andExpect(status().isCreated());
+        mvc.perform(upload(customer, "screen.png", image.toByteArray())).andExpect(status().isUnsupportedMediaType());
+    }
+
+    @Test
+    void invalidAttachmentsDoNotCreateTickets() throws Exception {
+        mvc.perform(upload(agent, "image.png", new byte[1])).andExpect(status().isForbidden());
+        mvc.perform(upload(customer, "image.png", new byte[0])).andExpect(status().isBadRequest());
+        mvc.perform(upload(customer, "image.png", new byte[10 * 1024 * 1024 + 1]))
+                .andExpect(status().isPayloadTooLarge()).andExpect(jsonPath("$.error.code").value("FILE_TOO_LARGE"));
+        for (String name : List.of("image.exe", "image.png", "image.pdf", "image.jpg")) {
+            mvc.perform(upload(customer, name, "invalid".getBytes())).andExpect(status().isUnsupportedMediaType())
+                    .andExpect(jsonPath("$.error.code").value("UNSUPPORTED_FILE_TYPE"));
+        }
+        assertThat(db.queryForObject("select count(*) from tickets where requester_id = ?", Integer.class, customer.userId()))
+                .isEqualTo(1);
     }
 
     @Test

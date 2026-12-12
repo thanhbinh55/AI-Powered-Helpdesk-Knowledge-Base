@@ -19,8 +19,19 @@ import {
  */
 export const ticketApi = {
   /** UC-05 - Screen C02: Customer creates new support ticket (default OPEN, NORMAL) */
-  async createTicket(payload: CreateTicketRequest): Promise<TicketDto> {
+  async createTicket(payload: CreateTicketRequest, file?: File): Promise<TicketDto> {
+    if (file) {
+      const form = new FormData();
+      form.set('subject', payload.subject);
+      form.set('description', payload.description);
+      form.set('file', file);
+      return apiClient.post<TicketDto>('/api/v1/tickets', form);
+    }
     return apiClient.post<TicketDto>('/api/v1/tickets', payload);
+  },
+
+  async downloadAttachment(ticketId: string): Promise<Blob> {
+    return apiClient.download(`/api/v1/tickets/${ticketId}/attachment`);
   },
 
   /** UC-06 - Screens C01, A01, D01: Filter and order tickets before pagination. */
