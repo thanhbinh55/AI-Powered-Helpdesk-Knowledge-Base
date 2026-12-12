@@ -187,13 +187,13 @@ class KnowledgeHttpPostgresTest {
         worker.pollAndProcessNextJob();
         var detail = request("/api/v1/knowledge/documents/" + id, HttpMethod.GET, adminToken).getBody();
         assertThat(detail.at("/data/status").asText()).isEqualTo("FAILED");
-        assertThat(detail.at("/data/failureCode").asText()).isEqualTo("UNSUPPORTED_SCANNED_PDF");
+        assertThat(detail.at("/data/failureCode").asText()).isEqualTo("OCR_NO_TEXT");
         assertThat(detail.at("/data/published").asBoolean()).isFalse();
         assertThat(detail.at("/data/chunkCount").asInt()).isZero();
         var failed = db.queryForMap("select status,attempts,lease_token,locked_until,last_error_code from knowledge_ingestion_jobs where id=?", jobId);
         assertThat(failed.get("status")).isEqualTo("FAILED");
         assertThat(failed.get("attempts")).isEqualTo(1);
-        assertThat(failed.get("last_error_code")).isEqualTo("UNSUPPORTED_SCANNED_PDF");
+        assertThat(failed.get("last_error_code")).isEqualTo("OCR_NO_TEXT");
         assertThat(failed.get("lease_token")).isNull();
         assertThat(failed.get("locked_until")).isNull();
         db.update("update knowledge_ingestion_jobs set next_run_at=now()-interval '1 second' where id=?", jobId);

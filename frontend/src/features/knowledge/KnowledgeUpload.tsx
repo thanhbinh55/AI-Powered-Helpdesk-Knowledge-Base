@@ -53,7 +53,7 @@ export function KnowledgeUpload({ onCancel, onUploaded }: {
           }}>
             <Upload size={24} /><p>Kéo tệp vào đây hoặc</p>
             <button type="button" onClick={() => input.current?.click()}>Chọn tệp</button>
-            <p className="kb-caption">PDF có lớp chữ, TXT hoặc MD · Tối đa 10 MB</p>
+            <p className="kb-caption">PDF (có lớp chữ hoặc bản quét OCR), TXT hoặc MD · Tối đa 10 MB</p>
           </div>
           {file && <div className="kb-selected-file"><FileText size={20} /><div><strong>{file.name}</strong><p>{formatSize(file.size)}</p></div>
             <button className="kb-link" type="button" onClick={() => { setFile(null); setFileError(''); action.clearError(); }}>Bỏ chọn</button></div>}
@@ -69,7 +69,7 @@ export function KnowledgeUpload({ onCancel, onUploaded }: {
           <li><strong>Đang xử lý</strong><p>Trích văn bản và chia đoạn. Lỗi tạm thời được tự thử lại, tối đa 3 lần tính cả lần đầu.</p></li>
           <li><strong>Sẵn sàng</strong><p>Xử lý xong, tài liệu chờ bạn công bố.</p></li>
           <li><strong>Công bố</strong><p>Nhân viên tìm thấy tài liệu; trợ lý AI có thể trích dẫn.</p></li></ol>
-        <p>PDF bản quét chỉ có ảnh sẽ xử lý thất bại vì chưa được hỗ trợ.</p>
+        <p>PDF bản quét chỉ có ảnh sẽ được tự động nhận diện chữ (OCR, tối đa 20 trang) và chờ bạn công bố sau khi xử lý xong.</p>
       </aside>
     </div>
   </>;
