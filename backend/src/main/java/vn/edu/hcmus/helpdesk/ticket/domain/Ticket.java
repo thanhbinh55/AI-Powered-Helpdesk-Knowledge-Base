@@ -62,6 +62,14 @@ public class Ticket {
         updatedAt = now;
     }
 
+    public boolean changePriority(TicketPriority next, Instant now) {
+        if (status == TicketStatus.RESOLVED || status == TicketStatus.CLOSED) throw invalidTransition();
+        if (priority == next) return false;
+        priority = next;
+        updatedAt = now;
+        return true;
+    }
+
     public TicketStatus applyTransition(TicketAction action, UserRole role, Instant now) {
         boolean allowed = switch (action) {
             case CLOSE -> role == UserRole.CUSTOMER || role == UserRole.ADMIN;

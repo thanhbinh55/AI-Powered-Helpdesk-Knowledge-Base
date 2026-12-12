@@ -139,7 +139,8 @@ export type TicketBackendStatus =
   | 'RESOLVED'
   | 'CLOSED';
 
-export type TicketBackendPriority = 'LOW' | 'NORMAL' | 'HIGH' | 'URGENT';
+export type ManualTicketPriority = 'LOW' | 'NORMAL' | 'HIGH';
+export type TicketBackendPriority = ManualTicketPriority | 'URGENT';
 
 export type TicketAction = 'REQUEST_INFO' | 'RESOLVE' | 'CLOSE' | 'REOPEN';
 
@@ -151,7 +152,7 @@ export type TicketEventType =
   | 'ASSIGNED'
   | 'REASSIGNED'
   | 'STATUS_CHANGED'
-  | 'PRIORITY_CHANGED'; // PRIORITY_CHANGED is P1 (PLANNED)
+  | 'PRIORITY_CHANGED';
 
 export interface TicketDto {
   attachmentName?: string | null;

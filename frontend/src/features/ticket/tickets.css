@@ -304,7 +304,11 @@
 .tk-slip-fields strong, .tk-slip-fields time { color: var(--text-primary); font-size: 13px; font-weight: 600; }
 .tk-slip-body > .tk-stamp { transform: rotate(-4deg); }
 .tk-slip-fields .tk-stamp { margin-left: auto; transform: rotate(3deg); }
-.tk-slip-body > .tk-classification { display: block; margin-top: 6px; }
+.tk-priority { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 12px; margin-top: 6px; }
+.tk .tk-priority button {
+  padding: 4px 8px; font-size: 13px; color: var(--teal);
+  background: var(--bg-surface); border-color: var(--border-input);
+}
 /* Timings from DESIGN.md; rotate adds to the tilt the stamp already has. */
 .tk-stamped { animation: stamp .35s; }
 @keyframes stamp {
@@ -431,7 +435,7 @@
   .tk-agent-fields { display: grid; grid-template-columns: 128px 112px minmax(0, 1fr); column-gap: 16px; align-items: start; }
   .tk-workspace .tk-slip-body { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 12px; align-items: start; }
   .tk-workspace .tk-slip-body > .tk-stamp { grid-area: 1 / 2; }
-  .tk-workspace .tk-slip-fields, .tk-workspace .tk-slip-body > .tk-classification { grid-column: 1 / -1; }
+  .tk-workspace .tk-slip-fields, .tk-workspace .tk-priority { grid-column: 1 / -1; }
   .tk .tk-queue:not(.with-detail) .tk-row, .tk-customer .tk-row { min-height: 84px; }
   .tk-customer .tk-slip { grid-template-columns: 176px minmax(0, 1fr); }
 }

@@ -29,6 +29,8 @@ public class TicketController {
                   @NotBlank @Size(min = 10, max = 5000) String description) {}
     record Claim(@NotNull @PositiveOrZero Long version, @Size(max = 128) String claimReceipt) {}
     record Assignment(@NotNull UUID assignedAgentId, @NotNull @PositiveOrZero Long version) {}
+    record PriorityChange(@NotNull @Pattern(regexp = "LOW|NORMAL|HIGH") String priority,
+                          @NotNull @PositiveOrZero Long version) {}
     enum Action {
         REQUEST_INFO(TicketAction.WAIT_CUSTOMER), RESOLVE(TicketAction.RESOLVE),
         REOPEN(TicketAction.REOPEN), CLOSE(TicketAction.CLOSE);
@@ -89,6 +91,12 @@ public class TicketController {
     ApiResponse<TicketDto> assignTicket(@CurrentActor ActorPrincipal actor, @PathVariable UUID id,
                                         @Valid @RequestBody Assignment request) {
         return ApiResponse.of(service.assignTicket(actor, id, request.assignedAgentId(), request.version()));
+    }
+
+    @PatchMapping("/{id}/priority")
+    ApiResponse<TicketDto> updatePriority(@CurrentActor ActorPrincipal actor, @PathVariable UUID id,
+                                          @Valid @RequestBody PriorityChange request) {
+        return ApiResponse.of(service.updatePriority(actor, id, TicketPriority.valueOf(request.priority()), request.version()));
     }
 
     @PostMapping("/{id}/transitions")

@@ -5,11 +5,11 @@ import { useKnowledgeAction } from '../knowledge/knowledgeView';
 import { ApiClientError } from '../../lib/apiClient';
 import { ticketApi } from '../../services/ticketApi';
 import { ArticleDraft, MessageVisibility, TicketAction, TicketBackendStatus, TicketDto, TicketEventType, UserRole } from '../../types/api';
-import { AssignDialog, TicketDialog } from './TicketDialog';
+import { AssignDialog, PriorityDialog, TicketDialog } from './TicketDialog';
 import { ClassificationBadges, StatusStamp } from './TicketList';
 import { Composer, Thread } from './TicketConversation';
 import { formatTime } from '../../lib/formatTime';
-import { errorText, recommendedAgent, statusName, useLoad } from './ticketView';
+import { errorText, priorityChange, recommendedAgent, statusName, useLoad } from './ticketView';
 import { useTicketSummary } from './useCopilot';
 import { buildArticleDraft } from './articleDraft';
 import { setReplyDraftAccess, useReplyDraft } from './replyDrafts';
@@ -29,6 +29,7 @@ function EventHistory({ id }: { id: string }) {
   return <ol className="tk-history">{data.map(e => {
     const after = typeof e.newValue === 'object' && e.newValue ? e.newValue : {};
     return <li key={e.id}><strong>{eventNames[e.eventType]}</strong>
+      {e.eventType === 'PRIORITY_CHANGED' && <span> · {priorityChange(e)}</span>}
       {typeof after.status === 'string' && after.status in statusName && ' · ' + statusName[after.status as keyof typeof statusName]}
       {(typeof after.assignedAgentName === 'string' || typeof after.assignedAgentId === 'string') && (
         <small>Người phụ trách · {typeof after.assignedAgentName === 'string' ? after.assignedAgentName : String(after.assignedAgentId)}</small>
@@ -94,7 +95,7 @@ type Props = {
 export function TicketDetail({ id, role, actorId, openAssignment, copilotSlot, onBack, onAccessLost, onChange, onCreate, onComposeArticle, onSend }: Props) {
   const [revision, setRevision] = useState(0);
   const [history, setHistory] = useState(false);
-  const [dialog, setDialog] = useState<'close' | 'assign' | 'question' | 'conflict' | null>(openAssignment ? 'assign' : null);
+  const [dialog, setDialog] = useState<'close' | 'assign' | 'question' | 'priority' | 'conflict' | null>(openAssignment ? 'assign' : null);
   const [question, setQuestion] = useState('');
   const [claimConflict, setClaimConflict] = useState(false);
   const [error, setError] = useState<{ message: string; atRouting: boolean }>();
@@ -227,7 +228,11 @@ export function TicketDetail({ id, role, actorId, openAssignment, copilotSlot, o
               {customer && <StatusStamp key={ticket.status} status={ticket.status} stamped={stamped === ticket.status} customer />}
             </div>
             {!customer && <StatusStamp key={ticket.status} status={ticket.status} stamped={stamped === ticket.status} />}
-            {!customer && <ClassificationBadges ticket={ticket} />}
+            {!customer && <div className="tk-priority">
+              <ClassificationBadges ticket={ticket} detail />
+              {assigned && writable && <button type="button" disabled={busy} aria-haspopup="dialog"
+                onClick={() => { setError(undefined); setDialog('priority'); }}>Đổi mức ưu tiên</button>}
+            </div>}
             {ticket.attachmentName && <AttachmentDownload key={ticket.id} id={ticket.id} name={ticket.attachmentName} />}
           </div>
         </header>
@@ -290,6 +295,8 @@ export function TicketDetail({ id, role, actorId, openAssignment, copilotSlot, o
         </>}
       </>}
     {error && !error.atRouting && !dialog && <p role="alert">{error.message}</p>}
+    {dialog === 'priority' && ticket && <PriorityDialog ticket={ticket} busy={busy} error={error?.message} onClose={dismissDialog}
+      onSave={(priority, version) => change(() => ticketApi.updatePriority(id, priority, version))} />}
     {dialog === 'question' && ticket && <TicketDialog title="Yêu cầu thêm thông tin" busy={busy} onClose={dismissDialog}>
       <form {...vietnameseValidation} onSubmit={async e => {
         e.preventDefault();

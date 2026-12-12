@@ -195,6 +195,21 @@ public class TicketApplicationService implements TicketContextProvider {
     }
 
     @Transactional
+    public TicketDto updatePriority(ActorPrincipal actor, UUID id, TicketPriority priority, long version) {
+        Ticket ticket = visibleTicket(actor, id);
+        require(actor.isAdmin() || (actor.isAgent() && actor.userId().equals(ticket.getAssignedAgentId())));
+        checkVersion(ticket, version);
+        TicketPriority before = ticket.getPriority();
+        Instant now = Instant.now();
+        if (ticket.changePriority(priority, now)) {
+            tickets.flush();
+            record(ticket, actor, TicketEventType.PRIORITY_CHANGED,
+                    Map.of("priority", before.name()), Map.of("priority", priority.name()), now);
+        }
+        return toDto(ticket, actor);
+    }
+
+    @Transactional
     public TicketDto transitionTicket(ActorPrincipal actor, UUID id, TicketAction action, long version) {
         return transitionTicket(actor, id, action, version, null);
     }

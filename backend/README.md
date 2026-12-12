@@ -36,6 +36,10 @@ Trên mỗi instance, phân loại và tóm tắt dùng chung tối đa 4 lượ
 
 Quy tắc ưu tiên tìm các cụm “cháy nổ”, “rò điện”, “mất nguồn” trong tiêu đề và mô tả. Câu phủ định như “máy không bị rò điện” cũng nhận `URGENT`. Chỉ Admin thấy gợi ý định tuyến trên phiếu OPEN chưa gán nếu Agent còn hoạt động. Gợi ý dựa trên số phiếu đang giao cho từng Agent. Nhiều phiếu `OPEN` liên tiếp có thể cùng gợi ý một người trước khi nhân viên nhận việc.
 
+Để điều chỉnh mức ưu tiên theo US-15, mở chi tiết phiếu, chọn **Đổi mức ưu tiên**, chọn **Thấp**, **Bình thường** hoặc **Cao** rồi bấm **Lưu ưu tiên**. Agent được sửa phiếu mình phụ trách khi đang xử lý hoặc chờ khách hàng. Admin còn có thể sửa phiếu mới trước khi phân công. Phiếu đã giải quyết hoặc đã đóng chỉ hiển thị mức hiện tại.
+
+Hệ thống chỉ gắn **Khẩn cấp** khi tạo phiếu. Nếu kết quả phân loại chưa phù hợp, người có quyền có thể chuyển sang một trong ba mức thủ công. Mở **Lịch sử yêu cầu** để xem mức cũ, mức mới, người thực hiện và thời điểm. Nếu có xung đột, chọn **Xem dữ liệu mới** và kiểm tra lại phiếu trước khi sửa. [Hợp đồng API](../reports/MVP_CONTRACTS.md#4-ticket-mutation-và-claim)
+
 Không repository/entity chéo module; workflow cùng DB/transaction qua ports, message và APPLIED nguyên tử. Worker nhận/hoàn tất job transaction ngắn với lease token; provider ngoài transaction. Test giữ nguyên TC IDs trong SRS, không suy chất lượng AI từ fake. Analytics/reset password là backlog P1, chưa cài đặt trong cam kết trước 22/11.
 
 Biến môi trường mẫu ở [`.env.example`](../.env.example). Chạy test từ backend bằng `AI_MODE=mock KNOWLEDGE_POLL_DELAY_MS=3600000 ./mvnw --batch-mode --no-transfer-progress verify` với Java 21 và DB_URL/DB_USERNAME/DB_PASSWORD/JWT_SECRET của DB test PostgreSQL có pgvector. Xem hồ sơ bàn giao cho cách tạo DB tạm, giới hạn upload/parser và expected output. Chưa có bằng chứng CI/review thì không coi kết quả cục bộ là đã được merge hoặc nghiệm thu nhóm.

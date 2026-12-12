@@ -60,6 +60,24 @@ Mỗi version duy nhất; sau khi áp dụng baseline chung chỉ thêm migratio
 
 ## 4. Ticket mutation và claim
 
+**Đổi mức ưu tiên (US-15).** `PATCH /api/v1/tickets/{id}/priority` nhận JSON `{"priority":"HIGH","version":3}`. Dùng `version` tại thời điểm mở hộp thoại. Các giá trị được chọn là `LOW` (Thấp), `NORMAL` (Bình thường) và `HIGH` (Cao). Phiếu có thể mang mức `URGENT` (Khẩn cấp) do hệ thống gắn lúc tạo. Có thể chuyển từ mức đó sang một trong ba mức thủ công.
+
+| Trạng thái phiếu | Người được đổi ưu tiên |
+|---|---|
+| `OPEN` | Admin |
+| `IN_PROGRESS`, `WAITING_CUSTOMER` | Agent đang phụ trách hoặc Admin |
+| `RESOLVED`, `CLOSED` | Không ai |
+
+API trả HTTP 200 với `data` là phiếu sau xử lý. Khi mức ưu tiên thay đổi, hệ thống cập nhật `updatedAt`, tăng `version` một lần và ghi sự kiện nội bộ `PRIORITY_CHANGED` trong cùng giao dịch. Ví dụ, khi nâng từ Bình thường lên Cao, sự kiện có `oldValue.priority = NORMAL` và `newValue.priority = HIGH`. Phiếu giữ trạng thái và người phụ trách hiện tại. Gửi lại mức hiện tại với phiên bản hợp lệ trả về phiếu hiện có, giữ phiên bản và lịch sử.
+
+| HTTP | Mã lỗi | Trường hợp |
+|---|---|---|
+| 400 | `VALIDATION_FAILED` | Thiếu hoặc sai mức ưu tiên, thiếu phiên bản hoặc phiên bản âm |
+| 403 | `FORBIDDEN` | Customer xem phiếu của mình hoặc Agent xem phiếu chưa nhận và yêu cầu đổi ưu tiên |
+| 404 | `RESOURCE_NOT_FOUND` | Phiếu không tồn tại hoặc nằm ngoài phạm vi được xem |
+| 409 | `INVALID_TICKET_TRANSITION` | Phiếu đã giải quyết hoặc đã đóng |
+| 409 | `TICKET_VERSION_CONFLICT` | Phiên bản đã cũ hoặc có cập nhật đồng thời. Tải lại phiếu trước khi chọn mức mới |
+
 Mỗi mutation kiểm tra actor enabled, role/ownership, state và ghi event trong cùng transaction. Tất cả đường cập nhật ticket phải tương thích `@Version`. Claim dùng conditional update có `status='OPEN' AND assigned_agent_id IS NULL`, gán người nhận và **tăng `version=version+1`**; kiểm tra expected version khi endpoint có nhận version. Số dòng cập nhật phải đúng 1. Nếu 0, phân loại không tồn tại/không có quyền trước khi trả 409 `TICKET_ALREADY_CLAIMED` hoặc `TICKET_VERSION_CONFLICT` theo contract.
 
 Bulk update bỏ qua optimistic locking tự động; không dựa riêng vào annotation `@Version`. Flush thay đổi cần thiết và clear/refresh persistence context đúng lúc; không clear làm mất thay đổi chưa flush. Không giữ entity stale rồi save lại sau claim. Event CLAIMED và ticket update cùng transaction; event lỗi thì claim rollback. [Jakarta Persistence 3.1, Bulk Update/Delete](https://jakarta.ee/specifications/persistence/3.1/jakarta-persistence-spec-3.1.html).
@@ -121,14 +139,14 @@ Kết quả tạo và chi tiết phiếu trả `attachmentName` khi có tệp. `
 
 `GET /api/v1/tickets` kết hợp `q`, `status`, `assignedTo` và hai mốc UTC ISO 8601 tùy chọn. `createdFrom` tính cả thời điểm bắt đầu, `createdBefore` loại trừ thời điểm kết thúc. UI lấy đầu ngày đầu tiên và đầu ngày kế tiếp ngày cuối theo múi giờ trình duyệt để tính trọn các ngày đã chọn. `sort` nhận `UPDATED_DESC` (mặc định), `UPDATED_ASC`, `CREATED_DESC` hoặc `CREATED_ASC`. Khi trùng thời điểm, hệ thống sắp theo `id` cùng chiều trước khi phân trang. Khoảng thời gian rỗng, đảo ngược hoặc tiêu chí sai trả HTTP 400 `VALIDATION_FAILED`.
 
-API wrapper `{data:...}`, pagination `{data:[],page:{number,size,totalElements,totalPages}}`, error `{error:{code,message,requestId}}`; timestamps UTC ISO 8601. TicketStatus gồm **WAITING_CUSTOMER**; priority chỉ LOW/NORMAL/HIGH. HTTP 400 validation, 401 auth, 403 role/disabled, 404 resource/ownership, 409 state/version, 413 size, 429 quota; 502 output/provider lỗi, 504 AI timeout. Không trả raw provider error chứa secrets.
+API wrapper `{data:...}`, pagination `{data:[],page:{number,size,totalElements,totalPages}}`, error `{error:{code,message,requestId}}`; timestamps UTC ISO 8601. TicketStatus gồm **WAITING_CUSTOMER**. Các mức ưu tiên và quyền cập nhật được mô tả ở Mục 4. HTTP 400 validation, 401 auth, 403 role/disabled, 404 resource/ownership, 409 state/version, 413 size, 429 quota; 502 output/provider lỗi, 504 AI timeout. Không trả raw provider error chứa secrets.
 
 Prototype React đang có dữ liệu mock; chưa coi `frontend/src/types/index.ts` là API contract. Trong task frontend của từng module, tạo API DTO và adapter vào view model; không đổi tên SQL/DTO cho khớp mock một cách tự phát.
 
 | Prototype hiện có | API chuẩn / việc phải làm từ 09/11 |
 |---|---|
 | `title`, customer/assignee object | `subject`, requester/assigned IDs và DTO hiển thị có quyền; adapter ánh xạ |
-| TicketStatus thiếu WAITING_CUSTOMER, có priority URGENT | Bổ sung WAITING_CUSTOMER; bỏ URGENT khỏi UI P0 và fixtures, không silently hạ mức |
+| TicketStatus thiếu WAITING_CUSTOMER, có priority URGENT | Hỗ trợ WAITING_CUSTOMER và hiển thị URGENT cho nhân viên, quản trị viên khi API trả về mức này |
 | Message `content`, `isInternal` | `body`, `visibility`; author lấy principal, không tin sender từ browser |
 | Document `PENDING`, `isPublished`, fileSize string | status document UPLOADED/PROCESSING/READY/FAILED/ARCHIVED, `published`, `sizeBytes` số; PENDING là job |
 | AI `draftReply`, `confidence` | `id`, `ticketId`, `status`, `suggestedText` nullable, `needsHumanReview`; không hiển thị confidence như độ chính xác |

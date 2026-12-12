@@ -4,6 +4,7 @@ import {
   ClaimTicketRequest,
   CreateTicketMessageRequest,
   CreateTicketRequest,
+  ManualTicketPriority,
   PageResponse,
   TicketDto,
   TicketEventDto,
@@ -67,6 +68,11 @@ export const ticketApi = {
    */
   async assignTicket(ticketId: string, payload: AssignTicketRequest): Promise<TicketDto> {
     return apiClient.patch<TicketDto>(`/api/v1/tickets/${ticketId}/assignment`, payload);
+  },
+
+  /** US-15 - Change priority independently of the ticket workflow. */
+  async updatePriority(ticketId: string, priority: ManualTicketPriority, version: number): Promise<TicketDto> {
+    return apiClient.patch<TicketDto>(`/api/v1/tickets/${ticketId}/priority`, { priority, version });
   },
 
   /**

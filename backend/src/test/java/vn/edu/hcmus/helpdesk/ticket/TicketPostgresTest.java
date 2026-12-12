@@ -382,6 +382,70 @@ class TicketPostgresTest {
     }
 
     @Test
+    void priorityChangesAreVersionedAndAuditedIndependentlyOfStatus() throws Exception {
+        mvc.perform(priority(admin, "HIGH", 0)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.priority").value("HIGH"))
+                .andExpect(jsonPath("$.data.status").value("OPEN"))
+                .andExpect(jsonPath("$.data.version").value(1));
+        var claimed = service.claimTicket(agent, id, 1);
+        mvc.perform(priority(agent, "HIGH", claimed.version())).andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.version").value(claimed.version()));
+        assertThat(service.getTicket(agent, id).updatedAt()).isEqualTo(claimed.updatedAt());
+        mvc.perform(priority(agent, "LOW", claimed.version())).andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.status").value("IN_PROGRESS"))
+                .andExpect(jsonPath("$.data.assignedAgentId").value(agent.userId().toString()))
+                .andExpect(jsonPath("$.data.version").value(3));
+        mvc.perform(priority(admin, "NORMAL", claimed.version())).andExpect(status().isConflict())
+                .andExpect(jsonPath("$.error.code").value("TICKET_VERSION_CONFLICT"));
+        var waiting = service.transitionTicket(agent, id, TicketAction.WAIT_CUSTOMER, 3, "Mẫu TV nào?");
+        mvc.perform(priority(agent, "NORMAL", waiting.version())).andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.status").value("WAITING_CUSTOMER"))
+                .andExpect(jsonPath("$.data.priority").value("NORMAL"));
+        assertThat(service.listEvents(admin, id)).filteredOn(e -> e.eventType() == TicketEventType.PRIORITY_CHANGED)
+                .hasSize(3).element(1).satisfies(event -> {
+                    assertThat(event.actorId()).isEqualTo(agent.userId());
+                    assertThat(event.oldValue()).containsExactly(entry("priority", "HIGH"));
+                    assertThat(event.newValue()).containsExactly(entry("priority", "LOW"));
+                });
+        assertThat(service.customerStatusChanges(customer, id)).hasSize(2);
+    }
+
+    @Test
+    void priorityRequiresCurrentStaffAccessAndAnActiveTicket() throws Exception {
+        mvc.perform(priority(customer, "HIGH", 0)).andExpect(status().isForbidden());
+        mvc.perform(priority(agent, "HIGH", 0)).andExpect(status().isForbidden());
+        for (String value : List.of("URGENT", "UNKNOWN")) {
+            mvc.perform(priority(admin, value, 0)).andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.error.code").value("VALIDATION_FAILED"));
+        }
+        mvc.perform(command(admin, patch(path("/priority")), "{\"priority\":\"HIGH\"}")).andExpect(status().isBadRequest());
+        service.claimTicket(agent, id, 0);
+        service.assignTicket(admin, id, otherAgent.userId(), 1);
+        mvc.perform(priority(agent, "HIGH", 1)).andExpect(status().isNotFound());
+        var resolved = service.transitionTicket(otherAgent, id, TicketAction.RESOLVE, 2);
+        mvc.perform(priority(otherAgent, "LOW", resolved.version())).andExpect(status().isConflict())
+                .andExpect(jsonPath("$.error.code").value("INVALID_TICKET_TRANSITION"));
+        var closed = service.transitionTicket(customer, id, TicketAction.CLOSE, resolved.version());
+        mvc.perform(priority(admin, "LOW", closed.version())).andExpect(status().isConflict());
+        assertThat(service.getTicket(admin, id).priority()).isEqualTo(TicketPriority.NORMAL);
+        assertThat(service.listEvents(admin, id)).noneMatch(e -> e.eventType() == TicketEventType.PRIORITY_CHANGED);
+    }
+
+    @Test
+    void concurrentPriorityUpdatesHaveOneWinnerAndOneEvent() throws Exception {
+        service.claimTicket(agent, id, 0);
+        race(priority(agent, "LOW", 1), priority(admin, "HIGH", 1));
+        var current = service.getTicket(admin, id);
+        assertThat(current.version()).isEqualTo(2);
+        assertThat(service.listEvents(admin, id)).filteredOn(e -> e.eventType() == TicketEventType.PRIORITY_CHANGED)
+                .singleElement().satisfies(e -> assertThat(e.newValue().get("priority")).isEqualTo(current.priority().name()));
+    }
+
+    private MockHttpServletRequestBuilder priority(ActorPrincipal actor, String priority, long version) {
+        return command(actor, patch(path("/priority")), "{\"priority\":\"%s\",\"version\":%d}".formatted(priority, version));
+    }
+
+    @Test
     void assignmentAndTransitionsRejectConcurrentVersions() throws Exception {
         String assignment = "{\"assignedAgentId\":\"%s\",\"version\":0}";
         race(command(admin, patch(path("/assignment")), assignment.formatted(agent.userId())),

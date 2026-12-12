@@ -10,10 +10,10 @@ export function StatusStamp({ status, customer, stamped }: { status: TicketBacke
   return <span className={`tk-stamp status-${status}${stamped ? ' tk-stamped' : ''}`}>{statusLabel(status, customer)}</span>;
 }
 
-export function ClassificationBadges({ ticket, labelled }: { ticket: TicketDto; labelled?: boolean }) {
+export function ClassificationBadges({ ticket, labelled, detail }: { ticket: TicketDto; labelled?: boolean; detail?: boolean }) {
   const category = ticket.category?.trim();
   const label = ticket.priority === 'URGENT' ? 'Khẩn cấp' : ticket.priority === 'HIGH' ? 'Ưu tiên cao' : ticket.priority === 'LOW' ? 'Ưu tiên thấp'
-    : ticket.priority === 'NORMAL' && category ? 'Ưu tiên thường' : '';
+    : ticket.priority === 'NORMAL' && (category || detail) ? 'Ưu tiên thường' : '';
   if (!category && !label) return null;
   return <span className="tk-classification">
     {labelled && <span className="tk-kicker">Phân loại</span>}
