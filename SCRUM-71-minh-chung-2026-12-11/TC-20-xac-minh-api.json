@@ -1,0 +1,8 @@
+{
+  "tai_khoan_thu": "hoai.nam.scrum71.2a5ef8bb@example.test",
+  "ho_so_truoc_khi_doi_http": 200,
+  "gia_han_phien_cu_thu_nhat_http": 401,
+  "ma_phan_hoi_phien_cu_thu_nhat": "REFRESH_TOKEN_REVOKED",
+  "gia_han_phien_cu_thu_hai_http": 401,
+  "ma_phan_hoi_phien_cu_thu_hai": "REFRESH_TOKEN_REVOKED"
+}

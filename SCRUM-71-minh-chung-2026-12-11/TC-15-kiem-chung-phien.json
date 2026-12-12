@@ -1,0 +1,58 @@
+{
+  "test": 15,
+  "mode": "Render thật · yêu cầu đầu không mang thông tin truy cập và lỗi kết nối chỉ ở phiên trình duyệt kiểm thử",
+  "events": [
+    {
+      "path": "/api/v1/tickets",
+      "status": 200
+    },
+    {
+      "path": "/api/v1/tickets",
+      "status": 200
+    },
+    {
+      "path": "/api/v1/tickets",
+      "status": 401
+    },
+    {
+      "path": "/api/v1/tickets",
+      "status": 401
+    },
+    {
+      "path": "/api/v1/auth/refresh",
+      "network": "net::ERR_INTERNET_DISCONNECTED"
+    },
+    {
+      "path": "/api/v1/tickets",
+      "status": 401
+    },
+    {
+      "path": "/api/v1/auth/refresh",
+      "network": "net::ERR_INTERNET_DISCONNECTED"
+    },
+    {
+      "path": "/api/v1/tickets",
+      "status": 200
+    },
+    {
+      "path": "/api/v1/tickets",
+      "status": 401
+    },
+    {
+      "path": "/api/v1/auth/refresh",
+      "network": "net::ERR_INTERNET_DISCONNECTED"
+    },
+    {
+      "path": "/api/v1/tickets",
+      "status": 401
+    },
+    {
+      "path": "/api/v1/auth/refresh",
+      "status": 200
+    },
+    {
+      "path": "/api/v1/tickets",
+      "status": 200
+    }
+  ]
+}
