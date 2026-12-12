@@ -78,6 +78,14 @@ class IdentitySecurityUnitTest {
     }
 
     @Test
+    void passwordLengthMinimumIsEightCharacters() {
+        passwordPolicy.validate("password", "Ab7!xQ9z");
+        assertThatThrownBy(() -> passwordPolicy.validate("password", "Ab7!xQ9"))
+                .isInstanceOf(AppException.class)
+                .hasMessageContaining("ít nhất 8 ký tự");
+    }
+
+    @Test
     void tcId02_loginUsesBCryptAndReturnsIdenticalGenericError() {
         String bcryptHash = passwordEncoder.encode("Correct@123");
         assertThat(bcryptHash).startsWith("$2");

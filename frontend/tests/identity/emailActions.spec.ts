@@ -34,7 +34,7 @@ test('registration maps validation errors to fields and shows the email cooldown
 for (const [action, title] of [['verify-email', 'Hoàn tất đăng ký'], ['reset-password', 'Đặt lại mật khẩu']] as const) {
   test(`email action ${action} submits only after confirmation`, async ({ page }) => {
     const token = 'a'.repeat(43);
-    const password = 'Một cụm mật khẩu dài';
+    const password = 'Ab7!xQ9z';
     let submissions = 0;
     await page.route(`**/api/v1/auth/${action}`, route => {
       submissions++;
@@ -46,9 +46,15 @@ for (const [action, title] of [['verify-email', 'Hoàn tất đăng ký'], ['res
     await expect(page.getByRole('heading', { name: title })).toBeVisible();
     expect(new URL(page.url()).hash).toBe('');
     expect(submissions).toBe(0);
+    const save = page.getByRole('button', { name: 'Lưu mật khẩu' });
+    await page.getByLabel('Mật khẩu mới').fill(password.slice(0, -1));
+    await page.getByLabel('Nhập lại mật khẩu').fill(password.slice(0, -1));
+    await save.click();
+    await expect(page.getByRole('alert')).toContainText('ít nhất 8 ký tự');
+    expect(submissions).toBe(0);
     await page.getByLabel('Mật khẩu mới').fill(password);
     await page.getByLabel('Nhập lại mật khẩu').fill(password);
-    await page.getByRole('button', { name: 'Lưu mật khẩu' }).click();
+    await save.click();
     await expect(page.getByRole('status')).toContainText('đã được');
     expect(submissions).toBe(1);
   });

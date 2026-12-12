@@ -51,7 +51,7 @@ public final class PasswordPolicy {
         if (password.codePoints().allMatch(cp -> Character.isWhitespace(cp) || Character.isSpaceChar(cp))) {
             fail(field, "Mật khẩu không được để trống");
         }
-        if (length < 15) fail(field, "Mật khẩu phải có ít nhất 15 ký tự");
+        if (length < 8) fail(field, "Mật khẩu phải có ít nhất 8 ký tự");
         if (password.getBytes(StandardCharsets.UTF_8).length > 72) {
             fail(field, "Mật khẩu tối đa 72 byte UTF-8. Ký tự có dấu có thể chiếm nhiều byte.");
         }

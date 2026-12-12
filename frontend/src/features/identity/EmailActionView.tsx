@@ -86,7 +86,7 @@ export function EmailActionView({ action, onLogin, onEditEmail }: {
               aria-invalid={Boolean(errors.password)} aria-describedby={errors.password ? 'email-action-password-error' : 'email-action-password-help'}
               onChange={event => setPassword(event.target.value)} />
           </label>
-          <p id="email-action-password-help" className="text-sm">Tối thiểu 15 ký tự. Có thể dùng cụm mật khẩu.</p>
+          <p id="email-action-password-help" className="text-sm">Tối thiểu 8 ký tự. Có thể dùng cụm mật khẩu.</p>
           {errors.password && <p id="email-action-password-error" role="alert" className="text-sm text-[#9e1028]">{errors.password}</p>}
           <label className="block">Nhập lại mật khẩu
             <input type="password" autoComplete="new-password" required className={inputClass} value={confirmation}

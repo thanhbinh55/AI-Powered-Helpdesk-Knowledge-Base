@@ -300,7 +300,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                     minLength={15}
                     value={newPassword}
                     onChange={(e) => setNewPassword(e.target.value)}
-                    placeholder="Tối thiểu 15 ký tự"
+                    placeholder="Tối thiểu 8 ký tự"
                     className="w-full h-[44px] px-3 bg-white border border-[#7585b2] rounded-[6px] text-base sm:text-[14px] text-[#161a24] placeholder:text-[#5c6882] focus:outline-none focus:border-[#1d3fa8]"
                   />
                 </div>
