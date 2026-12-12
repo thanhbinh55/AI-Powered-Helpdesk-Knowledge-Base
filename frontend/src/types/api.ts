@@ -52,6 +52,7 @@ export type BackendErrorCode =
   | 'SUGGESTION_NOT_APPLICABLE'
   | 'DOCUMENT_NOT_READY'
   | 'INGESTION_ATTEMPTS_EXHAUSTED'
+  | 'AUTH_RATE_LIMITED'
   | 'AI_RATE_LIMITED'
   | 'AI_PROVIDER_ERROR'
   | 'AI_PROVIDER_TIMEOUT'
@@ -85,12 +86,6 @@ export interface UserProfileDto {
   updatedAt?: string;
 }
 
-export interface RegisterRequest {
-  fullName: string;
-  email: string;
-  password: string;
-  confirmPassword: string;
-}
 
 export interface LoginRequest {
   email: string;

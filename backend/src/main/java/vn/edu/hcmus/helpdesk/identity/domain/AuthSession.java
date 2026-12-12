@@ -27,6 +27,9 @@ public class AuthSession {
     @Column(name = "user_id", nullable = false, updatable = false)
     private UUID userId;
 
+    @Column(name = "family_id", nullable = false, updatable = false)
+    private UUID familyId;
+
     @Column(name = "refresh_token_hash", nullable = false, length = 128, unique = true)
     private String refreshTokenHash;
 
@@ -42,8 +45,9 @@ public class AuthSession {
     @Column(name = "last_used_at")
     private Instant lastUsedAt;
 
-    private AuthSession(UUID id, UUID userId, String refreshTokenHash, Instant expiresAt, Instant now) {
+    private AuthSession(UUID id, UUID familyId, UUID userId, String refreshTokenHash, Instant expiresAt, Instant now) {
         this.id = id;
+        this.familyId = familyId;
         this.userId = userId;
         this.refreshTokenHash = refreshTokenHash;
         this.expiresAt = expiresAt;
@@ -51,7 +55,12 @@ public class AuthSession {
     }
 
     public static AuthSession create(UUID userId, String refreshTokenHash, Instant expiresAt, Instant now) {
-        return new AuthSession(UUID.randomUUID(), userId, refreshTokenHash, expiresAt, now);
+        return create(userId, refreshTokenHash, expiresAt, now, null);
+    }
+
+    public static AuthSession create(UUID userId, String refreshTokenHash, Instant expiresAt, Instant now, UUID familyId) {
+        UUID id = UUID.randomUUID();
+        return new AuthSession(id, familyId == null ? id : familyId, userId, refreshTokenHash, expiresAt, now);
     }
 
     public boolean isActive(Instant now) {

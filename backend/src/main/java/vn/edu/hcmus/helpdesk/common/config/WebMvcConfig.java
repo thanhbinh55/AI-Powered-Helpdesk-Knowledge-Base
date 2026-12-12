@@ -35,7 +35,7 @@ public class WebMvcConfig implements WebMvcConfigurer {
                 .allowedOrigins(allowedOrigins)
                 .allowedMethods("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS")
                 .allowedHeaders("*")
-                .exposedHeaders("X-Request-Id")
+                .exposedHeaders("X-Request-Id", "Retry-After")
                 .allowCredentials(true)
                 .maxAge(3600);
     }

@@ -10,7 +10,6 @@ import vn.edu.hcmus.helpdesk.common.error.AppException;
 import vn.edu.hcmus.helpdesk.common.error.ErrorCode;
 import vn.edu.hcmus.helpdesk.identity.api.dto.AuthDtos.AuthTokenResponse;
 import vn.edu.hcmus.helpdesk.identity.api.dto.AuthDtos.LoginRequest;
-import vn.edu.hcmus.helpdesk.identity.api.dto.AuthDtos.RegisterRequest;
 import vn.edu.hcmus.helpdesk.identity.api.dto.AuthDtos.UserProfileDto;
 import vn.edu.hcmus.helpdesk.identity.domain.AuthSession;
 import vn.edu.hcmus.helpdesk.identity.domain.User;
@@ -20,6 +19,8 @@ import vn.edu.hcmus.helpdesk.identity.infrastructure.UserRepository;
 
 import java.time.Instant;
 import java.util.Map;
+import java.util.UUID;
+import java.util.function.Consumer;
 
 /**
  * Handles customer registration, login, atomic refresh-token rotation, and logout (UC-01, UC-02).
@@ -60,30 +61,6 @@ public class AuthApplicationService {
         this.lockDurationMinutes = Math.max(lockDurationMinutes, 1L);
     }
 
-    @Transactional
-    public UserProfileDto register(RegisterRequest request) {
-        if (!request.password().equals(request.confirmPassword())) {
-            throw new AppException(
-                    ErrorCode.VALIDATION_FAILED,
-                    "Mật khẩu và xác nhận mật khẩu không khớp",
-                    HttpStatus.BAD_REQUEST,
-                    Map.of("confirmPassword", "Xác nhận mật khẩu không khớp")
-            );
-        }
-
-        String normalizedEmail = User.normalizeEmail(request.email());
-        if (userRepository.existsByEmailIgnoreCase(normalizedEmail)) {
-            throw AppException.conflict(
-                    ErrorCode.EMAIL_ALREADY_EXISTS,
-                    "Địa chỉ email này đã được đăng ký"
-            );
-        }
-
-        String passwordHash = passwordEncoder.encode(request.password());
-        User customer = User.createCustomer(normalizedEmail, passwordHash, request.fullName(), Instant.now());
-        return UserProfileDto.from(userRepository.save(customer));
-    }
-
     @Transactional(noRollbackFor = AppException.class)
     public IssuedAuthTokens login(LoginRequest request) {
         Instant now = Instant.now();
@@ -118,7 +95,7 @@ public class AuthApplicationService {
         }
 
         user.resetLoginLockout(now);
-        return issueNewSession(user, now);
+        return issueNewSession(user, now, null);
     }
 
     private AppException accountLockedException(Instant lockedUntil) {
@@ -132,30 +109,25 @@ public class AuthApplicationService {
 
     @Transactional
     public IssuedAuthTokens rotateRefreshSession(String rawRefreshToken) {
+        return rotateRefreshSession(rawRefreshToken, ignored -> {});
+    }
+
+    @Transactional
+    public IssuedAuthTokens rotateRefreshSession(String rawRefreshToken, Consumer<UUID> checkFamily) {
         if (rawRefreshToken == null || rawRefreshToken.isBlank()) {
             throw AppException.unauthorized(ErrorCode.UNAUTHORIZED, "Thiếu refresh token");
         }
-
         Instant now = Instant.now();
         String tokenHash = jwtTokenProvider.hashRefreshToken(rawRefreshToken);
+        UUID userId = authSessionRepository.findUserIdByRefreshTokenHash(tokenHash)
+                .orElseThrow(AuthApplicationService::revokedRefresh);
+        // Use the same lock order as password changes and resets: user, then session.
+        User user = userRepository.findByIdForUpdate(userId)
+                .orElseThrow(AuthApplicationService::revokedRefresh);
         AuthSession existingSession = authSessionRepository.findByRefreshTokenHashForUpdate(tokenHash)
-                .orElseThrow(() -> AppException.unauthorized(
-                        ErrorCode.REFRESH_TOKEN_REVOKED,
-                        "Phiên đăng nhập không tồn tại hoặc đã bị thu hồi"
-                ));
-
-        if (!existingSession.isActive(now)) {
-            throw AppException.unauthorized(
-                    ErrorCode.REFRESH_TOKEN_REVOKED,
-                    "Phiên đăng nhập đã hết hạn hoặc bị thu hồi"
-            );
-        }
-
-        User user = userRepository.findById(existingSession.getUserId())
-                .orElseThrow(() -> AppException.unauthorized(
-                        ErrorCode.UNAUTHORIZED,
-                        "Tài khoản không còn tồn tại"
-                ));
+                .orElseThrow(AuthApplicationService::revokedRefresh);
+        if (!existingSession.isActive(now)) throw revokedRefresh();
+        checkFamily.accept(existingSession.getFamilyId());
 
         if (!user.isEnabled()) {
             existingSession.revoke(now);
@@ -167,7 +139,12 @@ public class AuthApplicationService {
 
         // Atomic rotation: revoke previous session and issue a new one in the same transaction
         existingSession.revoke(now);
-        return issueNewSession(user, now);
+        return issueNewSession(user, now, existingSession.getFamilyId());
+    }
+
+    private static AppException revokedRefresh() {
+        return AppException.unauthorized(ErrorCode.REFRESH_TOKEN_REVOKED,
+                "Phiên đăng nhập đã hết hạn hoặc bị thu hồi");
     }
 
     @Transactional
@@ -180,7 +157,7 @@ public class AuthApplicationService {
                 .ifPresent(session -> session.revoke(Instant.now()));
     }
 
-    private IssuedAuthTokens issueNewSession(User user, Instant now) {
+    private IssuedAuthTokens issueNewSession(User user, Instant now, UUID familyId) {
         String rawRefreshToken = jwtTokenProvider.generateOpaqueRefreshToken();
         String refreshHash = jwtTokenProvider.hashRefreshToken(rawRefreshToken);
         long refreshTtl = jwtTokenProvider.getRefreshTokenExpirationSeconds();
@@ -189,7 +166,7 @@ public class AuthApplicationService {
                 user.getId(),
                 refreshHash,
                 now.plusSeconds(refreshTtl),
-                now
+                now, familyId
         );
         authSessionRepository.save(session);
 

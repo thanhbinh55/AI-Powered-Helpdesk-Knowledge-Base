@@ -16,6 +16,9 @@ public interface AuthSessionRepository extends JpaRepository<AuthSession, UUID> 
 
     Optional<AuthSession> findByRefreshTokenHash(String refreshTokenHash);
 
+    @Query("SELECT s.userId FROM AuthSession s WHERE s.refreshTokenHash = :hash")
+    Optional<UUID> findUserIdByRefreshTokenHash(@Param("hash") String refreshTokenHash);
+
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("SELECT s FROM AuthSession s WHERE s.refreshTokenHash = :hash")
     Optional<AuthSession> findByRefreshTokenHashForUpdate(@Param("hash") String refreshTokenHash);

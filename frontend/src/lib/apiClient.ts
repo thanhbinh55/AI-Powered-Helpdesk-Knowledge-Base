@@ -19,15 +19,17 @@ export class ApiClientError extends Error {
   public readonly status: number;
   public readonly code: BackendErrorCode;
   public readonly requestId?: string;
+  public readonly retryAfterSeconds?: number;
   public readonly details?: Record<string, unknown>;
 
-  constructor(status: number, body: ErrorBody) {
+  constructor(status: number, body: ErrorBody, retryAfter?: string | null) {
     super(body.message || `HTTP Error ${status}`);
     this.name = 'ApiClientError';
     this.status = status;
     this.code = body.code || 'INTERNAL_SERVER_ERROR';
     this.requestId = body.requestId;
     this.details = body.details;
+    this.retryAfterSeconds = retryAfter && /^\d+$/.test(retryAfter) ? Number(retryAfter) : undefined;
   }
 }
 
@@ -46,6 +48,7 @@ let devActorHeader: DevActorHeader | null = null;
 // Single-flight promise for `/api/v1/auth/refresh`
 let activeRefreshPromise: Promise<AuthTokenResponse> | null = null;
 let authGeneration = 0;
+let refreshBlockedUntil = 0;
 
 export type SessionEndReason = 'DISABLED' | 'EXPIRED';
 let sessionEndedHandler: ((reason: SessionEndReason) => void) | null = null;
@@ -57,6 +60,7 @@ export function setSessionEndedHandler(handler: ((reason: SessionEndReason) => v
 
 export function setAccessToken(token: string | null): void {
   authGeneration += 1;
+  refreshBlockedUntil = 0;
   inMemoryAccessToken = token;
 }
 
@@ -85,6 +89,15 @@ function fetchResponse(path: string, options: RequestInit): Promise<Response> {
 }
 
 export async function refreshAuthSession(): Promise<AuthTokenResponse> {
+  const remainingSeconds = Math.ceil((refreshBlockedUntil - Date.now()) / 1000);
+  if (remainingSeconds > 0) {
+    throw new ApiClientError(429, {
+      code: 'AUTH_RATE_LIMITED',
+      message: 'Bạn thao tác quá nhanh. Vui lòng thử lại sau.',
+      requestId: '',
+      timestamp: new Date().toISOString(),
+    }, String(remainingSeconds));
+  }
   if (!activeRefreshPromise) {
     const startGeneration = authGeneration;
     activeRefreshPromise = (async () => {
@@ -98,14 +111,18 @@ export async function refreshAuthSession(): Promise<AuthTokenResponse> {
         });
         if (!response.ok) {
           const envelope = await response.json().catch(() => null) as Partial<ErrorEnvelope> | null;
-          throw new ApiClientError(response.status, envelope?.error ?? {
+          const error = new ApiClientError(response.status, envelope?.error ?? {
             code: response.status === 401 ? 'REFRESH_TOKEN_REVOKED' : 'INTERNAL_SERVER_ERROR',
             message: response.status === 401
               ? 'Phiên đăng nhập đã hết hạn hoặc bị thu hồi'
               : 'Không thể làm mới phiên lúc này. Vui lòng thử lại.',
             requestId: '',
             timestamp: new Date().toISOString(),
-          });
+          }, response.headers.get('Retry-After'));
+          if (response.status === 429 && startGeneration === authGeneration) {
+            refreshBlockedUntil = Date.now() + (error.retryAfterSeconds || 5) * 1000;
+          }
+          throw error;
         }
         const { data } = await response.json() as ApiResponse<AuthTokenResponse>;
         if (startGeneration !== authGeneration || !data?.accessToken) {
@@ -215,7 +232,7 @@ async function rawRequest<T>(path: string, options: RequestOptions = {}, respons
       sessionEndedHandler?.(reason);
     }
     if (envelope?.error && envelope.error.code) {
-      throw new ApiClientError(response.status, envelope.error);
+      throw new ApiClientError(response.status, envelope.error, response.headers.get("Retry-After"));
     }
     const fallbackByStatus: Record<number, string> = {
       400: 'Dữ liệu gửi lên không hợp lệ. Vui lòng kiểm tra lại.',
@@ -245,7 +262,7 @@ async function rawRequest<T>(path: string, options: RequestOptions = {}, respons
       message: fallbackMessage,
       requestId: response.headers.get('X-Request-Id') || '',
       timestamp: new Date().toISOString(),
-    });
+    }, response.headers.get('Retry-After'));
   }
 
   return parsed as T;

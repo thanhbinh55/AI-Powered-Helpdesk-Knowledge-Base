@@ -7,7 +7,6 @@ import {
   CreateAgentRequest,
   LoginRequest,
   PageResponse,
-  RegisterRequest,
   SetAgentEnabledRequest,
   UpdateProfileRequest,
   UserProfileDto,
@@ -21,10 +20,18 @@ let activeLogout: Promise<void> | null = null;
  */
 export const identityApi = {
   /** UC-01 (Flow A) - Screen I02: Register new CUSTOMER account */
-  async register(payload: RegisterRequest): Promise<UserProfileDto> {
-    return apiClient.post<UserProfileDto>('/api/v1/auth/register', payload, {
+  async register(payload: { fullName: string; email: string }): Promise<void> {
+    return apiClient.post<void>('/api/v1/auth/register', payload, {
       skipAuthRefresh: true,
     });
+  },
+
+  requestEmail(action: 'resend-verification' | 'forgot-password', email: string) {
+    return apiClient.post<void>(`/api/v1/auth/${action}`, { email }, { skipAuthRefresh: true });
+  },
+
+  completeEmail(action: 'verify-email' | 'reset-password', token: string, password: string, confirmPassword: string) {
+    return apiClient.post<void>(`/api/v1/auth/${action}`, { token, password, confirmPassword }, { skipAuthRefresh: true });
   },
 
   /** UC-01 (Flow B) - Screen I01/I05: Login and store accessToken in memory */

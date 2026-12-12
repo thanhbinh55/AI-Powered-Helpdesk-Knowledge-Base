@@ -42,6 +42,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 })
 class FullSystemE2EPostgresTest {
 
+    @org.springframework.boot.test.mock.mockito.MockBean
+    vn.edu.hcmus.helpdesk.identity.infrastructure.IdentityMail identityMail;
     @Autowired MockMvc mvc;
     @Autowired JdbcTemplate db;
     @Autowired ObjectMapper objectMapper;
@@ -80,13 +82,16 @@ class FullSystemE2EPostgresTest {
         String customerEmail = uniqueEmail("e2e-cust");
         String customerPass = randomPass();
         createdEmails.add(customerEmail);
-        mvc.perform(post("/api/v1/auth/register")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("""
-                                {"fullName":"Khach Hang E2E","email":"%s","password":"%s","confirmPassword":"%s"}
-                                """.formatted(customerEmail, customerPass, customerPass)))
-                .andExpect(status().isCreated())
-                .andExpect(jsonPath("$.data.role").value("CUSTOMER"));
+        org.mockito.Mockito.when(identityMail.configured()).thenReturn(true);
+        mvc.perform(post("/api/v1/auth/register").contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(java.util.Map.of("fullName", "Khach Hang E2E", "email", customerEmail))))
+                .andExpect(status().isAccepted());
+        var token = org.mockito.ArgumentCaptor.forClass(String.class);
+        org.mockito.Mockito.verify(identityMail).verification(org.mockito.Mockito.eq(customerEmail), token.capture());
+        mvc.perform(post("/api/v1/auth/verify-email").contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(java.util.Map.of(
+                                "token", token.getValue(), "password", customerPass, "confirmPassword", customerPass))))
+                .andExpect(status().isNoContent());
         String customerToken = login(customerEmail, customerPass);
 
         // 2. Customer creates an electronics warranty ticket

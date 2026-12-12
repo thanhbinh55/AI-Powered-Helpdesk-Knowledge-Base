@@ -43,3 +43,61 @@ Hệ thống chỉ gắn **Khẩn cấp** khi tạo phiếu. Nếu kết quả p
 Không repository/entity chéo module; workflow cùng DB/transaction qua ports, message và APPLIED nguyên tử. Worker nhận/hoàn tất job transaction ngắn với lease token; provider ngoài transaction. Test giữ nguyên TC IDs trong SRS, không suy chất lượng AI từ fake. Analytics/reset password là backlog P1, chưa cài đặt trong cam kết trước 22/11.
 
 Biến môi trường mẫu ở [`.env.example`](../.env.example). Chạy test từ backend bằng `AI_MODE=mock KNOWLEDGE_POLL_DELAY_MS=3600000 ./mvnw --batch-mode --no-transfer-progress verify` với Java 21 và DB_URL/DB_USERNAME/DB_PASSWORD/JWT_SECRET của DB test PostgreSQL có pgvector. Xem hồ sơ bàn giao cho cách tạo DB tạm, giới hạn upload/parser và expected output. Chưa có bằng chứng CI/review thì không coi kết quả cục bộ là đã được merge hoặc nghiệm thu nhóm.
+
+### Xác minh email và đặt lại mật khẩu
+
+Cấu hình `AUTH_PUBLIC_URL` bằng URL HTTPS của frontend. Chọn một nhà cung cấp qua `AUTH_MAIL_PROVIDER`:
+
+- `resend` (mặc định): dùng `AUTH_MAIL_FROM` và `AUTH_MAIL_API_KEY` của Resend.
+- `gmail`: dùng Gmail API qua HTTPS, cấu hình theo phần “Cấp quyền Gmail API” bên dưới.
+- `brevo`: dùng `AUTH_BREVO_FROM` (email đơn đã xác minh trong Senders) và `AUTH_BREVO_API_KEY` của Brevo. Tài khoản phải được bật quyền gửi email giao dịch. Thư có tên hiển thị Clarune.
+
+Mỗi lượt gửi chỉ gọi nhà cung cấp đang chọn. Gửi mail chạy sau khi giao dịch hoàn tất. Khi nhà cung cấp lỗi hoặc tiến trình khởi động lại trước khi gửi, người dùng có thể yêu cầu liên kết mới sau thời gian chờ. Đăng nhập của tài khoản hiện có vẫn hoạt động nếu môi trường chưa cấu hình nhà cung cấp mail.
+
+Thiết lập `AUTH_PASSWORD_BLOCKLIST_FILE` với danh sách băm SHA‑1 ngoại tuyến đã kiểm duyệt (mỗi dòng một digest hex) để mở rộng danh sách mật khẩu bị lộ. SHA‑1 chỉ dùng để tra cứu danh sách. Mật khẩu lưu trữ tiếp tục dùng BCrypt. Các mật khẩu đã lưu vẫn đăng nhập được và chính sách mới áp dụng khi thiết lập hoặc thay đổi mật khẩu.
+
+Các instance dùng chung PostgreSQL để đếm hạn mức. Mặc định dùng địa chỉ kết nối TCP. Nếu triển khai sau reverse proxy, chỉ bật `AUTH_FORWARD_HEADERS_STRATEGY=native` khi proxy ghi đè header từ client. Đặt `AUTH_TRUSTED_PROXIES` thành regex của proxy tin cậy. Nếu bỏ qua cấu hình này trong môi trường có proxy, IP trực tiếp có thể là IP chung của proxy.
+
+### Kiểm tra trước và sau deploy Render
+
+1. **Trước khi merge:** đợi Application CI đạt trên PR đã cập nhật từ nhánh đích. CI chạy bộ Maven với PostgreSQL/pgvector, build frontend và chạy Playwright.
+2. **Trước khi deploy:** trong Render đặt `AUTH_PUBLIC_URL` là URL HTTPS gốc người dùng mở và cấu hình sender cùng secret tương ứng với `AUTH_MAIL_PROVIDER`. Khi xác minh tên miền riêng, thêm các bản ghi DNS do nhà cung cấp cấp và chờ trạng thái Verified. Đặt `AUTH_MAIL_REQUIRED=true` để backend từ chối khởi động khi thiếu cấu hình. Giá trị này không kiểm tra quyền của khóa hoặc khả năng giao thư.
+3. **Kiểm tra nhận traffic:** đặt HTTP Health Check Path của Render thành `/api/v1/health`. Endpoint kiểm tra kết nối PostgreSQL. Sau deploy, kiểm tra cả backend và trang chủ bằng `python3 scripts/deploy/check_clarune.py https://clarune.onrender.com`.
+4. **Kiểm tra email thật:** chạy thêm `--test-email dia-chi-thu@example.com` với địa chỉ thử mới do nhóm kiểm soát. Script yêu cầu nhập hai liên kết nhận được trong terminal, xác minh đăng nhập trước và sau reset, kiểm tra liên kết đã dùng cùng mật khẩu và phiên cũ bị từ chối. Bài kiểm tra tạo tài khoản thử, gửi email thật và trả mã thoát khác 0 nếu gặp lỗi. Dùng một địa chỉ thử mới ở mỗi lượt. Không dùng tài khoản khách hàng.
+
+Health check có thể đạt ngay cả khi Resend từ chối sender, khóa hết quyền hoặc thư bị lọc. Xác nhận thư đến hộp thư thử là bước nghiệm thu riêng.
+
+### Demo Resend cục bộ
+
+Cần Docker Desktop đang chạy, Java 21, Node.js/npm, Maven (hoặc Maven Wrapper), OpenSSL và `AUTH_MAIL_API_KEY` trong file `.env` ở thư mục gốc. Chạy từ thư mục gốc:
+
+```sh
+python3 scripts/deploy/demo_resend.py
+```
+
+Mở `https://localhost:8443` trên chính máy chạy demo. Script dùng chứng chỉ tự ký cho localhost, nên trình duyệt có thể yêu cầu bạn xác nhận chứng chỉ của trang cục bộ. Script tự đặt sender là `onboarding@resend.dev` và dùng PostgreSQL tạm trên loopback. Kết nối DB trong `.env` không được dùng. Bấm Ctrl+C để dừng và xóa cơ sở dữ liệu thử.
+
+Đăng ký bằng chính email của tài khoản Resend, mở thư xác minh để đặt mật khẩu, đăng nhập, sau đó đăng xuất và chọn **Quên mật khẩu?** để thử gửi liên kết đặt lại. Khi thử lại từ đầu, khởi động một phiên demo mới để dùng cơ sở dữ liệu trống.
+
+### Cấp quyền Gmail API
+
+Chọn cách thiết lập OAuth cho hộp thư gửi:
+
+- **Personal mode** phù hợp khi chỉ tài khoản tạo dự án Google Cloud cấp quyền cho hộp thư gửi. Dùng [trang tạo dự án Personal mode](https://console.cloud.google.com/auth/overview/personal) để tạo OAuth client loại **Desktop app**. Chế độ này không áp dụng hạn 7 ngày của External Testing. [Tài liệu Google về Personal mode](https://support.google.com/cloud/answer/15544987#personal-mode)
+- **External** cho phép các tài khoản khác cấp quyền OAuth theo cấu hình **Audience**. Với External Testing, thêm hộp thư gửi vào **Audience → Test users**. Tạo OAuth client loại **Desktop app** trong **Clients**.
+
+Bật [Gmail API](https://console.cloud.google.com/apis/library/gmail.googleapis.com) trong dự án chứa OAuth client rồi tải JSON của client về máy.
+
+Chạy từ thư mục gốc, thay đường dẫn và email bằng thông tin của hộp thư gửi:
+
+```sh
+python3 scripts/deploy/authorize_gmail.py ~/Downloads/client_secret.json --sender clarune-demo@gmail.com
+```
+
+Chọn đúng tài khoản gửi thư khi Google mở trình duyệt. Script yêu cầu scope `gmail.send` và lưu bốn biến `AUTH_GMAIL_FROM`, `AUTH_GMAIL_CLIENT_ID`, `AUTH_GMAIL_CLIENT_SECRET` và `AUTH_GMAIL_REFRESH_TOKEN` trong `.env` đã được git ignore. Giữ file JSON và các token trên máy hoặc trong trình quản lý secret của môi trường triển khai.
+
+Để dùng Gmail, đặt thêm `AUTH_MAIL_PROVIDER=gmail` và `AUTH_PUBLIC_URL` là URL HTTPS của môi trường đang thử. Người nhận thư có thể dùng địa chỉ ngoài tài khoản gửi. Họ không phải cấp quyền Google OAuth cho Clarune. OAuth dùng cho hộp thư gửi của nhóm.
+
+Với Google OAuth External ở trạng thái **Testing**, quyền gửi và refresh token hết hạn sau 7 ngày. Để dùng cho buổi chấm, chuyển dự án OAuth sang **In production** trong **Google Auth Platform → Audience → Publish app**. Nếu Google yêu cầu bổ sung thông tin, hoàn tất các mục được báo trong **Branding**. Việc đổi trạng thái OAuth diễn ra trong Google Cloud Console. [Trạng thái phát hành OAuth](https://support.google.com/cloud/answer/15549945)
+
+Sau khi **Audience** hiển thị **In production**, chạy lại `authorize_gmail.py` với OAuth client **Desktop app** và cùng hộp thư gửi. Cấp quyền lại để lưu refresh token mới vào `.env`. Khi triển khai, cập nhật `AUTH_GMAIL_REFRESH_TOKEN` bằng token mới và đặt `AUTH_PUBLIC_URL` bằng URL HTTPS của ứng dụng. Chủ hộp thư gửi là người cấp quyền OAuth. Bài kiểm tra sau deploy dùng một hộp thư nhận khác và kiểm tra cả xác minh đăng ký lẫn quên mật khẩu. [Các trường hợp token hết hiệu lực](https://developers.google.com/identity/protocols/oauth2#expiration)

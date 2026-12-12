@@ -16,22 +16,26 @@ public final class AuthDtos {
 
     private AuthDtos() {}
 
-    public record RegisterRequest(
+    public record StartRegistration(
             @NotBlank(message = "Họ và tên không được để trống")
-            @Size(min = 2, max = 120, message = "Họ và tên phải từ 2 đến 120 ký tự")
-            String fullName,
-
+            @Size(min = 2, max = 120, message = "Họ và tên phải từ 2 đến 120 ký tự") String fullName,
             @NotBlank(message = "Email không được để trống")
             @Email(message = "Email không đúng định dạng")
-            @Size(max = 255)
-            String email,
+            @Size(max = 255, message = "Email tối đa 255 ký tự") String email
+    ) {}
 
+    public record EmailRequest(
+            @NotBlank(message = "Email không được để trống")
+            @Email(message = "Email không đúng định dạng")
+            @Size(max = 255, message = "Email tối đa 255 ký tự") String email
+    ) {}
+
+    public record CompleteEmailAction(
+            @NotBlank @Size(min = 43, max = 43) String token,
             @NotBlank(message = "Mật khẩu không được để trống")
-            @Size(min = 8, max = 100, message = "Mật khẩu phải từ 8 đến 100 ký tự")
-            String password,
-
+            @Size(max = 100, message = "Mật khẩu vượt giới hạn độ dài") String password,
             @NotBlank(message = "Xác nhận mật khẩu không được để trống")
-            String confirmPassword
+            @Size(max = 100, message = "Xác nhận mật khẩu vượt giới hạn độ dài") String confirmPassword
     ) {}
 
     public record LoginRequest(
@@ -40,6 +44,7 @@ public final class AuthDtos {
             String email,
 
             @NotBlank(message = "Mật khẩu không được để trống")
+            @Size(max = 256, message = "Mật khẩu vượt giới hạn độ dài")
             String password
     ) {}
 

@@ -37,6 +37,10 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
     private static final Set<String> PUBLIC_PATHS = Set.of(
             "/api/v1/auth/register",
             "/api/v1/auth/login",
+            "/api/v1/auth/resend-verification",
+            "/api/v1/auth/verify-email",
+            "/api/v1/auth/forgot-password",
+            "/api/v1/auth/reset-password",
             "/api/v1/auth/refresh",
             "/api/v1/auth/logout",
             "/api/v1/health"
@@ -85,7 +89,7 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
             if (authHeader != null && authHeader.startsWith("Bearer ")) {
                 String token = authHeader.substring(7).trim();
                 ParsedAccessToken parsed = jwtTokenProvider.parseAccessToken(token);
-                ActorPrincipal actor = userPrincipalPort.loadActiveActor(parsed.userId());
+                ActorPrincipal actor = userPrincipalPort.loadTokenActor(parsed.userId(), parsed.credentialVersion());
                 ActorContext.set(actor, request);
             } else if (request.getRequestURI().startsWith("/api/v1/") && !hasValidDevActorHeaders(request)) {
                 throw AppException.unauthorized(

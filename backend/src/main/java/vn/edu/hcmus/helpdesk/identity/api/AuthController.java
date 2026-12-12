@@ -18,8 +18,13 @@ import vn.edu.hcmus.helpdesk.common.error.AppException;
 import vn.edu.hcmus.helpdesk.common.error.ErrorCode;
 import vn.edu.hcmus.helpdesk.identity.api.dto.AuthDtos.AuthTokenResponse;
 import vn.edu.hcmus.helpdesk.identity.api.dto.AuthDtos.LoginRequest;
-import vn.edu.hcmus.helpdesk.identity.api.dto.AuthDtos.RegisterRequest;
-import vn.edu.hcmus.helpdesk.identity.api.dto.AuthDtos.UserProfileDto;
+import vn.edu.hcmus.helpdesk.identity.api.dto.AuthDtos.StartRegistration;
+import vn.edu.hcmus.helpdesk.identity.api.dto.AuthDtos.EmailRequest;
+import vn.edu.hcmus.helpdesk.identity.api.dto.AuthDtos.CompleteEmailAction;
+import vn.edu.hcmus.helpdesk.identity.application.IdentityEmailService;
+import vn.edu.hcmus.helpdesk.identity.infrastructure.IdentityRateLimits;
+import vn.edu.hcmus.helpdesk.identity.infrastructure.IdentityAuthRateConfig;
+import org.springframework.core.env.Environment;
 import vn.edu.hcmus.helpdesk.identity.application.AuthApplicationService;
 import vn.edu.hcmus.helpdesk.identity.application.AuthApplicationService.IssuedAuthTokens;
 
@@ -39,15 +44,22 @@ public class AuthController {
 
     private final AuthApplicationService authApplicationService;
     private final boolean cookieSecure;
+    private final IdentityEmailService emailActions;
+    private final IdentityRateLimits limits;
+    private final Environment config;
     private final Set<String> allowedOrigins;
 
     @Autowired
     public AuthController(
-            AuthApplicationService authApplicationService,
+            AuthApplicationService authApplicationService, IdentityEmailService emailActions,
+            IdentityRateLimits limits, Environment config,
             @Value("${app.security.cookie.secure:false}") boolean cookieSecure,
             @Value("${app.cors.allowed-origins:http://localhost:5173,http://127.0.0.1:5173}") String allowedOriginsCsv
     ) {
         this.authApplicationService = authApplicationService;
+        this.emailActions = emailActions;
+        this.limits = limits;
+        this.config = config;
         this.cookieSecure = cookieSecure;
         this.allowedOrigins = Arrays.stream(allowedOriginsCsv.split(","))
                 .map(String::trim)
@@ -58,9 +70,33 @@ public class AuthController {
     }
 
     @PostMapping("/register")
-    public ResponseEntity<ApiResponse<UserProfileDto>> register(@Valid @RequestBody RegisterRequest request) {
-        UserProfileDto created = authApplicationService.register(request);
-        return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.of(created));
+    public ResponseEntity<Void> register(@Valid @RequestBody StartRegistration request) {
+        emailActions.startRegistration(request.email(), request.fullName());
+        return ResponseEntity.accepted().build();
+    }
+
+    @PostMapping("/resend-verification")
+    public ResponseEntity<Void> resend(@Valid @RequestBody EmailRequest request) {
+        emailActions.resendVerification(request.email());
+        return ResponseEntity.accepted().build();
+    }
+
+    @PostMapping("/verify-email")
+    public ResponseEntity<Void> verify(@Valid @RequestBody CompleteEmailAction request) {
+        emailActions.verify(request.token(), request.password(), request.confirmPassword());
+        return ResponseEntity.noContent().build();
+    }
+
+    @PostMapping("/forgot-password")
+    public ResponseEntity<Void> forgot(@Valid @RequestBody EmailRequest request) {
+        emailActions.requestReset(request.email());
+        return ResponseEntity.accepted().build();
+    }
+
+    @PostMapping("/reset-password")
+    public ResponseEntity<Void> reset(@Valid @RequestBody CompleteEmailAction request) {
+        emailActions.reset(request.token(), request.password(), request.confirmPassword());
+        return ResponseEntity.noContent().build();
     }
 
     @PostMapping("/login")
@@ -85,7 +121,8 @@ public class AuthController {
             HttpServletRequest servletRequest
     ) {
         enforceTrustedOrigin(servletRequest);
-        IssuedAuthTokens rotated = authApplicationService.rotateRefreshSession(refreshToken);
+        IssuedAuthTokens rotated = authApplicationService.rotateRefreshSession(refreshToken, family ->
+                limits.require("refresh-family", family.toString(), IdentityAuthRateConfig.max(config, "refresh-family", 10), 60));
         ResponseCookie cookie = buildRefreshCookie(
                 rotated.rawRefreshToken(),
                 rotated.refreshMaxAgeSeconds(),

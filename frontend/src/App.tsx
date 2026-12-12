@@ -14,6 +14,8 @@ import { QaView } from './features/qa';
 import { CustomerPortal, PortalView } from './features/customer';
 import { AdminAnalyticsView, AdminUserView } from './features/admin';
 import { LoginView, RegisterView, ProfileView } from './features/identity';
+import { EmailActionView, readEmailAction } from './features/identity/EmailActionView';
+import type { EmailAction } from './features/identity/EmailActionView';
 import './components/layout/shell.css';
 
 const pendingLogout = 'clarune-pending-logout';
@@ -65,6 +67,8 @@ const startAt = (user: UserProfileDto | null): Navigation => ({
 });
 
 export function App() {
+  const [emailAction, setEmailAction] = useState<EmailAction | null>(readEmailAction);
+  const openedEmailLink = useRef(Boolean(emailAction));
   const [authScreen, setAuthScreen] = useState<AuthScreen>('RESTORING');
   const [authUser, setAuthUser] = useState<UserProfileDto | null>(null);
   const [registeredEmail, setRegisteredEmail] = useState('');
@@ -110,6 +114,11 @@ export function App() {
   // Silent session restore on F5/reload using HttpOnly Refresh Cookie
   useEffect(() => {
     let mounted = true;
+    if (openedEmailLink.current) {
+      window.history.replaceState(window.history.state, '', window.location.pathname + window.location.search);
+      setAuthScreen('LOGIN');
+      return;
+    }
     if (hasPendingLogout()) {
       void finishLogout().catch(() => {
         if (mounted) setSessionNotice(logoutFailed);
@@ -221,6 +230,11 @@ export function App() {
     true
   );
 
+  if (emailAction) return <EmailActionView key={emailAction.mode} action={emailAction} onLogin={() => {
+    setEmailAction(null);
+    setAuthScreen('LOGIN');
+  }} />;
+
   if (authScreen === 'RESTORING') return <div className="min-h-screen bg-[#1d3fa8]" role="status" aria-label="Đang mở Clarune" />;
 
   if (authScreen === 'LOGIN') {
@@ -228,6 +242,7 @@ export function App() {
       <LoginView
         onLoginSuccess={handleLoginSuccess}
         notice={sessionNotice}
+        onForgotPassword={() => setEmailAction({ mode: 'forgot-password' })}
         onNavigateRegister={() => {
           setSessionNotice(undefined);
           setRegisteredEmail('');
@@ -242,7 +257,7 @@ export function App() {
     return (
       <RegisterView
         onRegisterSuccess={(email) => {
-          setRegisteredEmail(email);
+          setEmailAction({ mode: 'resend-verification', email });
           setAuthScreen('LOGIN');
         }}
         onNavigateLogin={() => setAuthScreen('LOGIN')}

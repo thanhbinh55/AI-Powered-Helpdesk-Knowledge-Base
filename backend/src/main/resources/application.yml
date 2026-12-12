@@ -35,7 +35,10 @@ spring:
 
 server:
   port: 8080
+  forward-headers-strategy: ${AUTH_FORWARD_HEADERS_STRATEGY:none}
   tomcat:
+    remoteip:
+      internal-proxies: ${AUTH_TRUSTED_PROXIES:(?!)}
     # Drain bounded rejected bodies so clients can receive the JSON 413 response.
     max-swallow-size: 12MB
   error:
@@ -50,6 +53,32 @@ app:
       duration-minutes: ${AUTH_LOCKOUT_DURATION_MINUTES:15}
     cookie:
       secure: ${AUTH_COOKIE_SECURE:false}
+  identity:
+    public-url: ${AUTH_PUBLIC_URL:}
+    mail-provider: ${AUTH_MAIL_PROVIDER:resend}
+    brevo-api-key: ${AUTH_BREVO_API_KEY:}
+    brevo-from: ${AUTH_BREVO_FROM:}
+    gmail-from: ${AUTH_GMAIL_FROM:}
+    gmail-client-id: ${AUTH_GMAIL_CLIENT_ID:}
+    gmail-client-secret: ${AUTH_GMAIL_CLIENT_SECRET:}
+    gmail-refresh-token: ${AUTH_GMAIL_REFRESH_TOKEN:}
+    mail-api-key: ${AUTH_MAIL_API_KEY:}
+    mail-from: ${AUTH_MAIL_FROM:}
+    mail-required: ${AUTH_MAIL_REQUIRED:false}
+    password-blocklist-file: ${AUTH_PASSWORD_BLOCKLIST_FILE:}
+    mail-per-hour: ${AUTH_MAIL_PER_HOUR:3}
+    mail-cooldown-seconds: ${AUTH_MAIL_COOLDOWN_SECONDS:60}
+    verify-ttl-seconds: ${AUTH_VERIFY_TTL_SECONDS:86400}
+    reset-ttl-seconds: ${AUTH_RESET_TTL_SECONDS:1800}
+    rate:
+      login: ${AUTH_RATE_LOGIN:30}
+      refresh: ${AUTH_RATE_REFRESH:60}
+      refresh-family: ${AUTH_RATE_REFRESH_FAMILY:10}
+      register: ${AUTH_RATE_REGISTER:10}
+      resend: ${AUTH_RATE_RESEND:5}
+      verify: ${AUTH_RATE_VERIFY:20}
+      forgot: ${AUTH_RATE_FORGOT:5}
+      reset: ${AUTH_RATE_RESET:20}
   knowledge:
     ingestion:
       poll-delay-ms: ${KNOWLEDGE_POLL_DELAY_MS:5000}

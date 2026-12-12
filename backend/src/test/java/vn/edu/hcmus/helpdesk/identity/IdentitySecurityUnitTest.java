@@ -15,7 +15,7 @@ import vn.edu.hcmus.helpdesk.common.security.UserRole;
 import vn.edu.hcmus.helpdesk.identity.api.AdminAgentController;
 import vn.edu.hcmus.helpdesk.identity.api.AuthController;
 import vn.edu.hcmus.helpdesk.identity.api.dto.AuthDtos.LoginRequest;
-import vn.edu.hcmus.helpdesk.identity.api.dto.AuthDtos.RegisterRequest;
+import vn.edu.hcmus.helpdesk.identity.application.PasswordPolicy;
 import vn.edu.hcmus.helpdesk.identity.api.dto.UserDtos.AgentStatusFilter;
 import vn.edu.hcmus.helpdesk.identity.api.dto.UserDtos.ChangePasswordRequest;
 import vn.edu.hcmus.helpdesk.identity.application.AuthApplicationService;
@@ -52,48 +52,29 @@ class IdentitySecurityUnitTest {
     private JwtTokenProvider jwtTokenProvider;
     private AuthApplicationService authService;
     private UserApplicationService userService;
+    private PasswordPolicy passwordPolicy;
 
     @BeforeEach
-    void setUp() {
+    void setUp() throws java.io.IOException {
         userRepository = mock(UserRepository.class);
         authSessionRepository = mock(AuthSessionRepository.class);
         passwordEncoder = new BCryptPasswordEncoder(10);
         jwtTokenProvider = new JwtTokenProvider(UNIT_TEST_SIGNING_KEY, 900L, 604800L);
         authService = new AuthApplicationService(
                 userRepository, authSessionRepository, passwordEncoder, jwtTokenProvider);
+        passwordPolicy = new PasswordPolicy("");
         userService = new UserApplicationService(
-                userRepository, authSessionRepository, passwordEncoder);
+                userRepository, authSessionRepository, passwordEncoder, passwordPolicy);
     }
 
     @Test
-    void tcId01_registerNormalizesEmailForcesCustomerRoleAndRejectsCaseInsensitiveDuplicate() {
-        when(userRepository.existsByEmailIgnoreCase("minh.tran@example.com")).thenReturn(false);
-        when(userRepository.save(any(User.class))).thenAnswer(inv -> inv.getArgument(0));
-
-        var created = authService.register(new RegisterRequest(
-                "Minh Tran",
-                "  Minh.Tran@Example.COM  ",
-                "Secret@123",
-                "Secret@123"
-        ));
-
-        assertThat(created.email()).isEqualTo("minh.tran@example.com");
-        assertThat(created.role()).isEqualTo(UserRole.CUSTOMER);
-        assertThat(created.enabled()).isTrue();
-
-        when(userRepository.existsByEmailIgnoreCase("minh.tran@example.com")).thenReturn(true);
-        assertThatThrownBy(() -> authService.register(new RegisterRequest(
-                "Minh Duplicate",
-                "MINH.TRAN@example.com",
-                "Secret@123",
-                "Secret@123"
-        )))
-                .isInstanceOf(AppException.class)
-                .satisfies(ex -> {
-                    AppException appEx = (AppException) ex;
-                    assertThat(appEx.getErrorCode()).isEqualTo(ErrorCode.EMAIL_ALREADY_EXISTS);
-                    assertThat(appEx.getHttpStatus().value()).isEqualTo(409);
-                });
+    void newPasswordsRequireLengthAndRejectCommonOrOversizeValues() {
+        passwordPolicy.validate("password", "đủ dài dễ nhớ hôm nay");
+        for (String password : java.util.List.of("12345678", "123456789012345", " ".repeat(20), "ế".repeat(25))) {
+            assertThatThrownBy(() -> passwordPolicy.validate("password", password))
+                    .isInstanceOf(AppException.class)
+                    .satisfies(error -> assertThat(((AppException) error).getDetails()).containsKey("password"));
+        }
     }
 
     @Test
@@ -128,7 +109,8 @@ class IdentitySecurityUnitTest {
                 customer.getId(), oldHash, Instant.now().plusSeconds(3600), Instant.now());
 
         when(authSessionRepository.findByRefreshTokenHashForUpdate(oldHash)).thenReturn(Optional.of(activeSession));
-        when(userRepository.findById(customer.getId())).thenReturn(Optional.of(customer));
+        when(authSessionRepository.findUserIdByRefreshTokenHash(oldHash)).thenReturn(Optional.of(customer.getId()));
+        when(userRepository.findByIdForUpdate(customer.getId())).thenReturn(Optional.of(customer));
         when(authSessionRepository.save(any(AuthSession.class))).thenAnswer(inv -> inv.getArgument(0));
 
         var rotated = authService.rotateRefreshSession(rawOldToken);
@@ -153,7 +135,7 @@ class IdentitySecurityUnitTest {
         String validJwt = jwtTokenProvider.generateAccessToken(agent, Instant.now());
 
         UserPrincipalPort principalPort = mock(UserPrincipalPort.class);
-        when(principalPort.loadActiveActor(agent.getId()))
+        when(principalPort.loadTokenActor(agent.getId(), 0))
                 .thenThrow(AppException.forbidden(ErrorCode.ACCOUNT_DISABLED, "Tài khoản đã bị vô hiệu hóa"));
 
         JwtAuthenticationFilter filter = new JwtAuthenticationFilter(
@@ -189,7 +171,7 @@ class IdentitySecurityUnitTest {
     void tcId06_changePasswordRejectsWrongCurrentPasswordWithBadRequest() {
         User user = User.createCustomer(
                 "me@example.com", passwordEncoder.encode("Current@123"), "Me", Instant.now());
-        when(userRepository.findById(user.getId())).thenReturn(Optional.of(user));
+        when(userRepository.findByIdForUpdate(user.getId())).thenReturn(Optional.of(user));
 
         assertThatThrownBy(() -> userService.changePassword(
                 user.getId(),
@@ -274,7 +256,7 @@ class IdentitySecurityUnitTest {
     void authControllerEnforcesCsrfOriginAndSetsSecureCookieOnHttps() {
         AuthApplicationService mockAuthService = mock(AuthApplicationService.class);
         AuthController controller = new AuthController(
-                mockAuthService,
+                mockAuthService, null, null, null,
                 false,
                 "http://localhost:5173,https://clarune.example.com"
         );

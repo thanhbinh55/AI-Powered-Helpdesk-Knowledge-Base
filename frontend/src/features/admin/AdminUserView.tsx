@@ -1,3 +1,4 @@
+import { passwordProblem } from '../identity/authForm';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { AlertCircle, Loader2, Search, UserPlus, X } from 'lucide-react';
 import { AgentStatusFilter, AgentSummaryDto } from '../../types/api';
@@ -156,8 +157,9 @@ export const AdminUserView: React.FC<AdminUserViewProps> = ({
       setCreateError('Email không được để trống.');
       return;
     }
-    if (isLiveAuth && !/^(?=.*[A-Za-z])(?=.*\d).{8,100}$/.test(newPassword)) {
-      setCreateError('Mật khẩu phải có ít nhất 8 ký tự, gồm cả chữ cái và chữ số.');
+    const issue = passwordProblem(newPassword);
+    if (isLiveAuth && issue) {
+      setCreateError(issue);
       return;
     }
 
@@ -454,7 +456,7 @@ export const AdminUserView: React.FC<AdminUserViewProps> = ({
                     autoComplete="new-password" aria-describedby="admin-password-hint" required />
                   <PasswordVisibilityButton visible={showPassword} onToggle={() => setShowPassword(prev => !prev)} />
                 </div>
-                <p id="admin-password-hint" className="text-xs text-[#4f5a73]">Từ 8 ký tự, có cả chữ và số.</p>
+                <p id="admin-password-hint" className="text-xs text-[#4f5a73]">Tối thiểu 15 ký tự. Có thể dùng cụm mật khẩu.</p>
               </div>}
             </fieldset>
             {createError && <p role="alert" className="rounded-md border border-[#f5c2ca] bg-[#fce9ec] p-3 text-sm text-[#9e1028]">{createError}</p>}

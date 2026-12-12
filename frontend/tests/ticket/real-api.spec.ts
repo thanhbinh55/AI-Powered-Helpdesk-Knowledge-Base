@@ -2,13 +2,15 @@ import { randomUUID } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { expect, Page, test } from '@playwright/test';
 
-test('a customer corrects an invalid attachment and downloads the original image', async ({ page, request }) => {
-  const email = `attachment-${randomUUID()}@example.test`;
-  const password = randomUUID() + 'Aa1!';
-  const registered = await request.post('/api/v1/auth/register', {
-    data: { email, password, confirmPassword: password, fullName: 'Khách kiểm thử' },
-  });
-  expect(registered.status()).toBe(201);
+function smokeCustomer() {
+  const email = process.env.TICKET_SMOKE_CUSTOMER_EMAIL;
+  const password = process.env.TICKET_SMOKE_CUSTOMER_PASSWORD;
+  if (!email || !password) throw new Error('Configure a verified customer in the disposable test DB.');
+  return { email, password };
+}
+
+test('a customer corrects an invalid attachment and downloads the original image', async ({ page }) => {
+  const { email, password } = smokeCustomer();
   await page.goto('/');
   await page.locator('#login-email').fill(email);
   await page.locator('#login-password').fill(password);
@@ -56,12 +58,10 @@ test('two Agents open one ticket, then claim it in order from separate browsers'
     const res = await request.post('/api/v1/admin/agents', { headers: admin, data: { email, password, fullName: 'Claim test Agent' } });
     expect(res.status()).toBe(201);
   }
-  const email = `customer-${fixture}@example.test`;
-  const registered = await request.post('/api/v1/auth/register', { data: { email, password, confirmPassword: password, fullName: 'Claim test Customer' } });
-  expect(registered.status()).toBe(201);
+  const customer = smokeCustomer();
   const subject = 'Kiểm thử nhận phiếu ' + fixture;
   const created = await request.post('/api/v1/tickets', {
-    headers: { Authorization: 'Bearer ' + await loginToken(email, password) },
+    headers: { Authorization: 'Bearer ' + await loginToken(customer.email, customer.password) },
     data: { subject, description: 'Kiểm tra hai nhân viên mở cùng một phiếu.' },
   });
   expect(created.status()).toBe(201);

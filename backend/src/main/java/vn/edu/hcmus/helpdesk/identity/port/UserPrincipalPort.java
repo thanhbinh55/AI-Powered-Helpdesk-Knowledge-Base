@@ -13,6 +13,8 @@ public interface UserPrincipalPort {
 
     ActorPrincipal loadActiveActor(UUID userId);
 
+    ActorPrincipal loadTokenActor(UUID userId, long credentialVersion);
+
     Optional<AgentCandidate> findLeastLoadedEnabledAgent();
 
     record AgentCandidate(UUID id, String fullName, long openTicketCount) {}

@@ -40,6 +40,7 @@ public enum ErrorCode {
     INGESTION_ATTEMPTS_EXHAUSTED,
 
     // 429 / 5xx AI & System Errors
+    AUTH_RATE_LIMITED,
     AI_RATE_LIMITED,
     AI_PROVIDER_ERROR,
     AI_PROVIDER_TIMEOUT,

@@ -30,7 +30,11 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
     public ResponseEntity<ErrorEnvelope> handleAppException(AppException ex, WebRequest request) {
         String requestId = getOrCreateRequestId(request);
         ErrorEnvelope envelope = ErrorEnvelope.of(ex.getErrorCode(), ex.getMessage(), requestId, ex.getDetails());
-        return ResponseEntity.status(ex.getHttpStatus()).body(envelope);
+        var response = ResponseEntity.status(ex.getHttpStatus());
+        if (ex.getErrorCode() == ErrorCode.AUTH_RATE_LIMITED) {
+            response.header(HttpHeaders.RETRY_AFTER, ex.getDetails().get("retryAfterSeconds").toString());
+        }
+        return response.body(envelope);
     }
 
     @ExceptionHandler({OptimisticLockingFailureException.class, OptimisticLockException.class})

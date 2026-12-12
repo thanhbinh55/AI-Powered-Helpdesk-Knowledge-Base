@@ -3,7 +3,6 @@ package vn.edu.hcmus.helpdesk.identity.api.dto;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
-import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import vn.edu.hcmus.helpdesk.common.security.UserRole;
 import vn.edu.hcmus.helpdesk.identity.domain.User;
@@ -29,7 +28,7 @@ public final class UserDtos {
             String currentPassword,
 
             @NotBlank(message = "Mật khẩu mới không được để trống")
-            @Size(min = 8, max = 100, message = "Mật khẩu mới phải từ 8 đến 100 ký tự")
+            @Size(max = 100, message = "Mật khẩu mới vượt giới hạn độ dài")
             String newPassword,
 
             @NotBlank(message = "Xác nhận mật khẩu mới không được để trống")
@@ -53,11 +52,7 @@ public final class UserDtos {
             String email,
 
             @NotBlank(message = "Mật khẩu không được để trống")
-            @Size(min = 8, max = 100, message = "Mật khẩu phải từ 8 đến 100 ký tự")
-            @Pattern(
-                    regexp = "^(?=.*[A-Za-z])(?=.*\\d).{8,100}$",
-                    message = "Mật khẩu phải có ít nhất 8 ký tự, gồm cả chữ cái và chữ số"
-            )
+            @Size(max = 100, message = "Mật khẩu vượt giới hạn độ dài")
             String password
     ) {}
 

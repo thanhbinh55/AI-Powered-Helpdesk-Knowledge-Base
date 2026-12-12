@@ -1,8 +1,8 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { AlertCircle, Loader2 } from 'lucide-react';
 import { vietnameseValidation } from '../../lib/vietnameseValidation';
-import { PasswordVisibilityButton } from '../../components/common/PasswordVisibilityButton';
-import { ApiClientError, identityApi } from '../../services';
+import { identityApi } from '../../services';
+import { authErrorMessage, fieldErrors } from './authForm';
 
 interface RegisterViewProps {
   onRegisterSuccess: (email: string) => void;
@@ -20,49 +20,31 @@ export const RegisterView: React.FC<RegisterViewProps> = ({
 }) => {
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
-  const [confirmPassword, setConfirmPassword] = useState('');
-  const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [errors, setErrors] = useState<Partial<Record<'fullName' | 'email', string>>>({});
+  const submitting = useRef(false);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (submitting.current) return;
     setErrorMsg(null);
-
+    setErrors({});
     if (fullName.trim().length < 2) {
-      setErrorMsg('Họ và tên phải có ít nhất 2 ký tự.');
+      setErrors({ fullName: 'Họ và tên phải có ít nhất 2 ký tự.' });
       return;
     }
-    if (password.length < 8) {
-      setErrorMsg('Mật khẩu phải có ít nhất 8 ký tự.');
-      return;
-    }
-    if (password !== confirmPassword) {
-      setErrorMsg('Mật khẩu và xác nhận mật khẩu không khớp.');
-      return;
-    }
-
+    submitting.current = true;
     setLoading(true);
     try {
-      const created = await identityApi.register({
-        fullName: fullName.trim(),
-        email: email.trim(),
-        password,
-        confirmPassword,
-      });
-      onRegisterSuccess(created.email);
-    } catch (err) {
-      if (err instanceof ApiClientError) {
-        if (err.code === 'EMAIL_ALREADY_EXISTS') {
-          setErrorMsg('Email này đã được đăng ký. Vui lòng dùng email khác hoặc đăng nhập.');
-        } else {
-          setErrorMsg(err.message);
-        }
-      } else {
-        setErrorMsg('Không thể kết nối đến máy chủ để tạo tài khoản.');
-      }
+      await identityApi.register({ fullName: fullName.trim(), email: email.trim() });
+      onRegisterSuccess(email.trim());
+    } catch (error) {
+      const fields = fieldErrors(error, ['fullName', 'email'] as const);
+      setErrors(fields);
+      if (!Object.keys(fields).length) setErrorMsg(authErrorMessage(error));
     } finally {
+      submitting.current = false;
       setLoading(false);
     }
   };
@@ -178,13 +160,16 @@ export const RegisterView: React.FC<RegisterViewProps> = ({
                 </label>
                 <input
                   id="reg-name"
+                  aria-invalid={Boolean(errors.fullName)}
+                  aria-describedby={errors.fullName ? "reg-name-error" : undefined}
                   type="text"
                   required
                   value={fullName}
-                  onChange={(e) => setFullName(e.target.value)}
+                  onChange={(e) => { setFullName(e.target.value); setErrors(previous => ({ ...previous, fullName: undefined })); }}
                   placeholder="Khách hàng mẫu"
                   className="w-full h-11 px-3 bg-white border border-[#7585b2] rounded-[6px] text-base sm:text-[14px] text-[#161a24] placeholder:text-[#5c6882] focus:outline-none focus:border-[#1d3fa8]"
                 />
+                {errors.fullName && <p role="alert" id="reg-name-error" className="text-sm text-[#9e1028]">{errors.fullName}</p>}
               </div>
 
               <div className="space-y-1">
@@ -193,55 +178,20 @@ export const RegisterView: React.FC<RegisterViewProps> = ({
                 </label>
                 <input
                   id="reg-email"
+                  aria-invalid={Boolean(errors.email)}
+                  aria-describedby={errors.email ? "reg-email-error" : undefined}
                   type="email"
                   autoComplete="email"
                   required
                   value={email}
-                  onChange={(e) => setEmail(e.target.value)}
+                  onChange={(e) => { setEmail(e.target.value); setErrors(previous => ({ ...previous, email: undefined })); }}
                   placeholder="khachhang.mau@vidu.vn"
                   className="w-full h-11 px-3 bg-white border border-[#7585b2] rounded-[6px] text-base sm:text-[14px] text-[#161a24] placeholder:text-[#5c6882] focus:outline-none focus:border-[#1d3fa8]"
                 />
+                {errors.email && <p role="alert" id="reg-email-error" className="text-sm text-[#9e1028]">{errors.email}</p>}
               </div>
 
-              <div className="space-y-1">
-                <label className="block font-semibold text-[14px] text-[#161a24]" htmlFor="reg-password">
-                  Mật khẩu
-                </label>
-                <div className="relative">
-                  <input
-                    id="reg-password"
-                    type={showPassword ? 'text' : 'password'}
-                    autoComplete="new-password"
-                    required
-                    minLength={8}
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    placeholder="Tối thiểu 8 ký tự"
-                    className="w-full h-11 pl-3 pr-11 bg-white border border-[#7585b2] rounded-[6px] text-base sm:text-[14px] text-[#161a24] placeholder:text-[#5c6882] focus:outline-none focus:border-[#1d3fa8]"
-                  />
-                  <PasswordVisibilityButton visible={showPassword} onToggle={() => setShowPassword(prev => !prev)} />
-                </div>
-                <p className="text-[12px] text-[#4f5a73]">
-                  Dùng mật khẩu khó đoán (tối thiểu 8 ký tự) và không dùng lại ở nơi khác.
-                </p>
-              </div>
-
-              <div className="space-y-1">
-                <label className="block font-semibold text-[14px] text-[#161a24]" htmlFor="reg-confirm">
-                  Nhập lại mật khẩu
-                </label>
-                <input
-                  id="reg-confirm"
-                  type={showPassword ? 'text' : 'password'}
-                  autoComplete="new-password"
-                  required
-                  value={confirmPassword}
-                  onChange={(e) => setConfirmPassword(e.target.value)}
-                  placeholder="Nhập lại mật khẩu"
-                  className="w-full h-11 px-3 bg-white border border-[#7585b2] rounded-[6px] text-base sm:text-[14px] text-[#161a24] placeholder:text-[#5c6882] focus:outline-none focus:border-[#1d3fa8]"
-                />
-              </div>
-
+              <p className="text-[12px] text-[#4f5a73]">Xác minh email để đặt mật khẩu và hoàn tất đăng ký.</p>
               <button
                 type="submit"
                 disabled={loading}
@@ -249,7 +199,7 @@ export const RegisterView: React.FC<RegisterViewProps> = ({
                 className="w-full h-11 bg-[#1d3fa8] hover:bg-[#16338a] disabled:opacity-60 text-white font-semibold text-[14px] rounded-[6px] transition flex items-center justify-center gap-2 mt-1"
               >
                 {loading && <Loader2 aria-hidden="true" className="w-4 h-4 animate-spin" />}
-                <span role={loading ? 'status' : undefined}>{loading ? 'Đang tạo tài khoản…' : 'Tạo tài khoản'}</span>
+                <span role={loading ? 'status' : undefined}>{loading ? 'Đang tạo tài khoản…' : 'Gửi email xác minh'}</span>
               </button>
             </form>
 

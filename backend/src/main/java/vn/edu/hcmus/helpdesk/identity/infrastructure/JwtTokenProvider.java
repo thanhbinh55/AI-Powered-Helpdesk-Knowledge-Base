@@ -50,6 +50,7 @@ public class JwtTokenProvider {
                 .subject(user.getId().toString())
                 .claim("email", user.getEmail())
                 .claim("role", user.getRole().name())
+                .claim("cv", user.getCredentialVersion())
                 .issuedAt(Date.from(now))
                 .expiration(Date.from(expiresAt))
                 .signWith(signingKey)
@@ -66,7 +67,8 @@ public class JwtTokenProvider {
             UUID userId = UUID.fromString(claims.getSubject());
             String email = claims.get("email", String.class);
             UserRole role = UserRole.valueOf(claims.get("role", String.class));
-            return new ParsedAccessToken(userId, email, role);
+            Long version = claims.get("cv", Long.class);
+            return new ParsedAccessToken(userId, email, role, version == null ? 0 : version);
         } catch (ExpiredJwtException ex) {
             throw AppException.unauthorized(ErrorCode.TOKEN_EXPIRED, "Phiên truy cập đã hết hạn");
         } catch (JwtException | IllegalArgumentException ex) {
@@ -108,5 +110,7 @@ public class JwtTokenProvider {
         }
     }
 
-    public record ParsedAccessToken(UUID userId, String email, UserRole role) {}
+    public record ParsedAccessToken(UUID userId, String email, UserRole role, long credentialVersion) {
+        public ParsedAccessToken(UUID userId, String email, UserRole role) { this(userId, email, role, 0); }
+    }
 }

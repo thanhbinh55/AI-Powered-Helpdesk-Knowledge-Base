@@ -1,0 +1,50 @@
+import { expect, test } from '@playwright/test';
+
+test('registration maps validation errors to fields and shows the email cooldown', async ({ page }) => {
+  await page.route('**/api/v1/auth/refresh', route => route.fulfill({ status: 401 }));
+  let submissions = 0;
+  await page.route('**/api/v1/auth/register', route => {
+    submissions++;
+    expect(route.request().postDataJSON()).toEqual({ fullName: 'Khách Hàng', email: 'khach@example.com' });
+    if (submissions === 1) return route.fulfill({ status: 400, json: { error: {
+      code: 'VALIDATION_FAILED', message: 'Lỗi chung', details: { email: 'Địa chỉ email không hợp lệ' },
+    } } });
+    if (submissions === 2) return route.fulfill({ status: 429, headers: { 'Retry-After': '25' } });
+    return route.fulfill({ status: 202 });
+  });
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Đăng ký', exact: true }).click();
+  await page.getByLabel('Họ và tên').fill('Khách Hàng');
+  await page.getByLabel('Email', { exact: true }).fill('khach@example.com');
+  const submit = page.getByRole('button', { name: 'Gửi email xác minh' });
+  await submit.click();
+  await expect(page.getByLabel('Email', { exact: true })).toHaveAttribute('aria-invalid', 'true');
+  await expect(page.getByRole('alert')).toHaveText('Địa chỉ email không hợp lệ');
+  await submit.click();
+  await expect(page.getByRole('alert')).toContainText('25 giây');
+  await submit.click();
+  await expect(page.getByRole('heading', { name: 'Kiểm tra hộp thư' })).toBeVisible();
+});
+
+for (const [action, title] of [['verify-email', 'Hoàn tất đăng ký'], ['reset-password', 'Đặt lại mật khẩu']] as const) {
+  test(`email action ${action} submits only after confirmation`, async ({ page }) => {
+    const token = 'a'.repeat(43);
+    const password = 'Một cụm mật khẩu dài';
+    let submissions = 0;
+    await page.route(`**/api/v1/auth/${action}`, route => {
+      submissions++;
+      expect(route.request().method()).toBe('POST');
+      expect(route.request().postDataJSON()).toEqual({ token, password, confirmPassword: password });
+      return route.fulfill({ status: 204 });
+    });
+    await page.goto(`/#${action}=${token}`);
+    await expect(page.getByRole('heading', { name: title })).toBeVisible();
+    expect(new URL(page.url()).hash).toBe('');
+    expect(submissions).toBe(0);
+    await page.getByLabel('Mật khẩu mới').fill(password);
+    await page.getByLabel('Nhập lại mật khẩu').fill(password);
+    await page.getByRole('button', { name: 'Lưu mật khẩu' }).click();
+    await expect(page.getByRole('status')).toContainText('đã được');
+    expect(submissions).toBe(1);
+  });
+}

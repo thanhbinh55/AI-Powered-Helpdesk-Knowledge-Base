@@ -1,0 +1,108 @@
+import { useRef, useState } from 'react';
+import type { FormEvent } from 'react';
+import { identityApi } from '../../services';
+import { authErrorMessage, fieldErrors, passwordProblem } from './authForm';
+
+type LinkMode = 'verify-email' | 'reset-password';
+type RequestMode = 'resend-verification' | 'forgot-password';
+export type EmailAction = { mode: LinkMode; token: string } | { mode: RequestMode; email?: string };
+
+export function readEmailAction(): EmailAction | null {
+  const link = /^#(verify-email|reset-password)=([A-Za-z0-9_-]{43})$/.exec(window.location.hash);
+  if (!link) return null;
+  return { mode: link[1] as LinkMode, token: link[2] };
+}
+
+const titles = {
+  'verify-email': 'Hoàn tất đăng ký',
+  'reset-password': 'Đặt lại mật khẩu',
+  'resend-verification': 'Kiểm tra hộp thư',
+  'forgot-password': 'Quên mật khẩu',
+};
+
+export function EmailActionView({ action, onLogin }: { action: EmailAction; onLogin: () => void }) {
+  const [email, setEmail] = useState('email' in action ? action.email ?? '' : '');
+  const [password, setPassword] = useState('');
+  const [confirmation, setConfirmation] = useState('');
+  const [notice, setNotice] = useState(action.mode === 'resend-verification'
+    ? 'Nếu địa chỉ đủ điều kiện, chúng tôi sẽ gửi liên kết xác minh.' : '');
+  const [error, setError] = useState('');
+  const [errors, setErrors] = useState<Partial<Record<'email' | 'password' | 'confirmPassword', string>>>({});
+  const [busy, setBusy] = useState(false);
+  const [complete, setComplete] = useState(false);
+  const pending = useRef(false);
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (pending.current || complete) return;
+    setError('');
+    setErrors({});
+    setNotice('');
+    if ('token' in action) {
+      const problem = passwordProblem(password);
+      if (problem || password !== confirmation) {
+        setErrors(problem ? { password: problem } : { confirmPassword: 'Hai mật khẩu không khớp.' });
+        return;
+      }
+    }
+    pending.current = true;
+    setBusy(true);
+    try {
+      if ('token' in action) {
+        await identityApi.completeEmail(action.mode, action.token, password, confirmation);
+        setPassword('');
+        setConfirmation('');
+        setComplete(true);
+        setNotice(action.mode === 'verify-email' ? 'Tài khoản đã được xác minh. Bạn có thể đăng nhập.'
+          : 'Mật khẩu đã được đặt lại. Vui lòng đăng nhập lại.');
+      } else {
+        await identityApi.requestEmail(action.mode, email.trim());
+        setNotice('Nếu địa chỉ đủ điều kiện, chúng tôi sẽ gửi liên kết vào hộp thư.');
+      }
+    } catch (failure) {
+      const fields = fieldErrors(failure, ['email', 'password', 'confirmPassword'] as const);
+      setErrors(fields);
+      if (!Object.keys(fields).length) setError(authErrorMessage(failure));
+    } finally {
+      pending.current = false;
+      setBusy(false);
+    }
+  }
+
+  const inputClass = 'mt-1 block w-full rounded-md border border-[#7585b2] bg-white px-3 py-2';
+  return <main className="grid min-h-screen place-items-center bg-[#1d3fa8] p-4">
+    <section className="w-full max-w-md rounded-lg bg-[#fff9ec] p-6 text-[#161a24]">
+      <h1 className="mb-4 text-2xl font-bold">{titles[action.mode]}</h1>
+      {notice && <p role="status" className="mb-3">{notice}</p>}
+      {error && <p role="alert" className="mb-3 text-[#9e1028]">{error}</p>}
+      {!complete && <form onSubmit={submit} className="space-y-4">
+        {'token' in action ? <>
+          <label className="block">Mật khẩu mới
+            <input type="password" autoComplete="new-password" required className={inputClass} value={password}
+              aria-invalid={Boolean(errors.password)} aria-describedby={errors.password ? 'email-action-password-error' : 'email-action-password-help'}
+              onChange={event => setPassword(event.target.value)} />
+          </label>
+          <p id="email-action-password-help" className="text-sm">Tối thiểu 15 ký tự. Có thể dùng cụm mật khẩu.</p>
+          {errors.password && <p id="email-action-password-error" role="alert" className="text-sm text-[#9e1028]">{errors.password}</p>}
+          <label className="block">Nhập lại mật khẩu
+            <input type="password" autoComplete="new-password" required className={inputClass} value={confirmation}
+              aria-invalid={Boolean(errors.confirmPassword)} aria-describedby={errors.confirmPassword ? 'email-action-confirm-error' : undefined}
+              onChange={event => setConfirmation(event.target.value)} />
+          </label>
+          {errors.confirmPassword && <p id="email-action-confirm-error" role="alert" className="text-sm text-[#9e1028]">{errors.confirmPassword}</p>}
+        </> : <>
+          <label className="block">Email
+            <input type="email" autoComplete="email" required className={inputClass} value={email}
+              aria-invalid={Boolean(errors.email)} aria-describedby={errors.email ? 'email-action-email-error' : undefined}
+              onChange={event => setEmail(event.target.value)} />
+          </label>
+          {errors.email && <p id="email-action-email-error" role="alert" className="text-sm text-[#9e1028]">{errors.email}</p>}
+        </>}
+        <button type="submit" disabled={busy} className="rounded-md bg-[#1d3fa8] px-4 py-2 text-white disabled:opacity-60">
+          {busy ? 'Đang xử lý…' : 'token' in action ? 'Lưu mật khẩu' : action.mode === 'resend-verification' ? 'Gửi lại liên kết' : 'Gửi liên kết'}
+        </button>
+      </form>}
+      <button type="button" onClick={onLogin} className="mt-4 min-h-11 text-sm font-semibold text-[#1d3fa8]">Về trang đăng nhập</button>
+    </section>
+  </main>;
+}

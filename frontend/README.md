@@ -36,6 +36,9 @@ Có thêm hai ca dùng backend thật tại `tests/knowledge/real-api.spec.ts`. 
 # Cung cấp tài khoản Admin của DB test qua biến môi trường, không ghi mật khẩu vào repo.
 export KNOWLEDGE_SMOKE_EMAIL
 export KNOWLEDGE_SMOKE_PASSWORD
+# Tài khoản Customer đã xác minh trên DB test, dùng cho các ca phiếu.
+export TICKET_SMOKE_CUSTOMER_EMAIL
+export TICKET_SMOKE_CUSTOMER_PASSWORD
 KNOWLEDGE_REAL_API=1 VITE_BACKEND_PROXY_TARGET=http://127.0.0.1:8080 npm run test:knowledge
 ```
 

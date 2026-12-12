@@ -1,3 +1,4 @@
+import { passwordProblem } from './authForm';
 import React, { useState } from 'react';
 import { AlertCircle, ArrowLeft, CheckCircle2, Loader2 } from 'lucide-react';
 import { vietnameseValidation } from '../../lib/vietnameseValidation';
@@ -87,8 +88,9 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
     e.preventDefault();
     setPasswordMsg(null);
 
-    if (newPassword.length < 8) {
-      setPasswordMsg({ type: 'err', text: 'Mật khẩu mới phải có ít nhất 8 ký tự.' });
+    const issue = passwordProblem(newPassword);
+    if (issue) {
+      setPasswordMsg({ type: 'err', text: issue });
       return;
     }
     if (newPassword !== confirmPassword) {
@@ -295,10 +297,10 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                     id="pw-new"
                     type="password"
                     required
-                    minLength={8}
+                    minLength={15}
                     value={newPassword}
                     onChange={(e) => setNewPassword(e.target.value)}
-                    placeholder="Tối thiểu 8 ký tự"
+                    placeholder="Tối thiểu 15 ký tự"
                     className="w-full h-[44px] px-3 bg-white border border-[#7585b2] rounded-[6px] text-base sm:text-[14px] text-[#161a24] placeholder:text-[#5c6882] focus:outline-none focus:border-[#1d3fa8]"
                   />
                 </div>

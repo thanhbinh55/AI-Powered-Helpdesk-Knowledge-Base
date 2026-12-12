@@ -1,3 +1,4 @@
+import { authErrorMessage } from './authForm';
 import React, { useRef, useState } from 'react';
 import { AlertCircle, Loader2 } from 'lucide-react';
 import { vietnameseValidation } from '../../lib/vietnameseValidation';
@@ -8,6 +9,7 @@ import { formatClock } from '../../lib/formatTime';
 
 interface LoginViewProps {
   onLoginSuccess: (user: UserProfileDto) => void;
+  onForgotPassword: () => void;
   onNavigateRegister: () => void;
   registeredEmail?: string;
   /** Why the previous session ended, shown until the next attempt. */
@@ -22,6 +24,7 @@ const BARCODE_WIDTHS = [3, 1, 2, 1, 4, 1, 2, 1, 1, 3, 1, 2, 4, 1, 2, 1, 3, 1, 2,
 export const LoginView: React.FC<LoginViewProps> = ({
   onLoginSuccess,
   onNavigateRegister,
+  onForgotPassword,
   registeredEmail = '',
   notice,
 }) => {
@@ -65,6 +68,8 @@ export const LoginView: React.FC<LoginViewProps> = ({
           setLockNotice({ message: err.message, unlockMessage });
         } else if (err.code === 'ACCOUNT_DISABLED') {
           setErrorMsg('Tài khoản đã bị vô hiệu hóa. Vui lòng liên hệ Quản trị viên.');
+        } else if (err.status === 429) {
+          setErrorMsg(authErrorMessage(err));
         } else if (err.status === 401) {
           setErrorMsg('Email hoặc mật khẩu không chính xác.');
         } else {
@@ -253,6 +258,9 @@ export const LoginView: React.FC<LoginViewProps> = ({
               </button>
             </form>
 
+            <button type="button" onClick={onForgotPassword} className="mt-3 min-h-11 text-sm font-semibold text-[#1d3fa8]">
+              Quên mật khẩu?
+            </button>
             <div className="mt-5 flex items-center gap-1.5 text-[14px]">
               <span className="text-[#4f5a73]">Chưa có tài khoản?</span>
               <button

@@ -41,6 +41,7 @@ public class UserApplicationService implements UserPrincipalPort {
     private final UserRepository userRepository;
     private final AuthSessionRepository authSessionRepository;
     private final PasswordEncoder passwordEncoder;
+    private final PasswordPolicy passwordPolicy;
 
     @Override
     @Transactional(readOnly = true)
@@ -51,6 +52,21 @@ public class UserApplicationService implements UserPrincipalPort {
                         "Tài khoản không còn tồn tại"
                 ));
 
+        return activeActor(user);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public ActorPrincipal loadTokenActor(UUID userId, long credentialVersion) {
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> AppException.unauthorized(ErrorCode.UNAUTHORIZED, "Phiên đã hết hiệu lực"));
+        if (user.getCredentialVersion() != credentialVersion) {
+            throw AppException.unauthorized(ErrorCode.TOKEN_EXPIRED, "Phiên đã hết hiệu lực");
+        }
+        return activeActor(user);
+    }
+
+    private ActorPrincipal activeActor(User user) {
         if (!user.isEnabled()) {
             throw AppException.forbidden(
                     ErrorCode.ACCOUNT_DISABLED,
@@ -106,7 +122,7 @@ public class UserApplicationService implements UserPrincipalPort {
             );
         }
 
-        User user = findUserOrThrow(userId);
+        User user = userRepository.findByIdForUpdate(userId).orElseThrow(() -> AppException.notFound("Không tìm thấy tài khoản người dùng"));
         if (!passwordEncoder.matches(request.currentPassword(), user.getPasswordHash())) {
             throw new AppException(
                     ErrorCode.INVALID_CREDENTIALS,
@@ -117,6 +133,7 @@ public class UserApplicationService implements UserPrincipalPort {
         }
 
         Instant now = Instant.now();
+        passwordPolicy.validate("newPassword", request.newPassword());
         user.changePasswordHash(passwordEncoder.encode(request.newPassword()), now);
         authSessionRepository.revokeAllActiveByUserId(userId, now);
     }
@@ -143,6 +160,7 @@ public class UserApplicationService implements UserPrincipalPort {
             );
         }
 
+        passwordPolicy.validate("password", request.password());
         String passwordHash = passwordEncoder.encode(request.password());
         User agent = User.createAgent(normalizedEmail, passwordHash, request.fullName(), Instant.now());
         return AgentSummaryDto.from(userRepository.save(agent));

@@ -4,6 +4,13 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.servlet.http.Cookie;
 import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.mockito.ArgumentCaptor;
+import org.springframework.boot.test.mock.mockito.MockBean;
+import vn.edu.hcmus.helpdesk.identity.infrastructure.IdentityMail;
+import vn.edu.hcmus.helpdesk.identity.infrastructure.IdentityRateLimits;
+
+import static org.mockito.Mockito.*;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -44,6 +51,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @EnabledIfEnvironmentVariable(named = "DB_URL", matches = "jdbc:postgresql:.*")
 class IdentityPostgresTest {
 
+    @MockBean IdentityMail mail;
     @Autowired MockMvc mvc;
     @Autowired JdbcTemplate db;
     @Autowired ObjectMapper objectMapper;
@@ -52,9 +60,16 @@ class IdentityPostgresTest {
 
     private final List<String> createdEmails = new ArrayList<>();
 
+    @BeforeEach
+    void prepareMailAndRateLimits() {
+        when(mail.configured()).thenReturn(true);
+        db.update("DELETE FROM identity_rate_limits");
+    }
+
     @AfterEach
     void cleanup() {
         for (String email : createdEmails) {
+            db.update("delete from identity_email_actions where email = ?", email);
             db.update("delete from auth_sessions where user_id in (select id from users where email = ?)", email);
             db.update("delete from users where email = ?", email);
         }
@@ -62,47 +77,114 @@ class IdentityPostgresTest {
     }
 
     @Test
-    void tcId01_registerForcesCustomerRoleNormalizesEmailAndBlocksDuplicate() throws Exception {
-        String rawEmail = uniqueEmail("TC01").toUpperCase();
-        String normalized = rawEmail.toLowerCase();
-        createdEmails.add(normalized);
+    void registrationRequiresMailboxProofAndUsesGenericDuplicateResponse() throws Exception {
+        String email = uniqueEmail("tc01");
+        createdEmails.add(email);
+        String password = randomPassword();
 
-        String pass = randomPassword();
-        String bodyWithSpoofedRole = """
-                {
-                  "fullName": "Nguyen Van A",
-                  "email": "%s",
-                  "password": "%s",
-                  "confirmPassword": "%s",
-                  "role": "ADMIN"
-                }
-                """.formatted(rawEmail, pass, pass);
+        mvc.perform(post("/api/v1/auth/register").contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(java.util.Map.of(
+                                "fullName", "Nguyen Van A", "email", email.toUpperCase(), "role", "ADMIN",
+                                "password", "attacker supplied password"))))
+                .andExpect(status().isAccepted());
+        assertThat(db.queryForObject("SELECT count(*) FROM users WHERE email = ?", Long.class, email)).isZero();
+        var captor = ArgumentCaptor.forClass(String.class);
+        verify(mail).verification(eq(email), captor.capture());
+        submitToken("verify-email", captor.getValue(), password).andExpect(status().isNoContent());
+        assertThat(db.queryForObject("SELECT role FROM users WHERE email = ?", String.class, email)).isEqualTo("CUSTOMER");
+        submitToken("verify-email", captor.getValue(), password).andExpect(status().isBadRequest());
 
-        mvc.perform(post("/api/v1/auth/register")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(bodyWithSpoofedRole))
-                .andExpect(status().isCreated())
-                .andExpect(jsonPath("$.data.email").value(normalized))
-                .andExpect(jsonPath("$.data.role").value("CUSTOMER"));
+        requestEmail("register", java.util.Map.of("fullName", "Duplicate User", "email", email))
+                .andExpect(status().isAccepted()).andExpect(result -> assertThat(result.getResponse().getContentAsString()).isEmpty());
+        verify(mail, times(1)).verification(eq(email), anyString());
+    }
 
-        String storedRole = db.queryForObject(
-                "select role from users where email = ?", String.class, normalized);
-        assertThat(storedRole).isEqualTo("CUSTOMER");
+    @Test
+    void passwordResetProtectsTokenAndRevokesLoginSessions() throws Exception {
+        String email = uniqueEmail("reset");
+        String oldPassword = randomPassword();
+        String newPassword = randomPassword();
+        registerCustomer(email, oldPassword);
+        LoginSession old = login(email, oldPassword);
+        requestEmail("forgot-password", java.util.Map.of("email", uniqueEmail("missing"))).andExpect(status().isAccepted());
+        requestEmail("forgot-password", java.util.Map.of("email", email)).andExpect(status().isAccepted());
+        requestEmail("forgot-password", java.util.Map.of("email", email.toUpperCase())).andExpect(status().isAccepted());
+        var token = ArgumentCaptor.forClass(String.class);
+        verify(mail, times(1)).reset(eq(email), token.capture());
+        assertThat(db.queryForObject("SELECT token_hash FROM identity_email_actions WHERE email = ?", String.class, email))
+                .hasSize(64).isNotEqualTo(token.getValue());
 
-        String duplicateUpper = """
-                {
-                  "fullName": "Duplicate User",
-                  "email": "%s",
-                  "password": "%s",
-                  "confirmPassword": "%s"
-                }
-                """.formatted(normalized.toUpperCase(), pass, pass);
+        submitToken("verify-email", token.getValue(), newPassword).andExpect(status().isBadRequest());
+        submitToken("reset-password", token.getValue(), "123456789012345").andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error.details.password").exists());
+        submitToken("reset-password", token.getValue(), newPassword).andExpect(status().isNoContent());
+        submitToken("reset-password", token.getValue(), newPassword).andExpect(status().isBadRequest());
+        verify(mail).changed(email);
+        mvc.perform(post("/api/v1/auth/refresh").cookie(old.refreshCookie())).andExpect(status().isUnauthorized());
+        mvc.perform(get("/api/v1/users/me").header("Authorization", "Bearer " + old.accessToken()))
+                .andExpect(status().isUnauthorized());
+        login(email, newPassword);
+    }
 
-        mvc.perform(post("/api/v1/auth/register")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(duplicateUpper))
-                .andExpect(status().isConflict())
-                .andExpect(jsonPath("$.error.code").value("EMAIL_ALREADY_EXISTS"));
+    @Test
+    void expiredVerificationCannotCreateAccount() throws Exception {
+        String email = uniqueEmail("expired");
+        createdEmails.add(email);
+        requestEmail("register", java.util.Map.of("email", email, "fullName", "Test User")).andExpect(status().isAccepted());
+        var token = ArgumentCaptor.forClass(String.class);
+        verify(mail).verification(eq(email), token.capture());
+        db.update("UPDATE identity_email_actions SET expires_at = now() - interval '1 minute' WHERE email = ?", email);
+        submitToken("verify-email", token.getValue(), randomPassword()).andExpect(status().isBadRequest());
+        assertThat(db.queryForObject("SELECT count(*) FROM users WHERE email = ?", Long.class, email)).isZero();
+    }
+
+    @Test
+    void refreshFamilyKeepsItsQuotaAcrossTokenRotation() throws Exception {
+        String email = uniqueEmail("family");
+        String password = randomPassword();
+        registerCustomer(email, password);
+        Cookie cookie = login(email, password).refreshCookie();
+        for (int index = 0; index < 10; index++) {
+            cookie = mvc.perform(post("/api/v1/auth/refresh").cookie(cookie))
+                    .andExpect(status().isOk()).andReturn().getResponse().getCookie(AuthController.REFRESH_COOKIE_NAME);
+        }
+        mvc.perform(post("/api/v1/auth/refresh").cookie(cookie))
+                .andExpect(status().isTooManyRequests());
+        assertThat(db.queryForObject("""
+                SELECT count(DISTINCT s.family_id) FROM auth_sessions s JOIN users u ON u.id = s.user_id
+                WHERE u.email = ?
+                """, Long.class, email)).isEqualTo(1L);
+    }
+
+    @Test
+    void invalidRequestsCountTowardIpQuotaRegardlessOfForwardedHeader() throws Exception {
+        for (int index = 0; index < 5; index++) {
+            mvc.perform(post("/api/v1/auth/forgot-password").contentType(MediaType.APPLICATION_JSON)
+                    .content("{}").header("X-Forwarded-For", "192.0.2." + index))
+                    .andExpect(status().isBadRequest());
+        }
+        mvc.perform(post("/api/v1/auth/forgot-password").contentType(MediaType.APPLICATION_JSON)
+                .content("{}").header("X-Forwarded-For", "192.0.2.99"))
+                .andExpect(status().isTooManyRequests())
+                .andExpect(jsonPath("$.error.code").value("AUTH_RATE_LIMITED"))
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.header().exists("Retry-After"));
+    }
+
+    @Test
+    void limitsAreSharedByConcurrentInstances() throws Exception {
+        var one = new IdentityRateLimits(db, "test-shared-limiter");
+        var two = new IdentityRateLimits(db, "test-shared-limiter");
+        String subject = UUID.randomUUID().toString();
+        try (var pool = Executors.newFixedThreadPool(8)) {
+            List<Future<Integer>> requests = new ArrayList<>();
+            for (int index = 0; index < 16; index++) {
+                var limiter = index % 2 == 0 ? one : two;
+                requests.add(pool.submit(() -> limiter.attempt("test", subject, 5, 3600)));
+            }
+            int allowed = 0;
+            for (var outcome : requests) if (outcome.get() == 0) allowed++;
+            assertThat(allowed).isEqualTo(5);
+        }
     }
 
     @Test
@@ -557,13 +639,21 @@ class IdentityPostgresTest {
     private String registerCustomer(String email, String password) throws Exception {
         String normalized = email.trim().toLowerCase();
         createdEmails.add(normalized);
-        mvc.perform(post("/api/v1/auth/register")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("""
-                                {"fullName":"Test User","email":"%s","password":"%s","confirmPassword":"%s"}
-                                """.formatted(normalized, password, password)))
-                .andExpect(status().isCreated());
+        requestEmail("register", java.util.Map.of("fullName", "Test User", "email", normalized))
+                .andExpect(status().isAccepted());
+        var token = ArgumentCaptor.forClass(String.class);
+        verify(mail).verification(eq(normalized), token.capture());
+        submitToken("verify-email", token.getValue(), password).andExpect(status().isNoContent());
         return normalized;
+    }
+
+    private org.springframework.test.web.servlet.ResultActions requestEmail(String action, java.util.Map<String, String> fields) throws Exception {
+        return mvc.perform(post("/api/v1/auth/" + action).contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(fields)));
+    }
+
+    private org.springframework.test.web.servlet.ResultActions submitToken(String action, String token, String password) throws Exception {
+        return requestEmail(action, java.util.Map.of("token", token, "password", password, "confirmPassword", password));
     }
 
     private String createDirectUser(String email, String password, String role) {

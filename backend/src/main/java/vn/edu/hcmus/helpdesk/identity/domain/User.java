@@ -33,6 +33,9 @@ public class User {
     @Column(name = "password_hash", nullable = false, length = 255)
     private String passwordHash;
 
+    @Column(name = "credential_version", nullable = false)
+    private long credentialVersion;
+
     @Column(name = "full_name", nullable = false, length = 120)
     private String fullName;
 
@@ -93,6 +96,7 @@ public class User {
 
     public void changePasswordHash(String newPasswordHash, Instant now) {
         this.passwordHash = newPasswordHash;
+        this.credentialVersion++;
         this.updatedAt = now;
     }
 
@@ -128,6 +132,6 @@ public class User {
     }
 
     public static String normalizeEmail(String rawEmail) {
-        return rawEmail == null ? "" : rawEmail.trim().toLowerCase();
+        return rawEmail == null ? "" : rawEmail.trim().toLowerCase(java.util.Locale.ROOT);
     }
 }
