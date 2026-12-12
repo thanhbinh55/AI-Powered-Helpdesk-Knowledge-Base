@@ -173,7 +173,7 @@ export const LoginView: React.FC<LoginViewProps> = ({
           </div>
 
           {/* Right Form Area */}
-          <div className="flex-1 px-6 sm:px-14 py-10 flex flex-col justify-center">
+          <div className="flex-1 px-6 sm:px-14 py-10 flex flex-col">
             <div className="border-b border-[#d5ddf0] pb-3 mb-6">
               <p className="font-clarune-condensed font-semibold text-[12px] tracking-[0.72px] text-[#7a5c45]">
                 PHIẾU ĐĂNG NHẬP

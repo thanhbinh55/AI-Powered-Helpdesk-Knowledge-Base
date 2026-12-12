@@ -45,3 +45,23 @@ test('sample ticket labels meet text contrast on login and registration', async 
   await expect(page.getByRole('heading', { name: 'Tạo tài khoản', exact: true })).toBeVisible();
   expect(await contrast()).toBeGreaterThanOrEqual(4.5);
 });
+
+test('registration card top offset matches login card on desktop', async ({ page }) => {
+  await page.setViewportSize({ width: 1366, height: 768 });
+  await page.route('**/api/v1/auth/refresh', route => route.fulfill({ status: 401 }));
+  await page.goto('/');
+
+  const topOffset = (kicker: string) => page.getByText(kicker, { exact: true }).evaluate(element => {
+    const card = element.closest('.z-10');
+    return element.getBoundingClientRect().top - card!.getBoundingClientRect().top;
+  });
+
+  const loginOffset = await topOffset('PHIẾU ĐĂNG NHẬP');
+  await page.getByRole('button', { name: 'Đăng ký', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Tạo tài khoản', exact: true })).toBeVisible();
+  const registerOffset = await topOffset('PHIẾU ĐĂNG KÝ');
+
+  expect(loginOffset).toBeLessThanOrEqual(48);
+  expect(registerOffset).toBeLessThanOrEqual(48);
+  expect(Math.abs(registerOffset - loginOffset)).toBeLessThanOrEqual(4);
+});
