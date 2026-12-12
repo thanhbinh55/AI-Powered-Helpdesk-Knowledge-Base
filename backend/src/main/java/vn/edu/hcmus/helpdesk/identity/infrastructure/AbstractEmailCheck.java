@@ -25,6 +25,7 @@ public class AbstractEmailCheck {
     private final String apiKey;
     private boolean inFlight;
     private long nextCallNanos = System.nanoTime();
+    private long pausedUntilNanos = nextCallNanos;
 
     @Autowired
     AbstractEmailCheck(ObjectMapper json, @Value("${app.identity.abstract-email-api-key:}") String apiKey) {
@@ -40,11 +41,16 @@ public class AbstractEmailCheck {
     }
 
     public enum Problem {
-        NONE, INACTIVE_MAILBOX, MAIL_DOMAIN_UNAVAILABLE
+        NONE, INACTIVE_MAILBOX, MAIL_DOMAIN_UNAVAILABLE, BUSY
     }
 
+    private enum Start { ALLOWED, BUSY, PAUSED }
+
     public Problem check(String email) {
-        if (apiKey.isEmpty() || !tryStart()) return Problem.NONE;
+        if (apiKey.isEmpty()) return Problem.NONE;
+        Start start = tryStart();
+        if (start == Start.PAUSED) return Problem.NONE;
+        if (start == Start.BUSY) return Problem.BUSY;
 
         try {
             URI uri = UriComponentsBuilder.fromUri(endpoint)
@@ -57,8 +63,11 @@ public class AbstractEmailCheck {
             var response = client.send(request, HttpResponse.BodyHandlers.ofString());
             if (response.statusCode() != 200) {
                 log.warn("Abstract email check returned HTTP {}", response.statusCode());
-                if (response.statusCode() == 401 || response.statusCode() == 403
-                        || response.statusCode() == 422 || response.statusCode() == 429) {
+                if (response.statusCode() == 429) {
+                    delayNextCheck();
+                    return Problem.BUSY;
+                }
+                if (response.statusCode() == 401 || response.statusCode() == 403 || response.statusCode() == 422) {
                     pauseChecks();
                 }
                 return Problem.NONE;
@@ -86,16 +95,21 @@ public class AbstractEmailCheck {
         }
     }
 
-    private synchronized boolean tryStart() {
+    private synchronized Start tryStart() {
         long now = System.nanoTime();
-        if (inFlight || now - nextCallNanos < 0) return false;
+        if (now - pausedUntilNanos < 0) return Start.PAUSED;
+        if (inFlight || now - nextCallNanos < 0) return Start.BUSY;
         inFlight = true;
-        nextCallNanos = now + Duration.ofSeconds(1).toNanos();
-        return true;
+        nextCallNanos = now + Duration.ofMillis(1250).toNanos();
+        return Start.ALLOWED;
+    }
+
+    private synchronized void delayNextCheck() {
+        nextCallNanos = System.nanoTime() + Duration.ofSeconds(2).toNanos();
     }
 
     private synchronized void pauseChecks() {
-        nextCallNanos = System.nanoTime() + Duration.ofMinutes(5).toNanos();
+        pausedUntilNanos = System.nanoTime() + Duration.ofMinutes(5).toNanos();
     }
 
     private synchronized void finish() {

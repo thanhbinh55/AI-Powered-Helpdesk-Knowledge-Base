@@ -18,6 +18,7 @@ import vn.edu.hcmus.helpdesk.identity.infrastructure.UserRepository;
 
 import java.sql.Timestamp;
 import java.time.Instant;
+import java.util.Map;
 import java.util.UUID;
 
 @Service
@@ -86,6 +87,9 @@ public class IdentityEmailService {
                         "Không tìm thấy hộp thư đang hoạt động cho địa chỉ này. Vui lòng kiểm tra hoặc sửa email.");
                 case MAIL_DOMAIN_UNAVAILABLE -> PasswordPolicy.fail("email",
                         "Chưa tìm thấy máy chủ nhận thư cho tên miền này. Kiểm tra phần sau dấu @ hoặc thử lại sau.");
+                case BUSY -> throw new AppException(ErrorCode.AUTH_RATE_LIMITED,
+                        "Dịch vụ kiểm tra email đang bận. Hãy thử lại sau 3 giây.",
+                        HttpStatus.TOO_MANY_REQUESTS, Map.of("retryAfterSeconds", 3, "emailCheckBusy", true));
                 case NONE -> { }
             }
         }

@@ -13,6 +13,9 @@ export function fieldErrors<K extends string>(error: unknown, fields: readonly K
 export function authErrorMessage(error: unknown) {
   if (error instanceof ApiClientError) {
     if (error.status === 429) {
+      if (error.details?.emailCheckBusy === true) {
+        return `Dịch vụ kiểm tra email đang bận. Hãy thử lại sau ${error.retryAfterSeconds ?? 3} giây.`;
+      }
       return error.retryAfterSeconds
         ? `Bạn thao tác quá nhanh. Hãy thử lại sau ${error.retryAfterSeconds} giây.`
         : 'Bạn thao tác quá nhanh. Vui lòng đợi rồi thử lại.';

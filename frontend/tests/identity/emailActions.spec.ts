@@ -10,6 +10,8 @@ test('registration maps validation errors to fields and shows the email cooldown
       code: 'VALIDATION_FAILED', message: 'Lỗi chung', details: { email: 'Địa chỉ email không hợp lệ' },
     } } });
     if (submissions === 2) return route.fulfill({ status: 429, headers: { 'Retry-After': '25' } });
+    if (submissions === 3) return route.fulfill({ status: 429, headers: { 'Retry-After': '3' },
+      json: { error: { code: 'AUTH_RATE_LIMITED', details: { emailCheckBusy: true } } } });
     return route.fulfill({ status: 202 });
   });
   await page.goto('/');
@@ -22,6 +24,8 @@ test('registration maps validation errors to fields and shows the email cooldown
   await expect(page.getByRole('alert')).toHaveText('Địa chỉ email không hợp lệ');
   await submit.click();
   await expect(page.getByRole('alert')).toContainText('25 giây');
+  await submit.click();
+  await expect(page.getByRole('alert')).toHaveText('Dịch vụ kiểm tra email đang bận. Hãy thử lại sau 3 giây.');
   await submit.click();
   await expect(page.getByRole('heading', { name: 'Kiểm tra hộp thư' })).toBeVisible();
   await expect(page.getByRole('status')).toContainText('sau 1 phút');

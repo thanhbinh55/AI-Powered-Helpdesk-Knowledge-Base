@@ -12,6 +12,7 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.net.http.HttpTimeoutException;
 
+import static vn.edu.hcmus.helpdesk.identity.infrastructure.AbstractEmailCheck.Problem.BUSY;
 import static vn.edu.hcmus.helpdesk.identity.infrastructure.AbstractEmailCheck.Problem.NONE;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -50,18 +51,30 @@ class AbstractEmailCheckTest {
     }
 
     @Test
-    void timeoutAndRapidRetryKeepRegistrationAvailable() throws Exception {
+    void timeoutFallsBackAndRapidRetryRespectsTheRateLimit() throws Exception {
         when(http.send(any(), any())).thenThrow(new HttpTimeoutException("timeout"));
         var check = check("test");
         assertThat(check.check(EMAIL)).isEqualTo(NONE);
-        assertThat(check.check("second@gmail.com")).isEqualTo(NONE);
+        assertThat(check.check("second@gmail.com")).isEqualTo(BUSY);
+        verify(http).send(any(), any());
+    }
+
+    @Test
+    void rateLimitAsksForRetryAndSkipsImmediateProviderCall() throws Exception {
+        reply(429, "{}");
+        var check = check("test");
+        assertThat(check.check(EMAIL)).isEqualTo(BUSY);
+        assertThat(check.check(EMAIL)).isEqualTo(BUSY);
         verify(http).send(any(), any());
     }
 
     @Test
     void quotaErrorKeepsRegistrationAvailable() throws Exception {
-        reply(429, "{}");
-        assertThat(check("test").check(EMAIL)).isEqualTo(NONE);
+        reply(422, "{}");
+        var check = check("test");
+        assertThat(check.check(EMAIL)).isEqualTo(NONE);
+        assertThat(check.check(EMAIL)).isEqualTo(NONE);
+        verify(http).send(any(), any());
     }
 
     @Test
