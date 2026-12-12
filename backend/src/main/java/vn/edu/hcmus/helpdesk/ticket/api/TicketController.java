@@ -23,7 +23,7 @@ public class TicketController {
 
     record Create(@NotBlank @Size(min = 5, max = 150) String subject,
                   @NotBlank @Size(min = 10, max = 5000) String description) {}
-    record Claim(@NotNull @PositiveOrZero Long version) {}
+    record Claim(@NotNull @PositiveOrZero Long version, @Size(max = 128) String claimReceipt) {}
     record Assignment(@NotNull UUID assignedAgentId, @NotNull @PositiveOrZero Long version) {}
     enum Action {
         REQUEST_INFO(TicketAction.WAIT_CUSTOMER), RESOLVE(TicketAction.RESOLVE),
@@ -60,7 +60,7 @@ public class TicketController {
     @PostMapping("/{id}/claim")
     ApiResponse<TicketDto> claimTicket(@CurrentActor ActorPrincipal actor, @PathVariable UUID id,
                                        @Valid @RequestBody Claim request) {
-        return ApiResponse.of(service.claimTicket(actor, id, request.version()));
+        return ApiResponse.of(service.claimTicket(actor, id, request.version(), request.claimReceipt()));
     }
 
     @PatchMapping("/{id}/assignment")

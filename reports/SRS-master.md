@@ -1015,7 +1015,12 @@ Content-Type: application/json
 ```http
 POST /api/v1/tickets/{ticketId}/claim
 Authorization: Bearer <agent-access-token>
+Content-Type: application/json
+
+{ "version": 0, "claimReceipt": "<receipt nhận cùng phiên bản OPEN của phiếu>" }
 ```
+
+Khi hai Agent đã mở cùng phiên bản OPEN, Agent gửi yêu cầu sau vẫn nhận HTTP 409 dù giao dịch của Agent đầu đã hoàn tất. Agent chỉ biết ID và không có receipt hợp lệ nhận HTTP 404 nếu phiếu đã giao cho người khác. Xem [hợp đồng nhận phiếu](MVP_CONTRACTS.md#4-ticket-mutation-và-claim).
 
 **Ví dụ transition**
 

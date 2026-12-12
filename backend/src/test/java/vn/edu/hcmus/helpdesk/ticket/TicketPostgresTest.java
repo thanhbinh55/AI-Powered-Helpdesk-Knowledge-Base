@@ -163,6 +163,32 @@ class TicketPostgresTest {
     }
 
     @Test
+    void lateClaimNeedsAReceiptForTheSameAgentTicketAndVersionToReportConflict() throws Exception {
+        var firstView = service.getTicket(agent, id);
+        var secondView = service.getTicket(otherAgent, id);
+        assertThat(secondView.claimReceipt()).isNotBlank().isNotEqualTo(firstView.claimReceipt());
+        assertThat(service.getTicket(customer, id).claimReceipt()).isNull();
+        assertThat(service.getTicket(admin, id).claimReceipt()).isNull();
+        assertThat(service.claimTicket(agent, id, firstView.version(), firstView.claimReceipt()).claimReceipt()).isNull();
+
+        String payload = "{\"version\":%d,\"claimReceipt\":\"%s\"}";
+        mvc.perform(command(otherAgent, post(path("/claim")), payload.formatted(secondView.version(), secondView.claimReceipt())))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.error.code").value("TICKET_ALREADY_CLAIMED"));
+        for (String wrongReceipt : List.of(payload.formatted(0, firstView.claimReceipt()), payload.formatted(1, secondView.claimReceipt()))) {
+            mvc.perform(command(otherAgent, post(path("/claim")), wrongReceipt))
+                    .andExpect(status().isNotFound()).andExpect(jsonPath("$.error.code").value("RESOURCE_NOT_FOUND"));
+        }
+        mvc.perform(command(otherAgent, get(path("")), "")).andExpect(status().isNotFound());
+        mvc.perform(command(otherAgent, post("/api/v1/tickets/{id}/claim", UUID.randomUUID()),
+                        payload.formatted(0, secondView.claimReceipt())))
+                .andExpect(status().isNotFound());
+        assertThat(service.getTicket(admin, id).version()).isEqualTo(1);
+        assertThat(service.listEvents(admin, id)).extracting(TicketEventDto::eventType)
+                .containsExactly(TicketEventType.TICKET_CREATED, TicketEventType.CLAIMED);
+    }
+
+    @Test
     void claimReturnsTheSameNotFoundForMissingAndOtherAgentsTickets() throws Exception {
         service.assignTicket(admin, id, otherAgent.userId(), 0);
         for (UUID target : List.of(UUID.randomUUID(), id)) {

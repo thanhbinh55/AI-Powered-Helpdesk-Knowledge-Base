@@ -23,6 +23,7 @@ import vn.edu.hcmus.helpdesk.ticket.port.*;
 public class TicketApplicationService implements TicketContextProvider {
     private final jakarta.persistence.EntityManager entityManager;
     private final TicketRepository tickets;
+    private final ClaimReceipt claimReceipts;
     private final TicketMessageRepository messages;
     private final TicketEventRepository events;
     private final TicketTriage triage;
@@ -73,7 +74,7 @@ public class TicketApplicationService implements TicketContextProvider {
         }, paging);
         Map<UUID, String> names = userNames(result.getContent());
         var eligible = eligibleRecommendations(result.getContent(), actor);
-        return PageResponse.from(result.map(t -> TicketDto.from(t, names, eligible)));
+        return PageResponse.from(result.map(t -> TicketDto.from(t, names, eligible, openClaimReceipt(t, actor))));
     }
 
     private UUID parseAssignee(ActorPrincipal actor, String value) {
@@ -135,9 +136,19 @@ public class TicketApplicationService implements TicketContextProvider {
 
     @Transactional
     public TicketDto claimTicket(ActorPrincipal actor, UUID id, long version) {
+        return claimTicket(actor, id, version, null);
+    }
+
+    @Transactional
+    public TicketDto claimTicket(ActorPrincipal actor, UUID id, long version, String receipt) {
         require(actor.isAgent());
-        // Establish visibility before the update so a competing claim on an observed OPEN ticket is a conflict.
-        visibleTicket(actor, id);
+        Ticket current = find(id);
+        if (!inOpenQueue(current) && !actor.userId().equals(current.getAssignedAgentId())) {
+            if (claimReceipts.matches(receipt, actor.userId(), id, version)) {
+                throw AppException.conflict(ErrorCode.TICKET_ALREADY_CLAIMED, "Phiếu không còn trong hàng đợi.");
+            }
+            throw missing();
+        }
         Instant now = Instant.now();
         if (tickets.claim(id, actor.userId(), version, now) != 1) {
             throw conflict();
@@ -219,7 +230,17 @@ public class TicketApplicationService implements TicketContextProvider {
     }
 
     private TicketDto toDto(Ticket ticket, ActorPrincipal actor) {
-        return TicketDto.from(ticket, userNames(List.of(ticket)), eligibleRecommendations(List.of(ticket), actor));
+        return TicketDto.from(ticket, userNames(List.of(ticket)), eligibleRecommendations(List.of(ticket), actor),
+                openClaimReceipt(ticket, actor));
+    }
+
+    private static boolean inOpenQueue(Ticket ticket) {
+        return ticket.getStatus() == TicketStatus.OPEN && ticket.getAssignedAgentId() == null;
+    }
+
+    private String openClaimReceipt(Ticket ticket, ActorPrincipal actor) {
+        return actor.isAgent() && inOpenQueue(ticket)
+                ? claimReceipts.issue(actor.userId(), ticket.getId(), ticket.getVersion()) : null;
     }
 
     private Map<UUID, String> eligibleRecommendations(List<Ticket> list, ActorPrincipal actor) {
@@ -343,7 +364,7 @@ public class TicketApplicationService implements TicketContextProvider {
     private Ticket visibleTicket(ActorPrincipal actor, UUID id) {
         Ticket t = find(id);
         if (actor.isCustomer() && !actor.userId().equals(t.getRequesterId())) throw missing();
-        if (actor.isAgent() && !(t.getStatus() == TicketStatus.OPEN && t.getAssignedAgentId() == null)) {
+        if (actor.isAgent() && !inOpenQueue(t)) {
             staffAccess(t, actor);
         }
         return t;

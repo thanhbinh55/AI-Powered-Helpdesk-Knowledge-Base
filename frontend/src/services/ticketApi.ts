@@ -41,7 +41,7 @@ export const ticketApi = {
 
   /**
    * UC-07 (Flow A) - Screen A01 / A06: Agent claims an OPEN ticket.
-   * Sends `{ version }`; throws 409 TICKET_ALREADY_CLAIMED / TICKET_VERSION_CONFLICT on race condition.
+   * Echo the receipt from the OPEN ticket so a stale screen gets a conflict after another Agent claims it.
    */
   async claimTicket(ticketId: string, payload: ClaimTicketRequest): Promise<TicketDto> {
     return apiClient.post<TicketDto>(`/api/v1/tickets/${ticketId}/claim`, payload);

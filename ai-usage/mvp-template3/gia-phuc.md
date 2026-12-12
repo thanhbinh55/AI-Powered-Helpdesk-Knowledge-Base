@@ -22,6 +22,16 @@
 
 Đã siết quyền xem gợi ý định tuyến, giới hạn lượt gọi và kích thước dữ liệu gửi AI, xử lý cache lỗi và kiểm tra lại quyền trước khi ghi. Khi Agent gửi gợi ý, giao dịch đối chiếu phiên bản phiếu, nguồn còn công bố và tài khoản đang hoạt động. V9 thêm sequence cấp mã phiếu và cột phiên bản của bản nháp. Minh chứng: `46c4e01`, các ca PostgreSQL trong `TicketAiConcurrencyPostgresTest` và `SuggestionWorkflowPostgresTest`.
 
+## Phiên tích hợp — Kiểm tra luồng phiếu giữa PR #36, #38 và #41 (SCRUM-36, SCRUM-70)
+
+- **Thời gian** — 09/12/2026
+- **Tác giả** — Phan Gia Phúc
+- **Công cụ/Model** — OpenAI Codex (GPT-6)
+- **Prompt đã khử dữ liệu nhạy cảm** — Đối chiếu các góp ý với mã hiện tại, sửa những mục còn thiếu và ghép giao diện PR #36 vào nhánh PR #41. Giữ hộp thoại gửi câu hỏi cho khách, quyền đóng phiếu của Admin và lịch sử trạng thái phía Customer.
+- **Nội dung AI tạo** — Giới hạn lượt gọi AI và độ dài dữ liệu gửi đi, khôi phục cache tóm tắt bị lỗi và kiểm tra lại quyền trước khi lưu kết quả. Chỉ Admin thấy gợi ý phân công trên phiếu `OPEN` chưa gán khi Agent còn hoạt động. Khi Agent gửi phản hồi từ bản nháp, backend đối chiếu phiên bản phiếu và kiểm tra các nguồn còn công bố. Migration bổ sung sequence cấp mã phiếu và cột lưu phiên bản phiếu lúc tạo gợi ý. Khi ghép giao diện, bổ sung kiểm tra độ dài câu hỏi và xử lý riêng các mốc trạng thái của Customer vì dữ liệu này không có `actorId`.
+- **Nội dung tự kiểm chứng & hiệu chỉnh** — CI chạy PostgreSQL trên commit `46c4e01`, đạt 182/182 test backend. Bản ghép #36 vào #41 build thành công bằng TypeScript và Vite. Khi chạy Playwright, phép kiểm tra đóng hộp thoại ban đầu đếm cả hộp thoại khác trên màn hình. Sau khi chọn đúng hộp thoại “Yêu cầu thêm thông tin” theo tên, ca kiểm thử trên Edge với API giả lập đã đạt: request `REQUEST_INFO` có câu hỏi đã bỏ khoảng trắng thừa và đúng phiên bản, còn Admin gửi được `CLOSE` cho phiếu đã giải quyết.
+- **Minh chứng/Commit** — `46c4e01` (quyền, hạn mức AI và kiểm tra khi gửi), `7d948dc` (kiểm thử hồi quy), `6a7be96` (câu hỏi và kiểu sự kiện), `6a85b4d` (ghép giao diện), `1340c20` (lưu câu hỏi và đổi trạng thái trong cùng giao dịch). [Kết quả kiểm thử backend](https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/actions/runs/48332652892/job/148405054386) · [PR #41](https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/pull/41).
+
 ## Phiên 1 — Cài đặt và kiểm thử vòng đời ticket (SCRUM-36)
 
 - **Thời gian** — 03/12/2026
@@ -62,6 +72,36 @@
 - **Nội dung tự kiểm chứng & hiệu chỉnh** — Gia Phúc thử trên cổng khách và xác nhận thanh tiến trình tự cập nhật. Đối chiếu với hội thoại thấy còn thiếu thời điểm đổi trạng thái, nên giữ thanh tiến trình và bổ sung mốc ngay giữa các tin nhắn. Codex chạy `TicketPostgresTest` trên PostgreSQL, 7/7 ca đạt, gồm từ chối câu hỏi trống, giới hạn quyền đóng phiếu và quyền đọc lịch sử. Build frontend thành công. Chạy thêm 3 ca trên Edge với API giả lập cho thao tác Admin đóng phiếu, nhân viên gửi câu hỏi và khách xem mốc trạng thái, cả 3 ca đạt.
 - **Minh chứng/Commit** — `f441db5` (Admin đóng phiếu), `b9cf819` (gửi câu hỏi và chuyển trạng thái), `aecca18` (mốc trạng thái trong hội thoại khách).
 
+### Đối chiếu góp ý trên localhost trước khi sửa
+
+Gia Phúc và Codex đối chiếu bản được góp ý (`1890108`) với `origin/main` tại `098d5d9` và chọn mốc sau để tách nhánh vì đã có giao diện phiếu v3. Ở màn Admin, phiếu đã giải quyết thiếu nút **Xác nhận đóng** (#6). Trên phiếu đang xử lý, nút **Yêu cầu thêm thông tin** vẫn bật khi ô phản hồi trống và gọi chuyển trạng thái ngay (#17). Ở màn Customer, Gia Phúc thử và thấy thanh tiến trình tự cập nhật (#13), nhưng hội thoại của một phiếu đã giải quyết chỉ hiện tin mở đầu. Vì vậy, phần sửa #23 bổ sung thời điểm đổi trạng thái giữa các tin nhắn. Minh chứng đối chiếu: [Góp ý giao diện Clarune](https://claude.ai/artifact/F243uLRC3wygqrEUiiCvZz).
+
 ### Bổ sung sau khi ghép PR #36
 
 Đã ghép giao diện #36 vào #41, giữ câu hỏi công khai khi yêu cầu bổ sung thông tin, quyền đóng phiếu của Admin và lịch sử trạng thái của Customer. Build TypeScript/Vite trên máy thành công. Ca Playwright mới kiểm tra nội dung request và phiên bản gửi từ hai hộp thoại. Minh chứng: `6a7be96`, `6a85b4d`.
+
+Sau khi ghép, bổ sung `@Transactional` cho phương thức nhận câu hỏi để tin PUBLIC và trạng thái `WAITING_CUSTOMER` được lưu cùng nhau. Trong ca Playwright, chọn đúng hộp thoại **Yêu cầu thêm thông tin** theo tên trước khi kiểm tra nút **Gửi câu hỏi** và nội dung gửi đi. Minh chứng: `a8c8b99`.
+
+## Phiên 5 — Sửa lỗi quyền truy cập khi Agent nhận phiếu (SCRUM-53)
+
+- **Thời gian** — 10/12/2026
+- **Tác giả** — Phan Gia Phúc
+- **Công cụ/Model** — OpenAI Codex (GPT-6)
+- **Prompt đã khử dữ liệu nhạy cảm** — Dùng Git và GitHub CLI trên máy để đọc bình luận mới nhất của PR #41, sửa lỗi và mở PR từ nhánh có tiền tố `fix/`.
+- **Nội dung AI tạo** — Sửa `claimTicket` để kiểm tra quyền xem phiếu trước khi cập nhật người phụ trách. Bổ sung kiểm thử API cho ca `RPT-CLAIM-05` và chỉnh ca tranh nhận phiếu để hai giao dịch PostgreSQL cùng thấy phiếu ở trạng thái `OPEN` trước khi giao dịch thắng hoàn tất.
+- **Nội dung tự kiểm chứng & hiệu chỉnh** — Đối chiếu với `MVP_CONTRACTS.md`. CI chạy `TicketPostgresTest` trên PostgreSQL, 10/10 ca đạt. ID phiếu không tồn tại và phiếu đã giao cho Agent khác đều trả `404 RESOURCE_NOT_FOUND` với cùng thông báo “Không tìm thấy phiếu.”. Khi hai Agent tranh nhận phiếu `OPEN`, một yêu cầu trả `200`, yêu cầu còn lại trả `409 TICKET_VERSION_CONFLICT`. Phiên bản phiếu tăng một lần và lịch sử chỉ có một sự kiện `CLAIMED`.
+- **Minh chứng/Commit** — `381f905` (sửa quyền nhận phiếu và kiểm thử PostgreSQL). [Góp ý trên PR #41](https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/pull/41#issuecomment-7579781200) · [PR #48](https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/pull/48) · [Kết quả kiểm thử backend](https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/actions/runs/48506269412/job/149012845414).
+
+### Hiệu chỉnh sau khi thử bằng hai trình duyệt ngày 11/12/2026
+
+Ca PostgreSQL trước đó giữ giao dịch đầu mở cho đến khi giao dịch thứ hai chờ cập nhật. Gia Phúc phát hiện một trường hợp khác trên UI: cả hai Agent đã mở phiếu nhưng Agent thứ hai bấm nhận sau khi yêu cầu đầu hoàn tất. Codex chạy lại bằng hai phiên Edge riêng với API thật trên localhost và PostgreSQL riêng. Trên commit `677dfe5`, hai yêu cầu lần lượt trả `200` và `404`. Sau khi UI gửi lại `claimReceipt` của phiên bản đã xem, cùng ca kiểm thử trả `200` và `409 TICKET_ALREADY_CLAIMED`. Agent thứ hai thấy thông báo và quay về hàng đợi, lịch sử có đúng một sự kiện `CLAIMED`. Minh chứng: `frontend/tests/ticket/real-api.spec.ts` và 11/11 ca trong `TicketPostgresTest` đạt trên máy.
+
+## Phiên 6 — Bổ sung minh chứng kiểm thử phiếu cho Template 3 (SCRUM-72)
+
+- **Thời gian** — 12/12/2026
+- **Tác giả** — Phan Gia Phúc
+- **Công cụ/Model** — OpenAI Codex (GPT-6)
+- **Prompt đã khử dữ liệu nhạy cảm** — Chạy lại các ca kiểm thử phiếu trên localhost. Chụp giao diện và phần General của request tương ứng trong tab Network, rồi cập nhật mục 3.2 của Template 3. Với ca 46, thử tạo ghi chú nội bộ từ phiên Customer trên cùng mã phiếu dù phiếu đã đóng.
+- **Nội dung AI tạo** — Thay bảng minh chứng của 15 ca bằng ảnh giao diện và ảnh Network. Chú thích ghi mã phiếu, vai trò, thao tác và mã HTTP. Với thao tác gửi request trực tiếp từ phiên thử, ghi rõ điều kiện chạy trong báo cáo.
+- **Nội dung tự kiểm chứng & hiệu chỉnh** — Ở ca 37, hai Agent cùng nhận HD-1000048. A nhận thành công (HTTP 200), B thấy “Yêu cầu đã có nhân viên khác tiếp nhận” (HTTP 409). Phiếu do A phụ trách, phiên bản tăng lên 1 và lịch sử có đúng một sự kiện `CLAIMED`. Cập nhật kết quả trên localhost thành Passed. Ở ca 46, ảnh ban đầu chỉ ghi nhận HTTP 200 khi Customer mở chi tiết HD-1000054. Chạy lại khi phiếu ở trạng thái `CLOSED`, gửi request `POST` tạo ghi chú `INTERNAL` từ phiên Customer và ghi nhận HTTP 403. Bổ sung ảnh General của chính request này vào Hình 46.2.
+- **Minh chứng/Commit** — [Template 3, mục 3.2](https://docs.google.com/document/d/1xczx2-ZIpk1optPVunAbMWxj3WDv2yXIVjYA6P-iWA4/edit#heading=h.x6evo75udnfo), ca 37 và Hình 46.2.
