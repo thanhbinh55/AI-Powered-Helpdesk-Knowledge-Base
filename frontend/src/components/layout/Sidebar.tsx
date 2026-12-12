@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
-import { BookOpen, CheckCircle2, Inbox, LogOut, Menu, MessageCircleQuestion, UserRound, Users, X } from 'lucide-react';
+import { BarChart3, BookOpen, CheckCircle2, Inbox, LogOut, Menu, MessageCircleQuestion, UserRound, Users, X } from 'lucide-react';
 import type { UserProfileDto } from '../../types/api';
 import { ShellBrand } from './ShellBrand';
 
-export type NavTab = 'QUEUE' | 'MY_TICKETS' | 'QA' | 'KNOWLEDGE_BASE' | 'ADMIN_USERS';
+export type NavTab = 'QUEUE' | 'MY_TICKETS' | 'QA' | 'KNOWLEDGE_BASE' | 'ADMIN_USERS' | 'ADMIN_ANALYTICS';
 
 interface SidebarProps {
   user: UserProfileDto;
@@ -25,6 +25,7 @@ function Rail({ user, currentTab, onSelectTab, openTicketCount, assignedTicketCo
     { tab: 'QA', label: 'Hỏi đáp', Icon: MessageCircleQuestion },
     { tab: 'KNOWLEDGE_BASE', label: 'Kho chính sách', Icon: BookOpen },
     ...(admin ? [{ tab: 'ADMIN_USERS', label: 'Nhân viên', Icon: Users } as const] : []),
+    ...(admin ? [{ tab: 'ADMIN_ANALYTICS', label: 'Thống kê', Icon: BarChart3 } as const] : []),
   ] as const;
 
   function select(action: () => void) {

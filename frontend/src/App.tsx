@@ -12,7 +12,7 @@ import { TicketQueue, TicketWorkspace } from './features/ticket';
 import { clearArticleDrafts, KnowledgeBaseView } from './features/knowledge';
 import { QaView } from './features/qa';
 import { CustomerPortal, PortalView } from './features/customer';
-import { AdminUserView } from './features/admin';
+import { AdminAnalyticsView, AdminUserView } from './features/admin';
 import { LoginView, RegisterView, ProfileView } from './features/identity';
 import './components/layout/shell.css';
 
@@ -71,7 +71,8 @@ export function App() {
   const [sessionNotice, setSessionNotice] = useState<string>();
 
   const [stored, navigate] = useHistoryState<Navigation | null>('app', null, true);
-  const nav = stored && stored.userId === authUser?.id && (stored.tab !== 'ADMIN_USERS' || authUser?.role === 'ADMIN')
+  const adminTab = stored?.tab === 'ADMIN_USERS' || stored?.tab === 'ADMIN_ANALYTICS';
+  const nav = stored && stored.userId === authUser?.id && (!adminTab || authUser?.role === 'ADMIN')
     ? stored : startAt(authUser);
   const { tab: activeTab, profile: showProfile, selection } = nav;
   const go = (change: Partial<Navigation>, replace = false) => navigate({ ...nav, ...change }, replace);
@@ -343,6 +344,8 @@ export function App() {
                 draft={nav.draft}
               />
             )}
+
+            {activeTab === 'ADMIN_ANALYTICS' && authUser.role === 'ADMIN' && <AdminAnalyticsView />}
 
             {activeTab === 'ADMIN_USERS' && (
               <div className="shell-fitted-view">
