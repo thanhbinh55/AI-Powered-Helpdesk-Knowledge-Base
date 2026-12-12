@@ -42,6 +42,43 @@ test('returning from a customer ticket restores the search, page and previous re
   await expect(result).toBeFocused();
 });
 
+test.describe('ticket creation dates and sorting', () => {
+  test.use({ timezoneId: 'Asia/Ho_Chi_Minh' });
+
+  test('filters whole local days, keeps the search and resets pagination', async ({ page }) => {
+    await paginatedCustomer(page);
+    const from = page.getByLabel('Từ ngày');
+    const to = page.getByLabel('Đến ngày');
+    const sort = page.getByRole('combobox', { name: 'Sắp xếp' });
+    const listRequest = () => page.waitForRequest(request => {
+      const url = new URL(request.url());
+      return url.pathname === '/api/v1/tickets' && url.searchParams.get('size') === '12';
+    }).then(request => new URL(request.url()).searchParams);
+
+    await expect(sort).toHaveValue('UPDATED_DESC');
+    await page.getByRole('button', { name: 'Ngày tạo' }).click();
+    const start = listRequest();
+    await from.fill('2026-12-12');
+    expect((await start).get('page')).toBe('0');
+    await to.fill('2026-12-12');
+    await page.getByRole('button', { name: 'Sau', exact: true }).click();
+    await expect(page.getByText('Trang 2 / 2')).toBeVisible();
+    const sorted = listRequest();
+    await sort.selectOption('CREATED_ASC');
+    expect(Object.fromEntries(await sorted)).toMatchObject({
+      q: 'Bảo hành TV', page: '0', sort: 'CREATED_ASC',
+      createdFrom: '2026-12-11T17:00:00.000Z', createdBefore: '2026-12-12T17:00:00.000Z',
+    });
+    await expect(page.locator('.tk-row-time')).toContainText('Ngày tạo');
+    await to.fill('2026-12-11');
+    await expect(page.getByRole('alert')).toContainText('Ngày bắt đầu');
+    await expect(page.locator('.tk-row')).toHaveCount(0);
+    const cleared = listRequest();
+    await page.getByRole('button', { name: 'Xóa ngày' }).click();
+    expect(Object.fromEntries(await cleared)).toEqual({ q: 'Bảo hành TV', page: '0', size: '12', sort: 'CREATED_ASC' });
+  });
+});
+
 test('pending customer list updates disable stale rows and label the page on screen', async ({ page }) => {
   const { search, pause } = await paginatedCustomer(page);
   const resume = pause();

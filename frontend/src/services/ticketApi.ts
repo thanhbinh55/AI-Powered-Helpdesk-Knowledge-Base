@@ -4,6 +4,7 @@ import {
   ClaimTicketRequest,
   CreateTicketMessageRequest,
   CreateTicketRequest,
+  ManualTicketPriority,
   PageResponse,
   TicketDto,
   TicketEventDto,
@@ -19,16 +20,30 @@ import {
  */
 export const ticketApi = {
   /** UC-05 - Screen C02: Customer creates new support ticket (default OPEN, NORMAL) */
-  async createTicket(payload: CreateTicketRequest): Promise<TicketDto> {
+  async createTicket(payload: CreateTicketRequest, file?: File): Promise<TicketDto> {
+    if (file) {
+      const form = new FormData();
+      form.set('subject', payload.subject);
+      form.set('description', payload.description);
+      form.set('file', file);
+      return apiClient.post<TicketDto>('/api/v1/tickets', form);
+    }
     return apiClient.post<TicketDto>('/api/v1/tickets', payload);
   },
 
-  /** UC-06 - Screens C01, A01, D01: List tickets filtered by role, status, assignee, keyword */
+  async downloadAttachment(ticketId: string): Promise<Blob> {
+    return apiClient.download(`/api/v1/tickets/${ticketId}/attachment`);
+  },
+
+  /** UC-06 - Screens C01, A01, D01: Filter and order tickets before pagination. */
   async listTickets(query: TicketListQuery = {}): Promise<PageResponse<TicketDto>> {
     const params = new URLSearchParams();
     if (query.status) params.set('status', query.status);
     if (query.assignedTo) params.set('assignedTo', query.assignedTo);
     if (query.q) params.set('q', query.q);
+    if (query.createdFrom) params.set('createdFrom', query.createdFrom);
+    if (query.createdBefore) params.set('createdBefore', query.createdBefore);
+    if (query.sort) params.set('sort', query.sort);
     params.set('page', String(query.page ?? 0));
     params.set('size', String(query.size ?? 20));
     return apiClient.getPage<TicketDto>(`/api/v1/tickets?${params.toString()}`);
@@ -53,6 +68,11 @@ export const ticketApi = {
    */
   async assignTicket(ticketId: string, payload: AssignTicketRequest): Promise<TicketDto> {
     return apiClient.patch<TicketDto>(`/api/v1/tickets/${ticketId}/assignment`, payload);
+  },
+
+  /** US-15 - Change priority independently of the ticket workflow. */
+  async updatePriority(ticketId: string, priority: ManualTicketPriority, version: number): Promise<TicketDto> {
+    return apiClient.patch<TicketDto>(`/api/v1/tickets/${ticketId}/priority`, { priority, version });
   },
 
   /**

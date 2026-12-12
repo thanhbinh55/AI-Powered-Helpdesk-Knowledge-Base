@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
-import { ArrowLeft, ChevronDown, Plus, ThumbsUp } from 'lucide-react';
+import { ArrowLeft, ChevronDown, Paperclip, Plus, ThumbsUp } from 'lucide-react';
 import { vietnameseValidation } from '../../lib/vietnameseValidation';
 import { plainText } from '../../lib/plainText';
 import { isArticleUnavailable, knowledgeApi } from '../../services/knowledgeApi';
@@ -62,9 +62,20 @@ function ArticleSuggestion({ article, document, read }: {
   </li>;
 }
 
+function attachmentError(file?: File) {
+  if (!file) return '';
+  if (!file.size) return 'Tệp đính kèm trống.';
+  if (file.size > 10 * 1024 * 1024) return 'Tệp đính kèm vượt quá 10 MiB.';
+  if (!/\.(png|jpe?g|pdf)$/i.test(file.name)) return 'Hãy chọn ảnh PNG, JPEG hoặc tệp PDF.';
+  return '';
+}
+
 function CreateTicket({ initialSubject = '', onCreated, onBack }: { initialSubject?: string; onCreated: (id: string) => void; onBack: () => void }) {
   const [subject, setSubject] = useState(initialSubject);
   const [description, setDescription] = useState('');
+  const [file, setFile] = useState<File>();
+  const fileInput = useRef<HTMLInputElement>(null);
+  const fileError = attachmentError(file);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [suggestions, setSuggestions] = useState<{ query: string; articles: PublicArticleDto[] }>();
@@ -115,10 +126,10 @@ function CreateTicket({ initialSubject = '', onCreated, onBack }: { initialSubje
     <button className="tk-back" onClick={onBack} disabled={busy}><ArrowLeft size={16} aria-hidden="true" />Về danh sách</button>
     <div className="tk-columns"><form {...vietnameseValidation} className="tk-sheet" onSubmit={async e => {
       e.preventDefault();
-      if (busy) return;
+      if (busy || fileError) return;
       setBusy(true);
       setError('');
-      try { onCreated((await ticketApi.createTicket({ subject: subject.trim(), description: description.trim() })).id); }
+      try { onCreated((await ticketApi.createTicket({ subject: subject.trim(), description: description.trim() }, file)).id); }
       catch (err) { setError(errorText(err)); }
       finally { setBusy(false); }
     }}>
@@ -137,9 +148,26 @@ function CreateTicket({ initialSubject = '', onCreated, onBack }: { initialSubje
       <label>Mô tả vấn đề<textarea ref={descriptionField} required minLength={10} maxLength={5000} value={description} disabled={busy}
         onChange={e => setDescription(e.target.value)} aria-describedby="tk-description-tip" /></label>
       <small id="tk-description-tip">Tiêu đề từ 5 đến 150 ký tự, mô tả từ 10 đến 5.000 ký tự. Không gửi mật khẩu hoặc mã xác thực.</small>
+      <div className="tk-attachment">
+        <input ref={fileInput} hidden type="file" accept=".png,.jpg,.jpeg,.pdf" aria-label="Tệp đính kèm"
+          disabled={busy} onChange={e => { setFile(e.target.files?.[0]); setError(''); }} />
+        <button type="button" disabled={busy} onClick={() => fileInput.current?.click()} aria-describedby="tk-file-tip">
+          <Paperclip size={16} aria-hidden="true" />{file ? 'Đổi tệp' : 'Đính kèm tệp'}
+        </button>
+        {file && <>
+          <span>{file.name}</span>
+          <button type="button" disabled={busy} onClick={() => {
+            if (fileInput.current) fileInput.current.value = '';
+            setFile(undefined);
+            setError('');
+          }}>Gỡ tệp</button>
+        </>}
+        <small id="tk-file-tip">Tùy chọn · 1 tệp PNG, JPEG hoặc PDF, tối đa 10 MiB.</small>
+      </div>
+      {fileError && <p role="alert">{fileError}</p>}
       {error && <p role="alert">{error}</p>}
       <footer><button type="button" onClick={onBack} disabled={busy}>Hủy</button>
-        <button className="tk-primary" disabled={busy || subject.trim().length < 5 || description.trim().length < 10}>
+        <button className="tk-primary" disabled={busy || !!fileError || subject.trim().length < 5 || description.trim().length < 10}>
         {busy ? 'Đang gửi…' : 'Gửi yêu cầu'}</button></footer>
     </form><aside className="tk-aside">
       <section className="tk-next"><h2>Sau khi gửi</h2>
