@@ -1,17 +1,52 @@
 package vn.edu.hcmus.helpdesk.knowledge.infrastructure;
 
 import org.apache.pdfbox.Loader;
+import org.apache.pdfbox.pdmodel.PDDocument;
+import org.apache.pdfbox.rendering.ImageType;
+import org.apache.pdfbox.rendering.PDFRenderer;
 import org.apache.pdfbox.text.PDFTextStripper;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 import vn.edu.hcmus.helpdesk.knowledge.port.DocumentParserPort;
+import vn.edu.hcmus.helpdesk.knowledge.port.PdfOcrPort;
+
+import javax.imageio.ImageIO;
+import java.awt.image.BufferedImage;
 import java.io.*;
 import java.util.ArrayList;
 import java.util.List;
 
-/** Extracts text page by page and identifies image-only PDFs as a permanent failure. */
+/** Extracts text page by page and falls back to bounded OCR when a PDF has no text layer. */
 @Component
 public class PdfBoxDocumentParser implements DocumentParserPort {
     public static final int MAX_PAGES = 200;
+    public static final int DEFAULT_MAX_OCR_PAGES = 20;
+    public static final float DEFAULT_OCR_DPI = 150f;
+
+    private final PdfOcrPort ocrPort;
+    private final int maxOcrPages;
+    private final float ocrDpi;
+
+    public PdfBoxDocumentParser() {
+        this(PdfOcrPort.disabled(), DEFAULT_MAX_OCR_PAGES, DEFAULT_OCR_DPI);
+    }
+
+    @Autowired
+    public PdfBoxDocumentParser(
+            PdfOcrPort ocrPort,
+            @Value("${app.knowledge.ocr.max-pages:20}") int maxOcrPages,
+            @Value("${app.knowledge.ocr.dpi:150}") float ocrDpi) {
+        if (maxOcrPages <= 0 || maxOcrPages > MAX_PAGES) {
+            throw new IllegalArgumentException("app.knowledge.ocr.max-pages must be between 1 and " + MAX_PAGES);
+        }
+        if (ocrDpi < 72f || ocrDpi > 300f) {
+            throw new IllegalArgumentException("app.knowledge.ocr.dpi must be between 72 and 300");
+        }
+        this.ocrPort = ocrPort;
+        this.maxOcrPages = maxOcrPages;
+        this.ocrDpi = ocrDpi;
+    }
 
     @Override
     public List<ParsedPage> parse(InputStream stream, String mimeType) throws IOException {
@@ -33,9 +68,54 @@ public class PdfBoxDocumentParser implements DocumentParserPort {
                 remaining -= content.length();
                 if (!content.isBlank()) pages.add(new ParsedPage(content, page));
             }
-            if (pages.isEmpty()) throw new KnowledgeIngestionException("UNSUPPORTED_SCANNED_PDF", true);
-            return pages;
+            if (!pages.isEmpty()) {
+                return pages;
+            }
+            return parseWithOcr(document);
         }
+    }
+
+    private List<ParsedPage> parseWithOcr(PDDocument document) throws IOException {
+        if (!ocrPort.isEnabled()) {
+            throw new KnowledgeIngestionException("UNSUPPORTED_SCANNED_PDF", true);
+        }
+        int totalPages = document.getNumberOfPages();
+        if (totalPages > maxOcrPages) {
+            throw new KnowledgeIngestionException("OCR_PAGE_LIMIT_EXCEEDED", true);
+        }
+        List<ParsedPage> ocrPages = new ArrayList<>();
+        var renderer = new PDFRenderer(document);
+        int remaining = MAX_TEXT_CHARACTERS;
+        for (int page = 1; page <= totalPages; page++) {
+            if (Thread.currentThread().isInterrupted()) throw new InterruptedIOException();
+            BufferedImage image = renderer.renderImageWithDPI(page - 1, ocrDpi, ImageType.RGB);
+            byte[] pngBytes;
+            try {
+                var pngOut = new ByteArrayOutputStream();
+                ImageIO.write(image, "png", pngOut);
+                pngBytes = pngOut.toByteArray();
+            } finally {
+                image.flush();
+            }
+            String extracted;
+            try {
+                extracted = ocrPort.extractText(pngBytes, page).orElse("").strip();
+            } catch (InterruptedException exception) {
+                Thread.currentThread().interrupt();
+                throw new InterruptedIOException();
+            }
+            if (!extracted.isBlank()) {
+                if (extracted.length() > remaining) {
+                    throw new KnowledgeIngestionException("DOCUMENT_LIMIT_EXCEEDED", true);
+                }
+                remaining -= extracted.length();
+                ocrPages.add(new ParsedPage(extracted, page));
+            }
+        }
+        if (ocrPages.isEmpty()) {
+            throw new KnowledgeIngestionException("OCR_NO_TEXT", true);
+        }
+        return ocrPages;
     }
 
     /** Bounds extracted text even when a small PDF expands into a large content stream. */

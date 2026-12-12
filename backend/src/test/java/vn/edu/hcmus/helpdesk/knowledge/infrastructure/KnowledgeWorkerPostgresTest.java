@@ -130,7 +130,7 @@ class KnowledgeWorkerPostgresTest {
         }
         worker.pollAndProcessNextJob();
         assertThat(documentState(id)).isEqualTo("FAILED");
-        assertThat(db.queryForObject("select failure_code from knowledge_documents where id=?", String.class, id)).isEqualTo("UNSUPPORTED_SCANNED_PDF");
+        assertThat(db.queryForObject("select failure_code from knowledge_documents where id=?", String.class, id)).isEqualTo("OCR_NO_TEXT");
         assertThat(chunkCount(id)).isZero();
         verifyNoInteractions(embedding);
     }

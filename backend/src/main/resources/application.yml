@@ -55,6 +55,12 @@ app:
       poll-delay-ms: ${KNOWLEDGE_POLL_DELAY_MS:5000}
       lease-ttl: ${KNOWLEDGE_LEASE_TTL:PT120S}
       job-timeout: ${KNOWLEDGE_JOB_TIMEOUT:PT60S}
+    ocr:
+      mode: ${KNOWLEDGE_OCR_MODE:auto} # auto | gemini | mock | disabled
+      model: ${AI_OCR_MODEL:${AI_LLM_MODEL:gemini-3.5-flash-lite}}
+      max-pages: ${KNOWLEDGE_OCR_MAX_PAGES:20}
+      dpi: ${KNOWLEDGE_OCR_DPI:150}
+      read-timeout: ${KNOWLEDGE_OCR_READ_TIMEOUT:PT15S}
   cors:
     allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:5173,http://127.0.0.1:5173}
   jwt:
