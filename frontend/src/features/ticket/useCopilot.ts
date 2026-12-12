@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ApiClientError } from '../../lib/apiClient';
 import { aiWorkflowApi } from '../../services/aiWorkflowApi';
-import type { AISuggestionDto, TicketSummaryDto } from '../../types/api';
+import type { AISuggestionDto, AISuggestionFeedbackRating, TicketSummaryDto } from '../../types/api';
 
+export type FeedbackStatus = 'saving' | 'error';
 export type HistoryStatus = 'idle' | 'loading' | 'error' | 'ready';
 
 export function useTicketSummary(ticketId: string) {
@@ -38,6 +39,10 @@ export function useCopilot(ticketId: string) {
   const [isGenerating, setIsGenerating] = useState(false);
   const [generateError, setGenerateError] = useState('');
   const [discarding, setDiscarding] = useState(false);
+  const [feedbackStates, setFeedbackStates] = useState<Record<string, FeedbackStatus | undefined>>({});
+  const pendingRatings = useRef(new Set<string>());
+  // Merge saves confirmed while an older history request was in flight.
+  const recentRatings = useRef(new Map<string, AISuggestionFeedbackRating>());
   // A ref, not state: a double click lands before React re-renders the disabled button.
   // Holds the in-flight request's token so a request from a previous ticket cannot clear it.
   const busy = useRef<object | null>(null);
@@ -49,6 +54,8 @@ export function useCopilot(ticketId: string) {
   useEffect(() => {
     busy.current = null;
     historyRequest.current++;
+    pendingRatings.current = new Set();
+    setFeedbackStates({});
     setHistory([]);
     setHistoryStatus('idle');
     setSelectedId(undefined);
@@ -62,18 +69,38 @@ export function useCopilot(ticketId: string) {
 
   const loadHistory = useCallback(async () => {
     const request = ++historyRequest.current;
+    recentRatings.current.clear();
     const isLatest = () => request === historyRequest.current && activeTicket.current === ticketId;
     setHistoryStatus('loading');
     try {
       const records = await aiWorkflowApi.listSuggestionHistory(ticketId);
       if (!isLatest()) return;
-      setHistory(records);
+      setHistory(records.map(record => recentRatings.current.has(record.id)
+        ? { ...record, myFeedback: recentRatings.current.get(record.id) } : record));
       setHistoryStatus('ready');
       return records;
     } catch {
       if (isLatest()) setHistoryStatus('error');
     }
   }, [ticketId]);
+
+  const rate = async (id: string, rating: AISuggestionFeedbackRating) => {
+    const pending = pendingRatings.current;
+    if (pending.has(id)) return;
+    pending.add(id);
+    setFeedbackStates(previous => ({ ...previous, [id]: 'saving' }));
+    try {
+      const saved = await aiWorkflowApi.submitSuggestionFeedback(ticketId, id, rating);
+      if (pending !== pendingRatings.current) return;
+      recentRatings.current.set(id, saved.rating);
+      setHistory(previous => previous.map(item => item.id === id ? { ...item, myFeedback: saved.rating } : item));
+      setFeedbackStates(previous => ({ ...previous, [id]: undefined }));
+    } catch {
+      if (pending === pendingRatings.current) setFeedbackStates(previous => ({ ...previous, [id]: 'error' }));
+    } finally {
+      pending.delete(id);
+    }
+  };
 
   const generate = async () => {
     if (busy.current) return;
@@ -128,10 +155,13 @@ export function useCopilot(ticketId: string) {
     void loadHistory();
   };
 
+  const current = history.find(item => item.id === selectedId) ?? history[0];
   return {
     history,
     historyStatus,
-    current: history.find(item => item.id === selectedId) ?? history[0],
+    current,
+    feedbackStatus: current && feedbackStates[current.id],
+    rate,
     isGenerating,
     generateError,
     discarding,

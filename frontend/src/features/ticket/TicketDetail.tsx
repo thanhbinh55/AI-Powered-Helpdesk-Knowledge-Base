@@ -118,6 +118,7 @@ export function TicketDetail({ id, role, actorId, openAssignment, copilotSlot, o
   const customer = role === 'CUSTOMER';
   const recommendation = ticket && recommendedAgent(ticket, role);
   const recommendedId = recommendation && ticket?.recommendedAgentId;
+  const canRateFeedback = !customer && role === 'AGENT' && ticket?.assignedAgentId === actorId;
   const assigned = !!ticket && (role === 'ADMIN' || ticket.assignedAgentId === actorId);
   const writable = !!ticket && ticket.status !== 'RESOLVED' && ticket.status !== 'CLOSED';
   const requiresAssignment = !customer && ticket?.status === 'OPEN';
@@ -247,7 +248,7 @@ export function TicketDetail({ id, role, actorId, openAssignment, copilotSlot, o
           {ticket.status === 'WAITING_CUSTOMER' && <p className="tk-notice">{customer
             ? 'Nhân viên đang chờ bạn bổ sung thông tin.' : 'Đang chờ khách hàng phản hồi.'}</p>}
           {(assigned || (customer && writable)) && <Composer key={String(writable)} id={id} ticketNumber={ticket.ticketNumber} staff={!customer} busy={busy} readOnly={!writable} requiresAssignment={requiresAssignment} summary={summary}
-            actorId={actorId} copilotSlot={copilotSlot} startCopilotClosed={openAssignment}
+            actorId={actorId} canRateFeedback={canRateFeedback} copilotSlot={copilotSlot} startCopilotClosed={openAssignment}
             onSend={(body, visibility, suggestionId) => change(() => onSend(body, visibility, suggestionId), { suggestionId })} />}
           {ticket.status === 'RESOLVED' && <section className="tk-notice"><h3>Phiếu đã giải quyết · Chờ xác nhận</h3>
             <p>{customer ? 'Vấn đề đã ổn chưa? Đóng phiếu nếu xong, hoặc mở lại để nhân viên xử lý tiếp.'

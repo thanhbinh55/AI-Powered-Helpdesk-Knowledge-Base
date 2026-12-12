@@ -2,12 +2,16 @@ package vn.edu.hcmus.helpdesk.ai.application;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.mockito.ArgumentCaptor;
 import org.mockito.InOrder;
 import org.springframework.http.HttpStatus;
 import org.springframework.transaction.PlatformTransactionManager;
 import vn.edu.hcmus.helpdesk.ai.domain.AISuggestion;
+import vn.edu.hcmus.helpdesk.ai.domain.AISuggestionFeedback;
 import vn.edu.hcmus.helpdesk.ai.domain.AISuggestionStatus;
+import vn.edu.hcmus.helpdesk.ai.infrastructure.AISuggestionFeedbackRepository;
 import vn.edu.hcmus.helpdesk.ai.infrastructure.AISuggestionRepository;
 import vn.edu.hcmus.helpdesk.ai.infrastructure.LLMChatProviderPort;
 import vn.edu.hcmus.helpdesk.ai.infrastructure.MockLLMProviderAdapter;
@@ -48,6 +52,8 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
+import static vn.edu.hcmus.helpdesk.ai.domain.AISuggestionFeedbackRating.HELPFUL;
+import static vn.edu.hcmus.helpdesk.ai.domain.AISuggestionFeedbackRating.NOT_HELPFUL;
 
 /** Test IDs follow SRS Section 14.2 (TC-AI-*) and reports/testing/TEST_CASE_CATALOG.md (RPT-*). */
 class AISuggestionApplicationServiceTest {
@@ -57,6 +63,7 @@ class AISuggestionApplicationServiceTest {
     private final TicketContextProvider tickets = mock(TicketContextProvider.class);
     private final UserPrincipalPort principals = mock(UserPrincipalPort.class);
     private final KnowledgeRetriever knowledge = mock(KnowledgeRetriever.class);
+    private final AISuggestionFeedbackRepository feedback = mock(AISuggestionFeedbackRepository.class);
     private final AISuggestionRepository repository = mock(AISuggestionRepository.class);
     private final RetrievedChunk warranty = chunk("Chính sách bảo hành tivi", "Tivi được bảo hành 24 tháng tại nhà.", 0.91);
     private final RetrievedChunk returns = chunk("Chính sách đổi trả", "Đổi mới trong 30 ngày nếu lỗi do nhà sản xuất.", 0.84);
@@ -68,6 +75,72 @@ class AISuggestionApplicationServiceTest {
                 "Tivi không lên nguồn, số điện thoại của tôi là 0901234567"));
         when(knowledge.areChunksStillPublishable(any())).thenReturn(true);
         when(repository.save(any())).thenAnswer(call -> call.getArgument(0));
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = AISuggestionStatus.class, names = {"GENERATED", "APPLIED"})
+    void assignedAgentCanRateRepeatAndChangeEvenAfterResolutionAndClosure(AISuggestionStatus status) {
+        var service = service(new MockLLMProviderAdapter());
+        UUID id = UUID.randomUUID();
+        var suggestion = mock(AISuggestion.class);
+        when(suggestion.getStatus()).thenReturn(status);
+        when(repository.findByIdAndTicketId(id, ticketId)).thenReturn(Optional.of(suggestion));
+        var saved = mock(AISuggestionFeedback.class);
+        when(saved.getRating()).thenReturn(HELPFUL, HELPFUL, NOT_HELPFUL);
+        when(feedback.findBySuggestionIdAndAgentId(id, agent.userId())).thenReturn(Optional.of(saved));
+
+        assertThat(service.submitFeedback(agent, ticketId, id, HELPFUL).rating()).isEqualTo(HELPFUL);
+        when(tickets.getForSuggestion(ticketId, agent)).thenReturn(context(TicketStatus.RESOLVED, 4, "OK"));
+        assertThat(service.submitFeedback(agent, ticketId, id, HELPFUL).rating()).isEqualTo(HELPFUL);
+        when(tickets.getForSuggestion(ticketId, agent)).thenReturn(context(TicketStatus.CLOSED, 5, "OK"));
+        assertThat(service.submitFeedback(agent, ticketId, id, NOT_HELPFUL).rating()).isEqualTo(NOT_HELPFUL);
+        verify(feedback, times(2)).upsert(any(), eq(id), eq(agent.userId()), eq("HELPFUL"));
+        verify(feedback).upsert(any(), eq(id), eq(agent.userId()), eq("NOT_HELPFUL"));
+        verify(tickets, never()).appendSuggestionReply(any(), any(), any(), any(), any());
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = UserRole.class, names = {"ADMIN", "CUSTOMER"})
+    void feedbackChecksCurrentRoleEvenWhenTokenSaysAgent(UserRole role) {
+        var current = new ActorPrincipal(agent.userId(), agent.email(), role, true);
+        when(principals.loadActiveActor(agent.userId())).thenReturn(current);
+        assertError(() -> service(new MockLLMProviderAdapter()).submitFeedback(agent, ticketId, UUID.randomUUID(), HELPFUL),
+                ErrorCode.FORBIDDEN);
+        verifyNoInteractions(tickets, feedback);
+    }
+
+    @Test
+    void feedbackRejectsMissingOrDisabledActor() {
+        var service = service(new MockLLMProviderAdapter());
+        when(principals.loadActiveActor(agent.userId())).thenThrow(AppException.forbidden(ErrorCode.ACCOUNT_DISABLED, ""));
+        assertError(() -> service.submitFeedback(null, ticketId, UUID.randomUUID(), HELPFUL), ErrorCode.UNAUTHORIZED);
+        assertError(() -> service.submitFeedback(agent, ticketId, UUID.randomUUID(), HELPFUL), ErrorCode.ACCOUNT_DISABLED);
+        verifyNoInteractions(tickets, feedback);
+    }
+
+    @Test
+    void feedbackRejectsWrongTicketOrAssignment() {
+        var service = service(new MockLLMProviderAdapter());
+        UUID id = UUID.randomUUID();
+        assertError(() -> service.submitFeedback(agent, ticketId, id, HELPFUL), ErrorCode.RESOURCE_NOT_FOUND);
+        verify(repository).findByIdAndTicketId(id, ticketId);
+        var other = new ActorPrincipal(UUID.randomUUID(), "other@example.test", UserRole.AGENT, true);
+        when(principals.loadActiveActor(other.userId())).thenReturn(other);
+        when(tickets.getForSuggestion(ticketId, other)).thenReturn(context(TicketStatus.IN_PROGRESS, 3, "OK"));
+        assertError(() -> service.submitFeedback(other, ticketId, id, HELPFUL), ErrorCode.FORBIDDEN);
+        verifyNoInteractions(feedback);
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = AISuggestionStatus.class, names = {"FAILED", "INSUFFICIENT_EVIDENCE", "DISCARDED"})
+    void feedbackRejectsIneligibleStatus(AISuggestionStatus status) {
+        UUID id = UUID.randomUUID();
+        var suggestion = mock(AISuggestion.class);
+        when(suggestion.getStatus()).thenReturn(status);
+        when(repository.findByIdAndTicketId(id, ticketId)).thenReturn(Optional.of(suggestion));
+        assertError(() -> service(new MockLLMProviderAdapter()).submitFeedback(agent, ticketId, id, HELPFUL),
+                ErrorCode.SUGGESTION_NOT_APPLICABLE);
+        verifyNoInteractions(feedback);
     }
 
     /** TC-AI-01 (draft cites the retrieved source ids) and TC-AI-06 (generating never posts a message). */
@@ -441,7 +514,7 @@ class AISuggestionApplicationServiceTest {
             release.await(5, TimeUnit.SECONDS);
             return new LLMChatProviderPort.Draft("Bảo hành [1].", List.of(warranty.chunkId().toString()), "m");
         });
-        var service = new AISuggestionApplicationService(tickets, knowledge, slow, repository,
+        var service = new AISuggestionApplicationService(tickets, knowledge, slow, repository, feedback,
                 principals, mock(PlatformTransactionManager.class), 5, MIN_SIMILARITY, Duration.ofSeconds(10), 1, 100);
         try (var pool = Executors.newSingleThreadExecutor()) {
             var first = pool.submit(() -> service.generateSuggestion(agent, ticketId));
@@ -520,7 +593,7 @@ class AISuggestionApplicationServiceTest {
     }
 
     private AISuggestionApplicationService service(LLMChatProviderPort llm, Duration timeout, int requestsPerMinute) {
-        return new AISuggestionApplicationService(tickets, knowledge, llm, repository,
+        return new AISuggestionApplicationService(tickets, knowledge, llm, repository, feedback,
                 principals, mock(PlatformTransactionManager.class), 5, MIN_SIMILARITY, timeout, 4, requestsPerMinute);
     }
 

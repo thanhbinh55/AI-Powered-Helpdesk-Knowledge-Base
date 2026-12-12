@@ -1,6 +1,8 @@
 import { apiClient } from '../lib/apiClient';
 import {
   AISuggestionDto,
+  AISuggestionFeedbackDto,
+  AISuggestionFeedbackRating,
   TicketMessageDto,
   TicketSummaryDto,
 } from '../types/api';
@@ -28,6 +30,13 @@ export const aiWorkflowApi = {
    */
   async listSuggestionHistory(ticketId: string): Promise<AISuggestionDto[]> {
     return apiClient.get<AISuggestionDto[]>(`/api/v1/tickets/${ticketId}/ai-suggestions`);
+  },
+
+  async submitSuggestionFeedback(
+    ticketId: string, suggestionId: string, rating: AISuggestionFeedbackRating,
+  ): Promise<AISuggestionFeedbackDto> {
+    return apiClient.put<AISuggestionFeedbackDto>(
+      `/api/v1/tickets/${ticketId}/ai-suggestions/${suggestionId}/feedback`, { rating });
   },
 
   async getCitationOrigin(ticketId: string, suggestionId: string, chunkId: string, signal?: AbortSignal): Promise<string | null> {
