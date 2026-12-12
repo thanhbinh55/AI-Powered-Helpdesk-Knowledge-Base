@@ -73,6 +73,13 @@ class TicketTriageEvaluationTest {
                 nonOther, falseOther.size(), (double) falseOther.size() / nonOther, tp, fp, fn,
                 (double) tp / Math.max(1, tp + fp), (double) tp / (tp + fn), 2.0 * tp / (2 * tp + fp + fn),
                 categoryErrors, falseOther, falseUrgent, missedUrgent);
+        var baseline = mapper.readValue(dataset.resolveSibling("baseline-results.json").toFile(), Metrics.class);
+        assertThat(metrics.categoryAccuracy()).isGreaterThan(baseline.categoryAccuracy());
+        assertThat(metrics.falseOtherRate()).isLessThan(baseline.falseOtherRate());
+        assertThat(metrics.urgentRecall()).isEqualTo(1.0);
+        assertThat(metrics.falseUrgentIds()).isEmpty();
+        assertThat(metrics.categoryErrors()).isEmpty();
+
         String output = System.getProperty("triage.output");
         if (output != null) {
             Files.writeString(Path.of(output), mapper.writerWithDefaultPrettyPrinter().writeValueAsString(metrics)
