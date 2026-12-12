@@ -279,3 +279,43 @@ Hình 37.1. B nhận phiếu thất bại (thao tác UI, HTTP 409). A nhận phi
 ![Minh chứng test case 37](evidence/image14.png)
 
 Hình 37.2. Trong Phiếu của tôi, nhân viên A thấy HD-1000048 ở trạng thái Đang xử lý. Nhật ký ghi một lần Nhận xử lý.
+
+## Test case 38
+
+**Test case**
+
+Nhận lại phiếu đang phụ trách
+
+**Related Use case**
+
+UC-07 – Tiếp nhận và phân công ticket
+
+**Context**
+
+Nhân viên đã nhận phiếu. Phiếu ở trạng thái Đang xử lý và có một sự kiện nhận trước đó.
+
+**Input Data**
+
+Yêu cầu nhận lần hai trên chính phiếu đã nhận, dùng thông tin mới nhất của phiếu.
+
+**Expected Output**
+
+Hệ thống từ chối lần nhận thứ hai. Người phụ trách và lịch sử nhận phiếu giữ nguyên.
+
+**Test steps**
+
+1. Đọc lại thông tin phiếu đã nhận.
+2. Gửi yêu cầu nhận lần hai.
+3. Kiểm tra kết quả và số sự kiện nhận phiếu.
+
+**Actual Output**
+
+A nhận lại bằng phiên bản mới nhất thất bại (HTTP 409). Người phụ trách và một sự kiện nhận của HD-1000047 giữ nguyên.
+
+**Result**
+
+Passed
+
+![Minh chứng test case 38](evidence/image82.png)
+
+Hình 38.1. A nhận lại bằng phiên bản mới nhất thất bại (request kiểm thử trực tiếp, HTTP 409). Thông tin phiếu trước đó giữ nguyên.
