@@ -1,5 +1,5 @@
 import { useCallback, useLayoutEffect, useRef, useState } from 'react';
-import { ArrowDown, ArrowLeft, ArrowUp, Eye, Search, ThumbsUp } from 'lucide-react';
+import { ArrowLeft, Eye, Search, ThumbsDown, ThumbsUp } from 'lucide-react';
 import { formatTime } from '../../lib/formatTime';
 import { plainText } from '../../lib/plainText';
 import { useCursorFeed, useInfiniteScrollSentinel } from '../../lib/useCursorFeed';
@@ -213,26 +213,36 @@ function QaArticle({ article, query, onSearch, onUnavailable, onCreateTicket }: 
 function ArticleVotes({ id, initial }: { id: string; initial: KnowledgeVotesDto }) {
   const [votes, setVotes] = useState(initial);
   const action = useKnowledgeAction();
+  // Only an answer given now gets stamped, not one that was already there when the article opened.
+  const [stamped, setStamped] = useState<boolean | null>(null);
   const rate = (helpful: boolean) => {
     const choice = votes.myVote === helpful ? null : helpful;
     return action.run(signal => choice === null
       ? knowledgeApi.removeFeedback(id, signal)
       : knowledgeApi.sendFeedback(id, choice, signal),
-    totals => setVotes({ ...totals, myVote: totals?.myVote === undefined ? choice : totals.myVote }));
+    totals => {
+      setStamped(choice);
+      setVotes({ ...totals, myVote: totals?.myVote === undefined ? choice : totals.myVote });
+    });
   };
+  const choices = [
+    { helpful: true, label: 'Hữu ích', Icon: ThumbsUp, total: votes.helpfulCount },
+    { helpful: false, label: 'Không hữu ích', Icon: ThumbsDown, total: votes.notHelpfulCount },
+  ];
   return <div className="qa-votes" role="group" aria-label="Bài viết có hữu ích?">
-    <span aria-hidden="true">Hữu ích?</span>
-    <div className="qa-vote-pill">
-      <button aria-label="Hữu ích" aria-pressed={votes.myVote === true} disabled={action.busy}
-        title={votes.myVote === true ? 'Bỏ phiếu hữu ích' : undefined}
-        onClick={() => rate(true)}><ArrowUp size={19} aria-hidden="true" /></button>
-      {votes.helpfulCount != null && votes.notHelpfulCount != null &&
-        <output aria-label="Điểm hữu ích">{count(votes.helpfulCount - votes.notHelpfulCount)}</output>}
-      <button aria-label="Không hữu ích" aria-pressed={votes.myVote === false} disabled={action.busy}
-        title={votes.myVote === false ? 'Bỏ phiếu không hữu ích' : undefined}
-        onClick={() => rate(false)}><ArrowDown size={19} aria-hidden="true" /></button>
-    </div>
-    {action.busy && <p role="status">Đang gửi đánh giá…</p>}
+    <span className="qa-vote-question" aria-hidden="true">Bài viết có hữu ích?</span>
+    {choices.map(({ helpful, label, Icon, total }) => {
+      const pressed = votes.myVote === helpful;
+      const totalId = `qa-vote-total-${helpful}`;
+      return <button key={label} aria-label={label} aria-describedby={total != null ? totalId : undefined}
+        aria-pressed={pressed} disabled={action.busy}
+        className={pressed && stamped === helpful ? 'tk-stamped' : undefined} title={pressed ? `Bỏ phiếu ${label.toLowerCase()}` : undefined}
+        onClick={() => rate(helpful)}>
+        <Icon size={16} aria-hidden="true" />{label}
+        {total != null && <span id={totalId} className="qa-vote-total">{count(total)}</span>}
+      </button>;
+    })}
+    {action.busy && <p className="sr-only" role="status">Đang gửi đánh giá…</p>}
     {action.error && <p className="qa-vote-error" role="alert">Không thể gửi đánh giá. Vui lòng thử lại.</p>}
   </div>;
 }

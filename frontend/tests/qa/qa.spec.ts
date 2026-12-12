@@ -79,17 +79,17 @@ test('a selected vote can be removed to return the score to zero', async ({ page
   await page.getByRole('button', { name: new RegExp(article.title) }).click();
   const yes = page.getByRole('button', { name: 'Hữu ích', exact: true });
   const no = page.getByRole('button', { name: 'Không hữu ích', exact: true });
-  const score = page.getByLabel('Điểm hữu ích');
-  await expect(score).toHaveText('0');
+  const totals = page.locator('.qa-vote-total');
+  await expect(totals).toHaveText(['0', '0']);
   await yes.click();
-  await expect(score).toHaveText('1');
+  await expect(totals).toHaveText(['1', '0']);
   await yes.click();
-  await expect(score).toHaveText('0');
+  await expect(totals).toHaveText(['0', '0']);
   await expect(yes).toHaveAttribute('aria-pressed', 'false');
   await no.click();
-  await expect(score).toHaveText('-1');
+  await expect(totals).toHaveText(['0', '1']);
   await no.click();
-  await expect(score).toHaveText('0');
+  await expect(totals).toHaveText(['0', '0']);
   await expect(no).toHaveAttribute('aria-pressed', 'false');
   expect(fixture.calls.filter(call => call.url.pathname.endsWith('/feedback')).map(call => call.method))
     .toEqual(['POST', 'DELETE', 'POST', 'DELETE']);
@@ -170,11 +170,12 @@ for (const width of [390, 1366]) {
     const vote = page.getByRole('group', { name: 'Bài viết có hữu ích?' });
     const yes = vote.getByRole('button', { name: 'Hữu ích', exact: true });
     const no = vote.getByRole('button', { name: 'Không hữu ích', exact: true });
-    const score = vote.getByLabel('Điểm hữu ích');
+    const totals = vote.locator('.qa-vote-total');
     const reads = () => fixture.calls.filter(call => call.url.pathname.endsWith('/documents/hdmi')).length;
     expect(reads()).toBe(1);
     await expect(yes).toHaveAttribute('aria-pressed', 'true');
-    await expect(score).toHaveText('10');
+    await expect(totals).toHaveText(['12', '2']);
+    await expect(yes).toHaveAccessibleDescription('12');
     await no.dblclick();
     await expect(yes).toBeDisabled();
     await expect(vote.getByText('Đang gửi đánh giá…')).toHaveAttribute('role', 'status');
@@ -182,15 +183,15 @@ for (const width of [390, 1366]) {
     release();
     await expect(vote.getByRole('alert')).toBeVisible();
     await expect(yes).toHaveAttribute('aria-pressed', 'true');
-    await expect(score).toHaveText('10');
+    await expect(totals).toHaveText(['12', '2']);
     await capture(page, 'qa-vote-error', width);
     await no.click();
     await expect(no).toHaveAttribute('aria-pressed', 'true');
-    await expect(score).toHaveText('8');
+    await expect(totals).toHaveText(['11', '3']);
     await capture(page, 'qa-vote-with-totals', width);
     await yes.click();
     await expect(yes).toHaveAttribute('aria-pressed', 'true');
-    await expect(score).toHaveCount(0);
+    await expect(totals).toHaveCount(0);
     await capture(page, 'qa-vote-without-totals', width);
     expect(reads()).toBe(1);
     expect(fixture.calls.filter(call => call.url.pathname.endsWith('/feedback')).map(call => JSON.parse(call.body!)))
@@ -303,7 +304,7 @@ test('first article prefills its title and a vote without totals displays only t
   const yes = page.getByRole('button', { name: 'Hữu ích', exact: true });
   await yes.click();
   await expect(yes).toHaveAttribute('aria-pressed', 'true');
-  await expect(page.getByLabel('Điểm hữu ích')).toHaveCount(0);
+  await expect(page.locator('.qa-vote-total')).toHaveCount(0);
   await page.getByRole('button', { name: 'Hỏi đáp', exact: true }).click();
   await expect(page.getByRole('searchbox', { name: 'Tìm bài viết' })).toBeVisible();
   await page.goBack();
