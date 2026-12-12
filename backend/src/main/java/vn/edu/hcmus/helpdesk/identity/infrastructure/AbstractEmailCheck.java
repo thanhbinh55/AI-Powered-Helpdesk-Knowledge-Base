@@ -11,6 +11,7 @@ import org.springframework.web.util.UriComponentsBuilder;
 import java.io.IOException;
 import java.net.URI;
 import java.net.http.HttpClient;
+import java.net.http.HttpConnectTimeoutException;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.time.Duration;
@@ -19,6 +20,7 @@ import java.time.Duration;
 public class AbstractEmailCheck {
     private static final Logger log = LoggerFactory.getLogger(AbstractEmailCheck.class);
     private static final Duration REQUEST_TIMEOUT = Duration.ofSeconds(10);
+    private static final Duration CALL_INTERVAL = Duration.ofMillis(1250);
     private final ObjectMapper json;
     private final HttpClient client;
     private final URI endpoint;
@@ -29,7 +31,7 @@ public class AbstractEmailCheck {
 
     @Autowired
     AbstractEmailCheck(ObjectMapper json, @Value("${app.identity.abstract-email-api-key:}") String apiKey) {
-        this(json, HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(2)).build(),
+        this(json, HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(4)).build(),
                 URI.create("https://emailreputation.abstractapi.com/v1/"), apiKey);
     }
 
@@ -58,9 +60,7 @@ public class AbstractEmailCheck {
                     .queryParam("email", "{email}")
                     .queryParam("fields", "email_deliverability")
                     .encode().buildAndExpand(apiKey, email).toUri();
-            HttpRequest request = HttpRequest.newBuilder(uri).timeout(REQUEST_TIMEOUT)
-                    .header("Accept", "application/json").GET().build();
-            var response = client.send(request, HttpResponse.BodyHandlers.ofString());
+            var response = fetch(uri);
             if (response.statusCode() != 200) {
                 log.warn("Abstract email check returned HTTP {}", response.statusCode());
                 if (response.statusCode() == 429) {
@@ -95,12 +95,32 @@ public class AbstractEmailCheck {
         }
     }
 
+    private HttpResponse<String> fetch(URI uri) throws IOException, InterruptedException {
+        var request = HttpRequest.newBuilder(uri).header("Accept", "application/json").GET();
+        long started = System.nanoTime();
+        try {
+            return client.send(request.timeout(REQUEST_TIMEOUT).build(), HttpResponse.BodyHandlers.ofString());
+        } catch (HttpConnectTimeoutException timeout) {
+            // Retry only a failed connection. A read timeout may already have consumed quota.
+            long wait = CALL_INTERVAL.toNanos() - (System.nanoTime() - started);
+            if (wait > 0) Thread.sleep(Duration.ofNanos(wait));
+            long now = System.nanoTime();
+            long remaining = REQUEST_TIMEOUT.toNanos() - (now - started);
+            if (remaining <= 0) throw timeout;
+            // Keep the in-flight slot across both attempts and pace the following caller too.
+            synchronized (this) {
+                nextCallNanos = now + CALL_INTERVAL.toNanos();
+            }
+            return client.send(request.timeout(Duration.ofNanos(remaining)).build(), HttpResponse.BodyHandlers.ofString());
+        }
+    }
+
     private synchronized Start tryStart() {
         long now = System.nanoTime();
         if (now - pausedUntilNanos < 0) return Start.PAUSED;
         if (inFlight || now - nextCallNanos < 0) return Start.BUSY;
         inFlight = true;
-        nextCallNanos = now + Duration.ofMillis(1250).toNanos();
+        nextCallNanos = now + CALL_INTERVAL.toNanos();
         return Start.ALLOWED;
     }
 

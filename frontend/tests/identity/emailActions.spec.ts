@@ -56,7 +56,7 @@ for (const [action, title, passwordLabel] of [
 ] as const) {
   test(`email action ${action} submits only after confirmation`, async ({ page }) => {
     const token = 'a'.repeat(43);
-    const password = 'Ab7!xQ9z';
+    const password = crypto.randomUUID().slice(0, 8);
     let submissions = 0;
     await page.route(`**/api/v1/auth/${action}`, route => {
       submissions++;
@@ -114,3 +114,21 @@ for (const viewport of [{ width: 1366, height: 768 }, { width: 390, height: 844 
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
   });
 }
+
+test('an expired registration link never claims the email is verified', async ({ page }) => {
+  await page.route('**/api/v1/auth/verify-email', route => route.fulfill({
+    status: 400, json: { error: { code: 'INVALID_REQUEST', message: 'Liên kết hết hạn' } },
+  }));
+  await page.goto('/#verify-email=' + 'a'.repeat(43));
+  const password = page.getByLabel('Mật khẩu', { exact: true });
+  await expect(password).toBeVisible();
+  const verified = page.getByText(/đã được xác minh/i);
+  await expect(verified).toHaveCount(0);
+  const value = crypto.randomUUID().slice(0, 8);
+  await password.fill(value);
+  await page.getByLabel('Nhập lại mật khẩu', { exact: true }).fill(value);
+  await page.getByRole('button', { name: 'Lưu mật khẩu' }).click();
+  await expect(page.getByRole('alert')).toContainText('Liên kết không hợp lệ hoặc đã hết hạn');
+  await expect(verified).toHaveCount(0);
+  await expect(page.getByRole('status')).toHaveCount(0);
+});

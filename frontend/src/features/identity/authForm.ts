@@ -26,9 +26,12 @@ export function authErrorMessage(error: unknown) {
   return 'Không thể hoàn tất yêu cầu. Vui lòng thử lại.';
 }
 
+const minimumPasswordLength = 8;
+export const passwordHint = `Tối thiểu ${minimumPasswordLength} ký tự`;
+
 export function passwordProblem(value: string) {
   if (!value.trim()) return 'Mật khẩu không được để trống.';
-  if ([...value].length < 8) return 'Mật khẩu phải có ít nhất 8 ký tự.';
+  if ([...value].length < minimumPasswordLength) return `Mật khẩu phải có ít nhất ${minimumPasswordLength} ký tự.`;
   if (new TextEncoder().encode(value).length > 72) return 'Mật khẩu tối đa 72 byte UTF-8.';
   return '';
 }

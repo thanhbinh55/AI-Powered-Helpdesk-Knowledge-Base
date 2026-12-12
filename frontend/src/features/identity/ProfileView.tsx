@@ -1,4 +1,4 @@
-import { passwordProblem } from './authForm';
+import { passwordHint, passwordProblem } from './authForm';
 import React, { useState } from 'react';
 import { AlertCircle, ArrowLeft, CheckCircle2, Loader2 } from 'lucide-react';
 import { vietnameseValidation } from '../../lib/vietnameseValidation';
@@ -8,6 +8,7 @@ import { UserProfileDto } from '../../types/api';
 interface ProfileViewProps {
   user: UserProfileDto;
   onUserUpdated: (updated: UserProfileDto) => void;
+  onPasswordChanged: () => void;
   onBack?: () => void;
   isDemoMode?: boolean;
 }
@@ -40,6 +41,7 @@ function FormMessage({ message }: { message: Message }) {
 export const ProfileView: React.FC<ProfileViewProps> = ({
   user,
   onUserUpdated,
+  onPasswordChanged,
   onBack,
   isDemoMode = false,
 }) => {
@@ -108,7 +110,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
           newPassword,
           confirmPassword,
         });
-        setPasswordMsg({ type: 'ok', text: 'Đã đổi mật khẩu thành công.' });
+        onPasswordChanged();
       }
       setCurrentPassword('');
       setNewPassword('');
@@ -297,10 +299,9 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                     id="pw-new"
                     type="password"
                     required
-                    minLength={15}
                     value={newPassword}
                     onChange={(e) => setNewPassword(e.target.value)}
-                    placeholder="Tối thiểu 8 ký tự"
+                    placeholder={passwordHint}
                     className="w-full h-[44px] px-3 bg-white border border-[#7585b2] rounded-[6px] text-base sm:text-[14px] text-[#161a24] placeholder:text-[#5c6882] focus:outline-none focus:border-[#1d3fa8]"
                   />
                 </div>

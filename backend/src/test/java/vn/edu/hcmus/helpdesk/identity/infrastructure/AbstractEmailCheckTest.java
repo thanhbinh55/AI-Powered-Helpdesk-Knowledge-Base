@@ -8,7 +8,9 @@ import org.mockito.ArgumentCaptor;
 
 import java.net.URI;
 import java.net.http.HttpClient;
+import java.net.http.HttpConnectTimeoutException;
 import java.net.http.HttpRequest;
+import java.time.Duration;
 import java.net.http.HttpResponse;
 import java.net.http.HttpTimeoutException;
 
@@ -57,6 +59,32 @@ class AbstractEmailCheckTest {
         assertThat(check.check(EMAIL)).isEqualTo(NONE);
         assertThat(check.check("second@gmail.com")).isEqualTo(BUSY);
         verify(http).send(any(), any());
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void retriesConnectTimeoutWithinOneBudgetAndPreservesMailboxVerdict() throws Exception {
+        HttpResponse<String> response = mock(HttpResponse.class);
+        when(response.statusCode()).thenReturn(200);
+        when(response.body()).thenReturn("""
+                {"email_address":"%s","email_deliverability":{"status":"undeliverable","status_detail":"invalid_mailbox"}}
+                """.formatted(EMAIL));
+        when(http.<String>send(any(), any())).thenThrow(new HttpConnectTimeoutException("connect")).thenReturn(response);
+        var checker = check("test");
+        assertThat(checker.check(EMAIL)).isEqualTo(AbstractEmailCheck.Problem.INACTIVE_MAILBOX);
+        assertThat(checker.check(EMAIL)).isEqualTo(BUSY);
+        var requests = ArgumentCaptor.forClass(HttpRequest.class);
+        verify(http, times(2)).send(requests.capture(), any());
+        var attempts = requests.getAllValues();
+        assertThat(attempts.get(1).uri()).isEqualTo(attempts.get(0).uri());
+        assertThat(attempts.get(1).timeout().orElseThrow()).isLessThanOrEqualTo(Duration.ofMillis(8750));
+    }
+
+    @Test
+    void repeatedConnectTimeoutFallsBackToEmailProofAfterOneRetry() throws Exception {
+        when(http.send(any(), any())).thenThrow(new HttpConnectTimeoutException("connect"));
+        assertThat(check("test").check(EMAIL)).isEqualTo(NONE);
+        verify(http, times(2)).send(any(), any());
     }
 
     @Test

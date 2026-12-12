@@ -19,6 +19,9 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RestController;
 
+import org.apache.catalina.connector.ClientAbortException;
+import org.springframework.web.context.request.async.AsyncRequestNotUsableException;
+import java.io.IOException;
 import java.util.UUID;
 import java.util.stream.Stream;
 
@@ -71,8 +74,31 @@ class GlobalExceptionHandlerTest {
                 .andExpect(jsonPath("$.error.details.name").isString());
     }
 
+    @Test
+    void closedStreamsDoNotTriggerAnotherWrite() throws Exception {
+        for (String kind : new String[]{"aborted", "flush"}) {
+            mvc.perform(get("/probe/io/" + kind))
+                    .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.content().string(""));
+        }
+    }
+
+    @Test
+    void ordinaryIoErrorsStillReturnServerError() throws Exception {
+        mvc.perform(get("/probe/io/storage"))
+                .andExpect(status().isInternalServerError())
+                .andExpect(jsonPath("$.error.code").value("INTERNAL_SERVER_ERROR"));
+    }
+
     @RestController
     static class TestController {
+        @GetMapping("/probe/io/{kind}")
+        void io(@PathVariable String kind) throws IOException {
+            var abort = new ClientAbortException(new IOException("Broken pipe"));
+            if ("flush".equals(kind)) throw new AsyncRequestNotUsableException("flush failed", abort);
+            if ("aborted".equals(kind)) throw abort;
+            throw new IOException("Storage unavailable");
+        }
+
         @PostMapping(path = "/probe", consumes = MediaType.APPLICATION_JSON_VALUE)
         String submit(@Valid @RequestBody Payload payload) {
             return payload.name();

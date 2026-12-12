@@ -14,7 +14,7 @@ import {
 import { PasswordVisibilityButton } from '../../components/common/PasswordVisibilityButton';
 import { vietnameseValidation } from '../../lib/vietnameseValidation';
 import { identityApi } from '../../services';
-import { authErrorMessage, fieldErrors, passwordProblem } from './authForm';
+import { authErrorMessage, fieldErrors, passwordHint, passwordProblem } from './authForm';
 
 type LinkMode = 'verify-email' | 'reset-password';
 export type EmailAction =
@@ -49,22 +49,22 @@ const MODE_COPY: Record<EmailAction['mode'], ModeCopy> = {
   'resend-verification': {
     kicker: 'XÁC MINH EMAIL',
     title: 'Kiểm tra hộp thư',
-    subtitle: 'Chúng tôi đã gửi liên kết xác minh đến hộp thư của bạn. Mở liên kết trong email để tạo mật khẩu.',
+    subtitle: 'Mở liên kết trong email để tạo mật khẩu và hoàn tất đăng ký.',
     stubHeading: 'Xác minh email để mở tài khoản.',
     stubDescription: 'Xác minh email giúp đảm bảo phiếu hỗ trợ và phản hồi luôn gửi đúng hộp thư của bạn.',
     stubTip: 'Mẹo: Kiểm tra thêm mục Thư rác (Spam) hoặc Quảng cáo nếu chưa thấy thư từ Clarune.',
-    steps: ['Nhập thông tin đăng ký', 'Xác minh email trong hộp thư', 'Tạo mật khẩu & đăng nhập'],
+    steps: ['Nhập thông tin đăng ký', 'Mở liên kết trong hộp thư', 'Tạo mật khẩu & đăng nhập'],
   },
   'verify-email': {
     kicker: 'HOÀN TẤT ĐĂNG KÝ',
     title: 'Hoàn tất đăng ký',
     subtitle: 'Tạo mật khẩu cho tài khoản Clarune của bạn để bắt đầu gửi và theo dõi phiếu hỗ trợ.',
     stubHeading: 'Bước cuối để kích hoạt tài khoản.',
-    stubDescription: 'Email của bạn đã được xác minh. Tạo mật khẩu để hoàn tất đăng ký và đăng nhập Clarune.',
-    stubTip: 'Nên chọn mật khẩu riêng cho Clarune, tối thiểu 8 ký tự và dễ nhớ với bạn.',
-    steps: ['Nhập thông tin đăng ký', 'Xác minh email trong hộp thư', 'Tạo mật khẩu & đăng nhập'],
+    stubDescription: 'Khi bạn lưu mật khẩu, Clarune sẽ kiểm tra liên kết để xác minh email và kích hoạt tài khoản.',
+    stubTip: `Chọn mật khẩu riêng cho Clarune. ${passwordHint}. Có thể dùng cụm mật khẩu dễ nhớ.`,
+    steps: ['Nhập thông tin đăng ký', 'Mở liên kết trong hộp thư', 'Tạo mật khẩu & đăng nhập'],
     passwordLabel: 'Mật khẩu',
-    passwordPlaceholder: 'Nhập mật khẩu (tối thiểu 8 ký tự)',
+    passwordPlaceholder: `Nhập mật khẩu (${passwordHint.toLowerCase()})`,
     confirmPlaceholder: 'Nhập lại mật khẩu vừa tạo',
   },
   'forgot-password': {
@@ -82,10 +82,10 @@ const MODE_COPY: Record<EmailAction['mode'], ModeCopy> = {
     subtitle: 'Tạo mật khẩu mới cho tài khoản Clarune của bạn. Các phiên đăng nhập cũ sẽ cần đăng nhập lại.',
     stubHeading: 'Cập nhật mật khẩu bảo vệ tài khoản.',
     stubDescription: 'Chọn mật khẩu mới chưa từng sử dụng trước đây để tiếp tục sử dụng Clarune.',
-    stubTip: 'Mật khẩu tối thiểu 8 ký tự. Có thể dùng cụm mật khẩu dễ nhớ.',
+    stubTip: `${passwordHint}. Có thể dùng cụm mật khẩu dễ nhớ.`,
     steps: ['Nhập email tài khoản', 'Mở liên kết trong hộp thư', 'Đặt mật khẩu mới'],
     passwordLabel: 'Mật khẩu mới',
-    passwordPlaceholder: 'Nhập mật khẩu mới (tối thiểu 8 ký tự)',
+    passwordPlaceholder: `Nhập mật khẩu mới (${passwordHint.toLowerCase()})`,
     confirmPlaceholder: 'Nhập lại mật khẩu mới',
   },
 };
@@ -222,7 +222,7 @@ export function EmailActionView({ action, onLogin, onEditEmail }: {
                 {config.stubHeading}
               </h2>
               <p className="hidden md:block text-[14px] leading-[22px] text-[#e8eeff] text-pretty">
-                {config.stubDescription}
+                {complete ? 'Bạn có thể đăng nhập bằng mật khẩu vừa lưu.' : config.stubDescription}
               </p>
             </div>
 
@@ -284,15 +284,17 @@ export function EmailActionView({ action, onLogin, onEditEmail }: {
             <h1 className="font-clarune-condensed font-bold text-[34px] sm:text-[36px] leading-[42px] text-[#161a24] text-balance">
               {config.title}
             </h1>
-            <p className="text-[14px] leading-[22px] text-[#4f5a73] mt-1.5 mb-5 text-pretty">
-              {config.subtitle}
-            </p>
+            {!complete && (
+              <p className="text-[14px] leading-[22px] text-[#4f5a73] mt-1.5 mb-5 text-pretty">
+                {config.subtitle}
+              </p>
+            )}
 
             {notice && (
               complete ? (
                 <div
                   role="status"
-                  className="mb-5 p-4 rounded-[6px] bg-[#eaf7f0] border border-[#9fd4b7] text-[#145936] text-[14px] leading-[22px] flex items-start gap-2.5"
+                  className="mt-5 mb-5 p-4 rounded-[6px] bg-[#eaf7f0] border border-[#9fd4b7] text-[#145936] text-[14px] leading-[22px] flex items-start gap-2.5"
                 >
                   <CheckCircle2 aria-hidden="true" className="size-5 shrink-0 mt-0.5 text-[#1e7a4c]" />
                   <p className="text-pretty font-medium">{notice}</p>
@@ -350,7 +352,7 @@ export function EmailActionView({ action, onLogin, onEditEmail }: {
                         className={`text-[13px] flex items-center gap-1.5 ${passwordValid ? 'text-[#1e7a4c] font-medium' : 'text-[#4f5a73]'}`}
                       >
                         {passwordValid && <Check aria-hidden="true" className="size-3.5 shrink-0" />}
-                        <span>Tối thiểu 8 ký tự. Có thể dùng cụm mật khẩu.</span>
+                        <span>{passwordHint}. Có thể dùng cụm mật khẩu.</span>
                       </p>
                       {errors.password && (
                         <p id="email-action-password-error" role="alert" className="text-[13px] text-[#9e1028]">

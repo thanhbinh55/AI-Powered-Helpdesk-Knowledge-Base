@@ -71,7 +71,7 @@ export function App() {
   const openedEmailLink = useRef(Boolean(emailAction));
   const [authScreen, setAuthScreen] = useState<AuthScreen>('RESTORING');
   const [authUser, setAuthUser] = useState<UserProfileDto | null>(null);
-  const [registeredEmail, setRegisteredEmail] = useState('');
+  const [passwordChangedEmail, setPasswordChangedEmail] = useState('');
   const [registrationDraft, setRegistrationDraft] = useState({ email: '', fullName: '' });
   const [sessionNotice, setSessionNotice] = useState<string>();
 
@@ -156,7 +156,7 @@ export function App() {
     setSessionNotice(undefined);
     setQueueNotice(undefined);
     setAuthUser(user);
-    setRegisteredEmail('');
+    setPasswordChangedEmail('');
     navigate(startAt(user), true);
     setIsQueueCollapsed(false);
     setAuthScreen('WORKSPACE');
@@ -249,11 +249,11 @@ export function App() {
         onForgotPassword={() => setEmailAction({ mode: 'forgot-password' })}
         onNavigateRegister={() => {
           setSessionNotice(undefined);
-          setRegisteredEmail('');
+          setPasswordChangedEmail('');
           setRegistrationDraft({ email: '', fullName: '' });
           setAuthScreen('REGISTER');
         }}
-        registeredEmail={registeredEmail}
+        passwordChangedEmail={passwordChangedEmail}
       />
     );
   }
@@ -388,6 +388,12 @@ export function App() {
           <ProfileView
             user={authUser}
             onUserUpdated={setAuthUser}
+            onPasswordChanged={() => {
+              // A password change revokes every session, including this one.
+              setPasswordChangedEmail(authUser.email);
+              setAuthScreen('RESTORING');
+              void handleLogout();
+            }}
             onBack={() => go({ profile: false })}
           />
         </div>
