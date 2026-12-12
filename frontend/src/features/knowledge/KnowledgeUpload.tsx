@@ -69,7 +69,7 @@ export function KnowledgeUpload({ onCancel, onUploaded }: {
           <li><strong>Đang xử lý</strong><p>Trích văn bản và chia đoạn. Lỗi tạm thời được tự thử lại, tối đa 3 lần tính cả lần đầu.</p></li>
           <li><strong>Sẵn sàng</strong><p>Xử lý xong, tài liệu chờ bạn công bố.</p></li>
           <li><strong>Công bố</strong><p>Nhân viên tìm thấy tài liệu; trợ lý AI có thể trích dẫn.</p></li></ol>
-        <p>PDF bản quét chỉ có ảnh sẽ được tự động nhận diện chữ (OCR, tối đa 20 trang) và chờ bạn công bố sau khi xử lý xong.</p>
+        <p>Hệ thống tự nhận diện chữ trên các trang scan trong PDF (tối đa 20 trang cần OCR). Sau khi xử lý xong, bạn có thể công bố tài liệu.</p>
       </aside>
     </div>
   </>;
