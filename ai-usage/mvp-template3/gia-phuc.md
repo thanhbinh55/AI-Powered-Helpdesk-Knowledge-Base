@@ -22,6 +22,16 @@
 
 Đã siết quyền xem gợi ý định tuyến, giới hạn lượt gọi và kích thước dữ liệu gửi AI, xử lý cache lỗi và kiểm tra lại quyền trước khi ghi. Khi Agent gửi gợi ý, giao dịch đối chiếu phiên bản phiếu, nguồn còn công bố và tài khoản đang hoạt động. V9 thêm sequence cấp mã phiếu và cột phiên bản của bản nháp. Minh chứng: `46c4e01`, các ca PostgreSQL trong `TicketAiConcurrencyPostgresTest` và `SuggestionWorkflowPostgresTest`.
 
+## Phiên tích hợp — Kiểm tra luồng phiếu giữa PR #36, #38 và #41 (SCRUM-36, SCRUM-70)
+
+- **Thời gian** — 09/12/2026
+- **Tác giả** — Phan Gia Phúc
+- **Công cụ/Model** — OpenAI Codex (GPT-6)
+- **Prompt đã khử dữ liệu nhạy cảm** — Đối chiếu các góp ý với mã hiện tại, sửa những mục còn thiếu và ghép giao diện PR #36 vào nhánh PR #41. Giữ hộp thoại gửi câu hỏi cho khách, quyền đóng phiếu của Admin và lịch sử trạng thái phía Customer.
+- **Nội dung AI tạo** — Giới hạn lượt gọi AI và độ dài dữ liệu gửi đi, khôi phục cache tóm tắt bị lỗi và kiểm tra lại quyền trước khi lưu kết quả. Chỉ Admin thấy gợi ý phân công trên phiếu `OPEN` chưa gán khi Agent còn hoạt động. Khi Agent gửi phản hồi từ bản nháp, backend đối chiếu phiên bản phiếu và kiểm tra các nguồn còn công bố. Migration bổ sung sequence cấp mã phiếu và cột lưu phiên bản phiếu lúc tạo gợi ý. Khi ghép giao diện, bổ sung kiểm tra độ dài câu hỏi và xử lý riêng các mốc trạng thái của Customer vì dữ liệu này không có `actorId`.
+- **Nội dung tự kiểm chứng & hiệu chỉnh** — CI chạy PostgreSQL trên commit `46c4e01`, đạt 182/182 test backend. Bản ghép #36 vào #41 build thành công bằng TypeScript và Vite. Khi chạy Playwright, phép kiểm tra đóng hộp thoại ban đầu đếm cả hộp thoại khác trên màn hình. Sau khi chọn đúng hộp thoại “Yêu cầu thêm thông tin” theo tên, ca kiểm thử trên Edge với API giả lập đã đạt: request `REQUEST_INFO` có câu hỏi đã bỏ khoảng trắng thừa và đúng phiên bản, còn Admin gửi được `CLOSE` cho phiếu đã giải quyết.
+- **Minh chứng/Commit** — `46c4e01` (quyền, hạn mức AI và kiểm tra khi gửi), `7d948dc` (kiểm thử hồi quy), `6a7be96` (câu hỏi và kiểu sự kiện), `6a85b4d` (ghép giao diện), `1340c20` (lưu câu hỏi và đổi trạng thái trong cùng giao dịch). [Kết quả kiểm thử backend](https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/actions/runs/48332652892/job/148405054386) · [PR #41](https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/pull/41).
+
 ## Phiên 1 — Cài đặt và kiểm thử vòng đời ticket (SCRUM-36)
 
 - **Thời gian** — 03/12/2026
@@ -62,9 +72,15 @@
 - **Nội dung tự kiểm chứng & hiệu chỉnh** — Gia Phúc thử trên cổng khách và xác nhận thanh tiến trình tự cập nhật. Đối chiếu với hội thoại thấy còn thiếu thời điểm đổi trạng thái, nên giữ thanh tiến trình và bổ sung mốc ngay giữa các tin nhắn. Codex chạy `TicketPostgresTest` trên PostgreSQL, 7/7 ca đạt, gồm từ chối câu hỏi trống, giới hạn quyền đóng phiếu và quyền đọc lịch sử. Build frontend thành công. Chạy thêm 3 ca trên Edge với API giả lập cho thao tác Admin đóng phiếu, nhân viên gửi câu hỏi và khách xem mốc trạng thái, cả 3 ca đạt.
 - **Minh chứng/Commit** — `f441db5` (Admin đóng phiếu), `b9cf819` (gửi câu hỏi và chuyển trạng thái), `aecca18` (mốc trạng thái trong hội thoại khách).
 
+### Đối chiếu góp ý trên localhost trước khi sửa
+
+Gia Phúc và Codex đối chiếu bản được góp ý (`1890108`) với `origin/main` tại `098d5d9` và chọn mốc sau để tách nhánh vì đã có giao diện phiếu v3. Ở màn Admin, phiếu đã giải quyết thiếu nút **Xác nhận đóng** (#6). Trên phiếu đang xử lý, nút **Yêu cầu thêm thông tin** vẫn bật khi ô phản hồi trống và gọi chuyển trạng thái ngay (#17). Ở màn Customer, Gia Phúc thử và thấy thanh tiến trình tự cập nhật (#13), nhưng hội thoại của một phiếu đã giải quyết chỉ hiện tin mở đầu. Vì vậy, phần sửa #23 bổ sung thời điểm đổi trạng thái giữa các tin nhắn. Minh chứng đối chiếu: [Góp ý giao diện Clarune](https://claude.ai/artifact/F243uLRC3wygqrEUiiCvZz).
+
 ### Bổ sung sau khi ghép PR #36
 
 Đã ghép giao diện #36 vào #41, giữ câu hỏi công khai khi yêu cầu bổ sung thông tin, quyền đóng phiếu của Admin và lịch sử trạng thái của Customer. Build TypeScript/Vite trên máy thành công. Ca Playwright mới kiểm tra nội dung request và phiên bản gửi từ hai hộp thoại. Minh chứng: `6a7be96`, `6a85b4d`.
+
+Sau khi ghép, bổ sung `@Transactional` cho phương thức nhận câu hỏi để tin PUBLIC và trạng thái `WAITING_CUSTOMER` được lưu cùng nhau. Trong ca Playwright, chọn đúng hộp thoại **Yêu cầu thêm thông tin** theo tên trước khi kiểm tra nút **Gửi câu hỏi** và nội dung gửi đi. Minh chứng: `a8c8b99`.
 
 ## Phiên 5 — Sửa lỗi quyền truy cập khi Agent nhận phiếu (SCRUM-53)
 
