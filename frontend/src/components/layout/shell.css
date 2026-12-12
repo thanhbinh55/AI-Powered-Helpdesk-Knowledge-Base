@@ -343,7 +343,7 @@
   .shell-rail .shell-profile-icon { display: block; }
 }
 
-@media (min-width: 1280px) {
+@media (min-width: 1280px) and (not (any-pointer: coarse)) {
   .shell-rail-nav { gap: 4px; }
   .shell-rail-button { min-height: 40px; }
 }
