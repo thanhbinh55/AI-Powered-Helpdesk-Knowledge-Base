@@ -90,7 +90,7 @@ UC-06 – Xem danh sách và chi tiết ticket
 
 **Context**
 
-Nhân viên đã nhận một phiếu. Có thông tin người gửi và người phụ trách.
+Nhân viên đã nhận một phiếu. Có thông tin người gửi.
 
 **Input Data**
 
@@ -98,17 +98,17 @@ Chọn phạm vi Phiếu của tôi.
 
 **Expected Output**
 
-Danh sách có phiếu đang được nhân viên phụ trách và hiển thị thông tin hai bên.
+Danh sách Phiếu của tôi hiển thị đúng phiếu mà nhân viên đang đăng nhập đã nhận xử lý, kèm theo tên khách hàng đã gửi phiếu.
 
 **Test steps**
 
 1. Nhận xử lý một phiếu.
 2. Yêu cầu xem các phiếu của mình.
-3. Kiểm tra tên các thông tin.
+3. Đối chiếu mã phiếu và tên khách hàng trên danh sách. Kiểm tra người phụ trách trong phản hồi của hệ thống.
 
 **Actual Output**
 
-Danh sách Phiếu của tôi hiển thị đúng phiếu HD-1000023 và tên khách hàng. 
+Danh sách Phiếu của tôi hiển thị đúng phiếu HD-1000023 và tên khách hàng. Phản hồi API xác nhận nhân viên đang đăng nhập là người phụ trách phiếu.
 
 **Result**
 

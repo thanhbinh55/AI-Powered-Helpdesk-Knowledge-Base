@@ -47,6 +47,10 @@ Phạm vi: **25 test case (56–80)** thuộc các ca sử dụng **UC-11** (T�
 | Actual Output | Tệp được tiếp nhận. Tài liệu chuyển sang Sẵn sàng, có đoạn nội dung và chưa công bố. |
 | Result | Passed |
 
+![Hình 56.1. Tài liệu PDF có lớp văn bản được xử lý và chuyển sang trạng thái Sẵn sàng.](evidence/TC56.png)
+
+*Hình 56.1. Tài liệu PDF có lớp văn bản được xử lý và chuyển sang trạng thái Sẵn sàng.*
+
 ### Test case 57
 
 | Thuộc tính | Nội dung |
@@ -59,6 +63,10 @@ Phạm vi: **25 test case (56–80)** thuộc các ca sử dụng **UC-11** (T�
 | Test steps | 1. Chuẩn bị tệp và kiểm tra dung lượng.2. Gửi yêu cầu tải lên.3. Kiểm tra phản hồi và đối chiếu kho tài liệu. |
 | Actual Output | Hệ thống trả HTTP 413 · FILE_TOO_LARGE (“Kích thước tệp vượt quá giới hạn tối đa 10 MiB”, requestId: 7def47fd-4666-4077-be66-29dd1ad652a8). Số tài liệu và số tệp lưu trữ giữ nguyên (không phát sinh bản ghi hay tệp mồ côi). (Đối chiếu trên clarune.onrender.com: proxy ngắt kết nối khi gửi > 10 MiB, số tài liệu giữ nguyên 60 / 60). |
 | Result | Passed |
+
+![Hình 57.1. Kết quả kiểm tra giới hạn dung lượng đối với tệp vượt 10 MiB đúng một byte.](evidence/TC57.png)
+
+*Hình 57.1. Kết quả kiểm tra giới hạn dung lượng đối với tệp vượt 10 MiB đúng một byte.*
 
 ### Test case 58
 
@@ -73,6 +81,10 @@ Phạm vi: **25 test case (56–80)** thuộc các ca sử dụng **UC-11** (T�
 | Actual Output | Hệ thống báo định dạng tệp không được hỗ trợ. Không có tài liệu hoặc tệp lưu mới. |
 | Result | Passed |
 
+![Hình 58.1. Hệ thống từ chối tệp văn bản mang phần mở rộng PDF.](evidence/TC58.png)
+
+*Hình 58.1. Hệ thống từ chối tệp văn bản mang phần mở rộng PDF.*
+
 ### Test case 59
 
 | Thuộc tính | Nội dung |
@@ -85,6 +97,10 @@ Phạm vi: **25 test case (56–80)** thuộc các ca sử dụng **UC-11** (T�
 | Test steps | 1. Tải tệp PDF ảnh quét lên.2. Theo dõi tài liệu đến khi xử lý kết thúc.3. Kiểm tra lý do thất bại và trạng thái công bố. |
 | Actual Output | Tệp được tiếp nhận. Tài liệu chuyển sang Thất bại vì là PDF ảnh quét và vẫn chưa công bố. |
 | Result | Passed |
+
+![Hình 59.1. Kết quả xử lý tài liệu PDF chỉ chứa ảnh quét.](evidence/TC59.png)
+
+*Hình 59.1. Kết quả xử lý tài liệu PDF chỉ chứa ảnh quét.*
 
 ### Test case 60
 
@@ -99,6 +115,10 @@ Phạm vi: **25 test case (56–80)** thuộc các ca sử dụng **UC-11** (T�
 | Actual Output | Yêu cầu bị từ chối vì không đủ quyền. Không có tài liệu hoặc tệp lưu mới. |
 | Result | Passed |
 
+![Hình 60.1. Yêu cầu tải tài liệu lên kho bằng tài khoản nhân viên bị từ chối.](evidence/TC60.png)
+
+*Hình 60.1. Yêu cầu tải tài liệu lên kho bằng tài khoản nhân viên bị từ chối.*
+
 ### Test case 61
 
 | Thuộc tính | Nội dung |
@@ -111,6 +131,10 @@ Phạm vi: **25 test case (56–80)** thuộc các ca sử dụng **UC-11** (T�
 | Test steps | 1. Điền tiêu đề, nội dung, danh mục và thẻ.2. Lưu bài rồi kiểm tra dữ liệu của bản mới. |
 | Actual Output | Hệ thống tiếp nhận bài, lưu phiên bản 1, giữ đúng danh mục và hai thẻ. Bài chưa công bố. |
 | Result | Passed |
+
+![Hình 61.1. Bài viết mới trong kho tri thức sau khi quản trị viên lưu phiên bản đầu tiên.](evidence/TC61.png)
+
+*Hình 61.1. Bài viết mới trong kho tri thức sau khi quản trị viên lưu phiên bản đầu tiên.*
 
 ### Test case 62
 
@@ -125,6 +149,10 @@ Phạm vi: **25 test case (56–80)** thuộc các ca sử dụng **UC-11** (T�
 | Actual Output | Yêu cầu bị từ chối do dữ liệu không hợp lệ. Không có bài viết mới. |
 | Result | Passed |
 
+![Hình 62.1. Yêu cầu lưu bài có tiêu đề vượt giới hạn bị từ chối.](evidence/TC62.png)
+
+*Hình 62.1. Yêu cầu lưu bài có tiêu đề vượt giới hạn bị từ chối.*
+
 ### Test case 63
 
 | Thuộc tính | Nội dung |
@@ -137,6 +165,10 @@ Phạm vi: **25 test case (56–80)** thuộc các ca sử dụng **UC-11** (T�
 | Test steps | 1. Sửa tiêu đề, nội dung và danh mục.2. Lưu bài.3. Mở lịch sử để so sánh hai phiên bản. |
 | Actual Output | Phiên bản 2 có nội dung vừa sửa và tên người thực hiện. Phiên bản 1 vẫn giữ nội dung cũ. |
 | Result | Passed |
+
+![Hình 63.1. Lịch sử hiển thị nội dung của hai phiên bản bài viết.](evidence/TC63.png)
+
+*Hình 63.1. Lịch sử hiển thị nội dung của hai phiên bản bài viết.*
 
 ### Test case 64
 
@@ -151,6 +183,10 @@ Phạm vi: **25 test case (56–80)** thuộc các ca sử dụng **UC-11** (T�
 | Actual Output | Lượt lưu thứ nhất tạo phiên bản 2. Lượt lưu từ phiên bản cũ bị từ chối do xung đột. |
 | Result | Passed |
 
+![Hình 64.1. Hệ thống phát hiện xung đột khi người dùng lưu từ phiên bản cũ.](evidence/TC64.png)
+
+*Hình 64.1. Hệ thống phát hiện xung đột khi người dùng lưu từ phiên bản cũ.*
+
 ### Test case 65
 
 | Thuộc tính | Nội dung |
@@ -163,6 +199,10 @@ Phạm vi: **25 test case (56–80)** thuộc các ca sử dụng **UC-11** (T�
 | Test steps | 1. Đọc lịch sử trước và sau khi sửa bằng các vai trò kiểm thử.2. Đối chiếu số phiên bản và kết quả truy cập. |
 | Actual Output | Quản trị viên xem được hai phiên bản. Nhân viên xem được bản đã công bố trước khi sửa và bị từ chối khi bản mới chưa công bố. Khách hàng bị từ chối xem lịch sử. |
 | Result | Passed |
+
+![Hình 65.1. Kết quả truy cập lịch sử bài viết theo vai trò và trạng thái công bố.](evidence/TC65.png)
+
+*Hình 65.1. Kết quả truy cập lịch sử bài viết theo vai trò và trạng thái công bố.*
 
 ### Test case 66
 
@@ -177,6 +217,10 @@ Phạm vi: **25 test case (56–80)** thuộc các ca sử dụng **UC-11** (T�
 | Actual Output | Tài liệu chuyển sang Đã công bố và xuất hiện trong kết quả tìm kiếm của nhân viên. |
 | Result | Passed |
 
+![Hình 66.1. Tài liệu sau khi công bố và kết quả tra cứu trong kho tri thức.](evidence/TC66.png)
+
+*Hình 66.1. Tài liệu sau khi công bố và kết quả tra cứu trong kho tri thức.*
+
 ### Test case 67
 
 | Thuộc tính | Nội dung |
@@ -189,6 +233,10 @@ Phạm vi: **25 test case (56–80)** thuộc các ca sử dụng **UC-11** (T�
 | Test steps | 1. Chuẩn bị tài liệu ở từng trạng thái.2. Thử công bố.3. Đối chiếu phản hồi và phạm vi tìm kiếm. |
 | Actual Output | Cả hai yêu cầu bị từ chối vì tài liệu chưa sẵn sàng. Tài liệu không được đưa vào kết quả tìm kiếm. |
 | Result | Passed |
+
+![Hình 67.1. Yêu cầu công bố tài liệu chưa sẵn sàng bị từ chối.](evidence/TC67.png)
+
+*Hình 67.1. Yêu cầu công bố tài liệu chưa sẵn sàng bị từ chối.*
 
 ### Test case 68
 
@@ -203,6 +251,10 @@ Phạm vi: **25 test case (56–80)** thuộc các ca sử dụng **UC-11** (T�
 | Actual Output | Hệ thống từ chối cả hai thao tác của nhân viên. |
 | Result | Passed |
 
+![Hình 68.1. Kết quả khi nhân viên yêu cầu công bố hoặc lưu trữ tài liệu.](evidence/TC68.png)
+
+*Hình 68.1. Kết quả khi nhân viên yêu cầu công bố hoặc lưu trữ tài liệu.*
+
 ### Test case 69
 
 | Thuộc tính | Nội dung |
@@ -215,6 +267,10 @@ Phạm vi: **25 test case (56–80)** thuộc các ca sử dụng **UC-11** (T�
 | Test steps | 1. Đối chiếu tài liệu trước khi lưu trữ.2. Lưu trữ bằng quyền quản trị.3. Tìm lại và kiểm tra các đoạn nội dung đã lưu. |
 | Actual Output | Tài liệu chuyển sang Đã lưu trữ (ARCHIVED, published = false), không xuất hiện trong tìm kiếm. Cả ba đoạn nội dung đã lập chỉ mục vẫn được giữ nguyên. |
 | Result | Passed |
+
+![Hình 69.1. Trạng thái và phạm vi tra cứu của tài liệu sau khi lưu trữ.](evidence/TC69.png)
+
+*Hình 69.1. Trạng thái và phạm vi tra cứu của tài liệu sau khi lưu trữ.*
 
 ### Test case 70
 
@@ -229,6 +285,10 @@ Phạm vi: **25 test case (56–80)** thuộc các ca sử dụng **UC-11** (T�
 | Actual Output | Tài liệu vẫn Sẵn sàng và Đã công bố, không chuyển sang Đã lưu trữ. |
 | Result | Passed |
 
+![Hình 70.1. Trạng thái tài liệu sau khi quản trị viên hủy xác nhận lưu trữ.](evidence/TC70.png)
+
+*Hình 70.1. Trạng thái tài liệu sau khi quản trị viên hủy xác nhận lưu trữ.*
+
 ### Test case 71
 
 | Thuộc tính | Nội dung |
@@ -241,6 +301,10 @@ Phạm vi: **25 test case (56–80)** thuộc các ca sử dụng **UC-11** (T�
 | Test steps | 1. Mở Hỏi đáp.2. Để trống từ khóa rồi kiểm tra thứ tự và nội dung danh sách. |
 | Actual Output | Danh sách ưu tiên các bài công bố mới. Bản nháp và tài liệu nội bộ không xuất hiện. |
 | Result | Passed |
+
+![Hình 71.1. Danh sách bài viết được hiển thị khi mở Hỏi đáp và chưa nhập từ khóa.](evidence/TC71.png)
+
+*Hình 71.1. Danh sách bài viết được hiển thị khi mở Hỏi đáp và chưa nhập từ khóa.*
 
 ### Test case 72
 
@@ -255,6 +319,10 @@ Phạm vi: **25 test case (56–80)** thuộc các ca sử dụng **UC-11** (T�
 | Actual Output | Truy vấn có dấu “bảo hành” trả 10 bài có dấu phù hợp (đầu danh sách: “Hướng dẫn bảo hành TV”, “Bảo hành máy giặt Samsung tại Việt Nam”…). Truy vấn không dấu “bao hanh” trả 10 kết quả, xếp bài không dấu “Quy dinh Bao hanh san pham T72” lên đầu và vẫn trả kèm các bài có dấu liên quan (“Bảo hành giới hạn một năm cho iPhone”…). |
 | Result | Passed |
 
+![Hình 72.1. Kết quả tìm bài viết bằng cụm từ “bảo hành” và “bao hanh”.](evidence/TC72.png)
+
+*Hình 72.1. Kết quả tìm bài viết bằng cụm từ “bảo hành” và “bao hanh”.*
+
 ### Test case 73
 
 | Thuộc tính | Nội dung |
@@ -267,6 +335,10 @@ Phạm vi: **25 test case (56–80)** thuộc các ca sử dụng **UC-11** (T�
 | Test steps | 1. Chuẩn bị cả bài công bố và tài liệu không đủ điều kiện.2. Tìm từ khóa chung.3. Kiểm tra các mục được trả về. |
 | Actual Output | Chỉ bài công bố đủ điều kiện xuất hiện trong danh sách kết quả. |
 | Result | Passed |
+
+![Hình 73.1. Kết quả Hỏi đáp khi các tài liệu có cùng từ khóa nhưng khác trạng thái công bố.](evidence/TC73.png)
+
+*Hình 73.1. Kết quả Hỏi đáp khi các tài liệu có cùng từ khóa nhưng khác trạng thái công bố.*
 
 ### Test case 74
 
@@ -281,6 +353,10 @@ Phạm vi: **25 test case (56–80)** thuộc các ca sử dụng **UC-11** (T�
 | Actual Output | Hệ thống trả nội dung bài cùng thông tin công khai. Dữ liệu xử lý và lưu trữ nội bộ không được trả. |
 | Result | Passed |
 
+![Hình 74.1. Nội dung bài viết đã công bố trong phạm vi truy cập của khách hàng.](evidence/TC74.png)
+
+*Hình 74.1. Nội dung bài viết đã công bố trong phạm vi truy cập của khách hàng.*
+
 ### Test case 75
 
 | Thuộc tính | Nội dung |
@@ -293,6 +369,10 @@ Phạm vi: **25 test case (56–80)** thuộc các ca sử dụng **UC-11** (T�
 | Test steps | 1. Tìm trong Kho chính sách.2. Chọn một kết quả.3. Đối chiếu đoạn được tô nổi bật với nội dung của kết quả tìm kiếm. |
 | Actual Output | Nhân viên mở được tài liệu và thấy đúng đoạn trích từ kết quả tìm kiếm. |
 | Result | Passed |
+
+![Hình 75.1. Đoạn nội dung mà nhân viên mở từ kết quả tìm kiếm trong kho tri thức.](evidence/TC75.png)
+
+*Hình 75.1. Đoạn nội dung mà nhân viên mở từ kết quả tìm kiếm trong kho tri thức.*
 
 ### Test case 76
 
@@ -307,6 +387,10 @@ Phạm vi: **25 test case (56–80)** thuộc các ca sử dụng **UC-11** (T�
 | Actual Output | Mỗi lượt chỉ ghi nhận một lựa chọn. Sau lượt cuối, lựa chọn là Hữu ích và thông tin bài viết không đổi. |
 | Result | Passed |
 
+![Hình 76.1. Số lượt đánh giá sau khi người dùng lặp lại hoặc thay đổi lựa chọn.](evidence/TC76.png)
+
+*Hình 76.1. Số lượt đánh giá sau khi người dùng lặp lại hoặc thay đổi lựa chọn.*
+
 ### Test case 77
 
 | Thuộc tính | Nội dung |
@@ -319,6 +403,10 @@ Phạm vi: **25 test case (56–80)** thuộc các ca sử dụng **UC-11** (T�
 | Test steps | 1. Chuẩn bị đánh giá của hai tài khoản.2. Hoàn tác hai lần bằng tài khoản thứ nhất.3. Kiểm tra hai bộ đếm và lựa chọn còn lại. |
 | Actual Output | Cả hai lần đều trả số lượt hữu ích là 0 và không hữu ích là 1. Lựa chọn của người thứ hai được giữ. |
 | Result | Passed |
+
+![Hình 77.1. Số lượt đánh giá còn lại sau khi người dùng hoàn tác lựa chọn của mình.](evidence/TC77.png)
+
+*Hình 77.1. Số lượt đánh giá còn lại sau khi người dùng hoàn tác lựa chọn của mình.*
 
 ### Test case 78
 
@@ -333,6 +421,10 @@ Phạm vi: **25 test case (56–80)** thuộc các ca sử dụng **UC-11** (T�
 | Actual Output | Các yêu cầu đều bị từ chối. Không phát sinh đánh giá và thông tin bài viết không đổi. |
 | Result | Passed |
 
+![Hình 78.1. Phản hồi khi gửi yêu cầu đánh giá thiếu dữ liệu hoặc sai định dạng.](evidence/TC78.png)
+
+*Hình 78.1. Phản hồi khi gửi yêu cầu đánh giá thiếu dữ liệu hoặc sai định dạng.*
+
 ### Test case 79
 
 | Thuộc tính | Nội dung |
@@ -346,6 +438,10 @@ Phạm vi: **25 test case (56–80)** thuộc các ca sử dụng **UC-11** (T�
 | Actual Output | Các trường hợp có quyền được ghi nhận. Yêu cầu ngoài quyền hoặc sai trạng thái bị từ chối, không thay đổi lựa chọn cũ. |
 | Result | Passed |
 
+![Hình 79.1. Kết quả đánh giá tài liệu theo quyền truy cập và trạng thái công bố.](evidence/TC79.png)
+
+*Hình 79.1. Kết quả đánh giá tài liệu theo quyền truy cập và trạng thái công bố.*
+
 ### Test case 80
 
 | Thuộc tính | Nội dung |
@@ -358,3 +454,7 @@ Phạm vi: **25 test case (56–80)** thuộc các ca sử dụng **UC-11** (T�
 | Test steps | 1. Chuẩn bị 12 yêu cầu từ cùng một tài khoản.2. Gửi đồng thời và kiểm tra số lượt trong từng phản hồi.3. Đếm lại số lựa chọn sau khi xử lý xong. |
 | Actual Output | Mỗi phản hồi có tổng số lượt là 1. Sau đợt kiểm thử chỉ còn một lựa chọn, thông tin bài viết giữ nguyên. |
 | Result | Passed |
+
+![Hình 80.1. Số lựa chọn được lưu sau nhiều yêu cầu đánh giá đồng thời của cùng một khách hàng.](evidence/TC80.png)
+
+*Hình 80.1. Số lựa chọn được lưu sau nhiều yêu cầu đánh giá đồng thời của cùng một khách hàng.*
