@@ -117,3 +117,42 @@ Failed
 ![Minh chứng test case 33](evidence/image88.png)
 
 Hình 33.1. Phiếu của tôi hiển thị tên khách trên HD-1000023.
+
+## Test case 34
+
+**Test case**
+
+Khách hàng mở chi tiết phiếu của mình
+
+**Related Use case**
+
+UC-06 – Xem danh sách và chi tiết ticket
+
+**Context**
+
+Khách hàng vừa tạo một phiếu hỗ trợ hợp lệ.
+
+**Input Data**
+
+Mã phiếu do chính khách hàng tạo.
+
+**Expected Output**
+
+Chi tiết phiếu mở được với quyền khách hàng. Thông tin đề xuất nhân viên chỉ dành cho quản trị viên không xuất hiện.
+
+**Test steps**
+
+1. Gửi yêu cầu xem chi tiết bằng tài khoản chủ phiếu.
+2. Kiểm tra thông tin được trả về.
+
+**Actual Output**
+
+Chủ phiếu mở được HD-1000034. Phản hồi chi tiết không có giá trị ở hai trường đề xuất nhân viên.
+
+**Result**
+
+Passed
+
+![Minh chứng test case 34](evidence/image85.png)
+
+Hình 34.2. Khách mở chi tiết phiếu thử HD-1000034 ngay sau khi tạo. Phiếu ở trạng thái Mới và chưa có người phụ trách.
