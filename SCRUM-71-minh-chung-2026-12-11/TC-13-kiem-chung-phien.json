@@ -1,0 +1,30 @@
+{
+  "test": 13,
+  "mode": "Render thật",
+  "revoke": 204,
+  "events": [
+    {
+      "path": "/api/v1/tickets",
+      "status": 401
+    },
+    {
+      "path": "/api/v1/tickets",
+      "status": 401
+    },
+    {
+      "path": "/api/v1/tickets",
+      "status": 401
+    },
+    {
+      "path": "/api/v1/tickets",
+      "status": 401
+    },
+    {
+      "path": "/api/v1/auth/refresh",
+      "status": 401
+    }
+  ],
+  "kiem_tra_truoc_khi_het_han": {
+    "so_lan_http_200": 240
+  }
+}

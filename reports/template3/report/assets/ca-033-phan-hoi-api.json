@@ -1,0 +1,42 @@
+{
+  "case": 33,
+  "runAt": "2026-12-12T14:17:27+07:00",
+  "environment": "https://clarune.onrender.com",
+  "originalTicket": "HD-1000023",
+  "requests": [
+    {
+      "request": "GET /api/v1/users/me",
+      "httpStatus": 200,
+      "responseExcerpt": {
+        "data": {
+          "id": "37b06b80-9558-4bef-829c-90afe3f112f5",
+          "role": "AGENT"
+        }
+      }
+    },
+    {
+      "request": "GET /api/v1/tickets?assignedTo=me&page=0&size=50",
+      "httpStatus": 200,
+      "responseExcerpt": {
+        "data": [
+          {
+            "ticketNumber": "HD-1000020",
+            "assignedAgentId": "37b06b80-9558-4bef-829c-90afe3f112f5",
+            "requesterName": "Khách Kiểm Thử",
+            "status": "IN_PROGRESS"
+          }
+        ],
+        "page": {
+          "totalElements": 9
+        }
+      },
+      "rowsInPage": 9
+    }
+  ],
+  "checks": {
+    "sameTicketAsOriginal": false,
+    "assigneeMatchesProfile": true,
+    "everyRowInCapturedPageMatchesProfile": true,
+    "hasRequesterName": true
+  }
+}
