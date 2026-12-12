@@ -105,3 +105,49 @@ Ca PostgreSQL trước đó giữ giao dịch đầu mở cho đến khi giao d�
 - **Nội dung AI tạo** — Thay bảng minh chứng của 15 ca bằng ảnh giao diện và ảnh Network. Chú thích ghi mã phiếu, vai trò, thao tác và mã HTTP. Với thao tác gửi request trực tiếp từ phiên thử, ghi rõ điều kiện chạy trong báo cáo.
 - **Nội dung tự kiểm chứng & hiệu chỉnh** — Ở ca 37, hai Agent cùng nhận HD-1000048. A nhận thành công (HTTP 200), B thấy “Yêu cầu đã có nhân viên khác tiếp nhận” (HTTP 409). Phiếu do A phụ trách, phiên bản tăng lên 1 và lịch sử có đúng một sự kiện `CLAIMED`. Cập nhật kết quả trên localhost thành Passed. Ở ca 46, ảnh ban đầu chỉ ghi nhận HTTP 200 khi Customer mở chi tiết HD-1000054. Chạy lại khi phiếu ở trạng thái `CLOSED`, gửi request `POST` tạo ghi chú `INTERNAL` từ phiên Customer và ghi nhận HTTP 403. Bổ sung ảnh General của chính request này vào Hình 46.2.
 - **Minh chứng/Commit** — [Template 3, mục 3.2](https://docs.google.com/document/d/1xczx2-ZIpk1optPVunAbMWxj3WDv2yXIVjYA6P-iWA4/edit#heading=h.x6evo75udnfo), ca 37 và Hình 46.2.
+
+## Phiên 7 — Lọc phiếu theo ngày tạo và chọn cách sắp xếp (SCRUM-75)
+
+- **Thời gian** — 12/12/2026
+- **Tác giả** — Phan Gia Phúc
+- **Công cụ/Model** — OpenAI Codex (GPT-6)
+- **Prompt đã khử dữ liệu nhạy cảm** — Đọc `reports/SRS-master.md` và đối chiếu FR-TK-03 với danh sách phiếu hiện tại. Bổ sung phần lọc theo ngày và chọn cách sắp xếp trên cả API và giao diện ở nhánh `feat/ticket-update`.
+- **Nội dung AI tạo** — Thêm hai ô **Từ ngày**, **Đến ngày** và bốn lựa chọn sắp xếp theo ngày tạo hoặc lần cập nhật. API áp dụng quyền xem và các bộ lọc trước khi phân trang, dùng thêm ID phiếu để xếp thứ tự khi trùng thời điểm. Nếu không chọn cách sắp xếp, phiếu vừa cập nhật vẫn đứng đầu.
+- **Nội dung tự kiểm chứng & hiệu chỉnh** — Chạy Playwright với múi giờ Việt Nam, chọn cả hai ô là ngày 12/12/2026. Đối chiếu request thấy khoảng lọc bắt đầu lúc 17 giờ ngày 11/12 UTC và kết thúc ngay trước 17 giờ ngày 12/12 UTC. Ca PostgreSQL lấy được phiếu tạo đúng đầu ngày và sát cuối ngày, loại phiếu tạo lúc 0 giờ ngày hôm sau. Từ trang 2, đổi cách sắp xếp rồi xóa khoảng ngày, danh sách trở về trang đầu và giữ từ khóa “Bảo hành TV”.
+- **Minh chứng/Commit** — `6d058fc` (bộ lọc và sắp xếp), các ca trong `TicketPostgresTest` và `frontend/tests/ticket/customerListRecovery.spec.ts`.
+
+## Phiên 8 — Đính kèm tệp khi tạo phiếu và kiểm tra quyền tải xuống (SCRUM-80)
+
+- **Thời gian** — 12/12/2026
+- **Tác giả** — Phan Gia Phúc
+- **Công cụ/Model** — OpenAI Codex (GPT-6)
+- **Prompt đã khử dữ liệu nhạy cảm** — Kiểm tra bước đính kèm tệp trong UC-05. Bổ sung thao tác chọn tệp khi Customer tạo phiếu và tải lại tệp từ màn chi tiết.
+- **Nội dung AI tạo** — Giữ cách gửi JSON khi Customer không chọn tệp. Khi có tệp, giao diện gửi kèm một ảnh PNG, JPEG hoặc tệp PDF tối đa 10 MiB. Backend kiểm tra nội dung tệp và lưu tên cùng dữ liệu tệp vào PostgreSQL trong giao dịch tạo phiếu. Mỗi lần tải xuống, API kiểm tra lại quyền xem phiếu.
+- **Nội dung tự kiểm chứng & hiệu chỉnh** — Chạy Playwright với API thật trên localhost. Sau khi chọn nhầm tệp và sửa lại, Customer gửi được phiếu mà không phải nhập lại tiêu đề và mô tả. Tên tiếng Việt và nội dung ảnh tải về trùng với tệp đã gửi. Sau khi Admin phân công lại, Agent mới tải được ảnh, Agent cũ và Customer khác đều nhận HTTP 404. Khi thử riêng bước kiểm tra dung lượng, tệp rỗng bị từ chối, ảnh đúng 10 MiB được nhận và ảnh vượt 1 byte trả lỗi HTTP 413.
+- **Minh chứng/Commit** — `f335364` (migration V11, API và giao diện), các ca trong `TicketPostgresTest` và `frontend/tests/ticket/real-api.spec.ts`.
+
+## Phiên 9 — Chỉnh mức ưu tiên và ghi lịch sử xử lý phiếu (SCRUM-81)
+
+- **Thời gian** — 12/12/2026
+- **Tác giả** — Phan Gia Phúc
+- **Công cụ/Model** — OpenAI Codex (GPT-6)
+- **Prompt đã khử dữ liệu nhạy cảm** — Đối chiếu US-15 với cách hệ thống gán mức ưu tiên khi tạo phiếu. Cho nhân viên phụ trách chỉnh lại mức ưu tiên trên màn chi tiết. Ghi quy tắc xử lý vào tài liệu API, giữ nguyên phần FR và UC trong SRS.
+- **Nội dung AI tạo** — Bổ sung `PATCH /api/v1/tickets/{id}/priority` và hộp thoại chọn mức Thấp, Bình thường hoặc Cao cho Agent phụ trách và Admin. Hệ thống tự gán mức Khẩn cấp khi tạo phiếu. Nếu phân loại chưa đúng, nhân viên có thể chuyển về một trong ba mức trên. Backend kiểm tra phiên bản phiếu rồi lưu mức mới và sự kiện `PRIORITY_CHANGED` trong cùng giao dịch.
+- **Nội dung tự kiểm chứng & hiệu chỉnh** — Trên localhost, Agent nhận phiếu Khẩn cấp, đổi sang mức Cao rồi mở lịch sử để kiểm tra mức cũ, mức mới, người thao tác và thời điểm. Ca PostgreSQL cho Agent và Admin cùng sửa một phiên bản phiếu, chỉ một yêu cầu thành công và lịch sử có đúng một lần đổi ưu tiên. Customer, Agent không còn phụ trách và người gửi lại phiên bản cũ đều không sửa được phiếu.
+- **Minh chứng/Commit** — `d3f9391` (đổi ưu tiên và ghi lịch sử), `frontend/tests/ticket/priority.spec.ts` và [quy tắc đổi mức ưu tiên trong MVP_CONTRACTS](../../reports/MVP_CONTRACTS.md#4-ticket-mutation-và-claim).
+
+## Phiên 10 — Bổ sung API thống kê phiếu cho Admin (SCRUM-82)
+
+- **Thời gian** — 12/12/2026
+- **Tác giả** — Phan Gia Phúc
+- **Công cụ/Model** — OpenAI Codex (GPT-6)
+- **Prompt đã khử dữ liệu nhạy cảm** — Kiểm tra UC-17. Chỉ cài đặt API để Admin xem thống kê phiếu theo trạng thái và người phụ trách.
+- **Nội dung AI tạo** — Cài đặt `GET /api/v1/admin/analytics/tickets/summary` cho Admin đang hoạt động. API trả thời điểm lấy số liệu, tổng số phiếu, số phiếu theo năm trạng thái và theo người phụ trách. Dùng một truy vấn PostgreSQL để đếm cả hai cách, tách riêng nhóm “Chưa phân công” và giữ các phiếu còn gắn với nhân viên đã bị vô hiệu hóa.
+- **Nội dung tự kiểm chứng & hiệu chỉnh** — Khi chưa có phiếu, tổng và cả năm trạng thái đều bằng 0. Với 6 phiếu thử, một Agent phụ trách 3 phiếu, Agent đã bị vô hiệu hóa còn 2 phiếu và 1 phiếu chưa phân công. Cộng theo trạng thái cũng được 6 phiếu. Gọi API khi chưa đăng nhập nhận HTTP 401, Customer và Agent nhận HTTP 403. Chạy lại `TicketPostgresTest` trên máy, 22/22 ca đạt.
+- **Minh chứng/Commit** — `30e8e5e` (API thống kê), hai ca `onlyActiveAdminsCanReadTicketAnalytics` và `analyticsCountsEveryStatusAndKeepsDisabledAndUnassignedGroups` trong `TicketPostgresTest`.
+
+### Đối chiếu với Jira sau khi chạy thử
+
+Đối chiếu lần lượt tiêu chí nghiệm thu của SCRUM-75, SCRUM-80, SCRUM-81 và SCRUM-82 với mã nguồn và các ca đã chạy. Riêng SCRUM-82, phần giao diện D03 được tách sang SCRUM-83 và giao cho Quý Phúc. Còn hai trường hợp chưa có ca kiểm thử tự động riêng là chuyển trang khi nhiều phiếu trùng thời điểm và mất kết nối giữa lúc tải tệp lên.
+
+Cả bốn commit trên `feat/ticket-update` ban đầu cùng ghi SCRUM-36. Codex sửa mã Jira trong từng commit rồi dùng Git đối chiếu với bản trước khi sửa, nội dung các tệp giữ nguyên.
