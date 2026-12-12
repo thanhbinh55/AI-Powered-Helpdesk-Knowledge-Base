@@ -219,6 +219,34 @@ summary.kb-version-label:focus-visible { outline: 2px solid var(--carbon-default
   .kb-editor-panes[data-preview=false] .kb-editor-preview, .kb-editor-preview > h2 { display: none; }
   .kb-editor-preview { grid-template-rows: var(--kb-editor-pane-height); }
 }
+@media (min-width: 1024px) {
+  .kb-view:has(.kb-ledger) { padding: 16px clamp(16px, 2.4vw, 36px) 14px; }
+  .kb-view:has(.kb-ledger) .kb-nav { margin-bottom: 12px; }
+  .kb-view:has(.kb-ledger) .kb-nav button { padding: 6px 0; }
+  .kb-view:has(.kb-ledger) .kb-heading { margin-bottom: 10px; }
+  .kb-view:has(.kb-ledger) .kb-heading h1 { font-size: 28px; margin-bottom: 4px; }
+  .kb-view:has(.kb-ledger) .kb-filters { margin-bottom: 10px; gap: 10px; }
+  .kb-view:has(.kb-ledger) .kb-filters > div:not(.kb-actions) { gap: 3px; }
+  .kb-view:has(.kb-ledger) .kb-filters :is(input, select) { height: 36px; padding: 6px 10px; }
+  .kb-view:has(.kb-ledger) .kb-filters .kb-actions button { min-height: 36px; padding: 6px 12px; }
+  .kb-view:has(.kb-ledger) .kb-ledger-heading { padding: 2px 0 6px; }
+  .kb-view:has(.kb-ledger) .kb-ledger th { padding-block: 6px; }
+  .kb-view:has(.kb-ledger) .kb-ledger td { padding: 7px 14px 7px 0; }
+  .kb-view:has(.kb-ledger) .kb-ledger :is(th, td):first-child { width: 58px; padding-left: 14px; }
+  .kb-view:has(.kb-ledger) .kb-file-label { width: 32px; height: 32px; font-size: 12px; }
+  .kb-view:has(.kb-ledger) .kb-document-title {
+    display: block; max-width: 44ch; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .kb-view:has(.kb-ledger) .kb-ledger-meta {
+    display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin-top: 2px;
+  }
+  .kb-view:has(.kb-ledger) .kb-taxonomy { margin-top: 0; gap: 4px 6px; }
+  .kb-view:has(.kb-ledger) .kb-category { padding: 1px 7px; font-size: 11px; }
+  .kb-view:has(.kb-ledger) .kb-tag { padding: 1px 6px; font-size: 11px; }
+  .kb-view:has(.kb-ledger) .kb-awaiting { margin-top: 0; padding: 0 6px; font-size: 11px; }
+  .kb-view:has(.kb-ledger) .kb-row-actions button { padding: 4px 10px; font-size: 13px; }
+  .kb-view:has(.kb-ledger) .cl-pagination { padding-top: 8px; }
+}
 @media (max-width: 650px) {
   .kb-view button, .kb-dialog button, .kb-version-label, .kb-view :is(input:not([type=file]), select) { min-height: 44px; }
   .kb-view button, .kb-dialog button { min-width: 44px; }

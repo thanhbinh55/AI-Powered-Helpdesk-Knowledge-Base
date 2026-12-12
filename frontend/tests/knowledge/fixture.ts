@@ -40,6 +40,9 @@ export async function knowledgeFixture(page: Page, role: UserRole = 'ADMIN', ini
     const method = request.method();
     if (path === '/api/v1/auth/refresh') return envelope(route, { accessToken: 'fixture-only', expiresInSeconds: 900, user });
     if (path === '/api/v1/users/me') return envelope(route, user);
+    if (path === '/api/v1/tickets/cursor') return route.fulfill({
+      json: { data: [], page: { size: 12, hasNext: false, nextCursor: null, totalElements: 0 } },
+    });
     if (path === '/api/v1/tickets' || path === '/api/v1/admin/agents') return route.fulfill({
       json: { data: [], page: { number: 0, size: 20, totalElements: 0, totalPages: 0 } },
     });
@@ -49,6 +52,23 @@ export async function knowledgeFixture(page: Page, role: UserRole = 'ADMIN', ini
     }
     state.calls.push({ method, url, body: request.postDataBuffer()?.toString('utf8') || '' });
     if (await state.handle?.(route, url)) return;
+    if (path.endsWith('/public-search/cursor')) {
+      const list = state.documents
+        .filter(document => document.status === 'READY' && document.published)
+        .map(document => ({
+          documentId: document.id,
+          title: document.title,
+          excerpt: document.chunks[0]?.content ?? '',
+          category: document.category,
+          tags: document.tags ?? [],
+          viewCount: document.viewCount ?? 0,
+          updatedAt: document.updatedAt,
+          helpfulCount: document.helpfulCount ?? 0,
+          notHelpfulCount: document.notHelpfulCount ?? 0,
+          myVote: document.myVote ?? null,
+        }));
+      return route.fulfill({ json: { data: list, page: { size: 10, hasNext: false, nextCursor: null, totalElements: list.length } } });
+    }
     if (path.endsWith('/search')) return envelope(route, state.searchResults ?? state.documents
       .filter(document => document.status === 'READY' && document.published).map(document => searchFixture(document)));
     if (path === '/api/v1/knowledge/documents' && method === 'GET') {
