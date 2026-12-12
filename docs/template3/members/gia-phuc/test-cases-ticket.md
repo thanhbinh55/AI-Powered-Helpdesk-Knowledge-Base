@@ -894,3 +894,48 @@ Hình 52.1. Quản trị viên không thể yêu cầu thêm thông tin từ kh�
 ![Minh chứng test case 52](evidence/image35.png)
 
 Hình 52.2. Lịch sử chỉ ghi nhận 1 thao tác Đổi trạng thái thành công.
+
+## Test case 53
+
+**Test case**
+
+Khách hàng xem lịch sử trạng thái phiếu của mình
+
+**Related Use case**
+
+UC-09 – Chuyển trạng thái ticket
+UC-10 – Xem lịch sử sự kiện ticket
+
+**Context**
+
+Phiếu được phân công, đổi người phụ trách, giải quyết rồi được khách hàng mở lại.
+
+**Input Data**
+
+Lịch sử trạng thái của phiếu. Dùng tài khoản chủ phiếu và một khách hàng khác để kiểm tra quyền xem.
+
+**Expected Output**
+
+Chủ phiếu thấy các mốc Đang xử lý, Đã giải quyết, Đang xử lý. Việc đổi người phụ trách không tạo mốc riêng cho khách hàng. Khách hàng không được đọc nhật ký nội bộ.
+
+**Test steps**
+
+1. Tạo chuỗi thao tác và đọc lịch sử bằng tài khoản chủ phiếu.
+2. Kiểm tra thứ tự các mốc.
+3. Thử xem từ tài khoản khách hàng khác.
+
+**Actual Output**
+
+Khách A xem lịch sử phiếu của mình trên HD-1000053, không thấy ghi chú nội bộ. Nhân viên phụ trách thấy nhật ký nội bộ.
+
+**Result**
+
+Passed
+
+![Minh chứng test case 53](evidence/image64.png)
+
+Hình 53.1. Nhân viên phụ trách thấy được ghi chú nội bộ và các mốc chuyển trạng thái phiếu.
+
+![Minh chứng test case 53](evidence/image5.png)
+
+Hình 53.2. Khách A xem các mốc Đang xử lý, Đã giải quyết và Đang xử lý trên HD-1000053, không thấy ghi chú nội bộ.
