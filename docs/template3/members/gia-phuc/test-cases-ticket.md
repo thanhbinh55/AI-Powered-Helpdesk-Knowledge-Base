@@ -156,3 +156,42 @@ Passed
 ![Minh chứng test case 34](evidence/image85.png)
 
 Hình 34.2. Khách mở chi tiết phiếu thử HD-1000034 ngay sau khi tạo. Phiếu ở trạng thái Mới và chưa có người phụ trách.
+
+## Test case 35
+
+**Test case**
+
+Khách hàng khác thử xem phiếu
+
+**Related Use case**
+
+UC-06 – Xem danh sách và chi tiết ticket
+
+**Context**
+
+Có một phiếu thuộc khách hàng A. Khách hàng B đã đăng nhập và chưa tạo phiếu nào.
+
+**Input Data**
+
+Mã phiếu của A và yêu cầu mở danh sách phiếu bằng tài khoản B.
+
+**Expected Output**
+
+B không mở được chi tiết phiếu của A. Danh sách của B không hiện phiếu này.
+
+**Test steps**
+
+1. Dùng tài khoản B yêu cầu xem chi tiết phiếu của A.
+2. Mở danh sách phiếu dưới cùng tài khoản.
+
+**Actual Output**
+
+Trên phiếu HD-1000047 của A, Khách B mở mã phiếu của A thất bại (HTTP 404). Danh sách tìm kiếm của B rỗng trước và sau khi mở.
+
+**Result**
+
+Passed
+
+![Minh chứng test case 35](evidence/image89.png)
+
+Hình 35.1. Khách B tìm HD-1000047 của khách A trong Yêu cầu của tôi và nhận danh sách rỗng. Khách B mở mã phiếu của A thất bại (request kiểm thử trực tiếp, HTTP 404).
