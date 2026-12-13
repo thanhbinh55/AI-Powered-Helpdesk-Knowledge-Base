@@ -46,8 +46,8 @@ Các mục dưới đây nhóm những lượt trao đổi liên quan theo công
 | T3-BINH-06 | 11/12/2026 | Ngô Viết Thanh Bình (`24120269`) | OpenAI Codex, Chromium, Google Docs | Chọn ảnh và hoàn thiện bố cục báo cáo | Soát ảnh giao diện ca 18–19, số đề mục, chú thích, bề rộng ảnh và mục lục | 30 ảnh, 39 chú thích trong phần SCRUM-71 |
 | T3-BINH-07 | 11/12/2026 | Ngô Viết Thanh Bình (`24120269`) | OpenAI Codex, Google Docs, Git | Xuất Markdown và bàn giao cá nhân | Đối chiếu 25 bảng đặc tả, trạng thái và đường dẫn ảnh với Google Docs | Nhánh local `docs/t3-binh` |
 | T3-BINH-08 | 10/12/2026 | Ngô Viết Thanh Bình (`24120269`) | OpenAI Codex, Render, API Clarune, Playwright | Xác minh và sửa thông báo khóa ở lần nhập sai thứ năm | Đối chiếu commit đang chạy, phản hồi API và câu chữ trên giao diện; chạy kiểm thử lại frontend | `3173609`, `08d3656`; liên quan Test case 25 |
-
 | T3-BINH-09 | 10/12/2026 | Ngô Viết Thanh Bình (`24120269`) | OpenAI Codex, Docker, Render, Supabase, Git | Chuẩn bị bản triển khai để kiểm thử trên Render | Đối chiếu cấu hình và chạy thử image với PostgreSQL tạm | `a73870d`, `4eaf070` |
+| T3-BINH-10 | 12/12/2026 | Ngô Viết Thanh Bình (`24120269`) | OpenAI Codex, Google Docs, Git | Tổng hợp báo cáo và minh chứng kiểm thử | Đối chiếu 106 đặc tả, mục lục PDF và đóng góp của từng thành viên | [Báo cáo sử dụng AI, mục 2.5](../../reports/template3/ai-usage/ai-usage.md) |
 
 ### 2. Chi tiết từng phiên
 
@@ -140,3 +140,13 @@ Các mục dưới đây nhóm những lượt trao đổi liên quan theo công
 5. **Nội dung AI hỗ trợ** Vẽ luồng từ GitHub đến Render và Supabase. Thêm `Dockerfile` và `.dockerignore` để build React và phục vụ giao diện cùng API Spring Boot qua một URL. Hướng dẫn tạo Render Web Service, cấu hình kết nối Supabase Session pooler và nhập biến môi trường. Chuẩn bị file `.env.render` cục bộ với placeholder cho thông tin bí mật.
 6. **Nội dung tự kiểm chứng và hiệu chỉnh** Thành viên xác nhận dùng Supabase hiện tại, cung cấp cấu hình trên màn hình Render và yêu cầu đồng nhất tên biến. AI build image Linux amd64, chạy thử với PostgreSQL 16 và pgvector tạm, xác nhận trang React tải được, API kết nối được DB thử và luồng đăng nhập, gia hạn phiên, upload hoạt động. Việc xác nhận bản chạy trên Render được ghi riêng ở T3-BINH-08.
 7. **Minh chứng hoặc commit** [Dockerfile và cấu hình build](https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/a73870debc54f5b33a13e22d4e8d18775192db55) và [đồng bộ tên biến triển khai](https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/4eaf070987d90ad056ba810d2e58a3e3bfeabfd7).
+
+#### Phiên T3-BINH-10 — Tổng hợp và đối chiếu hồ sơ kiểm thử
+
+1. **Thời gian** 12/12/2026.
+2. **Tác giả** Ngô Viết Thanh Bình (`24120269`).
+3. **Công cụ** OpenAI Codex, Google Docs và Git.
+4. **Yêu cầu đã khử dữ liệu nhạy cảm** “chỉ ghi kết quả cuối cùng 106 Passed, 0 Failed. Đồng bộ lại bản Markdown và PDF trong gói 4.zip, chi tiết các lượt chạy giữ ở AI-usage”.
+5. **Phần AI hỗ trợ** Codex sửa mục 2.6 trên Google Docs, chuyển các lượt hồi quy sang báo cáo sử dụng AI, liên kết nhật ký với minh chứng và tổng hợp số commit theo tác giả. Các bản Markdown, PDF và HTML được đóng gói cùng ảnh kiểm thử.
+6. **Quyết định và kiểm chứng** Bình chọn cách trình bày kết quả cuối cùng và giữ diễn biến các lượt chạy trong báo cáo sử dụng AI. Codex đối chiếu từng bảng trong 106 đặc tả với Google Docs, số trang trong mục lục với PDF và tác giả của 500 commit trong phạm vi thống kê.
+7. **Minh chứng** [Google Docs](https://docs.google.com/document/d/1xczx2-ZIpk1optPVunAbMWxj3WDv2yXIVjYA6P-iWA4/edit), [báo cáo kiểm thử](../../reports/template3/report/report.md), [báo cáo sử dụng AI](../../reports/template3/ai-usage/ai-usage.md) và [lịch sử đóng góp](../../reports/template3/git-contributions/git-contributions.md).

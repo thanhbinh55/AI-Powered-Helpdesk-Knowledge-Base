@@ -28,6 +28,10 @@ test('keeps an edited AI draft and reloads the conversation after a version conf
       json: { data: { user, accessToken: 'fixture-only', expiresInSeconds: 900 } },
     });
     if (path === '/api/v1/users/me') return route.fulfill({ json: { data: user } });
+    if (path === '/api/v1/tickets/cursor') {
+      const data = url.searchParams.get('assignedTo') === 'me' ? [ticket] : [];
+      return route.fulfill({ json: { data, page: { size: 12, hasNext: false, nextCursor: null, totalElements: data.length } } });
+    }
     if (path === '/api/v1/tickets') {
       const data = url.searchParams.get('assignedTo') === 'me' ? [ticket] : [];
       return route.fulfill({ json: { data, page: { number: 0, size: 20, totalElements: data.length, totalPages: 1 } } });

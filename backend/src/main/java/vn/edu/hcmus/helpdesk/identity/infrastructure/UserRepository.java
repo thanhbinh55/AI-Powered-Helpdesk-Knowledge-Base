@@ -35,6 +35,17 @@ public interface UserRepository extends JpaRepository<User, UUID> {
 
     Page<User> findByRoleAndEnabled(UserRole role, boolean enabled, Pageable pageable);
 
+    @Query("""
+            SELECT u FROM User u
+            WHERE u.role = :role
+              AND (:enabled IS NULL OR u.enabled = :enabled)
+              AND (LOWER(u.fullName) LIKE :pattern ESCAPE '!' OR LOWER(u.email) LIKE :pattern ESCAPE '!')
+            """)
+    Page<User> searchAgents(@Param("role") UserRole role,
+                            @Param("enabled") Boolean enabled,
+                            @Param("pattern") String pattern,
+                            Pageable pageable);
+
     @Query(value = """
             SELECT assigned_agent_id, COUNT(*)
             FROM tickets

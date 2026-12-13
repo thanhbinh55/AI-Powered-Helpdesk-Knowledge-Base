@@ -1,0 +1,4302 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Template 3 — Git Commit History Report</title><style>
+:root {
+  --page-width: 210mm;
+  --page-height: 297mm;
+  --page-margin-top: 25mm;
+  --page-margin-bottom: 20mm;
+  --page-margin-left: 30mm;
+  --page-margin-right: 20mm;
+
+  --primary-blue: #548dd4;
+  --header-blue: #548dd4;
+  --sub-blue: #4f81bd;
+  --dark-blue: #366091;
+  --text-dark: #000000;
+  --border-dark: #cbd5e1;
+  --table-stripe: #f8fafc;
+  --quote-bg: #f8fafc;
+}
+
+*, *::before, *::after,
+html, body, p, span, div, a, li, ul, ol, blockquote, table, th, td, tr,
+h1, h2, h3, h4, h5, h6, input, button, select, textarea, b, strong, em, i,
+code, pre, small, sub, sup, header, footer, section, article, caption {
+  font-family: 'Times New Roman', Times, serif !important;
+  box-sizing: border-box;
+}
+
+html {
+  scroll-behavior: smooth;
+  font-family: 'Times New Roman', Times, serif !important;
+}
+
+body {
+  font-family: 'Times New Roman', Times, serif !important;
+  color: var(--text-dark);
+  background-color: #f1f5f9;
+  margin: 0;
+  padding: 20px 0 60px 0;
+  line-height: 1.5;
+  font-size: 12pt;
+}
+
+.doc-page, .report-container, .container {
+  background-color: #ffffff;
+  max-width: 900px;
+  margin: 0 auto 35px auto;
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.08);
+  border-radius: 4px;
+  box-sizing: border-box;
+}
+
+.cover-page {
+  display: flex !important;
+  flex-direction: column !important;
+  justify-content: space-between !important;
+  min-height: 297mm;
+  height: 297mm;
+  width: var(--page-width);
+  padding: 30mm 25mm 25mm 25mm !important;
+  box-sizing: border-box !important;
+  background-color: #ffffff;
+  margin: 12mm auto;
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.12);
+  position: relative;
+  overflow: hidden;
+  page-break-after: always;
+  break-after: page;
+}
+
+.cover-top-section {
+  display: flex;
+  flex-direction: column;
+}
+
+.cover-doc-id {
+  text-align: center;
+  font-size: 15pt !important;
+  font-weight: 700 !important;
+  color: #000000 !important;
+  line-height: 1.4;
+  margin-bottom: 25px;
+  letter-spacing: 0.5px;
+}
+
+.proposal-banner {
+  background: linear-gradient(135deg, #548dd4 0%, #366091 100%);
+  color: #ffffff !important;
+  padding: 30px 25px;
+  text-align: center;
+  border-radius: 4px;
+  box-shadow: 0 4px 15px rgba(84, 141, 212, 0.25);
+  margin-bottom: 25px;
+}
+
+.banner-title {
+  font-size: 24pt !important;
+  font-weight: 700 !important;
+  text-transform: uppercase;
+  letter-spacing: 1.5px;
+  margin-bottom: 10px;
+  color: #ffffff !important;
+}
+
+.banner-subtitle {
+  font-size: 13.5pt !important;
+  font-style: italic;
+  opacity: 0.95;
+  color: #ffffff !important;
+}
+
+.cover-meta-box {
+  background-color: #f8fafc;
+  border: 1px solid #cbd5e1;
+  padding: 16px 20px;
+  margin: 15px 0 20px 0;
+  border-radius: 4px;
+  font-size: 11pt !important;
+  line-height: 1.5;
+}
+
+.cover-institution-block-bottom {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 16px;
+  margin-top: auto;
+  margin-bottom: 5px;
+}
+
+.cover-logo-wrapper {
+  width: 70px;
+  height: 70px;
+  flex-shrink: 0;
+}
+
+.cover-logo-wrapper img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.cover-inst-text {
+  text-align: left;
+  line-height: 1.35;
+}
+
+.inst-line-dept {
+  font-size: 11.5pt !important;
+  font-weight: 700 !important;
+  color: #366091;
+  text-transform: uppercase;
+}
+
+.inst-line-faculty {
+  font-size: 12.5pt !important;
+  font-weight: 700 !important;
+  color: #000000;
+  text-transform: uppercase;
+}
+
+.inst-line-school {
+  font-size: 13.5pt !important;
+  font-weight: 700 !important;
+  color: #548dd4;
+  text-transform: uppercase;
+}
+
+/* Page Frame for Word-like pagination */
+.page {
+  width: var(--page-width);
+  height: var(--page-height);
+  min-height: var(--page-height);
+  max-height: var(--page-height);
+  background-color: #ffffff;
+  margin: 12mm auto;
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.12);
+  box-sizing: border-box;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  page-break-after: always;
+  break-after: page;
+  padding: var(--page-margin-top) var(--page-margin-right) var(--page-margin-bottom) var(--page-margin-left);
+}
+
+.page .template-header-bar {
+  flex: none;
+  margin-bottom: 4mm;
+}
+
+.page .template-footer-bar {
+  flex: none;
+  margin-top: 4mm;
+}
+
+.page-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  width: 100%;
+  overflow: hidden;
+  box-sizing: border-box;
+  position: relative;
+}
+
+.page-body > :first-child {
+  margin-top: 0 !important;
+}
+
+.template-header-bar {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  border-bottom: 2px solid #548dd4;
+  margin-bottom: 0;
+  padding-bottom: 0;
+  width: 100%;
+}
+
+.template-footer-bar {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  border-top: 2px solid #548dd4;
+  margin-top: 0;
+  padding-top: 0;
+  width: 100%;
+}
+
+.header-tab {
+  background-color: #548dd4 !important;
+  color: #ffffff !important;
+  font-weight: 700 !important;
+  font-size: 11pt !important;
+  line-height: 1.2;
+  padding: 4px 20px;
+  display: inline-block;
+  margin-bottom: -1px;
+  letter-spacing: 0.2px;
+}
+
+.header-title {
+  color: #000000 !important;
+  font-weight: 700 !important;
+  font-size: 11pt !important;
+  line-height: 1.2;
+  padding-bottom: 4px;
+  padding-right: 2px;
+  text-align: right;
+  letter-spacing: 0.2px;
+}
+
+.footer-left {
+  color: #000000 !important;
+  font-size: 10.5pt !important;
+  padding-top: 5px;
+  line-height: 1.2;
+}
+
+.footer-tab {
+  background-color: #548dd4 !important;
+  color: #ffffff !important;
+  font-weight: 700 !important;
+  font-size: 11pt !important;
+  padding: 4px 22px;
+  min-width: 45px;
+  text-align: center;
+  line-height: 1.2;
+  margin-top: -2px;
+  display: inline-block;
+  letter-spacing: 0.2px;
+}
+
+p {
+  margin: 0 0 9px 0;
+  text-align: justify;
+  text-justify: inter-word;
+  line-height: 1.45;
+  font-size: 12pt;
+}
+
+h2 {
+  color: #000000;
+  font-size: 13.5pt;
+  font-weight: 700;
+  text-transform: uppercase;
+  margin-top: 14px;
+  margin-bottom: 8px;
+  line-height: 1.35;
+}
+
+h3 {
+  color: #000000;
+  font-size: 12.5pt;
+  font-weight: 700;
+  margin-top: 12px;
+  margin-bottom: 6px;
+  line-height: 1.35;
+}
+
+ul, ol {
+  margin: 0 0 9px 0;
+  padding-left: 22px;
+  line-height: 1.45;
+  font-size: 12pt;
+}
+
+li {
+  margin-bottom: 3px;
+  text-align: justify;
+}
+
+blockquote {
+  margin: 6px 0 9px 0;
+  padding: 7px 12px;
+  background-color: var(--quote-bg);
+  border: 1px solid var(--border-dark);
+  border-radius: 4px;
+  font-style: normal;
+  font-size: 11pt;
+  line-height: 1.45;
+}
+
+blockquote p {
+  margin: 0;
+  font-style: normal;
+  text-align: justify;
+}
+
+hr {
+  border: 0;
+  border-top: 1px solid #cbd5e1;
+  margin: 8px 0 10px 0;
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 6px 0 10px 0;
+  font-size: 10.5pt;
+  line-height: 1.35;
+}
+
+th, td {
+  border: 1px solid #94a3b8;
+  padding: 4px 6px;
+  vertical-align: top;
+}
+
+th {
+  background-color: #548dd4 !important;
+  color: #ffffff !important;
+  font-weight: 700;
+  text-align: center;
+}
+
+tr:nth-child(even) td {
+  background-color: var(--table-stripe);
+}
+
+.align-center { text-align: center; }
+.align-right { text-align: right; }
+.align-left { text-align: left; }
+
+code {
+  font-family: 'Times New Roman', Times, serif !important;
+  background-color: #f1f5f9;
+  padding: 1px 4px;
+  border-radius: 3px;
+  border: 1px solid #cbd5e1;
+  font-size: 11pt;
+}
+
+a {
+  color: #366091;
+  text-decoration: underline;
+}
+
+.toc-page-num {
+  font-weight: 700;
+  color: #366091;
+}
+
+@page {
+  size: A4 portrait;
+  margin: 0;
+}
+
+@media print {
+  html, body {
+    background: none !important;
+    padding: 0 !important;
+    margin: 0 !important;
+  }
+  .page, .cover-page {
+    margin: 0 !important;
+    box-shadow: none !important;
+    border-radius: 0 !important;
+    height: 296.5mm !important;
+    overflow: hidden !important;
+    break-after: page !important;
+    page-break-after: always !important;
+  }
+  .page:last-of-type {
+    break-after: auto !important;
+    page-break-after: auto !important;
+  }
+  * {
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+  #source, .back-to-top {
+    display: none !important;
+  }
+}
+
+#source {
+  position: absolute;
+  left: -99999px;
+  top: 0;
+  width: calc(var(--page-width) - var(--page-margin-left) - var(--page-margin-right));
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.back-to-top {
+  position: fixed;
+  bottom: 25px;
+  right: 25px;
+  background-color: #548dd4;
+  color: #ffffff !important;
+  padding: 10px 18px;
+  border-radius: 25px;
+  text-decoration: none;
+  font-weight: 700;
+  font-size: 11pt;
+  box-shadow: 0 4px 12px rgba(84, 141, 212, 0.4);
+  z-index: 9999;
+  transition: all 0.2s ease;
+}
+.back-to-top:hover {
+  background-color: #366091;
+  transform: translateY(-2px);
+}
+
+
+.page-body { overflow-wrap: anywhere; }
+.page-body table { table-layout: fixed; width: 100%; font-size: 9pt; line-height: 1.3; }
+.page-body td, .page-body th { overflow-wrap: anywhere; word-break: normal; }
+.page-body pre { white-space: pre-wrap; }
+.page-body table code { font-size: inherit; padding: 0 1px; }
+.page .header-title { max-width: 57%; font-size: 10pt !important; white-space: normal; text-align: right; }
+.page-body li { font-size: 11pt; }
+.page-body h1 { font-size: 18pt; }
+.page-body blockquote { margin-left: 0; margin-right: 0; }
+.cover-meta-box { font-size: 10pt; }
+#source { width: 160mm; }
+</style></head><body>
+<!-- TRANG 1: TRANG BÌA (COVER PAGE) -->
+<section class="doc-page cover-page" id="trang-bia">
+  <div class="cover-top-section">
+    <div class="cover-doc-id">NMCNPM - Clarune - Group 04 | Template 3</div>
+
+    <div class="proposal-banner">
+      <div class="banner-title">Git Commit History Report</div>
+      <div class="banner-subtitle">Báo cáo Lịch sử Commit &amp; Đóng góp cá nhân — Template 3</div>
+    </div>
+
+    <div class="cover-meta-box">
+      <div><strong>Học phần:</strong> Nhập môn Công nghệ Phần mềm (CS10014) — Học kỳ 1 / Năm học 2026 - 2027</div>
+      <div><strong>Đề tài:</strong> AI-Powered Helpdesk &amp; Knowledge Base</div>
+      <div><strong>Mã nhóm:</strong> Group 04</div>
+      <div><strong>Kho lưu trữ (Repository):</strong> <a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base" target="_blank" rel="noopener noreferrer">https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base</a></div>
+      <div><strong>Chuẩn quy định:</strong> Đối soát lịch sử Git và truy vết đóng góp cá nhân</div>
+      <div><strong>Mục đích &amp; Phạm vi tài liệu:</strong> Ghi nhận lịch sử Git và đóng góp cá nhân trong giai đoạn Template 3 của dự án Clarune.</div>
+      <div><strong>Ngày cập nhật:</strong> 12/12/2026</div>
+      <div style="margin-top: 14px;">
+        <table style="width: 100%; margin: 6px 0 0 0; border-collapse: collapse; font-size: 10.5pt;">
+          <thead>
+            <tr>
+              <th style="padding: 5px 6px; text-align: center; width: 45px;">STT</th>
+              <th style="padding: 5px 6px; text-align: center; width: 85px;">MSSV</th>
+              <th style="padding: 5px 8px; text-align: left;">Họ và Tên</th>
+              <th style="padding: 5px 8px; text-align: center; width: 120px;">GitHub</th>
+              <th style="padding: 5px 8px; text-align: left;">Module phụ trách</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td style="text-align: center; padding: 5px 6px;">1</td>
+              <td style="text-align: center; padding: 5px 6px;"><code>24120269</code></td>
+              <td style="padding: 5px 8px;">Ngô Viết Thanh Bình (Nhóm trưởng)</td>
+              <td style="text-align: center; padding: 5px 8px;"><code>thanhbinh55</code></td>
+              <td style="padding: 5px 8px;">D - Identity &amp; Access</td>
+            </tr>
+            <tr>
+              <td style="text-align: center; padding: 5px 6px;">2</td>
+              <td style="text-align: center; padding: 4px 6px;"><code>24120083</code></td>
+              <td style="padding: 5px 8px;">Nguyễn Đức Lãm</td>
+              <td style="text-align: center; padding: 5px 8px;"><code>Lamnguyen-code</code></td>
+              <td style="padding: 5px 8px;">B - Knowledge Base</td>
+            </tr>
+            <tr>
+              <td style="text-align: center; padding: 5px 6px;">3</td>
+              <td style="text-align: center; padding: 5px 6px;"><code>24120503</code></td>
+              <td style="padding: 5px 8px;">Phan Gia Phúc</td>
+              <td style="text-align: center; padding: 5px 8px;"><code>t4lf4n</code></td>
+              <td style="padding: 5px 8px;">C - Ticket Management</td>
+            </tr>
+            <tr>
+              <td style="text-align: center; padding: 5px 6px;">4</td>
+              <td style="text-align: center; padding: 5px 6px;"><code>24120121</code></td>
+              <td style="padding: 5px 8px;">Lê Quý Phúc</td>
+              <td style="text-align: center; padding: 5px 8px;"><code>Shinkiisme</code></td>
+              <td style="padding: 5px 8px;">A - AI Assistance</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <div class="cover-bottom-section">
+    <div class="cover-institution-block-bottom">
+      <div class="cover-logo-wrapper">
+        <img src="hcmus_logo.png" alt="HCMUS Logo">
+      </div>
+      <div class="cover-inst-text">
+        <div class="inst-line-dept">Bộ môn Công nghệ phần mềm</div>
+        <div class="inst-line-faculty">Khoa Công nghệ thông tin</div>
+        <div class="inst-line-school">Đại học Khoa học tự nhiên TP HCM</div>
+      </div>
+    </div>
+  </div>
+</section>
+<div id="pages"></div><div id="source"><h1>Báo cáo lịch sử Git và đóng góp cá nhân — Template 3</h1>
+<p>Nhóm 04 · Nhập môn Công nghệ phần mềm (CS10014) · Trường Đại học Khoa học tự nhiên, ĐHQG-HCM</p>
+<h2>1. Phạm vi thống kê</h2>
+<p>Báo cáo thống kê các commit đã tích hợp vào nhánh chính của Clarune từ sau lần hợp nhất Template 2 (<a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/84b5b12018ccab41c8e0f096cee57c3286b6663d">84b5b120</a>) đến bản chốt Template 3 (<a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/472af053b52121f138875d545f37d8e3fd1741f8">472af053</a>). Phạm vi gồm xây dựng ứng dụng, kiểm thử, hiệu chỉnh và lập hồ sơ. Mỗi mã commit được tính một lần theo tác giả Git. Commit hợp nhất được thống kê riêng trong bảng tổng hợp.</p>
+<p>Các tên tác giả Git được đối chiếu với tài khoản của từng thành viên. Phan Gia Phúc có 49 commit dưới tên <code>PC</code> và 12 commit dưới tên <code>Phan Gia Phuc</code>. Nguyễn Đức Lãm có 24 commit dưới tên <code>Lamnguyen-code</code> và 1 commit dưới tên <code>LamNguyen</code>. <a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/blob/472af053b52121f138875d545f37d8e3fd1741f8/members.csv">Danh sách thành viên</a></p>
+<h2>2. Bảng tổng hợp</h2>
+<table><colgroup><col style="width:15%"/><col style="width:24%"/><col style="width:20%"/><col style="width:15%"/><col style="width:15%"/><col style="width:11%"/></colgroup>
+<thead>
+<tr>
+<th>MSSV</th>
+<th>Thành viên</th>
+<th>GitHub</th>
+<th>Commit nội dung</th>
+<th>Commit hợp nhất</th>
+<th>Tổng</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>24120269</td>
+<td>Ngô Viết Thanh Bình</td>
+<td>thanhbinh55</td>
+<td>31</td>
+<td>43</td>
+<td>74</td>
+</tr>
+<tr>
+<td>24120083</td>
+<td>Nguyễn Đức Lãm</td>
+<td>Lamnguyen-code</td>
+<td>24</td>
+<td>1</td>
+<td>25</td>
+</tr>
+<tr>
+<td>24120503</td>
+<td>Phan Gia Phúc</td>
+<td>t4lf4n</td>
+<td>58</td>
+<td>3</td>
+<td>61</td>
+</tr>
+<tr>
+<td>24120121</td>
+<td>Lê Quý Phúc</td>
+<td>Shinkiisme</td>
+<td>336</td>
+<td>4</td>
+<td>340</td>
+</tr>
+<tr>
+<td></td>
+<td><strong>Toàn nhóm</strong></td>
+<td></td>
+<td>449</td>
+<td>51</td>
+<td>500</td>
+</tr>
+</tbody>
+</table>
+<h2>3. Danh sách commit theo thành viên</h2>
+<h3>3.1. Ngô Viết Thanh Bình — 24120269</h3>
+<p>Tài khoản GitHub <strong>thanhbinh55</strong>. Phạm vi kiểm thử trong báo cáo: Tài khoản và phiên làm việc (ca 1–25).</p>
+<table><colgroup><col style="width:16%"/><col style="width:18%"/><col style="width:53%"/><col style="width:13%"/></colgroup>
+<thead>
+<tr>
+<th>Mã commit</th>
+<th>Thời gian tác giả (UTC+7)</th>
+<th>Tiêu đề commit</th>
+<th>Số tệp thay đổi</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/472af053b52121f138875d545f37d8e3fd1741f8">472af053</a></td>
+<td>12/12/2026 10:50</td>
+<td>Merge pull request #57 from thanhbinh55/codex/template3-final</td>
+<td>3</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/c440fad547b0b65024f87f3661746cc168a977ac">c440fad5</a></td>
+<td>12/12/2026 10:45</td>
+<td>docs(template3): chốt minh chứng kiểm thử và nhật ký SCRUM-73</td>
+<td>3</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/6e1442b242c217a7f9a6248102a6934339210f86">6e1442b2</a></td>
+<td>12/12/2026 10:39</td>
+<td>Merge pull request #56 from thanhbinh55/docs/t3-lam</td>
+<td>29</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/d62dfa3535e8ea2505058399d41b7a675a4ea2f6">d62dfa35</a></td>
+<td>12/12/2026 10:38</td>
+<td>Merge pull request #55 from thanhbinh55/docs/t3-gia-phuc</td>
+<td>47</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/ee61e162c8826495a3d35448379e2ddbde49bf33">ee61e162</a></td>
+<td>12/12/2026 08:53</td>
+<td>Merge pull request #54 from thanhbinh55/docs/t3-quy-phuc</td>
+<td>33</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/4fc5ae433cb83412d4c357cd05e1ce9d9bd09b9e">4fc5ae43</a></td>
+<td>12/12/2026 08:52</td>
+<td>Merge pull request #53 from thanhbinh55/docs/t3-binh</td>
+<td>32</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/f1bdd1ddd9e6a37f18aca02bc186cf8c538cb743">f1bdd1dd</a></td>
+<td>11/12/2026 11:12</td>
+<td>docs(template3): bổ sung prompt kiểm thử và triển khai SCRUM-71</td>
+<td>1</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/9b4a83c6a01e032cf5c7597961716e4e2b699e8b">9b4a83c6</a></td>
+<td>11/12/2026 11:03</td>
+<td>docs(template3): bàn giao kiểm thử tài khoản và nhật ký AI SCRUM-71</td>
+<td>32</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/3054aa2dcf54f7a217d456729db170cecb11d91c">3054aa2d</a></td>
+<td>10/12/2026 23:25</td>
+<td>Merge pull request #52 from thanhbinh55/fix/ui-ux-audit</td>
+<td>60</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/a8c9ee343390ee85a158da3caa3b6d1ca841ab13">a8c9ee34</a></td>
+<td>10/12/2026 23:20</td>
+<td>Merge main into fix/ui-ux-audit after PR 51</td>
+<td>2</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/065bd7e12c7821c19320d1b00ba157d1ced4a0a3">065bd7e1</a></td>
+<td>10/12/2026 23:19</td>
+<td>Merge pull request #51 from thanhbinh55/fix/ui-ux-review</td>
+<td>20</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/f1e2146b7cac5c15cce3c164c2565f3e25f73e08">f1e2146b</a></td>
+<td>10/12/2026 23:15</td>
+<td>Merge main into fix/ui-ux-review and preserve SCRUM-63 notes</td>
+<td>2</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/dcd7b2723d7722a02a447ed1c289be176980856a">dcd7b272</a></td>
+<td>10/12/2026 23:15</td>
+<td>Merge pull request #50 from thanhbinh55/docs/srs-uc20-22</td>
+<td>2</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/08d3656c254fcac5095c9f3313346c9e0d0df480">08d3656c</a></td>
+<td>10/12/2026 19:02</td>
+<td>fix(identity): show API lockout message on login SCRUM-68</td>
+<td>2</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/317360900e834270429382b16256a9cd5bb41ddd">31736090</a></td>
+<td>10/12/2026 18:46</td>
+<td>fix(identity): correct account lockout message SCRUM-68</td>
+<td>2</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/4eaf070987d90ad056ba810d2e58a3e3bfeabfd7">4eaf0709</a></td>
+<td>10/12/2026 18:18</td>
+<td>chore(release): sync deploy env and regression evidence SCRUM-26</td>
+<td>8</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/a73870debc54f5b33a13e22d4e8d18775192db55">a73870de</a></td>
+<td>10/12/2026 18:09</td>
+<td>chore(deploy): package Clarune for Render SCRUM-26</td>
+<td>2</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/b951e4d9cad9ff0aa216391c2535b8630038ed23">b951e4d9</a></td>
+<td>10/12/2026 17:28</td>
+<td>Merge pull request #46 from thanhbinh55/fix/auto-logout-disabled</td>
+<td>6</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/f258a25d2ce383ca18c2f9797b7fab652d437668">f258a25d</a></td>
+<td>10/12/2026 17:24</td>
+<td>fix(identity): keep sessions on transient refresh failures</td>
+<td>3</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/2034666571a74aeaa38d5b044c8d845f49ca3df0">20346665</a></td>
+<td>10/12/2026 16:18</td>
+<td>Merge pull request #49 from thanhbinh55/codex/clarune-ui-polish</td>
+<td>24</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/1cbea0ef11f2d4dc02d33d7299afb1e232cad409">1cbea0ef</a></td>
+<td>10/12/2026 16:15</td>
+<td>fix(ui): add Clarune branding, vote undo and citation links</td>
+<td>24</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/2e3ff935941d9257f20a713bac9381f0fdb55eee">2e3ff935</a></td>
+<td>10/12/2026 16:14</td>
+<td>Merge pull request #48 from thanhbinh55/fix/scrum-53-claim-visibility</td>
+<td>2</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/c2c7f81ab16e9cc8984f02c63eb15dc50ea58ea4">c2c7f81a</a></td>
+<td>10/12/2026 13:11</td>
+<td>Merge pull request #47 from thanhbinh55/codex/seed-demo-reliability</td>
+<td>1</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/0f8d26c0cb74820d5e02ee53f25469fcc82f403b">0f8d26c0</a></td>
+<td>10/12/2026 13:08</td>
+<td>fix(infra): make demo seed resume partial data</td>
+<td>1</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/abff7dfa66ace68e71b29edf7904bd9278a7fca7">abff7dfa</a></td>
+<td>10/12/2026 12:28</td>
+<td>Merge pull request #45 from thanhbinh55/feat/article-version-guard</td>
+<td>5</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/69a9a0c7f59caf739203fa8f83184e5e4c28bea7">69a9a0c7</a></td>
+<td>10/12/2026 11:23</td>
+<td>Merge pull request #41 from thanhbinh55/fix/ticket-detail-giaphuc</td>
+<td>11</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/61c0d345a58cab929bba1a4df9c04f384476c3b1">61c0d345</a></td>
+<td>10/12/2026 11:23</td>
+<td>chore(merge): sync main (#42-#44, #38, #36) into fix/ticket-detail-giaphuc SCRUM-36</td>
+<td>114</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/cdb65f0b08285c11d863fc25a00ba001152ce55b">cdb65f0b</a></td>
+<td>10/12/2026 11:21</td>
+<td>Merge pull request #36 from thanhbinh55/feat/ui-enhancements-p1</td>
+<td>53</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/38a2e11eaa7de7387ab407f36765e0ff0967a969">38a2e11e</a></td>
+<td>10/12/2026 11:21</td>
+<td>chore(merge): sync main (#42-#44, #38) into feat/ui-enhancements-p1 SCRUM-67</td>
+<td>106</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/faf23cb1f74c20c116532ba5cb14f3499b752079">faf23cb1</a></td>
+<td>10/12/2026 11:20</td>
+<td>Merge pull request #38 from thanhbinh55/feat/ticket-ai-summary-routing</td>
+<td>31</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/5e952a0c41d52b3e82a3e5ba16e8ab1741694445">5e952a0c</a></td>
+<td>10/12/2026 11:19</td>
+<td>chore(merge): sync main (#42-#44) into feat/ticket-ai-summary-routing and renumber V10 SCRUM-70</td>
+<td>87</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/f37e5acec24609437519a9cd4790e159afccd212">f37e5ace</a></td>
+<td>10/12/2026 11:17</td>
+<td>Merge pull request #44 from thanhbinh55/Shinkiisme/ai-copilot-guards</td>
+<td>19</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/35c3e5c43323288d77f33beb8adaec2afacab971">35c3e5c4</a></td>
+<td>10/12/2026 11:16</td>
+<td>Merge pull request #43 from thanhbinh55/fix/identity-security-hardening</td>
+<td>17</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/db2d5e4d47e13c873ef041bc93f66fe30f0eade4">db2d5e4d</a></td>
+<td>10/12/2026 11:16</td>
+<td>docs(readme): use env vars in local docker commands to satisfy GitGuardian SCRUM-68</td>
+<td>1</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/3b3216dc321ca3b8bcb67d521f223a06c7769f40">3b3216dc</a></td>
+<td>09/12/2026 20:54</td>
+<td>fix(identity): enforce filter auth, revoke sessions on password change, single-flight refresh, security headers SCRUM-68</td>
+<td>9</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/82dfdffdbbbf2ee297c37dd63ed9cab4a5589346">82dfdffd</a></td>
+<td>09/12/2026 20:33</td>
+<td>fix(identity): harden auth concurrency, expired-jwt logout, csrf/cookie, bootstrap and ops SCRUM-68</td>
+<td>12</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/098d5d9c9e0233acb0b8af20678a74faf2305aa6">098d5d9c</a></td>
+<td>09/12/2026 10:09</td>
+<td>Merge pull request #40 from thanhbinh55/feat/admin-unlock-ui</td>
+<td>5</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/00c1fb56d17090ea1f055df83a090bc1f23bdd41">00c1fb56</a></td>
+<td>09/12/2026 10:09</td>
+<td>feat(identity): expose locked status in agent list and add admin unlock button SCRUM-68</td>
+<td>5</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/fba1aa0b54718ec1cd85da074794b4583449a225">fba1aa0b</a></td>
+<td>09/12/2026 00:15</td>
+<td>Merge pull request #34 from thanhbinh55/docs/template3-ai-cases-scrum63</td>
+<td>15</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/3d343f9816df51f52228dac8e5bb22e27a5bf4dc">3d343f98</a></td>
+<td>09/12/2026 00:14</td>
+<td>chore(merge): sync main into docs/template3-ai-cases-scrum63 SCRUM-63</td>
+<td>48</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/36f8e852eeda396cfb8b447972cd2dafbd3b5d4b">36f8e852</a></td>
+<td>09/12/2026 00:14</td>
+<td>Merge pull request #35 from thanhbinh55/fix/ticket-ui-v3</td>
+<td>37</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/6ff686a3fbb71f7ab886974dd2268c2b67ed0ee1">6ff686a3</a></td>
+<td>09/12/2026 00:13</td>
+<td>Merge pull request #33 from thanhbinh55/test/ai-evaluation-scrum54</td>
+<td>24</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/4aa952606eca6a5ba8e2376690e5d5dfcd2440d1">4aa95260</a></td>
+<td>09/12/2026 00:13</td>
+<td>Merge pull request #37 from thanhbinh55/feat/identity-lockout-routing</td>
+<td>11</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/8db93d80d72b93a60a6bd00918d5af354deee3b9">8db93d80</a></td>
+<td>08/12/2026 23:14</td>
+<td>feat(identity): add login lockout V6, admin unlock API, and agent routing port SCRUM-68</td>
+<td>11</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/c3682217f95516b0333e7b3c15f5fe9b35968fc5">c3682217</a></td>
+<td>08/12/2026 16:37</td>
+<td>Merge pull request #32 from thanhbinh55/fix/identity-security-ux</td>
+<td>21</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/434e49942dc3691094ae5482a7e23f81c1f6c3ee">434e4994</a></td>
+<td>08/12/2026 16:36</td>
+<td>chore(merge): sync main (#28-#31) into fix/identity-security-ux SCRUM-45</td>
+<td>42</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/35951d136dcffaecd9f62eff16ddf6464d4ce735">35951d13</a></td>
+<td>08/12/2026 16:35</td>
+<td>Merge pull request #31 from thanhbinh55/feat/ai-live-config</td>
+<td>15</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/19664069f7f6fe6968156ca5b26e99c02ecdf6bd">19664069</a></td>
+<td>08/12/2026 16:34</td>
+<td>Merge pull request #30 from thanhbinh55/feat/frontend-shell-v3</td>
+<td>13</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/ed973e548c066fc706769173f11d190f33b2afc8">ed973e54</a></td>
+<td>08/12/2026 16:34</td>
+<td>Merge pull request #29 from thanhbinh55/feat/ai-copilot-layout</td>
+<td>5</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/8f065cc9469036b2a62c1beb04ff48cf9624fe14">8f065cc9</a></td>
+<td>08/12/2026 16:34</td>
+<td>Merge pull request #28 from thanhbinh55/test/knowledge-scrum47</td>
+<td>14</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/23ec899dd0183ef00df99080302839de4ae8525f">23ec899d</a></td>
+<td>08/12/2026 15:55</td>
+<td>fix(identity): harden auth resolver, agent open counts, event names, and auth UX SCRUM-45</td>
+<td>21</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/1890108187a71b66f6309455ef19c7c018a8248f">18901081</a></td>
+<td>08/12/2026 10:04</td>
+<td>docs(readme): add backend, frontend, Docker, and seed run commands SCRUM-49</td>
+<td>1</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/537ffb53c2f3062b02e459b7e16e4c5a16426951">537ffb53</a></td>
+<td>07/12/2026 11:55</td>
+<td>fix(ops): add future annotations to seed script for Python 3.9 SCRUM-49</td>
+<td>1</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/ee56bb680fa8d1d52586f7f743e95a0bab3f09c2">ee56bb68</a></td>
+<td>07/12/2026 11:51</td>
+<td>Merge pull request #27 from thanhbinh55/feat/e2e-freeze-scrum40</td>
+<td>4</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/d56e674ca8766ae013fd32d4bc9704b94cb08193">d56e674c</a></td>
+<td>07/12/2026 11:50</td>
+<td>test(e2e): add full E2E test, demo seed script, and test report SCRUM-40 SCRUM-39 SCRUM-49</td>
+<td>4</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/fb6f07e8dd1b3d02760043669229f0c7924b29ef">fb6f07e8</a></td>
+<td>07/12/2026 11:46</td>
+<td>Merge pull request #26 from thanhbinh55/test/identity-scrum45</td>
+<td>2</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/023deacbbeba8a96cdf207ee98c65da5d003fba2">023deacb</a></td>
+<td>07/12/2026 11:44</td>
+<td>test(identity): add unit and Postgres integration tests SCRUM-45</td>
+<td>2</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/ff45eee64a9f739332a0d89eac93782f9cd07cb6">ff45eee6</a></td>
+<td>07/12/2026 09:50</td>
+<td>Merge pull request #25 from thanhbinh55/feat/knowledge-scrum37</td>
+<td>57</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/7c117095d074f59f8b46c93883e1c44dc9f06e6e">7c117095</a></td>
+<td>06/12/2026 20:48</td>
+<td>Merge pull request #23 from thanhbinh55/feat/identity-auth</td>
+<td>26</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/cebe771df935c8dbf822ed7d29320b1b457bbc1e">cebe771d</a></td>
+<td>06/12/2026 20:48</td>
+<td>chore(merge): integrate main (Ticket, Workflow, AI, Embedding) with Identity PR #23 SCRUM-35</td>
+<td>86</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/9d457f012f481167af7c1ab0f140ea1201cd5cef">9d457f01</a></td>
+<td>06/12/2026 20:45</td>
+<td>Merge pull request #22 from thanhbinh55/feat/workflow-suggestions</td>
+<td>27</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/11bbf63adcc44c6fc96c445c6b5ad3de3b57aeff">11bbf63a</a></td>
+<td>06/12/2026 20:45</td>
+<td>Merge pull request #21 from thanhbinh55/feat/ai-copilot</td>
+<td>28</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/402aa61e30b9fab79d9695cbb78ecfe36b319271">402aa61e</a></td>
+<td>06/12/2026 20:45</td>
+<td>Merge pull request #24 from thanhbinh55/feat/SCRUM-51-electronics-embedding</td>
+<td>35</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/6268dcff70698c274feaf543932ab0da0b85cec4">6268dcff</a></td>
+<td>05/12/2026 13:37</td>
+<td>feat(identity): add AdminBootstrapRunner to seed initial ADMIN account on startup SCRUM-35</td>
+<td>4</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/8c744fe12963ce19bf411491e6142a5792143764">8c744fe1</a></td>
+<td>05/12/2026 13:31</td>
+<td>style(identity): remove extra P1 badge and demo link from LoginView to match Figma I01 SCRUM-35</td>
+<td>2</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/2f17ff883ab61ad53733a292d854704e4699a387">2f17ff88</a></td>
+<td>05/12/2026 13:02</td>
+<td>feat(identity): implement Figma ver3 Login, Register, Profile, and Admin Agent UI SCRUM-35</td>
+<td>9</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/b90b97aa066a0ebbee57fa94de13ac177a5be0fe">b90b97aa</a></td>
+<td>05/12/2026 13:02</td>
+<td>feat(identity): add JwtAuthenticationFilter, user profile, and admin agent APIs SCRUM-35</td>
+<td>5</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/2cbdeec31274f67f7dc4338c14f1ddbee2597f7e">2cbdeec3</a></td>
+<td>05/12/2026 13:02</td>
+<td>feat(identity): implement Auth registration, login, refresh rotation, and logout SCRUM-35</td>
+<td>5</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/80f697f6760cb074b55fc25632b69c9d7051428b">80f697f6</a></td>
+<td>05/12/2026 13:02</td>
+<td>feat(identity): add User and AuthSession JPA entities and repositories SCRUM-35</td>
+<td>5</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/4ff3e89f03ce3e7286ab5629e0347cd1c9e07636">4ff3e89f</a></td>
+<td>30/11/2026 22:05</td>
+<td>docs(task): expand individual MVP implementation blueprints with exact file paths and shared skeleton usage SCRUM-35 SCRUM-36 SCRUM-37 SCRUM-38</td>
+<td>4</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/c9f1eb995e0bb08f30adbf97f254565588b2511a">c9f1eb99</a></td>
+<td>30/11/2026 22:03</td>
+<td>feat(common): add shared backend security/error/mock-embedding and frontend API client contracts SCRUM-26 SCRUM-42</td>
+<td>21</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/7f5a108b516fce93abacee51cfc18b54735ee06f">7f5a108b</a></td>
+<td>30/11/2026 20:50</td>
+<td>docs(leader): add local leader management handbook and sync detailed phase 2 specs to Jira Cloud SCRUM-55</td>
+<td>2</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/a7244741f6d13a7e138bcf843684570b7b0e7e16">a7244741</a></td>
+<td>30/11/2026 20:40</td>
+<td>docs(plan): adjust MVP code deadlines to Dec 4-5 and unit/integration tests to Dec 7-8 SCRUM-55</td>
+<td>7</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/1257f98e681afd56a36825885a7ce999f1017367">1257f98e</a></td>
+<td>30/11/2026 20:14</td>
+<td>feat(backend): add Flyway V1-V5 baseline migrations and inter-module public ports SCRUM-44 SCRUM-42</td>
+<td>23</td>
+</tr>
+</tbody>
+</table>
+<h4>Phạm vi tệp và thư mục</h4>
+<p>Số đường dẫn khác nhau xuất hiện trong các commit trên, nhóm theo thư mục cấp cao nhất. Với commit hợp nhất, số tệp được đối chiếu với commit cha thứ nhất.</p>
+<table>
+<thead>
+<tr>
+<th>Thư mục hoặc tệp</th>
+<th>Số đường dẫn</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>.dockerignore</td>
+<td>1</td>
+</tr>
+<tr>
+<td>.env.example</td>
+<td>1</td>
+</tr>
+<tr>
+<td>.github</td>
+<td>1</td>
+</tr>
+<tr>
+<td>.gitignore</td>
+<td>1</td>
+</tr>
+<tr>
+<td>DESIGN.md</td>
+<td>1</td>
+</tr>
+<tr>
+<td>Dockerfile</td>
+<td>1</td>
+</tr>
+<tr>
+<td>LEADER_MANAGEMENT_HANDBOOK.md</td>
+<td>1</td>
+</tr>
+<tr>
+<td>README.md</td>
+<td>1</td>
+</tr>
+<tr>
+<td>TEAM_GUIDE_PHASE2.md</td>
+<td>1</td>
+</tr>
+<tr>
+<td>ai-usage</td>
+<td>4</td>
+</tr>
+<tr>
+<td>backend</td>
+<td>154</td>
+</tr>
+<tr>
+<td>crawler</td>
+<td>41</td>
+</tr>
+<tr>
+<td>docs</td>
+<td>154</td>
+</tr>
+<tr>
+<td>frontend</td>
+<td>96</td>
+</tr>
+<tr>
+<td>infra</td>
+<td>2</td>
+</tr>
+<tr>
+<td>reports</td>
+<td>7</td>
+</tr>
+<tr>
+<td>scripts</td>
+<td>1</td>
+</tr>
+<tr>
+<td>task</td>
+<td>5</td>
+</tr>
+</tbody>
+</table>
+<h3>3.2. Nguyễn Đức Lãm — 24120083</h3>
+<p>Tài khoản GitHub <strong>Lamnguyen-code</strong>. Phạm vi kiểm thử trong báo cáo: Kho tri thức (ca 56–80).</p>
+<table><colgroup><col style="width:16%"/><col style="width:18%"/><col style="width:53%"/><col style="width:13%"/></colgroup>
+<thead>
+<tr>
+<th>Mã commit</th>
+<th>Thời gian tác giả (UTC+7)</th>
+<th>Tiêu đề commit</th>
+<th>Số tệp thay đổi</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/7eb340bf2946c60ce5f551d63e2940d05ca24b38">7eb340bf</a></td>
+<td>12/12/2026 10:10</td>
+<td>docs(template3): convert to markdown and evidence SCRUM-73</td>
+<td>29</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/0b0cab08d69bf9c4aae4c1e812e6d16cfe16c025">0b0cab08</a></td>
+<td>09/12/2026 23:27</td>
+<td>Merge pull request #42 from thanhbinh55/feat/knowledge-authoring-hybrid</td>
+<td>51</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/1fde897a9ab658755146913a7b437348f0f0e33f">1fde897a</a></td>
+<td>09/12/2026 23:19</td>
+<td>fix(knowledge): apply security audit fixes, migrate to     V9, and revert frontend diff SCRUM-69</td>
+<td>33</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/8b8699aa129a0dd14950142e781096450ae825e4">8b8699aa</a></td>
+<td>09/12/2026 18:39</td>
+<td>test(knowledge): verify authoring integration and record handoff SCRUM-69</td>
+<td>17</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/037c9d5b262a6cd79dd0c03e4e670e565c6a3b34">037c9d5b</a></td>
+<td>09/12/2026 17:33</td>
+<td>feat(knowledge): implement public hybrid article search SCRUM-69</td>
+<td>9</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/f2f3cc3fbf3842b1035cd48e6dc747e21dd62abe">f2f3cc3f</a></td>
+<td>09/12/2026 17:16</td>
+<td>feat(knowledge): upsert per-user article feedback SCRUM-69</td>
+<td>7</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/530ba7abbaa6d70a36222264e077d900fed34282">530ba7ab</a></td>
+<td>09/12/2026 17:05</td>
+<td>feat(knowledge): add document filters public visibility and views SCRUM-69</td>
+<td>11</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/f8e72e3d23a19ae7a4abfe78a070cb740cdf81a8">f8e72e3d</a></td>
+<td>09/12/2026 16:48</td>
+<td>feat(knowledge): ingest article versions and preserve citations SCRUM-69</td>
+<td>11</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/dac396b818a8ffd5ed13755c31490e6d42552a92">dac396b8</a></td>
+<td>09/12/2026 16:30</td>
+<td>feat(knowledge): implement article authoring and history SCRUM-69</td>
+<td>14</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/9ad52e83aa18aaa3ca9bb66a3f3ff8e0500fcb65">9ad52e83</a></td>
+<td>09/12/2026 16:02</td>
+<td>feat(knowledge): add V7 authoring schema and mappings SCRUM-69</td>
+<td>11</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/517658dccedfb8c8395b874df5a923b84a9739dc">517658dc</a></td>
+<td>07/12/2026 21:41</td>
+<td>docs(knowledge): clarify AI usage and record pre-push review SCRUM-47</td>
+<td>2</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/b13eb6ece44be9dc55624eafd4132a20a1dfef0d">b13eb6ec</a></td>
+<td>07/12/2026 12:06</td>
+<td>docs(test): record Knowledge acceptance results SCRUM-47</td>
+<td>4</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/80fa0949b49af4212bffc47c864d42dfa1171e42">80fa0949</a></td>
+<td>07/12/2026 11:59</td>
+<td>test(knowledge): verify publication and citation retention SCRUM-47</td>
+<td>3</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/60b7ca66b7d9b909ad19aa1e7d4ce58b23ed485b">60b7ca66</a></td>
+<td>07/12/2026 11:52</td>
+<td>test(knowledge): verify retry backoff and scanned PDFs SCRUM-47</td>
+<td>5</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/5f4bc63ed94f1d80e6d2308c840eb870e9b6dbb8">5f4bc63e</a></td>
+<td>07/12/2026 11:41</td>
+<td>test(knowledge): cover stale worker and lease recovery SCRUM-47</td>
+<td>3</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/3767481aec2c15ab2c7e5dd4b88ebfc926c8cfd2">3767481a</a></td>
+<td>07/12/2026 11:35</td>
+<td>test(knowledge): verify upload security and fix Unicode filename sanitization SCRUM-47</td>
+<td>6</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/fbb6d90e3292ae76d0ab5d7ba2f21e6777bf8efa">fbb6d90e</a></td>
+<td>07/12/2026 11:20</td>
+<td>fix(knowledge): return 415 for unsupported uploads SCRUM-47</td>
+<td>8</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/e84a8c5236b323817d1b06806303aeac9f8f7481">e84a8c52</a></td>
+<td>07/12/2026 00:10</td>
+<td>test(knowledge): verify acceptance flows and document handoff SCRUM-37</td>
+<td>10</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/bf73a06b93eb95dd22d6e7bafbe0a3d3cc6e6e74">bf73a06b</a></td>
+<td>07/12/2026 00:10</td>
+<td>feat(knowledge): connect Knowledge screens to backend APIs SCRUM-37</td>
+<td>16</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/be4e7639a5fdf4f7d09ae260b910af7343e1fea9">be4e7639</a></td>
+<td>07/12/2026 00:10</td>
+<td>feat(knowledge): implement document APIs and vector retrieval SCRUM-37</td>
+<td>9</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/5f208c8d497ee05b8c90dd1fdb8852cd1b03eb84">5f208c8d</a></td>
+<td>07/12/2026 00:10</td>
+<td>feat(knowledge): add parsers and leased ingestion worker SCRUM-37</td>
+<td>10</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/a94bfaa31a285beda38070aedbd1ab723146a8da">a94bfaa3</a></td>
+<td>07/12/2026 00:06</td>
+<td>feat(knowledge): add document persistence and private storage SCRUM-37</td>
+<td>12</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/78fd0a8fb56dd49bc9ca12ea86a7c408f1c9ecba">78fd0a8f</a></td>
+<td>05/12/2026 14:52</td>
+<td>feat(knowledge): add mock and Gemini embedding adapters SCRUM-51</td>
+<td>10</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/e12ad3a701d267697f4ca155a1a6e40e501d5eea">e12ad3a7</a></td>
+<td>05/12/2026 14:50</td>
+<td>docs(ai-usage): record implementation and test results SCRUM-51</td>
+<td>1</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/56c9c93d7a09c50364b1e5e00d650c0d6cb77813">56c9c93d</a></td>
+<td>05/12/2026 14:49</td>
+<td>feat(crawler): add electronics crawler and knowledge corpus SCRUM-51</td>
+<td>24</td>
+</tr>
+</tbody>
+</table>
+<h4>Phạm vi tệp và thư mục</h4>
+<p>Số đường dẫn khác nhau xuất hiện trong các commit trên, nhóm theo thư mục cấp cao nhất. Với commit hợp nhất, số tệp được đối chiếu với commit cha thứ nhất.</p>
+<table>
+<thead>
+<tr>
+<th>Thư mục hoặc tệp</th>
+<th>Số đường dẫn</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>.env.example</td>
+<td>1</td>
+</tr>
+<tr>
+<td>.github</td>
+<td>1</td>
+</tr>
+<tr>
+<td>.gitignore</td>
+<td>1</td>
+</tr>
+<tr>
+<td>ai-usage</td>
+<td>1</td>
+</tr>
+<tr>
+<td>backend</td>
+<td>63</td>
+</tr>
+<tr>
+<td>crawler</td>
+<td>24</td>
+</tr>
+<tr>
+<td>docs</td>
+<td>42</td>
+</tr>
+<tr>
+<td>frontend</td>
+<td>19</td>
+</tr>
+<tr>
+<td>reports</td>
+<td>3</td>
+</tr>
+<tr>
+<td>task</td>
+<td>1</td>
+</tr>
+</tbody>
+</table>
+<h3>3.3. Phan Gia Phúc — 24120503</h3>
+<p>Tài khoản GitHub <strong>t4lf4n</strong>. Phạm vi kiểm thử trong báo cáo: Quản lý phiếu hỗ trợ (ca 31–55).</p>
+<table><colgroup><col style="width:16%"/><col style="width:18%"/><col style="width:53%"/><col style="width:13%"/></colgroup>
+<thead>
+<tr>
+<th>Mã commit</th>
+<th>Thời gian tác giả (UTC+7)</th>
+<th>Tiêu đề commit</th>
+<th>Số tệp thay đổi</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/c5e26e1b1c4dc1e717e90bf9692e51e676dad0e6">c5e26e1b</a></td>
+<td>12/12/2026 09:47</td>
+<td>docs(template3): sửa lỗi nhỏ ca 33 SCRUM-72</td>
+<td>1</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/5ba7a6f7133193b2bb9ed5bb889de3113a0509c7">5ba7a6f7</a></td>
+<td>12/12/2026 09:43</td>
+<td>docs(template3): sửa ảnh của test case 39 và sửa các lỗi nhỏ SCRUM-72</td>
+<td>2</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/cd47219ecf36f90ecd31384da7d568f37abcd7ad">cd47219e</a></td>
+<td>12/12/2026 09:32</td>
+<td>docs(ai-usage): ghi nhật ký AI khi kiểm thử SCRUM-72</td>
+<td>1</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/94715eafd6542fbfd7362d916b4ce058a65112ce">94715eaf</a></td>
+<td>12/12/2026 09:29</td>
+<td>docs(ai-usage): gộp nhật ký AI của Gia Phúc từ hai nhánh SCRUM-72</td>
+<td>1</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/13a017ab4fbde88c8e6bc0bb966f584ec3490c2d">13a017ab</a></td>
+<td>12/12/2026 09:22</td>
+<td>docs(template3): ca 55 - Kiểm tra quyền xem nhật ký sau khi đổi người phụ trách SCRUM-72</td>
+<td>4</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/5680bad6740ce5263609af44fe5fb8990204195a">5680bad6</a></td>
+<td>12/12/2026 09:22</td>
+<td>docs(template3): ca 54 - Xem người thực hiện thao tác đóng phiếu SCRUM-72</td>
+<td>2</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/3325a92b05c5b15e44ba4f6ac27ca1b502ff61e7">3325a92b</a></td>
+<td>12/12/2026 09:22</td>
+<td>docs(template3): ca 53 - Khách hàng xem lịch sử trạng thái phiếu của mình SCRUM-72</td>
+<td>3</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/b952b295edc662406ea9db554fa52ad3cdb27242">b952b295</a></td>
+<td>12/12/2026 09:22</td>
+<td>docs(template3): ca 52 - Hai yêu cầu chuyển trạng thái đồng thời trên cùng một phiếu SCRUM-72</td>
+<td>3</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/ab475b52d48a8a76dd4d3e4379ea893134bfe3bb">ab475b52</a></td>
+<td>12/12/2026 09:22</td>
+<td>docs(template3): ca 51 - Quản trị viên đóng phiếu đúng trạng thái SCRUM-72</td>
+<td>2</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/4e0a7e6e2c110c76797b0baa138080e75d683559">4e0a7e6e</a></td>
+<td>12/12/2026 09:22</td>
+<td>docs(template3): ca 50 - Khách hàng trả lời phiếu đang chờ SCRUM-72</td>
+<td>2</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/23011c1657836fc639757cfab8ab5a93a1e8542a">23011c16</a></td>
+<td>12/12/2026 09:22</td>
+<td>docs(template3): ca 49 - Yêu cầu khách hàng bổ sung thông tin với câu hỏi bỏ trống SCRUM-72</td>
+<td>2</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/ab1861f9ed6451215975bbe52c912f2e30006d54">ab1861f9</a></td>
+<td>12/12/2026 09:22</td>
+<td>docs(template3): ca 48 - Khách hàng gửi thêm tin nhắn vào phiếu đã đóng SCRUM-72</td>
+<td>2</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/4c471cecb60d2c295108cc1b40165dd82e4b54a4">4c471cec</a></td>
+<td>12/12/2026 09:22</td>
+<td>docs(template3): ca 47 - Thêm ghi chú sau khi phiếu đã giải quyết SCRUM-72</td>
+<td>2</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/cd44f9907201dbdb0815a4c9c018570da900a723">cd44f990</a></td>
+<td>12/12/2026 09:22</td>
+<td>docs(template3): ca 46 - Khách hàng thử tạo ghi chú nội bộ SCRUM-72</td>
+<td>3</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/95339ef8c0c9cb5bbd6cdbfb459e184b469dea66">95339ef8</a></td>
+<td>12/12/2026 09:22</td>
+<td>docs(template3): ca 45 - Nhân viên thêm ghi chú nội bộ SCRUM-72</td>
+<td>3</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/ff02a6f6a9b547cd7ddd6910853af039988a2eec">ff02a6f6</a></td>
+<td>12/12/2026 09:22</td>
+<td>docs(template3): ca 44 - Nhân viên gửi phản hồi thủ công SCRUM-72</td>
+<td>2</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/f5f598ed5a89b5a4d0cfad59dffc07a5911e2b79">f5f598ed</a></td>
+<td>12/12/2026 09:22</td>
+<td>docs(template3): ca 43 - Hai thao tác phân công trên cùng một phiếu SCRUM-72</td>
+<td>3</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/c74c0708157d39f172dac6188ca74c19311f0845">c74c0708</a></td>
+<td>12/12/2026 09:22</td>
+<td>docs(template3): ca 42 - Đổi người phụ trách khi phiếu đang chờ khách hàng SCRUM-72</td>
+<td>2</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/eb66fbe61e244248645150abe1934fe920404a5d">eb66fbe6</a></td>
+<td>12/12/2026 09:22</td>
+<td>docs(template3): ca 41 - Quản trị viên phân công một phiếu mới SCRUM-72</td>
+<td>2</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/aee185b4d462f3aff2649d10ade5e1da7bb2f350">aee185b4</a></td>
+<td>12/12/2026 09:22</td>
+<td>docs(template3): ca 40 - Nhận phiếu ngoài quyền xem hoặc không tồn tại SCRUM-72</td>
+<td>2</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/384207a33ce675c070ce3d30bf70b4f3f2e29397">384207a3</a></td>
+<td>12/12/2026 09:22</td>
+<td>docs(template3): ca 39 - Khách hàng thử nhận xử lý phiếu SCRUM-72</td>
+<td>3</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/20e93d9cfc66796e6c83828799db6831f5112941">20e93d9c</a></td>
+<td>12/12/2026 09:22</td>
+<td>docs(template3): ca 38 - Nhận lại phiếu đang phụ trách SCRUM-72</td>
+<td>2</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/81f8ef31cc21fc99d59780955abfca8d73fcf4b5">81f8ef31</a></td>
+<td>12/12/2026 09:22</td>
+<td>docs(template3): ca 37 - Hai nhân viên cùng nhận một phiếu SCRUM-72</td>
+<td>3</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/e1750e6fac55d5f9b283279f3fc9e92455e92d5d">e1750e6f</a></td>
+<td>12/12/2026 09:22</td>
+<td>docs(template3): ca 36 - Nhận xử lý phiếu mới SCRUM-72</td>
+<td>2</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/7d5e0b4db2d03527862be04279ef5f444e099a42">7d5e0b4d</a></td>
+<td>12/12/2026 09:22</td>
+<td>docs(template3): ca 35 - Khách hàng khác thử xem phiếu SCRUM-72</td>
+<td>2</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/3fd243e82c29d6db07d7fe07e8792fa7ca9000f2">3fd243e8</a></td>
+<td>12/12/2026 09:22</td>
+<td>docs(template3): ca 34 - Khách hàng mở chi tiết phiếu của mình SCRUM-72</td>
+<td>2</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/f104e494d0a7686411b22bba913520afa324b516">f104e494</a></td>
+<td>12/12/2026 09:22</td>
+<td>docs(template3): ca 33 - Xem danh sách phiếu mình phụ trách SCRUM-72</td>
+<td>2</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/16cb8e48c3096ffedd00a3cbae914b49c429d354">16cb8e48</a></td>
+<td>12/12/2026 09:22</td>
+<td>docs(template3): ca 32 - Tìm phiếu theo từ khóa và lọc trạng thái SCRUM-72</td>
+<td>2</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/d1c5cbde1359df4334a2aaae5d99c217564d0ebf">d1c5cbde</a></td>
+<td>12/12/2026 09:22</td>
+<td>docs(template3): ca 31 - Nhân viên mở hàng đợi phiếu SCRUM-72</td>
+<td>2</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/afaf97aa857dfc52e9864558fcd715e2dbfb07b0">afaf97aa</a></td>
+<td>11/12/2026 19:59</td>
+<td>chore(merge): đồng bộ main vào docs/t3-gia-phuc SCRUM-53</td>
+<td>95</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/db8544f2b1ad30b7a487d2df99aef02d6ae68cbd">db8544f2</a></td>
+<td>11/12/2026 19:48</td>
+<td>fix(ticket): báo xung đột khi Agent nhận phiếu từ màn hình đã mở SCRUM-53</td>
+<td>12</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/677dfe5748bd4383284110ebe2b8c1af1379e6f2">677dfe57</a></td>
+<td>11/12/2026 12:58</td>
+<td>docs(ai-usage): ghi nhật ký sửa quyền nhận phiếu SCRUM-53</td>
+<td>1</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/381f9053e5dac61916d8663d577c4d58778ba781">381f9053</a></td>
+<td>10/12/2026 15:36</td>
+<td>fix(ticket): kiểm tra quyền xem phiếu trước khi claim SCRUM-53</td>
+<td>2</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/a8c8b992327a50a7c0fbfe0b5c39a83fbd0aac30">a8c8b992</a></td>
+<td>09/12/2026 22:33</td>
+<td>fix(ticket): keep the question and transition in one transaction SCRUM-36</td>
+<td>3</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/7d948dc3761762d81a2c92255d01a67ff5c527ce">7d948dc3</a></td>
+<td>09/12/2026 22:16</td>
+<td>test(ticket): cover quota, redaction and cache recovery across ticket changes SCRUM-70</td>
+<td>10</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/6a85b4d663ce01f528235a499638765e841928da">6a85b4d6</a></td>
+<td>09/12/2026 22:12</td>
+<td>merge(ticket): integrate PR 36 UI with ticket workflow dialogs SCRUM-36</td>
+<td>53</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/6a7be965039827bd391b6908614588532e3b33a3">6a7be965</a></td>
+<td>09/12/2026 22:09</td>
+<td>fix(ticket): validate questions and handle both history event types SCRUM-36</td>
+<td>2</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/46c4e01de70554331985ede7cc52e3357f8a4e4e">46c4e01d</a></td>
+<td>09/12/2026 22:08</td>
+<td>fix(ticket): bound AI work and revalidate routing, summaries and replies SCRUM-70</td>
+<td>22</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/0ed1dc603b359075b73e08b7bb46c65298cafe72">0ed1dc60</a></td>
+<td>09/12/2026 20:43</td>
+<td>test(ticket): give Flyway a separate migration connection</td>
+<td>1</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/5c71e3c087ecf0fb7b215416eddb2adb15430daf">5c71e3c0</a></td>
+<td>09/12/2026 20:41</td>
+<td>docs(ticket): record review fixes and V8 deployment constraints</td>
+<td>2</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/414107373d18fa7d8e83a0a8f05ef3e0790938fa">41410737</a></td>
+<td>09/12/2026 20:40</td>
+<td>fix(ticket): restrict routing details and isolate AI calls from database writes</td>
+<td>7</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/faa91c8c8273ee44153275e823b12e6eeb6dd9cf">faa91c8c</a></td>
+<td>09/12/2026 17:23</td>
+<td>docs(ai-usage): record ticket detail fixes and verification SCRUM-36</td>
+<td>1</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/aecca1806b11bcb59e63d082ee039fe32a4c0dd0">aecca180</a></td>
+<td>09/12/2026 17:08</td>
+<td>feat(ticket): show customers when their ticket changed status SCRUM-36</td>
+<td>8</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/b9cf819552d2e6a827de0b825c046e75b1badb27">b9cf8195</a></td>
+<td>09/12/2026 17:05</td>
+<td>fix(ticket): send a public question when requesting information SCRUM-36</td>
+<td>5</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/f441db5c111f28350b77d528ebfae12833719bef">f441db5c</a></td>
+<td>09/12/2026 17:03</td>
+<td>fix(ticket): let admins close resolved tickets SCRUM-36</td>
+<td>3</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/b805c041376e3b595ada7b160673a4eff9f7dcca">b805c041</a></td>
+<td>09/12/2026 09:51</td>
+<td>docs(ai-usage): record the ticket V8 implementation and tests</td>
+<td>1</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/1a8b713bd30efcd5dce7b68878199f3e75c4b21d">1a8b713b</a></td>
+<td>09/12/2026 09:38</td>
+<td>test(ticket): verify routing and summary caching with PostgreSQL</td>
+<td>2</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/578001e6958f414ea075e4b735836e21bd3233f2">578001e6</a></td>
+<td>09/12/2026 09:37</td>
+<td>feat(ticket): summarize public conversations with a versioned cache</td>
+<td>6</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/921096cf6de7368fe0c9aabc81d1c4d3810dfe1c">921096cf</a></td>
+<td>09/12/2026 09:36</td>
+<td>feat(ticket): classify new tickets and recommend an available agent</td>
+<td>12</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/6d894493a1e57c780445e7cfa2405c219fa55ec9">6d894493</a></td>
+<td>04/12/2026 16:07</td>
+<td>docs(ai-usage): record ticket and workflow sessions SCRUM-36 SCRUM-56</td>
+<td>1</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/617c3cb44df256f03483610e76ec3e4bdfe84612">617c3cb4</a></td>
+<td>04/12/2026 15:55</td>
+<td>fix(ticket): route workspace replies through App with real ticket IDs SCRUM-56</td>
+<td>6</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/2b719f58991bf42e25e7537cf0721c9d57ed0517">2b719f58</a></td>
+<td>04/12/2026 09:15</td>
+<td>test(workflow): verify atomic writes, access checks and concurrent decisions SCRUM-56</td>
+<td>1</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/8df4dfbb9ecd0166f13bfad3bd3a894381f18937">8df4dfbb</a></td>
+<td>04/12/2026 09:15</td>
+<td>feat(ticket): wire Copilot actions and preserve edited drafts after discard SCRUM-56</td>
+<td>5</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/06419274c1e7e539ed35b77a2bdfc103b1755202">06419274</a></td>
+<td>04/12/2026 09:10</td>
+<td>feat(workflow): coordinate transactional apply and discard commands SCRUM-56</td>
+<td>2</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/33d0d76eb96a9263f32b8f530cfe62eb007d4460">33d0d76e</a></td>
+<td>04/12/2026 09:06</td>
+<td>merge(workflow): integrate Ticket and Copilot dependencies SCRUM-56</td>
+<td>26</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/021d56e34284bae52d0c96783d44023c39dd8b09">021d56e3</a></td>
+<td>03/12/2026 12:02</td>
+<td>fix(ticket): show requester and resulting state on assignment slip SCRUM-36</td>
+<td>3</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/82859e2b8b205b60f1446ebd02026e3645dd78a5">82859e2b</a></td>
+<td>03/12/2026 12:01</td>
+<td>test(ticket): assert HTTP conflict codes and workflow dispatch SCRUM-36</td>
+<td>2</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/1fa8af14111d65578ccaf5204a29ec3f8b85fb70">1fa8af14</a></td>
+<td>03/12/2026 11:57</td>
+<td>feat(ticket): connect customer, agent and admin ticket screens SCRUM-36</td>
+<td>9</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/14514dc07d9759063fb43c38b31ee9b27e37d7a9">14514dc0</a></td>
+<td>03/12/2026 11:52</td>
+<td>test(ticket): verify competing updates and public context on PostgreSQL SCRUM-36</td>
+<td>1</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/dd417f90bf3d432947051e1b310f75607bcfbb60">dd417f90</a></td>
+<td>03/12/2026 11:46</td>
+<td>feat(ticket): enforce ownership, version checks and workflow message routing SCRUM-36</td>
+<td>5</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/65806b431cc08bd1ded19adb0c3cf1d9914b4e33">65806b43</a></td>
+<td>03/12/2026 11:43</td>
+<td>feat(ticket): model ticket lifecycle and scoped repositories SCRUM-36</td>
+<td>6</td>
+</tr>
+</tbody>
+</table>
+<h4>Phạm vi tệp và thư mục</h4>
+<p>Số đường dẫn khác nhau xuất hiện trong các commit trên, nhóm theo thư mục cấp cao nhất. Với commit hợp nhất, số tệp được đối chiếu với commit cha thứ nhất.</p>
+<table>
+<thead>
+<tr>
+<th>Thư mục hoặc tệp</th>
+<th>Số đường dẫn</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>.dockerignore</td>
+<td>1</td>
+</tr>
+<tr>
+<td>.env.example</td>
+<td>1</td>
+</tr>
+<tr>
+<td>DESIGN.md</td>
+<td>1</td>
+</tr>
+<tr>
+<td>Dockerfile</td>
+<td>1</td>
+</tr>
+<tr>
+<td>README.md</td>
+<td>1</td>
+</tr>
+<tr>
+<td>ai-usage</td>
+<td>2</td>
+</tr>
+<tr>
+<td>backend</td>
+<td>56</td>
+</tr>
+<tr>
+<td>crawler</td>
+<td>2</td>
+</tr>
+<tr>
+<td>docs</td>
+<td>39</td>
+</tr>
+<tr>
+<td>frontend</td>
+<td>81</td>
+</tr>
+<tr>
+<td>infra</td>
+<td>1</td>
+</tr>
+<tr>
+<td>reports</td>
+<td>4</td>
+</tr>
+</tbody>
+</table>
+<h3>3.4. Lê Quý Phúc — 24120121</h3>
+<p>Tài khoản GitHub <strong>Shinkiisme</strong>. Phạm vi kiểm thử trong báo cáo: Tạo phiếu, trợ lý AI và các tình huống bổ sung (ca 26–30, 81–106).</p>
+<table><colgroup><col style="width:16%"/><col style="width:18%"/><col style="width:53%"/><col style="width:13%"/></colgroup>
+<thead>
+<tr>
+<th>Mã commit</th>
+<th>Thời gian tác giả (UTC+7)</th>
+<th>Tiêu đề commit</th>
+<th>Số tệp thay đổi</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/f33f53e79a758a802a0c2db2ba956b577791a1b5">f33f53e7</a></td>
+<td>11/12/2026 21:03</td>
+<td>docs(template3): dùng ảnh terminal cho minh chứng SCRUM-74</td>
+<td>15</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/57e339372d394f501f52c58b4aa20181490df1fa">57e33937</a></td>
+<td>11/12/2026 19:43</td>
+<td>docs(template3): bổ sung minh chứng ca 26-30 và 81-106 SCRUM-74</td>
+<td>33</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/79578ae5b325155ed665c77b22397b95899e814f">79578ae5</a></td>
+<td>10/12/2026 23:00</td>
+<td>docs(ai-usage): log the review fixes for PR 50 to 52 SCRUM-63</td>
+<td>1</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/84cdb56b3aa62c77daa92e045cd42235bb41c0bc">84cdb56b</a></td>
+<td>10/12/2026 22:59</td>
+<td>fix(identity): keep sign-in working when Web Storage is blocked SCRUM-63</td>
+<td>2</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/50ebf6c09e6658eba76610f727a0c7150800bbbc">50ebf6c0</a></td>
+<td>10/12/2026 22:55</td>
+<td>Merge branch 'fix/ui-ux-review' into fix/ui-ux-audit</td>
+<td>2</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/be202ba7404753d6219135a1bbd7b60798501746">be202ba7</a></td>
+<td>10/12/2026 22:55</td>
+<td>fix(identity): keep the agent list when the count request fails SCRUM-63</td>
+<td>2</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/e7759c3f4b0d1dfff3a6826997a0ac558e88d4fe">e7759c3f</a></td>
+<td>10/12/2026 22:52</td>
+<td>docs(srs): allow summaries of unclaimed open tickets in UC-22 SCRUM-63</td>
+<td>1</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/d414678d078129622b1ffa8da8e29f7d03aed3c3">d414678d</a></td>
+<td>10/12/2026 22:23</td>
+<td>docs(ai-usage): record the final run of the 106 cases SCRUM-63</td>
+<td>1</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/c4f8c1bc6a8e06c85a2bf8cb8ffecdbbfb5526ee">c4f8c1bc</a></td>
+<td>10/12/2026 22:12</td>
+<td>docs(ai-usage): log the second audit round SCRUM-63</td>
+<td>1</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/1ad7668abb9b89d107c6d0aa5473e0f8e17a4dfd">1ad7668a</a></td>
+<td>10/12/2026 22:06</td>
+<td>docs(api): list the requester name in suggestion history SCRUM-63</td>
+<td>1</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/4b5e816f9dd8849d0db765e77bbbcc91b78a6a20">4b5e816f</a></td>
+<td>10/12/2026 22:06</td>
+<td>fix(ticket): keep the reload warning after a session expires SCRUM-63</td>
+<td>2</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/132b0b38e7b1f5b5bcffe9508bf76315be04d84a">132b0b38</a></td>
+<td>10/12/2026 22:00</td>
+<td>fix(knowledge): merge article conflicts by field SCRUM-63</td>
+<td>3</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/6056ef0c944b3a33bf037e0cde234b60245b0425">6056ef0c</a></td>
+<td>10/12/2026 22:00</td>
+<td>fix(ai): show suggestion history requesters SCRUM-63</td>
+<td>9</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/ac34fff41e41b21e535fcef87f805b066853ec64">ac34fff4</a></td>
+<td>10/12/2026 22:00</td>
+<td>fix(knowledge): deduplicate pending searches SCRUM-63</td>
+<td>2</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/59ff0f09df1a2550e44037d8148e98503c1d5905">59ff0f09</a></td>
+<td>10/12/2026 22:00</td>
+<td>fix(admin): identify staff account actions SCRUM-63</td>
+<td>2</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/014dbf1cacedc046acea1066efee7ae8e52fa44c">014dbf1c</a></td>
+<td>10/12/2026 21:59</td>
+<td>fix(ticket): announce reply submissions and success SCRUM-63</td>
+<td>3</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/8a9d541940ffb9b875f0ddd78a0a68eb8d991962">8a9d5419</a></td>
+<td>10/12/2026 21:58</td>
+<td>fix(ticket): expose the active staff main and restore keyboard focus SCRUM-63</td>
+<td>6</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/44d1b69da6f185e84ca27e3300afdada0276a7c1">44d1b69d</a></td>
+<td>10/12/2026 21:58</td>
+<td>fix(customer): refresh ticket status when returning to the list SCRUM-63</td>
+<td>4</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/c17d50bacb459f7e923c79820f1ab3acbb775099">c17d50ba</a></td>
+<td>10/12/2026 21:57</td>
+<td>fix(customer): restore list position on repeated browser returns SCRUM-63</td>
+<td>2</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/22712c982d7cc6acfe0f25c84427eb66c818562b">22712c98</a></td>
+<td>10/12/2026 21:57</td>
+<td>fix(ticket): warn only for editable reply drafts SCRUM-63</td>
+<td>4</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/85e0edee46edf2a28b17e0876196536b10aa57df">85e0edee</a></td>
+<td>10/12/2026 21:56</td>
+<td>fix(ticket): confirm lost access from ticket and messages SCRUM-63</td>
+<td>2</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/00ce2c6c4d2938d5c7d34e15a8127f4f448e3b70">00ce2c6c</a></td>
+<td>10/12/2026 21:56</td>
+<td>fix(api): localize transport errors during session refresh SCRUM-63</td>
+<td>2</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/b2b4f9a8318d52748581d802c2445fa43a4ff4c3">b2b4f9a8</a></td>
+<td>10/12/2026 21:56</td>
+<td>fix(auth): share pending logout across browser tabs SCRUM-63</td>
+<td>2</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/59bfa9154acd9b81031659d29f44a2289be85239">59bfa915</a></td>
+<td>10/12/2026 21:22</td>
+<td>docs(ai-usage): log the UI audit fixes SCRUM-63</td>
+<td>1</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/cdaa4631631d526e58823b0af6b35391b4e579e5">cdaa4631</a></td>
+<td>10/12/2026 21:22</td>
+<td>fix(api): report an unreachable server in Vietnamese SCRUM-63</td>
+<td>2</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/f2d15be1ecb1227ee07cf9b20b47f8f336a20aaa">f2d15be1</a></td>
+<td>10/12/2026 21:17</td>
+<td>test(qa): allow two pixels of scroll rounding SCRUM-63</td>
+<td>1</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/f6527eab1dcb95051aa8f0774833c862548c7aad">f6527eab</a></td>
+<td>10/12/2026 20:57</td>
+<td>fix(knowledge): announce workflow progress and retain publish focus SCRUM-63</td>
+<td>6</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/908f0b234297a353ccfb8435e8fac2467423a396">908f0b23</a></td>
+<td>10/12/2026 20:54</td>
+<td>fix(knowledge): rerun search when a result becomes unavailable SCRUM-63</td>
+<td>5</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/2f5f39451f8de1bfad52446da6030a7371299ab3">2f5f3945</a></td>
+<td>10/12/2026 20:53</td>
+<td>fix(a11y): expose main landmarks for knowledge and staff SCRUM-63</td>
+<td>3</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/b0bf6889a3f69cd6417874e9b4e1d32f22a46686">b0bf6889</a></td>
+<td>10/12/2026 20:52</td>
+<td>fix(knowledge): keep mobile ledger headers and enlarge tag controls SCRUM-63</td>
+<td>2</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/28ee8186f022221f1a7496969fa7d22dd96f5273">28ee8186</a></td>
+<td>10/12/2026 20:52</td>
+<td>fix(knowledge): contain search titles and preserve keyboard focus SCRUM-63</td>
+<td>4</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/5df3cad903b4a9d7ef92d0d60fea2cb77b6c605e">5df3cad9</a></td>
+<td>10/12/2026 20:50</td>
+<td>fix(knowledge): restore filters and version history from navigation SCRUM-63</td>
+<td>4</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/19e3c30f7dec04275a59460c5488d825b3f3d76b">19e3c30f</a></td>
+<td>10/12/2026 20:48</td>
+<td>fix(knowledge): let admins review newer article versions SCRUM-63</td>
+<td>3</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/e1644756688254e4e930ac820103a107532e2713">e1644756</a></td>
+<td>10/12/2026 20:51</td>
+<td>fix(qa): put article links before voting in tab order SCRUM-63</td>
+<td>3</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/1981a916b676c816269a85b0548a4f4883a530ab">1981a916</a></td>
+<td>10/12/2026 20:50</td>
+<td>fix(identity): increase sample ticket label contrast SCRUM-63</td>
+<td>4</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/b532311f6da597646850e332254eee93b9383a9b">b532311f</a></td>
+<td>10/12/2026 20:49</td>
+<td>fix(qa): restore focus to the opened search result SCRUM-63</td>
+<td>2</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/8eb6171cf7fb33616939f3f61283d72fe0935931">8eb6171c</a></td>
+<td>10/12/2026 20:48</td>
+<td>fix(identity): expose main landmarks SCRUM-63</td>
+<td>4</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/67894151054a43aca823e9a77d8025fb0abd1222">67894151</a></td>
+<td>10/12/2026 20:48</td>
+<td>fix(qa): retry failed article reads SCRUM-63</td>
+<td>2</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/5523509b110173ea50c89e3c126680040797c3ab">5523509b</a></td>
+<td>10/12/2026 20:54</td>
+<td>fix(ticket): make loading rows inert and retain pagination focus SCRUM-63</td>
+<td>3</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/8e2c42ed9501d61a3c682fa6fe564b0f8dff32a2">8e2c42ed</a></td>
+<td>10/12/2026 20:54</td>
+<td>fix(customer): restore the list position after viewing a request SCRUM-63</td>
+<td>2</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/2a27bb59cd9aa0285d1d121a4a8e0bbc883bf5c5">2a27bb59</a></td>
+<td>10/12/2026 20:53</td>
+<td>fix(customer): focus and explain a short prefilled title SCRUM-63</td>
+<td>2</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/dc2b34f46efbf767de61f27968ed04ffb18f0bbb">dc2b34f4</a></td>
+<td>10/12/2026 20:52</td>
+<td>fix(ticket): dismiss the docked copilot from the workspace SCRUM-63</td>
+<td>2</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/cc76076360bdafa4d86eade2bd7d928c0390cc61">cc760763</a></td>
+<td>10/12/2026 20:52</td>
+<td>fix(ticket): show a retry when conversation events fail SCRUM-63</td>
+<td>2</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/7443e4f2e7fdfd8351b848c342bbd2cdc879c341">7443e4f2</a></td>
+<td>10/12/2026 20:52</td>
+<td>fix(ticket): restore focus after the assignment dialog SCRUM-63</td>
+<td>3</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/555d261c0db723e3100e5e9784b84aae7cc9efc6">555d261c</a></td>
+<td>10/12/2026 20:52</td>
+<td>fix(ticket): distinguish matching assignees by email SCRUM-63</td>
+<td>2</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/01005455fcb2fdac2c3de9d220ea3f8e4a743ce7">01005455</a></td>
+<td>10/12/2026 20:51</td>
+<td>fix(ticket): recover stale AI suggestions as manual drafts SCRUM-63</td>
+<td>4</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/fc9289e4f641c7b4839f866fb4f9501903081e6b">fc9289e4</a></td>
+<td>10/12/2026 20:50</td>
+<td>fix(ticket): return agents to the queue after access is revoked SCRUM-63</td>
+<td>5</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/798c341893f88a7f4eed3c4d4b9db35b1c0f12de">798c3418</a></td>
+<td>10/12/2026 20:49</td>
+<td>fix(ticket): preserve unsent drafts within the account session SCRUM-63</td>
+<td>5</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/764eede5daaa2b925fbe347b17ce407763781bb3">764eede5</a></td>
+<td>10/12/2026 20:48</td>
+<td>fix(ticket): require assignment before staff public replies SCRUM-63</td>
+<td>8</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/d05079c6b4d920645761f11885f72e57081a83bb">d05079c6</a></td>
+<td>10/12/2026 20:47</td>
+<td>fix(ticket): keep pending dialogs open and show errors in place SCRUM-63</td>
+<td>4</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/2e791a1d8b1b7ff254fd8d4b3126c70591286e60">2e791a1d</a></td>
+<td>10/12/2026 20:47</td>
+<td>fix(auth): report and retry failed logout SCRUM-63</td>
+<td>2</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/90d054001f83313980d614e10cbfdcd454a453a6">90d05400</a></td>
+<td>10/12/2026 20:18</td>
+<td>docs(ai-usage): log the UI review and fixes SCRUM-63</td>
+<td>1</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/db61da7d4ae8d7dd190eeccef48d2770e3382651">db61da7d</a></td>
+<td>10/12/2026 20:17</td>
+<td>fix(ui): show native form validation messages in Vietnamese SCRUM-63</td>
+<td>10</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/846b526722be87c13f3fa514c8c749887dd8bb47">846b5267</a></td>
+<td>10/12/2026 20:17</td>
+<td>fix(admin): add a show/hide toggle to the initial staff password SCRUM-63</td>
+<td>4</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/530ec8e742fcc440429b4d77f31d4d297545cbb9">530ec8e7</a></td>
+<td>10/12/2026 20:17</td>
+<td>fix(admin): keep the staff total on every tab SCRUM-63</td>
+<td>1</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/fe71a05501bbcdd5e49cdcc88a6c310a708638a6">fe71a055</a></td>
+<td>10/12/2026 20:17</td>
+<td>fix(ui): wrap status and category tabs on narrow screens SCRUM-63</td>
+<td>1</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/bb752782098993b8e68a669ebbe2539f5fb41352">bb752782</a></td>
+<td>10/12/2026 20:17</td>
+<td>fix(ticket): count only unfinished tickets in the agent badge SCRUM-63</td>
+<td>2</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/e4144c255fcee9ca2b7232beb32a07a75a2507be">e4144c25</a></td>
+<td>10/12/2026 20:17</td>
+<td>fix(ticket): give the customer conversation more height SCRUM-63</td>
+<td>3</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/2432855499829681017cd923459a065b72a50aa6">24328554</a></td>
+<td>10/12/2026 20:17</td>
+<td>fix(admin): keep the queue rail readable and ledger actions on one line SCRUM-63</td>
+<td>3</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/095db224a97380cb7dbdd8cb4b2923ab1ad4779b">095db224</a></td>
+<td>10/12/2026 19:24</td>
+<td>docs(ai-usage): log the UC-20 to UC-22 specification SCRUM-63</td>
+<td>1</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/c278b91439323db81350ea63c2275853b5a80369">c278b914</a></td>
+<td>10/12/2026 19:24</td>
+<td>docs(srs): specify article authoring, rating and ticket summary as UC-20 to UC-22 SCRUM-63</td>
+<td>1</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/512e764ab2922c822a958d67cf19e1315f04f64c">512e764a</a></td>
+<td>10/12/2026 17:16</td>
+<td>docs(ai-usage): log the logout timeout SCRUM-67</td>
+<td>1</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/6c3776a0adffcc2944c859ca7398519ba30a9360">6c3776a0</a></td>
+<td>10/12/2026 17:16</td>
+<td>fix(identity): give up on a hung logout after ten seconds SCRUM-67</td>
+<td>3</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/ab0081b21eb94420ccc0c0e486f78ce50b5b266b">ab0081b2</a></td>
+<td>10/12/2026 17:13</td>
+<td>docs(ai-usage): log the late logout response fix SCRUM-67</td>
+<td>1</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/ee3f7ff63ea965476e2d9cb95c213d2a00490f7d">ee3f7ff6</a></td>
+<td>10/12/2026 17:13</td>
+<td>fix(identity): wait for logout before showing the login form SCRUM-67</td>
+<td>2</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/eebb224f026ceb324f91b7e46c2f4ab6f6891855">eebb224f</a></td>
+<td>10/12/2026 17:10</td>
+<td>Merge remote-tracking branch 'origin/main' into fix/auto-logout-disabled</td>
+<td>32</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/512673bbbe4262d298fead962986370ecd604fb5">512673bb</a></td>
+<td>10/12/2026 12:21</td>
+<td>docs(ai-usage): log the automatic sign-out fix SCRUM-67</td>
+<td>1</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/70081fac0f678b38818d604640d7b0be3c6ffded">70081fac</a></td>
+<td>10/12/2026 12:21</td>
+<td>fix(identity): sign out when the account is disabled or the session cannot be refreshed SCRUM-67</td>
+<td>4</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/8dfd8c7ac64fda20fef4a87d914947c00f0f35ea">8dfd8c7a</a></td>
+<td>10/12/2026 11:26</td>
+<td>docs(ai-usage): log the article version and length updates SCRUM-67</td>
+<td>1</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/96391fc252d4282159634c22e01cfcd5ffc78a1c">96391fc2</a></td>
+<td>10/12/2026 11:26</td>
+<td>feat(knowledge): block articles over the 360,000-character server limit SCRUM-67</td>
+<td>2</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/ff33dc5a401599d6f6891fb88d9bfce4ac1fd79f">ff33dc5a</a></td>
+<td>10/12/2026 11:26</td>
+<td>feat(knowledge): send expectedVersion when saving an article SCRUM-67</td>
+<td>4</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/0cef697f766821755baaf417e794059af027bffc">0cef697f</a></td>
+<td>09/12/2026 22:48</td>
+<td>docs(ai-usage): log the remaining audit fixes SCRUM-67</td>
+<td>1</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/6823d8bcfa16d8e2560e077b48437351168b2189">6823d8bc</a></td>
+<td>09/12/2026 22:46</td>
+<td>fix(ai): bump the prompt version for labelled conversation roles SCRUM-48</td>
+<td>1</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/6cc2a4f0501e2a4f67298f837810b38b625bde44">6cc2a4f0</a></td>
+<td>09/12/2026 22:45</td>
+<td>fix(frontend): guard the admin tab and cap search highlighting SCRUM-67</td>
+<td>4</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/92e0f3b3d4f7ccfc0623f546fecdb81713417b95">92e0f3b3</a></td>
+<td>09/12/2026 22:45</td>
+<td>fix(ticket): scrub personal data and markup from article drafts SCRUM-67</td>
+<td>2</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/ce8baabd5d6ec88b45fa2e898f7c8df341b3e15d">ce8baabd</a></td>
+<td>09/12/2026 22:45</td>
+<td>fix(knowledge): block third-party images and unsafe links in article Markdown SCRUM-67</td>
+<td>2</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/f714d08fd64e1fabcf2f359ed1f33e0c3ddf773f">f714d08f</a></td>
+<td>09/12/2026 22:45</td>
+<td>fix(ai): cap suggestion history at fifty entries SCRUM-48</td>
+<td>5</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/b900640ae1eea0642f7ceb28ee94595461a5bacd">b900640a</a></td>
+<td>09/12/2026 22:44</td>
+<td>fix(ai): reject generation for resolved tickets SCRUM-48</td>
+<td>2</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/098a552e8a536209fc8b172bc9ae0f756fe9226a">098a552e</a></td>
+<td>09/12/2026 22:44</td>
+<td>fix(ai): preserve citation markers when masking secrets SCRUM-48</td>
+<td>2</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/db76b9c7453c8c5e44cc302b7877db4b0bb18488">db76b9c7</a></td>
+<td>09/12/2026 22:43</td>
+<td>fix(ai): label conversation roles in the copilot prompt SCRUM-48</td>
+<td>2</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/ec9b4157e522e5a18e73f5c02e4f1da95fa158aa">ec9b4157</a></td>
+<td>09/12/2026 22:43</td>
+<td>fix(ai): reject local chat provider URLs SCRUM-48</td>
+<td>2</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/63dcfd0a00da32c7940eb1bc3ef1f51f6199dbf6">63dcfd0a</a></td>
+<td>09/12/2026 21:48</td>
+<td>docs(ai-usage): log the slot, save lock, diff and tag fixes SCRUM-67</td>
+<td>1</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/f11da0363f571bc9fd8fb2efef25a8785d30fbce">f11da036</a></td>
+<td>09/12/2026 21:45</td>
+<td>fix(knowledge): enforce tag limits in the article editor SCRUM-67</td>
+<td>2</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/284a22ac039579af063206b8a50741ff0d7ec48f">284a22ac</a></td>
+<td>09/12/2026 21:45</td>
+<td>fix(ai): lock the ticket before saving a suggestion SCRUM-48</td>
+<td>2</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/54e8ece5b21def0c028448aebb536caeca79edde">54e8ece5</a></td>
+<td>09/12/2026 21:44</td>
+<td>fix(ai): limit each agent to one suggestion at a time SCRUM-48</td>
+<td>2</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/89a064d83e0c01deebf6f0ecb882c6bec7ee7211">89a064d8</a></td>
+<td>09/12/2026 21:44</td>
+<td>fix(knowledge): keep the version diff table in one buffer SCRUM-67</td>
+<td>2</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/fac80f7bff0a416e0b6ebad3b9394c5bb5ea3096">fac80f7b</a></td>
+<td>09/12/2026 20:55</td>
+<td>docs(ai-usage): log PR #44 and the audit follow-up SCRUM-67</td>
+<td>1</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/84bbf69ac018025b7c1b705ab1ea90f4612a9379">84bbf69a</a></td>
+<td>09/12/2026 20:55</td>
+<td>fix(knowledge): clear article drafts when the session ends SCRUM-67</td>
+<td>5</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/badd741ac2a88f3ccbc35906462e497292e3b865">badd741a</a></td>
+<td>09/12/2026 20:52</td>
+<td>fix(ai): trim retrieval queries to the knowledge search limit SCRUM-48</td>
+<td>2</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/4efb7966888902c20814a4023673a3c5918db9ef">4efb7966</a></td>
+<td>09/12/2026 20:31</td>
+<td>docs(ai): note the timestamp guard limit for stale suggestions SCRUM-48</td>
+<td>1</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/7554bb6a1f4a6e978f51f8ad45106e6f8633877f">7554bb6a</a></td>
+<td>09/12/2026 20:31</td>
+<td>fix(workflow): compare ticket and suggestion timestamps SCRUM-48</td>
+<td>11</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/c32d52ba6a38c894864f6a517b40fde1bf0e6787">c32d52ba</a></td>
+<td>09/12/2026 20:29</td>
+<td>fix(knowledge): describe staff search as meaning-based SCRUM-67</td>
+<td>1</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/14665bab5b7d62aa67d4d7bc5560984943beb1c4">14665bab</a></td>
+<td>09/12/2026 20:28</td>
+<td>fix(ticket): retain edited drafts after suggestion conflicts SCRUM-48</td>
+<td>2</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/1b17645da66373c111193aa39ca2d3814c9af81f">1b17645d</a></td>
+<td>09/12/2026 20:28</td>
+<td>fix(workflow): reject stale suggestion replies SCRUM-48</td>
+<td>11</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/cb209b54bfaee822bdc760bf85576988cefb07c2">cb209b54</a></td>
+<td>09/12/2026 20:25</td>
+<td>fix(ai): reject suggestions saved after the agent is disabled SCRUM-48</td>
+<td>5</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/c05b3413dc47744c02b8ba42cded5d6ecd379e7a">c05b3413</a></td>
+<td>09/12/2026 20:22</td>
+<td>docs(ai-usage): log the PR #36 review fixes SCRUM-67</td>
+<td>1</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/916c410dc48c4df3cf82b6c4fd0ee7b7df410b55">916c410d</a></td>
+<td>09/12/2026 20:19</td>
+<td>fix(qa): filter search results by selected category SCRUM-67</td>
+<td>2</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/8d4db9841e5d9a804a4c8abfb730330e0cf80be4">8d4db984</a></td>
+<td>09/12/2026 20:19</td>
+<td>fix(knowledge): cap article version diff size SCRUM-67</td>
+<td>3</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/1a33ce40b93f2f44ff19a2beb5a75ba1762985cd">1a33ce40</a></td>
+<td>09/12/2026 20:18</td>
+<td>fix(knowledge): hide revoked articles from public views SCRUM-67</td>
+<td>5</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/f40d21808d36e3a98f7eef344943e8d50bc343c9">f40d2180</a></td>
+<td>09/12/2026 20:17</td>
+<td>fix(ticket): redact personal data from article draft titles SCRUM-67</td>
+<td>2</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/e9bfa8416d4e5ff99feb5fb91a824cb1e3be579a">e9bfa841</a></td>
+<td>09/12/2026 20:17</td>
+<td>fix(knowledge): preserve article drafts across navigation SCRUM-67</td>
+<td>3</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/30a440ba7b2f013b8fb5551769f4e578d7791cad">30a440ba</a></td>
+<td>09/12/2026 20:03</td>
+<td>docs(ai-usage): log the PR #42 review and upload history patch SCRUM-67</td>
+<td>1</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/c5116f87d748f1c1da4da940555c925a798cb23a">c5116f87</a></td>
+<td>09/12/2026 20:03</td>
+<td>fix(knowledge): hide version history for uploaded documents SCRUM-67</td>
+<td>2</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/deb5a0bc207996ac48c0c51e6557c23522c121ef">deb5a0bc</a></td>
+<td>09/12/2026 10:24</td>
+<td>docs(ai-usage): log the check against the ticket V8 branch SCRUM-67</td>
+<td>1</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/14e6f9473c74d1330e0ac542c2abdaf03a8e6e5c">14e6f947</a></td>
+<td>09/12/2026 10:24</td>
+<td>feat(ticket): show the urgent priority label SCRUM-67</td>
+<td>4</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/3fac2d219ff6d35ab8bf024441117b2e7ff77ea4">3fac2d21</a></td>
+<td>09/12/2026 10:16</td>
+<td>docs(ai-usage): log merge with the admin unlock API SCRUM-67</td>
+<td>1</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/969806299177f4db25da4872b60a3615930eff69">96980629</a></td>
+<td>09/12/2026 10:14</td>
+<td>chore(merge): sync main into Hỏi đáp and ticket tools SCRUM-67</td>
+<td>53</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/2bf30e710c6ae7e8ff45ce549130755f04b1e7cb">2bf30e71</a></td>
+<td>09/12/2026 09:58</td>
+<td>docs(ai-usage): log the admin unlock button SCRUM-67</td>
+<td>1</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/3a23b51736c03c6d649fa24cf9041ddc170f1cd8">3a23b517</a></td>
+<td>09/12/2026 09:58</td>
+<td>feat(admin): let admins unlock a temporarily locked agent SCRUM-67</td>
+<td>4</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/1f8fc70720a179cdead1d5f15c7145744d04ea01">1f8fc707</a></td>
+<td>09/12/2026 09:49</td>
+<td>docs(ai-usage): record the lockout check against the V6 backend SCRUM-67</td>
+<td>1</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/3d22435889d0eee1fec517f72074f0f87d99a4ec">3d224358</a></td>
+<td>09/12/2026 00:48</td>
+<td>docs(ai-usage): log the table redesign SCRUM-67</td>
+<td>1</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/dec2643954ea8073c8fabcfbe0329df080cba10c">dec26439</a></td>
+<td>09/12/2026 00:48</td>
+<td>docs(design): describe the shared table and flat section cards SCRUM-67</td>
+<td>1</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/43a5b47f44e26b553e27fd685b8e7bd83f05d803">43a5b47f</a></td>
+<td>09/12/2026 00:48</td>
+<td>style(knowledge): simplify the document table and section cards SCRUM-67</td>
+<td>3</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/492779dff5cab29ade4b2d10dc43d9d46cebb278">492779df</a></td>
+<td>09/12/2026 00:48</td>
+<td>style(ticket): turn the admin ledger into one calm table SCRUM-67</td>
+<td>2</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/7e1dfa82c3822766b3216c7e079765fddb238f5c">7e1dfa82</a></td>
+<td>09/12/2026 00:37</td>
+<td>docs(ai-usage): log the customer header change SCRUM-67</td>
+<td>1</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/751a6788dd4e2364b17009010906dcfd45e90afe">751a6788</a></td>
+<td>09/12/2026 00:37</td>
+<td>docs(design): note the one-row customer header SCRUM-67</td>
+<td>1</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/8b49106a8377a65893ae21ac42648c0041edb156">8b49106a</a></td>
+<td>09/12/2026 00:37</td>
+<td>style(customer): fit the blue header into one row on every customer page SCRUM-67</td>
+<td>6</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/308e69cd24a9d0618a71d87ba4d9349fa7da8f89">308e69cd</a></td>
+<td>09/12/2026 00:29</td>
+<td>docs(ai-usage): log the motion and hover work SCRUM-67</td>
+<td>1</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/583676a3f0c6a2d32e1b8d51a4df416099623717">583676a3</a></td>
+<td>09/12/2026 00:29</td>
+<td>docs(design): describe shared motion and hover rules SCRUM-67</td>
+<td>1</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/a0a44fcfd54c19f2726c6807b99e79824db7bdb1">a0a44fcf</a></td>
+<td>09/12/2026 00:29</td>
+<td>feat(ticket): stamp status changes and keep the ticket on screen while it updates SCRUM-67</td>
+<td>5</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/465239153223f6b59c615728b83bd487b87aaff3">46523915</a></td>
+<td>09/12/2026 00:29</td>
+<td>style(ui): make hover states consistent on lists, tabs and cards SCRUM-67</td>
+<td>5</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/abf14d2b6fd37b0daf7a07d53134f05d08768f5f">abf14d2b</a></td>
+<td>09/12/2026 00:29</td>
+<td>fix(customer): keep the top bar still on hover and mark the open page SCRUM-67</td>
+<td>2</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/02af7edfb266ec661f95244d0f277f73a2d9c2fb">02af7edf</a></td>
+<td>09/12/2026 00:29</td>
+<td>feat(ui): add one shared set of transitions and entrances SCRUM-67</td>
+<td>3</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/3519470d708ed08c03abd427cf5008e5666b8f4e">3519470d</a></td>
+<td>09/12/2026 00:11</td>
+<td>docs(ai-usage): log the customer page scroll fix SCRUM-67</td>
+<td>1</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/51ea2bb35891546fe4958af232b3bec6fa69e7ee">51ea2bb3</a></td>
+<td>09/12/2026 00:11</td>
+<td>fix(customer): scroll the page as one and only when it overflows SCRUM-67</td>
+<td>8</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/51198bcf56b895910aefb804d06ca14c720127c1">51198bcf</a></td>
+<td>09/12/2026 00:11</td>
+<td>fix(identity): align the customer profile with the top bar SCRUM-67</td>
+<td>1</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/327287f264bd6b51005db27d8cb6fb842fd9acc7">327287f2</a></td>
+<td>09/12/2026 00:02</td>
+<td>docs(ai-usage): log the copy label removal SCRUM-67</td>
+<td>1</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/d2922af2a940906b4e5744898444dffa8252da7a">d2922af2</a></td>
+<td>09/12/2026 00:02</td>
+<td>docs(design): record the removal of copy labels SCRUM-67</td>
+<td>1</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/11382b301fbedb7e201468338f39875d2aba677d">11382b30</a></td>
+<td>09/12/2026 00:02</td>
+<td>fix(ui): drop the numbered copy labels from paper forms SCRUM-67</td>
+<td>6</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/015d4f5152fedafb492f1a02a812cc6b2703562b">015d4f51</a></td>
+<td>09/12/2026 00:00</td>
+<td>docs(ai-usage): log the one-view profile page SCRUM-67</td>
+<td>1</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/e7496113f18fff17c9fb9212947629f0f9928946">e7496113</a></td>
+<td>09/12/2026 00:00</td>
+<td>fix(identity): fit the profile page in one desktop view SCRUM-67</td>
+<td>1</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/aa0d8cdb6dbab8d5c1ca9eab6191ef985757398e">aa0d8cdb</a></td>
+<td>08/12/2026 23:54</td>
+<td>docs(ai-usage): log the staff profile fix SCRUM-67</td>
+<td>1</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/e73fe49014f9cb33471849cd4156f558aea14114">e73fe490</a></td>
+<td>08/12/2026 23:54</td>
+<td>fix(identity): give staff their own profile heading and security note SCRUM-67</td>
+<td>1</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/15f37b0285572d17400e1f4418291cfcee4d2a76">15f37b02</a></td>
+<td>08/12/2026 23:51</td>
+<td>docs(ai-usage): log the dropdown styling SCRUM-67</td>
+<td>1</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/57526335d279d92f8acac7b77ce3d57e58024558">57526335</a></td>
+<td>08/12/2026 23:51</td>
+<td>fix(ui): style open dropdown lists like the rest of the app SCRUM-67</td>
+<td>2</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/ef94e836f48700423fc4cabe23c2bc9ce3d9a3b1">ef94e836</a></td>
+<td>08/12/2026 23:48</td>
+<td>docs(ai-usage): log the list rail redesign SCRUM-67</td>
+<td>1</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/f5a26338dd6b4e5c899357983c60c2e9e9be1926">f5a26338</a></td>
+<td>08/12/2026 23:48</td>
+<td>fix(ticket): keep dates and filters whole in the narrow list SCRUM-67</td>
+<td>1</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/c22e952f2666352e70284bbe60b8fab213d8fcbc">c22e952f</a></td>
+<td>08/12/2026 23:48</td>
+<td>fix(ticket): replace the vertical open-list bar with a slim icon rail SCRUM-67</td>
+<td>2</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/4e7286f288d8f9457cbb66ee8b73e2e9397848fe">4e7286f2</a></td>
+<td>08/12/2026 23:44</td>
+<td>docs(ai-usage): log the page scroll fix SCRUM-67</td>
+<td>1</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/421e8263add30561a2a2ecd23f36d740b35127bf">421e8263</a></td>
+<td>08/12/2026 23:44</td>
+<td>fix(ui): stop hidden labels from scrolling the whole page SCRUM-67</td>
+<td>2</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/5154b737f5def0268dd78575ad68626f361aba14">5154b737</a></td>
+<td>08/12/2026 23:34</td>
+<td>docs(ai-usage): log the shared UI/UX review SCRUM-67</td>
+<td>1</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/f711e9a8a6f51127c19afb5ad1b292ac8afd4c6b">f711e9a8</a></td>
+<td>08/12/2026 23:34</td>
+<td>fix(ticket): keep list classification aligned in narrow columns SCRUM-67</td>
+<td>1</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/3c598a558cd87a353cc77c646cc96c2729ac9c78">3c598a55</a></td>
+<td>08/12/2026 23:21</td>
+<td>fix(ticket): separate and align staff list classification SCRUM-67</td>
+<td>3</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/2c5d7ce11a5d8cc392c8e74190d054496c2e70ed">2c5d7ce1</a></td>
+<td>08/12/2026 23:21</td>
+<td>fix(ticket): keep the summary update beside its title SCRUM-67</td>
+<td>3</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/9daa7f4e6f60f2043da811d2dd96e4e8325e61de">9daa7f4e</a></td>
+<td>08/12/2026 23:21</td>
+<td>fix(ticket): dock the AI assistant from 1280 pixels SCRUM-67</td>
+<td>3</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/c45a0e56efbf8a22ec5c62257972ee2f5f52ddd2">c45a0e56</a></td>
+<td>08/12/2026 23:16</td>
+<td>fix(ticket): tighten staff lists and group assignment actions SCRUM-67</td>
+<td>6</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/1b8e38f332328f3ae9600b69de6bc27438497a21">1b8e38f3</a></td>
+<td>08/12/2026 23:16</td>
+<td>fix(ticket): show the full AI summary and restore the overlay breakpoint SCRUM-67</td>
+<td>4</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/fcfc18722eab91a7bba526a3cc97ab19f145e99d">fcfc1872</a></td>
+<td>08/12/2026 23:24</td>
+<td>fix(knowledge): fill the reading panel and keep HTML text visible SCRUM-67</td>
+<td>3</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/70db2084b6866bbf9099ec649cda96abfcf3ae76">70db2084</a></td>
+<td>08/12/2026 23:19</td>
+<td>fix(admin): align staff controls and dialogs SCRUM-67</td>
+<td>1</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/db572dd93f5b93435fa2d80c84789f67214c84b0">db572dd9</a></td>
+<td>08/12/2026 23:19</td>
+<td>fix(knowledge): improve policy reading and controls SCRUM-67</td>
+<td>10</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/01c203dec9b7af1e71a901164af9538847d0ccc6">01c203de</a></td>
+<td>08/12/2026 23:21</td>
+<td>fix(customer): use the full width of an opened suggestion SCRUM-67</td>
+<td>1</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/1d135aee1520e56aee67c5550385bca1cfa84e53">1d135aee</a></td>
+<td>08/12/2026 23:21</td>
+<td>fix(identity): align profile date and placeholder colour SCRUM-67</td>
+<td>2</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/df6078879b107059ae7d58b21d9a70159d49ece3">df607887</a></td>
+<td>08/12/2026 23:18</td>
+<td>fix(identity): name busy authentication buttons SCRUM-67</td>
+<td>3</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/8c339e748f13ca4ce4c9a015145f356cec04a533">8c339e74</a></td>
+<td>08/12/2026 23:16</td>
+<td>fix(identity): improve account form feedback and touch targets SCRUM-67</td>
+<td>3</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/1740b92d97274517726d121d6fd1f59d56edd66e">1740b92d</a></td>
+<td>08/12/2026 23:16</td>
+<td>fix(customer): align back links and restore article list scroll SCRUM-67</td>
+<td>3</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/52d070507a28d37975b406a8d6cebbdcd1577f23">52d07050</a></td>
+<td>08/12/2026 23:16</td>
+<td>fix(customer): share article reading styles with suggestions SCRUM-67</td>
+<td>3</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/2ca0f2ad6613c2d37c374c9d9d321c929168e28e">2ca0f2ad</a></td>
+<td>08/12/2026 22:57</td>
+<td>docs(ai-usage): log the second Hỏi đáp review SCRUM-67</td>
+<td>1</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/cd27ae0ed1ccf16be4fd88b77371ba52f117faa4">cd27ae0e</a></td>
+<td>08/12/2026 22:57</td>
+<td>style(qa): simplify the article list and reading page SCRUM-67</td>
+<td>4</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/af061fe9e5bbb7c32d90ac05ac5c12d9b51b5230">af061fe9</a></td>
+<td>08/12/2026 22:52</td>
+<td>docs(ai-usage): log the Hỏi đáp redesign SCRUM-67</td>
+<td>1</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/4b7b6afd34848dbae40c9b9a0c143a6131e5401c">4b7b6afd</a></td>
+<td>08/12/2026 22:52</td>
+<td>style(qa): match the customer portal slips and header SCRUM-67</td>
+<td>4</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/04e78725c209c511eecbccbd1ee6372275f61c44">04e78725</a></td>
+<td>08/12/2026 22:45</td>
+<td>docs(ai-usage): log the Hỏi đáp direction SCRUM-67</td>
+<td>1</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/fd9db4e33f38ff92a76342e5828f5be4f2638b71">fd9db4e3</a></td>
+<td>08/12/2026 22:45</td>
+<td>fix(qa): always offer a support request after loading SCRUM-67</td>
+<td>2</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/2443736449955e124e1d6fb84c380537804c63b9">24437364</a></td>
+<td>08/12/2026 22:42</td>
+<td>fix(knowledge): keep unsaved articles in browser history SCRUM-67</td>
+<td>3</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/34f42a165fafbc5ea17687a24c09592253676303">34f42a16</a></td>
+<td>08/12/2026 22:42</td>
+<td>fix(qa): return to the article list from the active tab SCRUM-67</td>
+<td>2</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/80bb6075c79990ba62b84399c2c900248024bfcf">80bb6075</a></td>
+<td>08/12/2026 22:42</td>
+<td>fix(ticket): keep product words when cleaning article drafts SCRUM-67</td>
+<td>2</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/e407acc0230a757aef48c87513c53ea058cbff43">e407acc0</a></td>
+<td>08/12/2026 22:35</td>
+<td>test(customer): capture article before keyboard scroll SCRUM-67</td>
+<td>1</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/55264a10324b79f571487ddfce77ff62b11862e9">55264a10</a></td>
+<td>08/12/2026 22:33</td>
+<td>feat(customer): read full articles in ticket suggestions SCRUM-67</td>
+<td>3</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/5c91f9b0b39186fb13cf52005888a390650a2981">5c91f9b0</a></td>
+<td>08/12/2026 22:33</td>
+<td>feat(ticket): draft articles from resolved tickets SCRUM-67</td>
+<td>5</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/5294f7be4071fa763cd439fcbece00f44306625c">5294f7be</a></td>
+<td>08/12/2026 22:34</td>
+<td>docs(design): document the Hỏi đáp area SCRUM-67</td>
+<td>2</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/317d9caf5218d2ec62bb692a3d776fb3d7f5327f">317d9caf</a></td>
+<td>08/12/2026 22:34</td>
+<td>feat(knowledge): show article metrics and version changes SCRUM-67</td>
+<td>6</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/cf77834dc3eaa809d7c48f7f9441377dbf732bdc">cf77834d</a></td>
+<td>08/12/2026 22:34</td>
+<td>feat(qa): build searchable public help and article voting SCRUM-67</td>
+<td>3</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/59401cc318e21dd1a5717e7dd154d9c6e8208e9e">59401cc3</a></td>
+<td>08/12/2026 22:27</td>
+<td>feat(frontend): add the Hỏi đáp area to navigation SCRUM-67</td>
+<td>8</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/b9131a45e0b42c63be4bd0cf7cb7d6eea3b61514">b9131a45</a></td>
+<td>08/12/2026 22:27</td>
+<td>feat(customer): accept a prefilled ticket subject SCRUM-67</td>
+<td>1</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/72b760fd1eca723d167615007dae12eef9690d86">72b760fd</a></td>
+<td>08/12/2026 22:27</td>
+<td>feat(knowledge): open the editor with a draft from a ticket SCRUM-67</td>
+<td>2</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/a7c4f8c41ba7c12558fbae1060f4aa1f3a02eb80">a7c4f8c4</a></td>
+<td>08/12/2026 22:27</td>
+<td>feat(frontend): add vote totals and public article fields SCRUM-67</td>
+<td>2</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/c9b39fb594b1475e47f35acc820065d5c43a2dea">c9b39fb5</a></td>
+<td>08/12/2026 21:35</td>
+<td>docs(ai-usage): log the SCRUM-67 UI session SCRUM-67</td>
+<td>1</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/9b73ec881f6fd0ccd3713f7397e36cf81a023f08">9b73ec88</a></td>
+<td>08/12/2026 21:28</td>
+<td>test(knowledge): cover article and legacy flows SCRUM-67</td>
+<td>2</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/939386583a3d8b4dfe3b2f9ade07b75ba588e0ec">93938658</a></td>
+<td>08/12/2026 21:28</td>
+<td>feat(knowledge): show article views and collect feedback SCRUM-67</td>
+<td>2</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/a9133e67d6ade6ed1554657994bdbe3dc33823a5">a9133e67</a></td>
+<td>08/12/2026 21:28</td>
+<td>feat(knowledge): render article content and version history SCRUM-67</td>
+<td>3</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/64355abd32744f30261fad42cf1b6352f13905d7">64355abd</a></td>
+<td>08/12/2026 21:28</td>
+<td>feat(knowledge): highlight words in hybrid search results SCRUM-67</td>
+<td>2</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/674b9d08cdf268294b6c70d7ec07a0f118af3eda">674b9d08</a></td>
+<td>08/12/2026 21:28</td>
+<td>feat(knowledge): filter the document ledger by category and tag SCRUM-67</td>
+<td>2</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/10a29f4601ec021c1239cb7a947886c6adc0c108">10a29f46</a></td>
+<td>08/12/2026 21:28</td>
+<td>feat(knowledge): add protected Markdown article editor SCRUM-67</td>
+<td>7</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/54b8257bfc3077a13e330d29efed6fbc87a28654">54b8257b</a></td>
+<td>08/12/2026 21:28</td>
+<td>build(frontend): pin the Markdown renderer SCRUM-67</td>
+<td>2</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/86fdbad21ae2c751378c24e6b81e1ec78457ed8e">86fdbad2</a></td>
+<td>08/12/2026 21:26</td>
+<td>fix(frontend): address ticket and login UI review SCRUM-67</td>
+<td>11</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/89bfa1b3f56bd30dfa851f1d9f931577d532b019">89bfa1b3</a></td>
+<td>08/12/2026 21:21</td>
+<td>test(frontend): cover lockout, article suggestions and ticket routing SCRUM-67</td>
+<td>4</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/fab50179fff25797741f518094332021553e3450">fab50179</a></td>
+<td>08/12/2026 21:19</td>
+<td>docs(design): describe staff priority badges SCRUM-67</td>
+<td>2</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/e110117fb92c42bf0118108607c74ef179d5b6b6">e110117f</a></td>
+<td>08/12/2026 21:19</td>
+<td>feat(tickets): show AI summaries and staff routing SCRUM-67</td>
+<td>8</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/f85ef9b573010af49635380f6082456ef4883071">f85ef9b5</a></td>
+<td>08/12/2026 21:19</td>
+<td>feat(customer): suggest helpful articles during ticket creation SCRUM-67</td>
+<td>2</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/11b9aaca36a325d3b1bc7e83bea3179d7451e84d">11b9aaca</a></td>
+<td>08/12/2026 21:19</td>
+<td>feat(auth): show account lockout and unlock time SCRUM-67</td>
+<td>1</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/e5b5d3a37f8559b5ba5dea0bc096e97a061f4ab0">e5b5d3a3</a></td>
+<td>08/12/2026 21:09</td>
+<td>feat(frontend): add API calls for articles, feedback and AI summary SCRUM-67</td>
+<td>2</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/d87e505a4e90c9cadfe7474ac44a00aa85489ecd">d87e505a</a></td>
+<td>08/12/2026 21:09</td>
+<td>feat(frontend): add DTOs for lockout, articles, summary and routing SCRUM-67</td>
+<td>1</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/ffa19b8eb1e51a777a467dac8f13147bf929ef68">ffa19b8e</a></td>
+<td>08/12/2026 21:00</td>
+<td>docs(ai-usage): log acceptance table update SCRUM-48</td>
+<td>1</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/0169a8716112add511211b811e6cf9dc6767abcd">0169a871</a></td>
+<td>08/12/2026 21:00</td>
+<td>docs(task): mark AI testing as done SCRUM-48</td>
+<td>1</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/815811731670439700f1d979811da74b47ab3acc">81581173</a></td>
+<td>08/12/2026 21:00</td>
+<td>docs(testing): replace outdated NOT RUN rows with integrated results SCRUM-48</td>
+<td>1</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/508bcbafd9f08a0f00efd87f859d86e940b11b40">508bcbaf</a></td>
+<td>08/12/2026 21:00</td>
+<td>test(workflow): deny suggestion history to the previous assignee SCRUM-48</td>
+<td>1</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/20072457404ef6c2990f924cda713870ae77c137">20072457</a></td>
+<td>08/12/2026 20:53</td>
+<td>docs(ai-usage): log the latest UI review round SCRUM-38</td>
+<td>1</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/aa9218770ba654c143937b3d1ac93c27a45ba05b">aa921877</a></td>
+<td>08/12/2026 20:53</td>
+<td>fix(admin): close staff dialogs with Escape SCRUM-38</td>
+<td>1</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/412422ea05d6912db95f83ff8bc7341885a4acf8">412422ea</a></td>
+<td>08/12/2026 20:53</td>
+<td>fix(shell): align the customer bar and drop the truncated email SCRUM-38</td>
+<td>2</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/33a5faa0ed70a83f239a913a2845d7761ed3681a">33a5faa0</a></td>
+<td>08/12/2026 20:53</td>
+<td>feat(customer): greet the customer and hide empty counters SCRUM-36</td>
+<td>1</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/4f47ad4e2bdd614294d06d2d5f6b5ffafb9a56a5">4f47ad4e</a></td>
+<td>08/12/2026 20:53</td>
+<td>feat(ticket): show people, days and status changes as in Figma v3 SCRUM-36</td>
+<td>9</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/e6002d7b4b8aaa755d2e1aad8e89fa889251c114">e6002d7b</a></td>
+<td>08/12/2026 20:53</td>
+<td>feat(knowledge): offer sample questions before and after an empty search SCRUM-38</td>
+<td>2</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/cf4541f8ce3a325b78a5e5c7e0857c86e2afa1c2">cf4541f8</a></td>
+<td>08/12/2026 20:53</td>
+<td>feat(knowledge): show document times as today, yesterday or a full date SCRUM-38</td>
+<td>4</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/0639516712c7a710e98da346f8b297715a668d31">06395167</a></td>
+<td>08/12/2026 20:53</td>
+<td>chore(seed): drop role suffixes from demo user names SCRUM-49</td>
+<td>1</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/03d9960b1f7adc1b18a663b1967fd767a1fec87b">03d9960b</a></td>
+<td>08/12/2026 20:53</td>
+<td>feat(ticket): return customer and assignee names with tickets SCRUM-36</td>
+<td>3</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/513516f2152b8c6860a1da602883a5bc55786730">513516f2</a></td>
+<td>08/12/2026 20:31</td>
+<td>docs(ai-usage): log the v3 interface session SCRUM-38</td>
+<td>1</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/7aef46893a61a288725faad6884c89cc9138ad3f">7aef4689</a></td>
+<td>08/12/2026 20:24</td>
+<td>feat(identity): restore the open screen and prefill the new account SCRUM-38</td>
+<td>4</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/11eeb3638ad04bf168aa4299c03242b4ba817d61">11eeb363</a></td>
+<td>08/12/2026 20:24</td>
+<td>feat(ticket): refresh lists and conversations without reloading SCRUM-36</td>
+<td>5</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/6bc4960c3ed97e332a3630931682bb1d0ff61b11">6bc4960c</a></td>
+<td>08/12/2026 20:24</td>
+<td>fix(ticket): keep AI draft actions in view SCRUM-36</td>
+<td>2</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/e5139f21109a557c18b41acb43c6778273cd743d">e5139f21</a></td>
+<td>08/12/2026 20:24</td>
+<td>feat(knowledge): keep Back, Forward and reload on the same screen SCRUM-38</td>
+<td>3</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/20b2e3bc1510de060e5422382354b66ac2c20d56">20b2e3bc</a></td>
+<td>08/12/2026 17:49</td>
+<td>fix(ticket): tidy tablet ledger, stamps, dialogs and short screens SCRUM-36</td>
+<td>4</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/0868914e6893f8b3a5ff6a2893ea0f3222180198">0868914e</a></td>
+<td>08/12/2026 17:49</td>
+<td>fix(knowledge): match dialog paper and page margins SCRUM-38</td>
+<td>1</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/0a818a4d2d555e005af927904130dd1edbc396a2">0a818a4d</a></td>
+<td>08/12/2026 17:49</td>
+<td>fix(admin): keep staff filter tabs on one line SCRUM-38</td>
+<td>1</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/94718f6711fdef5e1b690a9a6c02785d9bb8324d">94718f67</a></td>
+<td>08/12/2026 17:39</td>
+<td>feat(ticket): bring the customer portal to the v3 layout SCRUM-36</td>
+<td>2</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/f601a19b99befd13cf5ceb16e5ea95d71519ec46">f601a19b</a></td>
+<td>08/12/2026 17:39</td>
+<td>feat(ticket): add status tabs and v3 rows to ticket lists SCRUM-36</td>
+<td>6</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/61b09ae04d8a74a1745293b66a9ab8e4203f24b8">61b09ae0</a></td>
+<td>08/12/2026 17:38</td>
+<td>fix(identity): drop the duplicate sign-out and torn edge on profile SCRUM-38</td>
+<td>3</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/376521d4e52ac00e3d947cca199efba40ead1d0d">376521d4</a></td>
+<td>08/12/2026 17:38</td>
+<td>fix(identity): show the copy labels under the sign-in slip SCRUM-38</td>
+<td>2</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/aaeb44be94008b5b3e665d3464d80b0cb5be04e5">aaeb44be</a></td>
+<td>08/12/2026 17:38</td>
+<td>fix(admin): cover the whole screen behind staff dialogs SCRUM-38</td>
+<td>1</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/eec6d856004ccc47d8b389e25ffa036e89348fd5">eec6d856</a></td>
+<td>08/12/2026 17:38</td>
+<td>fix(knowledge): hide markdown marks and fit the ledger on phones SCRUM-38</td>
+<td>6</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/cdc2ca52056452f202e30d550e5ae3dcf1564f87">cdc2ca52</a></td>
+<td>08/12/2026 17:28</td>
+<td>docs(design): record text button and field focus styles SCRUM-38</td>
+<td>1</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/406e699f33778a7a73a9231eac531b3d4f6fbcb1">406e699f</a></td>
+<td>08/12/2026 17:28</td>
+<td>fix(identity): drop link underlines and field focus rings SCRUM-38</td>
+<td>4</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/710a223ca2e04c8148e10a8550e68385822ef361">710a223c</a></td>
+<td>08/12/2026 17:28</td>
+<td>fix(knowledge): drop link underlines and field focus rings SCRUM-38</td>
+<td>1</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/ed4c5900d44d8f65496e5df70571237f403644ff">ed4c5900</a></td>
+<td>08/12/2026 17:28</td>
+<td>fix(ticket): keep the last message visible when Copilot opens SCRUM-36</td>
+<td>1</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/762e66cff1bc317daeba79a7e1acf73db6e3ef70">762e66cf</a></td>
+<td>08/12/2026 17:28</td>
+<td>fix(ticket): drop link underlines and field focus rings SCRUM-36</td>
+<td>2</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/80fab932a448900e8f517b6772f4dad989d741ec">80fab932</a></td>
+<td>08/12/2026 17:26</td>
+<td>fix(frontend): use Encode Sans across the app shell SCRUM-38</td>
+<td>1</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/3b864d9e12a7aa449962c43d618244b88b565621">3b864d9e</a></td>
+<td>08/12/2026 17:26</td>
+<td>fix(ticket): grow the reply box and space admin rows SCRUM-36</td>
+<td>1</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/208dc2f1b1bb344e57d20ac023ea992d727b5784">208dc2f1</a></td>
+<td>08/12/2026 17:26</td>
+<td>fix(ticket): keep the newest message in view SCRUM-36</td>
+<td>1</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/91cedc848111450a45f4366c5d5903e324333091">91cedc84</a></td>
+<td>08/12/2026 17:22</td>
+<td>fix(ai): show the full draft in the Copilot panel SCRUM-38</td>
+<td>1</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/c0bb5750fec61196f2e2510990ba9f8d7f5e8946">c0bb5750</a></td>
+<td>08/12/2026 17:22</td>
+<td>fix(ticket): polish responsive queue and composer spacing SCRUM-36</td>
+<td>1</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/0cf961c077ee135ccf85125c1d3f2fd42d12ac19">0cf961c0</a></td>
+<td>08/12/2026 17:15</td>
+<td>fix(ticket): dedicate the workspace to conversation and replies SCRUM-36</td>
+<td>3</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/0a4d10c826fda4fba9a6293ce13474e295283926">0a4d10c8</a></td>
+<td>08/12/2026 17:15</td>
+<td>fix(ticket): give detail headers a compact paper slip SCRUM-36</td>
+<td>2</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/66c66388312be5492ced92db74d005445e27c774">66c66388</a></td>
+<td>08/12/2026 17:14</td>
+<td>fix(ticket): style the queue as compact v3 cards SCRUM-36</td>
+<td>3</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/dd12197cd6be51976e9cebe0936b7b456cbd6e05">dd12197c</a></td>
+<td>08/12/2026 17:05</td>
+<td>docs(ai-usage): log manual check of AI cases SCRUM-63</td>
+<td>1</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/5d571cf2184ec49c11910913b8ac07e7ff7be565">5d571cf2</a></td>
+<td>08/12/2026 17:05</td>
+<td>docs(template3): record manual check of two AI cases SCRUM-63</td>
+<td>1</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/5249016c3540cff12176d9e7ff19da0a8608e814">5249016c</a></td>
+<td>08/12/2026 16:53</td>
+<td>docs(ai-usage): log AI Copilot test case session SCRUM-63</td>
+<td>1</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/7cf57016378399c51669f2d21ac7e69321724e12">7cf57016</a></td>
+<td>08/12/2026 16:53</td>
+<td>docs(testing): record AI suggestion results in the case catalog SCRUM-63</td>
+<td>1</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/6072d7a1cf04c01f3e7807dbf143cc4ac74c0ace">6072d7a1</a></td>
+<td>08/12/2026 16:53</td>
+<td>docs(template3): specify and run seven AI Copilot test cases SCRUM-63</td>
+<td>10</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/3e5c0c69d1fd2d88f80fe463eb115459e429d583">3e5c0c69</a></td>
+<td>08/12/2026 16:46</td>
+<td>chore(merge): sync main into Template 3 AI cases SCRUM-63</td>
+<td>47</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/e1ca7fb8e59b61b5d10d5b45ad2d64c03aa5a467">e1ca7fb8</a></td>
+<td>08/12/2026 16:43</td>
+<td>docs(ai-usage): log confirmation of second evaluation SCRUM-54</td>
+<td>1</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/7e0374040595c9cee43048835af3fa4c029b9e3a">7e037404</a></td>
+<td>08/12/2026 16:43</td>
+<td>docs(testing): mark second evaluation as confirmed SCRUM-54</td>
+<td>2</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/15dbb6cea6cf90d3a4e4e17d5fa9f58d3f10d57f">15dbb6ce</a></td>
+<td>08/12/2026 16:43</td>
+<td>test(ai): confirm second evaluation judgments SCRUM-54</td>
+<td>1</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/b8593c97bc3299463bf9abafa17527be65a5c0c7">b8593c97</a></td>
+<td>08/12/2026 16:34</td>
+<td>docs(ai-usage): log corpus fixes and second evaluation SCRUM-54</td>
+<td>1</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/373fdd31306efd70f8c710b52376ef78aeb2d4a2">373fdd31</a></td>
+<td>08/12/2026 16:34</td>
+<td>docs(testing): compare both AI evaluation runs SCRUM-54</td>
+<td>2</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/1840513ca93e50cb29215e8ad81149813fae7470">1840513c</a></td>
+<td>08/12/2026 16:34</td>
+<td>test(ai): record second evaluation run after corpus fixes SCRUM-54</td>
+<td>2</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/a2ee2a07cd52ac43f1eedb59b78b08d35a2c6623">a2ee2a07</a></td>
+<td>08/12/2026 16:22</td>
+<td>fix(corpus): state accidental damage exclusion for iPhone SCRUM-54</td>
+<td>3</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/729a747e799b18df3ebf55c51ca58a42762a90e1">729a747e</a></td>
+<td>08/12/2026 16:22</td>
+<td>fix(corpus): drop assumed purchase date from TV power guide SCRUM-54</td>
+<td>3</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/e1127f7ed9198fbe7fa6f57005c0f83874cdd023">e1127f7e</a></td>
+<td>08/12/2026 16:20</td>
+<td>docs(testing): mark AI evaluation scores as confirmed SCRUM-54</td>
+<td>3</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/a26e31a8212a6e370b9729b07e9acb53cd4e4889">a26e31a8</a></td>
+<td>08/12/2026 16:20</td>
+<td>test(ai): confirm evaluation judgments SCRUM-54</td>
+<td>1</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/17b0b489055d43a146da733d577326f5ccdbb46e">17b0b489</a></td>
+<td>08/12/2026 16:17</td>
+<td>docs(ai-usage): log AI evaluation session SCRUM-54</td>
+<td>1</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/8c09eb576efa952a3cfe8ca4aa080cb825b19317">8c09eb57</a></td>
+<td>08/12/2026 16:17</td>
+<td>docs(testing): link live evaluation results in AI acceptance table SCRUM-54</td>
+<td>1</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/1a59473f721387365b5059cf83452c6cc1891245">1a59473f</a></td>
+<td>08/12/2026 16:15</td>
+<td>docs(testing): report AI evaluation on 39 questions SCRUM-54</td>
+<td>1</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/3124c537145d08ed63f5baaf79502589add7a375">3124c537</a></td>
+<td>08/12/2026 16:15</td>
+<td>test(ai): record live evaluation results and draft judgments SCRUM-54</td>
+<td>2</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/c08b39ac1c30ae0dd2e9ca0c67568a6d0ff0d71e">c08b39ac</a></td>
+<td>08/12/2026 16:05</td>
+<td>docs(eval): document the AI evaluation workflow SCRUM-54</td>
+<td>1</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/b54655d31c83359b9e5e9689e2207ab18908dbbb">b54655d3</a></td>
+<td>08/12/2026 16:05</td>
+<td>feat(eval): score evaluation results and test workflows SCRUM-54</td>
+<td>2</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/e1aa9cac777792fe8fcb89f5406b56b40fa221d1">e1aa9cac</a></td>
+<td>08/12/2026 16:05</td>
+<td>feat(eval): add isolated AI evaluation runner SCRUM-54</td>
+<td>1</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/f81eb343131a705a37daaa6e402f220576ed7ee8">f81eb343</a></td>
+<td>08/12/2026 15:59</td>
+<td>test(ai): label 39 electronics questions for evaluation SCRUM-54</td>
+<td>1</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/096a665eb3000b8dfac7c2b22fe8180da9448507">096a665e</a></td>
+<td>08/12/2026 15:59</td>
+<td>test(ai): add hidden and injection fixtures for evaluation SCRUM-54</td>
+<td>8</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/91ea884d06ef5ff4ed82399a04d7ebb87e98819b">91ea884d</a></td>
+<td>08/12/2026 15:33</td>
+<td>docs(ai-usage): log pull request and commit split session SCRUM-38</td>
+<td>1</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/0dd3332ddf6a88abc92d2ee4051b4e5209e87e9b">0dd3332d</a></td>
+<td>08/12/2026 15:33</td>
+<td>docs(ai-usage): log live Gemini session SCRUM-38</td>
+<td>1</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/ebdd5256c673d35c25b11eab6e3500e223c44099">ebdd5256</a></td>
+<td>08/12/2026 15:33</td>
+<td>docs(ai-usage): log AI panel and app shell session SCRUM-38</td>
+<td>1</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/a8b945e6642905028fd004e691084ca2270ea4b5">a8b945e6</a></td>
+<td>08/12/2026 15:31</td>
+<td>fix(ticket): keep the claimed ticket in view SCRUM-38</td>
+<td>3</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/4c00a8f3d51982166ca8c5e1339ea5466eb68b70">4c00a8f3</a></td>
+<td>08/12/2026 15:30</td>
+<td>refactor(ticket): let callers update loaded ticket data SCRUM-38</td>
+<td>1</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/086e3e07851e4c0334a057b31492b63c91eebc05">086e3e07</a></td>
+<td>08/12/2026 15:30</td>
+<td>fix(frontend): keep drafts when opening the profile SCRUM-38</td>
+<td>2</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/6c9d116ec8762b2fba6630c9bf96bb42da7253a2">6c9d116e</a></td>
+<td>08/12/2026 15:30</td>
+<td>fix(ticket): keep selected buttons legible on hover SCRUM-38</td>
+<td>1</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/1532368a69450a39b1bf38852b5d6d071cebadf1">1532368a</a></td>
+<td>08/12/2026 15:30</td>
+<td>feat(frontend): rebuild the customer navigation bar SCRUM-38</td>
+<td>3</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/5a1111d68645e0cef94c017a4b1fcf0504bb5713">5a1111d6</a></td>
+<td>08/12/2026 15:30</td>
+<td>test(knowledge): use the staff menu on mobile SCRUM-38</td>
+<td>2</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/82d82c12b8da8d8516cd6e83064a4c22e2e7d1f2">82d82c12</a></td>
+<td>08/12/2026 15:30</td>
+<td>feat(frontend): rebuild staff navigation with a responsive rail and menu SCRUM-38</td>
+<td>4</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/ce472457eb5ab83c0c597a864b0eabcb39d388cd">ce472457</a></td>
+<td>08/12/2026 15:30</td>
+<td>fix(frontend): fit ticket and knowledge views to the shell height SCRUM-38</td>
+<td>3</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/b65cf3ab5cde1c32813a42f3525cc7ac70550714">b65cf3ab</a></td>
+<td>08/12/2026 15:29</td>
+<td>feat(frontend): establish the workspace shell layout SCRUM-38</td>
+<td>2</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/17202a0eff8b41e02bd3205717c5ff53208d189b">17202a0e</a></td>
+<td>08/12/2026 15:29</td>
+<td>chore(frontend): remove demo mode from the workspace SCRUM-38</td>
+<td>2</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/4b0aa30c903992b5ac8ff7918b07de8bc34f0bd1">4b0aa30c</a></td>
+<td>08/12/2026 15:29</td>
+<td>chore(frontend): remove the settings placeholder SCRUM-38</td>
+<td>2</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/693625951ff6b3acbd965b46940037d68001716b">69362595</a></td>
+<td>08/12/2026 15:29</td>
+<td>chore(frontend): remove the mock analytics view SCRUM-38</td>
+<td>4</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/688d0635f1d08d0b25ce3138c22f7d1095219e69">688d0635</a></td>
+<td>08/12/2026 15:29</td>
+<td>fix(ticket): collapse the queue when Copilot crowds the ticket SCRUM-38</td>
+<td>3</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/36067e6c709ff4c111b9b41e9bb55e05bf7bb4a4">36067e6c</a></td>
+<td>08/12/2026 15:29</td>
+<td>fix(ticket): cap the queue width at 320 pixels SCRUM-38</td>
+<td>1</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/948ec751e4baa429e75d4ada05a59bb64b1e0d32">948ec751</a></td>
+<td>08/12/2026 15:29</td>
+<td>fix(ticket): render Copilot and citations beside the ticket SCRUM-38</td>
+<td>1</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/022e41a6ccb05852a7792698206039bae198e5e7">022e41a6</a></td>
+<td>08/12/2026 15:29</td>
+<td>refactor(ticket): add a Copilot slot beside ticket details SCRUM-38</td>
+<td>3</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/3e3ca569f89b7179cbd4a4d4c151160dc903439c">3e3ca569</a></td>
+<td>08/12/2026 15:28</td>
+<td>fix(ai): request a strict live reply schema SCRUM-38</td>
+<td>2</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/d24dbb0f8597a69936dc9a837bb75742d47b8fb4">d24dbb0f</a></td>
+<td>08/12/2026 15:28</td>
+<td>fix(ai): require citations when clarifying the product SCRUM-38</td>
+<td>1</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/d64bd7d23cf20aedf75bb88df8b0ad86cf80b390">d64bd7d2</a></td>
+<td>08/12/2026 15:28</td>
+<td>fix(ai): ask for missing product details in live replies SCRUM-38</td>
+<td>2</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/729dc2ba4f4cae06138222fced76b67b9ac6f3d8">729dc2ba</a></td>
+<td>08/12/2026 15:28</td>
+<td>fix(ai): stabilize live prompt field order SCRUM-38</td>
+<td>2</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/565e92177b963d4378102a93422a462c36da962f">565e9217</a></td>
+<td>08/12/2026 15:28</td>
+<td>fix(ai): resolve numbered source citations to chunk IDs SCRUM-38</td>
+<td>4</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/390608a57f431e2415be81f8ae05959f8a8dad7e">390608a5</a></td>
+<td>08/12/2026 15:28</td>
+<td>fix(ai): retry unavailable chat once within the deadline SCRUM-38</td>
+<td>2</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/fb0c10787c3780bc09a880417ffddf0a3c77bc90">fb0c1078</a></td>
+<td>08/12/2026 15:28</td>
+<td>docs(readme): document Gemini chat and the OpenAI override SCRUM-38</td>
+<td>1</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/fa56d608afd79a850dc4ff51f0d67a8e21dad6ba">fa56d608</a></td>
+<td>08/12/2026 15:28</td>
+<td>fix(ai): default live chat to Gemini SCRUM-38</td>
+<td>3</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/ddd185568d54ae1fa794bb793fb5193f00d158ff">ddd18556</a></td>
+<td>08/12/2026 15:28</td>
+<td>fix(ai): select the live chat key by host SCRUM-38</td>
+<td>2</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/fdcdbae668b9de805a43d0918d4b35942456b3a1">fdcdbae6</a></td>
+<td>08/12/2026 15:28</td>
+<td>fix(ticket): strip citations when inserting suggestions SCRUM-38</td>
+<td>1</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/aa271ba6d5ccf75e7b5e6cdea7b53745c6486e50">aa271ba6</a></td>
+<td>08/12/2026 15:28</td>
+<td>feat(ticket): add citation mark stripping helper SCRUM-38</td>
+<td>2</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/e043ddc253b3be4a3516eb5d20300b15c336f29a">e043ddc2</a></td>
+<td>08/12/2026 15:28</td>
+<td>test(frontend): discover ticket tests in Playwright SCRUM-38</td>
+<td>1</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/14d00275a176559508daa1ed0fe5a7a43ef33739">14d00275</a></td>
+<td>08/12/2026 15:28</td>
+<td>docs(readme): explain live AI setup and re-embedding SCRUM-38</td>
+<td>1</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/5fdfdc888ab9185c08d03f07841c0b29c53cb3d0">5fdfdc88</a></td>
+<td>08/12/2026 15:28</td>
+<td>docs(srs): align AI configuration variable names SCRUM-38</td>
+<td>1</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/b891f2aadd4ca39daaa28d0656f8916dc1d90469">b891f2aa</a></td>
+<td>08/12/2026 15:28</td>
+<td>fix(config): align live AI environment variables SCRUM-38</td>
+<td>1</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/c72b7be0e3482246a6bdd1f6fb53f726c7eb2a59">c72b7be0</a></td>
+<td>01/12/2026 22:45</td>
+<td>docs(testing): record full-app smoke run for Copilot SCRUM-48</td>
+<td>2</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/22123da87ecdb1a2de2bfa2d2c108429f5a3a49f">22123da8</a></td>
+<td>01/12/2026 22:41</td>
+<td>docs(ai-usage): log acceptance matrix session SCRUM-48</td>
+<td>1</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/6849e46fb9cea348dd1b9daa25d103bccd8d73d0">6849e46f</a></td>
+<td>01/12/2026 22:39</td>
+<td>docs(testing): add AI Copilot acceptance matrix SCRUM-48 SCRUM-63</td>
+<td>1</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/d85c75a70c25b2f0a0d7c7fa0a5128381934525a">d85c75a7</a></td>
+<td>01/12/2026 22:39</td>
+<td>test(ai): check Copilot HTTP envelope and status codes SCRUM-48</td>
+<td>1</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/915d8617434998e0dd4bc1aef239640645e3a8b0">915d8617</a></td>
+<td>01/12/2026 22:39</td>
+<td>test(ai): cover apply contract cases on PostgreSQL SCRUM-48</td>
+<td>1</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/e43c79aca523107f261e5361d8b109a6d36e4430">e43c79ac</a></td>
+<td>01/12/2026 22:39</td>
+<td>test(ai): cover FR-AI-01/03/04/06/09 and access rechecks in the service SCRUM-48</td>
+<td>1</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/5f1c454af6b6ee383a99950c8a62fab88ba00822">5f1c454a</a></td>
+<td>01/12/2026 22:29</td>
+<td>docs(ai-usage): log sixth review pass SCRUM-38</td>
+<td>1</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/632772bfae899e05f18ff121b37d6175ee33e8d5">632772bf</a></td>
+<td>01/12/2026 22:29</td>
+<td>fix(ai): bound lock waits in discard and history SCRUM-38</td>
+<td>2</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/26e5ee24c9ac19d3080786f48cdad8e5e3cdaf2e">26e5ee24</a></td>
+<td>01/12/2026 22:29</td>
+<td>fix(frontend): follow the app theme instead of the OS dark setting SCRUM-38</td>
+<td>1</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/2eb540aff9fe079b8f3f6cecf39dcfe57256ada8">2eb540af</a></td>
+<td>01/12/2026 22:24</td>
+<td>docs(ai-usage): log fifth review pass SCRUM-38</td>
+<td>1</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/e67731f1acdf203560972581f64bfc6fe97cedfb">e67731f1</a></td>
+<td>01/12/2026 22:24</td>
+<td>fix(ai): keep drafts for an outdated conversation in history SCRUM-38</td>
+<td>2</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/06c6c8967f2295ceee8f766b8ada74867a9dbfaf">06c6c896</a></td>
+<td>01/12/2026 22:10</td>
+<td>docs(ai-usage): log fourth review pass SCRUM-38</td>
+<td>1</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/72a2a33cc678f6e5207ab618ac74cf3e9a0b3ce0">72a2a33c</a></td>
+<td>01/12/2026 22:10</td>
+<td>fix(frontend): confirm before re-inserting a suggestion over edited text SCRUM-38</td>
+<td>1</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/0b74c55922c99fc92c1f9172cb215f727b85c4b1">0b74c559</a></td>
+<td>01/12/2026 22:10</td>
+<td>fix(ai): let the app boot before Ticket and Knowledge providers exist SCRUM-38</td>
+<td>2</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/9821776a6687a0c6a42e6624c419270950c15efb">9821776a</a></td>
+<td>01/12/2026 22:04</td>
+<td>docs(ai-usage): log third review pass SCRUM-38</td>
+<td>1</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/0ce04da266de4ed6640d6b357a244a85027817a0">0ce04da2</a></td>
+<td>01/12/2026 22:04</td>
+<td>fix(frontend): let only the latest history load update Copilot SCRUM-38</td>
+<td>1</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/910d798b32b534c300ed7d6dee0daed518300f48">910d798b</a></td>
+<td>01/12/2026 22:04</td>
+<td>fix(ai): keep source footnotes from reading as draft citations SCRUM-38</td>
+<td>4</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/be3248c5ae017a994a9b73679f7a1513515ffad9">be3248c5</a></td>
+<td>01/12/2026 21:59</td>
+<td>docs(ai-usage): log second review pass SCRUM-38</td>
+<td>1</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/e865413b3deb85550388b856774cba4e6e02cdc6">e865413b</a></td>
+<td>01/12/2026 21:59</td>
+<td>fix(frontend): show the chosen history attempt instead of a stale generate error SCRUM-38</td>
+<td>1</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/6d37bc72a1c53fcadc12cb8a50c3ea45fefe787d">6d37bc72</a></td>
+<td>01/12/2026 21:59</td>
+<td>fix(ai): reject [n] markers that point past the cited sources FR-AI-05 SCRUM-38</td>
+<td>2</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/a4b7092b307a4990a4054295fd6432c612f7081e">a4b7092b</a></td>
+<td>01/12/2026 21:53</td>
+<td>docs(ai-usage): correct TC ids and log the review session SCRUM-38</td>
+<td>1</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/da93db44a2c9fb20f8976e91ea3c775e78a0d66a">da93db44</a></td>
+<td>01/12/2026 21:52</td>
+<td>fix(frontend): reset Copilot state when switching tickets SCRUM-38</td>
+<td>1</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/414bab3c8d09389cba0a0f04715d0d1dc6ac498a">414bab3c</a></td>
+<td>01/12/2026 21:52</td>
+<td>fix(frontend): let agents copy the Copilot draft and excerpts SCRUM-38</td>
+<td>1</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/297a3a0b64e3b6d3f173db0449e11e6dc448cc5e">297a3a0b</a></td>
+<td>01/12/2026 21:52</td>
+<td>test(ai): restore provider client tests incl. TC-AI-05 timeout SCRUM-48</td>
+<td>1</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/61e1775e37b2cd4a334d5644822fdad6c43c87e6">61e1775e</a></td>
+<td>01/12/2026 21:52</td>
+<td>test(ai): restore PII masking cases for the prompt redactor SCRUM-48</td>
+<td>1</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/e923c087f2d0bb8366ba0f1430de68b78ce6b99b">e923c087</a></td>
+<td>01/12/2026 21:52</td>
+<td>test(ai): align adapter and PostgreSQL test names with SRS ids SCRUM-48</td>
+<td>2</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/be0360115b6f7cda13d5b8ea1b2fe0fcd842ad96">be036011</a></td>
+<td>01/12/2026 21:52</td>
+<td>test(ai): name service tests after SRS TC-AI ids and add timeout cases SCRUM-48</td>
+<td>1</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/2829d4acb15b513e2b78fbe105a1596875cfe0cc">2829d4ac</a></td>
+<td>01/12/2026 21:52</td>
+<td>fix(ai): keep exact matches whose similarity rounds above 1 SCRUM-38</td>
+<td>2</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/726de8924053264a91fbd3876f939abeb7b7240d">726de892</a></td>
+<td>01/12/2026 21:52</td>
+<td>fix(ai): lock the ticket before discarding a suggestion SCRUM-38</td>
+<td>2</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/c5e7b384665c7ef07c9203554f103cd4082ee009">c5e7b384</a></td>
+<td>01/12/2026 21:52</td>
+<td>fix(ai): rate-limit suggestion generation per agent FR-AI-09 SCRUM-38</td>
+<td>2</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/c9ecee11d864fc6c51cddc20aecd04ef227dd2ab">c9ecee11</a></td>
+<td>01/12/2026 21:44</td>
+<td>docs(ai-usage): drop first-person wording in Copilot log SCRUM-38</td>
+<td>1</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/959c0720fba0e2f6a040858e8bbef92ace8e18ad">959c0720</a></td>
+<td>01/12/2026 21:44</td>
+<td>docs(ai-usage): record my own review and testing of the Copilot work SCRUM-38</td>
+<td>1</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/f08f07f6ac1e46d7278811ae4064e7375a75b14c">f08f07f6</a></td>
+<td>01/12/2026 21:43</td>
+<td>docs(ai-usage): split Copilot log into sessions and record my decisions SCRUM-38</td>
+<td>1</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/0988995722a2fdc0495734ac03fbe46a839f43dd">09889957</a></td>
+<td>01/12/2026 21:41</td>
+<td>docs(ai-usage): log Copilot skeleton migration session SCRUM-38</td>
+<td>1</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/8fd54aedc2daaa33486599844cdca9a1484d3bc4">8fd54aed</a></td>
+<td>01/12/2026 21:39</td>
+<td>fix(frontend): collapse ticket queue when Copilot opens on desktop SCRUM-38</td>
+<td>1</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/2b13278beedcf047c1f1fa1bde3664fa10cfda41">2b13278b</a></td>
+<td>01/12/2026 21:39</td>
+<td>feat(frontend): replace mock AI card with Copilot panel SCRUM-38</td>
+<td>6</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/c556a3e3966859fe373c379e037ec8795b55ad64">c556a3e3</a></td>
+<td>01/12/2026 21:39</td>
+<td>feat(frontend): add Copilot state hook on aiWorkflowApi SCRUM-38</td>
+<td>1</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/9b4274e6b7ba9e2efd79b09535b54eef3b6d77d1">9b4274e6</a></td>
+<td>01/12/2026 21:39</td>
+<td>feat(frontend): add Copilot panel styles SCRUM-38</td>
+<td>1</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/d26689ad7f77a1cfeb297b501d8ce8b87df12813">d26689ad</a></td>
+<td>01/12/2026 21:39</td>
+<td>test(ai): verify snapshots and concurrent apply on PostgreSQL SCRUM-48</td>
+<td>1</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/cb9012c1cbef071f9498c76b58a2495e7e203667">cb9012c1</a></td>
+<td>01/12/2026 21:39</td>
+<td>test(ai): cover abstention, citation checks and redaction SCRUM-48</td>
+<td>1</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/f647deaf7da9e269e45ff9b08c14a118f1bfdc6c">f647deaf</a></td>
+<td>01/12/2026 21:39</td>
+<td>test(ai): reject malformed or truncated LLM output SCRUM-48</td>
+<td>1</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/ba92f758925552e9e98f7a6f8eddb9cdc92befe9">ba92f758</a></td>
+<td>01/12/2026 21:39</td>
+<td>test(ai): cover single-use apply and discard rules SCRUM-48</td>
+<td>1</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/65f764bef893d5083f4fbded597c0095e5dcd49f">65f764be</a></td>
+<td>01/12/2026 21:39</td>
+<td>feat(ai): expose generate and history endpoints SCRUM-38</td>
+<td>1</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/5432abcb363f85344e6f966054b5957dc229ba7a">5432abcb</a></td>
+<td>01/12/2026 21:39</td>
+<td>feat(ai): generate grounded suggestions and implement command port SCRUM-38</td>
+<td>1</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/b73fbee6b121683dc330e0e1605c7feddfdb3ca2">b73fbee6</a></td>
+<td>01/12/2026 21:39</td>
+<td>feat(ai): mask PII and secrets before retrieval and prompting SCRUM-38</td>
+<td>1</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/175503b91ecbc774a10f3515dfe2fc5ebd91779a">175503b9</a></td>
+<td>01/12/2026 21:39</td>
+<td>feat(ai): add live LLM adapter with strict JSON answer contract SCRUM-38</td>
+<td>1</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/23f6b4d34de4d7aa110076524ba7541e33245951">23f6b4d3</a></td>
+<td>01/12/2026 21:39</td>
+<td>feat(ai): add bounded HTTP client for the LLM provider SCRUM-38</td>
+<td>1</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/59d78b8845911eeeaa9415227ba26663f1f5c26d">59d78b88</a></td>
+<td>01/12/2026 21:39</td>
+<td>feat(ai): add LLM chat port and deterministic mock adapter SCRUM-38</td>
+<td>2</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/c15b01d51a79d4531a992e304638df8e3c4fc811">c15b01d5</a></td>
+<td>01/12/2026 21:39</td>
+<td>feat(ai): add suggestion repository with apply lock SCRUM-38</td>
+<td>1</td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/257431e967715e284b53e1ffed9883beba42e406">257431e9</a></td>
+<td>01/12/2026 21:39</td>
+<td>feat(ai): map ai_suggestions and citation snapshot entities SCRUM-38</td>
+<td>2</td>
+</tr>
+</tbody>
+</table>
+<h4>Phạm vi tệp và thư mục</h4>
+<p>Số đường dẫn khác nhau xuất hiện trong các commit trên, nhóm theo thư mục cấp cao nhất. Với commit hợp nhất, số tệp được đối chiếu với commit cha thứ nhất.</p>
+<table>
+<thead>
+<tr>
+<th>Thư mục hoặc tệp</th>
+<th>Số đường dẫn</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>.env.example</td>
+<td>1</td>
+</tr>
+<tr>
+<td>DESIGN.md</td>
+<td>1</td>
+</tr>
+<tr>
+<td>README.md</td>
+<td>1</td>
+</tr>
+<tr>
+<td>ai-usage</td>
+<td>2</td>
+</tr>
+<tr>
+<td>backend</td>
+<td>56</td>
+</tr>
+<tr>
+<td>crawler</td>
+<td>21</td>
+</tr>
+<tr>
+<td>docs</td>
+<td>46</td>
+</tr>
+<tr>
+<td>frontend</td>
+<td>89</td>
+</tr>
+<tr>
+<td>infra</td>
+<td>1</td>
+</tr>
+<tr>
+<td>reports</td>
+<td>5</td>
+</tr>
+<tr>
+<td>task</td>
+<td>2</td>
+</tr>
+</tbody>
+</table>
+<h2>4. Pull request đã hợp nhất</h2>
+<table><colgroup><col style="width:8%"/><col style="width:22%"/><col style="width:15%"/><col style="width:40%"/><col style="width:15%"/></colgroup>
+<thead>
+<tr>
+<th>PR</th>
+<th>Nhánh nguồn</th>
+<th>Người mở</th>
+<th>Nội dung</th>
+<th>Commit hợp nhất</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/pull/21">#21</a></td>
+<td>feat/ai-copilot</td>
+<td>Shinkiisme</td>
+<td>feat(ai): AI Copilot RAG on shared skeleton SCRUM-38 SCRUM-48</td>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/11bbf63adcc44c6fc96c445c6b5ad3de3b57aeff">11bbf63a</a></td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/pull/22">#22</a></td>
+<td>feat/workflow-suggestions</td>
+<td>t4lf4n</td>
+<td>feat(ticket): triển khai vòng đời ticket và workflow Apply/Discard SCRUM-36 SCRUM-56</td>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/9d457f012f481167af7c1ab0f140ea1201cd5cef">9d457f01</a></td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/pull/23">#23</a></td>
+<td>feat/identity-auth</td>
+<td>thanhbinh55</td>
+<td>feat(identity): implement Identity Backend &amp; Figma ver3 Frontend SCRUM-35</td>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/7c117095d074f59f8b46c93883e1c44dc9f06e6e">7c117095</a></td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/pull/24">#24</a></td>
+<td>feat/SCRUM-51-electronics-embedding</td>
+<td>Lamnguyen-code</td>
+<td>feat(knowledge): thêm corpus Đồ điện tử và embedding 768 chiều SCRUM-51</td>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/402aa61e30b9fab79d9695cbb78ecfe36b319271">402aa61e</a></td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/pull/25">#25</a></td>
+<td>feat/knowledge-scrum37</td>
+<td>Lamnguyen-code</td>
+<td>feat(knowledge): implement Knowledge Base APIs and K01–K06 UI SCRUM-37</td>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/ff45eee64a9f739332a0d89eac93782f9cd07cb6">ff45eee6</a></td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/pull/26">#26</a></td>
+<td>test/identity-scrum45</td>
+<td>thanhbinh55</td>
+<td>test(identity): add unit and Postgres integration tests SCRUM-45</td>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/fb6f07e8dd1b3d02760043669229f0c7924b29ef">fb6f07e8</a></td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/pull/27">#27</a></td>
+<td>feat/e2e-freeze-scrum40</td>
+<td>thanhbinh55</td>
+<td>test(e2e): full E2E integration, electronics seed script, and QA summary (SCRUM-39, SCRUM-40, SCRUM-49)</td>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/ee56bb680fa8d1d52586f7f743e95a0bab3f09c2">ee56bb68</a></td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/pull/28">#28</a></td>
+<td>test/knowledge-scrum47</td>
+<td>Lamnguyen-code</td>
+<td>test(knowledge): validate upload, worker leases, retry and archive SCRUM-47</td>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/8f065cc9469036b2a62c1beb04ff48cf9624fe14">8f065cc9</a></td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/pull/29">#29</a></td>
+<td>feat/ai-copilot-layout</td>
+<td>Shinkiisme</td>
+<td>fix(frontend): restore AI panel as right-hand column SCRUM-38</td>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/ed973e548c066fc706769173f11d190f33b2afc8">ed973e54</a></td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/pull/30">#30</a></td>
+<td>feat/frontend-shell-v3</td>
+<td>Shinkiisme</td>
+<td>feat(frontend): rebuild app shell to Figma v3 SCRUM-38</td>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/19664069f7f6fe6968156ca5b26e99c02ecdf6bd">19664069</a></td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/pull/31">#31</a></td>
+<td>feat/ai-live-config</td>
+<td>Shinkiisme</td>
+<td>fix(ai): run Copilot on live Gemini with reliable citations SCRUM-38</td>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/35951d136dcffaecd9f62eff16ddf6464d4ce735">35951d13</a></td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/pull/32">#32</a></td>
+<td>fix/identity-security-ux</td>
+<td>thanhbinh55</td>
+<td>fix(identity): harden auth resolver, agent open counts, event names, and auth UX SCRUM-45</td>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/c3682217f95516b0333e7b3c15f5fe9b35968fc5">c3682217</a></td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/pull/33">#33</a></td>
+<td>test/ai-evaluation-scrum54</td>
+<td>Shinkiisme</td>
+<td>test(ai): evaluate Copilot on 39 labelled questions SCRUM-54</td>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/6ff686a3fbb71f7ab886974dd2268c2b67ed0ee1">6ff686a3</a></td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/pull/34">#34</a></td>
+<td>docs/template3-ai-cases-scrum63</td>
+<td>Shinkiisme</td>
+<td>docs(template3): add AI Copilot test cases and results SCRUM-63</td>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/fba1aa0b54718ec1cd85da074794b4583449a225">fba1aa0b</a></td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/pull/35">#35</a></td>
+<td>fix/ticket-ui-v3</td>
+<td>Shinkiisme</td>
+<td>feat(ticket): align the app with Figma v3 and fix navigation SCRUM-36</td>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/36f8e852eeda396cfb8b447972cd2dafbd3b5d4b">36f8e852</a></td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/pull/36">#36</a></td>
+<td>feat/ui-enhancements-p1</td>
+<td>Shinkiisme</td>
+<td>feat(frontend): add Hỏi đáp, article editor and AI ticket tools SCRUM-67</td>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/cdb65f0b08285c11d863fc25a00ba001152ce55b">cdb65f0b</a></td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/pull/37">#37</a></td>
+<td>feat/identity-lockout-routing</td>
+<td>thanhbinh55</td>
+<td>feat(identity): login lockout V6, admin unlock API, and agent routing port SCRUM-68</td>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/4aa952606eca6a5ba8e2376690e5d5dfcd2440d1">4aa95260</a></td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/pull/38">#38</a></td>
+<td>feat/ticket-ai-summary-routing</td>
+<td>t4lf4n</td>
+<td>feat(ticket): tóm tắt, phân loại và gợi ý định tuyến phiếu SCRUM-70</td>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/faf23cb1f74c20c116532ba5cb14f3499b752079">faf23cb1</a></td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/pull/40">#40</a></td>
+<td>feat/admin-unlock-ui</td>
+<td>thanhbinh55</td>
+<td>feat(identity): expose locked status in agent list and add admin unlock button SCRUM-68</td>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/098d5d9c9e0233acb0b8af20678a74faf2305aa6">098d5d9c</a></td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/pull/41">#41</a></td>
+<td>fix/ticket-detail-giaphuc</td>
+<td>t4lf4n</td>
+<td>fix(ticket): sửa quyền đóng phiếu, gửi câu hỏi và lịch sử trạng thái SCRUM-36</td>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/69a9a0c7f59caf739203fa8f83184e5e4c28bea7">69a9a0c7</a></td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/pull/42">#42</a></td>
+<td>feat/knowledge-authoring-hybrid</td>
+<td>Lamnguyen-code</td>
+<td>Feat/knowledge authoring hybrid scrum 69</td>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/0b0cab08d69bf9c4aae4c1e812e6d16cfe16c025">0b0cab08</a></td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/pull/43">#43</a></td>
+<td>fix/identity-security-hardening</td>
+<td>thanhbinh55</td>
+<td>fix(identity): harden auth concurrency, logout, CSRF/cookie, admin bootstrap and ops SCRUM-68</td>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/35c3e5c43323288d77f33beb8adaec2afacab971">35c3e5c4</a></td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/pull/44">#44</a></td>
+<td>Shinkiisme/ai-copilot-guards</td>
+<td>Shinkiisme</td>
+<td>fix(ai): chặn gợi ý khi Agent bị vô hiệu hóa hoặc phiếu đã đổi SCRUM-48</td>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/f37e5acec24609437519a9cd4790e159afccd212">f37e5ace</a></td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/pull/45">#45</a></td>
+<td>feat/article-version-guard</td>
+<td>Shinkiisme</td>
+<td>feat(knowledge): gửi expectedVersion và chặn bài quá 360.000 ký tự SCRUM-67</td>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/abff7dfa66ace68e71b29edf7904bd9278a7fca7">abff7dfa</a></td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/pull/46">#46</a></td>
+<td>fix/auto-logout-disabled</td>
+<td>Shinkiisme</td>
+<td>fix(identity): tự đăng xuất khi tài khoản bị vô hiệu hóa hoặc phiên hết hạn SCRUM-67</td>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/b951e4d9cad9ff0aa216391c2535b8630038ed23">b951e4d9</a></td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/pull/47">#47</a></td>
+<td>codex/seed-demo-reliability</td>
+<td>thanhbinh55</td>
+<td>fix(infra): nạp lại dữ liệu demo còn thiếu</td>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/c2c7f81ab16e9cc8984f02c63eb15dc50ea58ea4">c2c7f81a</a></td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/pull/48">#48</a></td>
+<td>fix/scrum-53-claim-visibility</td>
+<td>t4lf4n</td>
+<td>fix(ticket): trả 404 khi Agent không thấy phiếu cần nhận SCRUM-53</td>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/2e3ff935941d9257f20a713bac9381f0fdb55eee">2e3ff935</a></td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/pull/49">#49</a></td>
+<td>codex/clarune-ui-polish</td>
+<td>thanhbinh55</td>
+<td>fix(ui): bổ sung logo, link nguồn và bỏ phiếu</td>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/2034666571a74aeaa38d5b044c8d845f49ca3df0">20346665</a></td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/pull/50">#50</a></td>
+<td>docs/srs-uc20-22</td>
+<td>Shinkiisme</td>
+<td>docs(srs): đặc tả UC-20 đến UC-22 SCRUM-63</td>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/dcd7b2723d7722a02a447ed1c289be176980856a">dcd7b272</a></td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/pull/51">#51</a></td>
+<td>fix/ui-ux-review</td>
+<td>Shinkiisme</td>
+<td>fix(ui): resolve the eight problems found in the UI review SCRUM-63</td>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/065bd7e12c7821c19320d1b00ba157d1ced4a0a3">065bd7e1</a></td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/pull/52">#52</a></td>
+<td>fix/ui-ux-audit</td>
+<td>Shinkiisme</td>
+<td>fix(ui): sửa các lỗi từ đợt rà soát UI/UX toàn diện SCRUM-63</td>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/3054aa2dcf54f7a217d456729db170cecb11d91c">3054aa2d</a></td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/pull/53">#53</a></td>
+<td>docs/t3-binh</td>
+<td>thanhbinh55</td>
+<td>docs(template3): bàn giao kiểm thử tài khoản và AI usage SCRUM-71</td>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/4fc5ae433cb83412d4c357cd05e1ce9d9bd09b9e">4fc5ae43</a></td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/pull/54">#54</a></td>
+<td>docs/t3-quy-phuc</td>
+<td>Shinkiisme</td>
+<td>docs(template3): bổ sung minh chứng ca 26-30 và 81-106 (SCRUM-74)</td>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/ee61e162c8826495a3d35448379e2ddbde49bf33">ee61e162</a></td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/pull/55">#55</a></td>
+<td>docs/t3-gia-phuc</td>
+<td>t4lf4n</td>
+<td>docs(template3): bàn giao ca Ticket 31–55 và sửa tranh nhận phiếu SCRUM-72, SCRUM-53</td>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/d62dfa3535e8ea2505058399d41b7a675a4ea2f6">d62dfa35</a></td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/pull/56">#56</a></td>
+<td>docs/t3-lam</td>
+<td>Lamnguyen-code</td>
+<td>docs(template3): convert to markdown and evidence SCRUM-73</td>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/6e1442b242c217a7f9a6248102a6934339210f86">6e1442b2</a></td>
+</tr>
+<tr>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/pull/57">#57</a></td>
+<td>codex/template3-final</td>
+<td>thanhbinh55</td>
+<td>docs(template3): chốt hồ sơ kiểm thử SCRUM-72 và SCRUM-73</td>
+<td><a href="https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/commit/472af053b52121f138875d545f37d8e3fd1741f8">472af053</a></td>
+</tr>
+</tbody>
+</table>
+</div>
+<template id="tpl-header"><div class="template-header-bar"><div class="header-tab">Nhập môn công nghệ phần mềm</div><div class="header-title">Template 3 — Lịch sử Git</div></div></template>
+<template id="tpl-footer"><div class="template-footer-bar"><div class="footer-left">ĐH Khoa học tự nhiên TP HCM | Bộ môn Công nghệ phần mềm</div><div class="footer-tab">Trang <span class="pn"></span></div></div></template>
+<a href="#trang-bia" class="back-to-top">▲ Lên đầu trang</a>
+<script>
+(function () {
+  var pages = document.getElementById('pages'), src = document.getElementById('source');
+  var HEAD = document.getElementById('tpl-header').innerHTML, FOOT = document.getElementById('tpl-footer').innerHTML;
+  var pg, bd, n = 0;
+
+  function newPage() {
+    n++; pg = document.createElement('section'); pg.className = 'page';
+    pg.innerHTML = HEAD + '<div class="page-body"></div>' + FOOT;
+    pg.querySelector('.pn').textContent = n;
+    pages.appendChild(pg); bd = pg.querySelector('.page-body');
+  }
+  function fits() { return bd.scrollHeight <= bd.clientHeight; }
+  function probe(node) { bd.appendChild(node); var ok = fits(); bd.removeChild(node); return ok; }
+  function maxK(cnt, make) {
+    var lo = 0, hi = cnt;
+    while (lo < hi) { var m = Math.ceil((lo + hi) / 2); if (probe(make(m))) lo = m; else hi = m - 1; }
+    return lo;
+  }
+  function stripIds(e) { e.removeAttribute('id'); e.querySelectorAll('[id]').forEach(function (x) { x.removeAttribute('id'); }); }
+
+  // Tách đoạn văn theo từ/khoảng trắng, giữ tối thiểu 2 dòng mỗi bên (orphans/widows)
+  function textSplit(el) {
+    var txt = el.textContent, N = txt.length;
+    function part(a, b) {
+      var c = el.cloneNode(true), pos = 0, ns = [], w = document.createTreeWalker(c, NodeFilter.SHOW_TEXT);
+      while (w.nextNode()) ns.push(w.currentNode);
+      ns.forEach(function (x) {
+        var L = x.nodeValue.length, s = Math.max(a - pos, 0), e = Math.min(b - pos, L);
+        x.nodeValue = e > s ? x.nodeValue.slice(s, e) : ''; pos += L;
+      });
+      c.querySelectorAll('*').forEach(function (x) { if (!x.textContent && !x.querySelector('img,br')) x.remove(); });
+      return c;
+    }
+    bd.appendChild(el); var lh = parseFloat(getComputedStyle(el).lineHeight) || 24; bd.removeChild(el);
+    function lines(node) { bd.appendChild(node); var h = node.getBoundingClientRect().height; bd.removeChild(node); return Math.round(h / lh); }
+    var lo = 0, hi = N;
+    while (lo < hi) { var m = Math.ceil((lo + hi) / 2); if (probe(part(0, m))) lo = m; else hi = m - 1; }
+    var b = txt.lastIndexOf(' ', lo);
+    for (var t = 0; t < 12 && b > 0; t++) {
+      var head = part(0, b), tail = part(b + 1, N);
+      if (lines(head) < 2) return null;
+      if (lines(tail) >= 2) { stripIds(tail); return [head, tail]; }
+      b = txt.lastIndexOf(' ', b - 40);
+    }
+    return null;
+  }
+
+  // Tách khối dài thành [phần đầu vừa trang, phần còn lại]
+  function split(el) {
+    var t = el.tagName, kids, mk, k, tail;
+    if (t === 'P') return textSplit(el);
+    if (t === 'UL' || t === 'OL') {
+      kids = [].slice.call(el.children);
+      mk = function (a, b) { var c = el.cloneNode(false); kids.slice(a, b).forEach(function (x) { c.appendChild(x.cloneNode(true)); }); return c; };
+      k = maxK(kids.length, function (m) { return mk(0, m); });
+      if (k < 1 || k >= kids.length) return null;
+      if (k === 1 && /:\s*$/.test(kids[0].textContent)) return null; // nhãn không đứng một mình cuối trang
+      tail = mk(k, kids.length); stripIds(tail);
+      if (t === 'OL') tail.setAttribute('start', (parseInt(el.getAttribute('start') || 1, 10)) + k);
+      return [mk(0, k), tail];
+    }
+    if (t === 'TABLE') {
+      var th = el.querySelector('thead'), rows = [].slice.call(el.tBodies[0] ? el.tBodies[0].rows : []), hdr = null;
+      if (!th && rows[0] && rows[0].querySelector('th') && !rows[0].querySelector('td')) hdr = rows.shift();
+      mk = function (a, b) {
+        var c = el.cloneNode(false); var cols=el.querySelector("colgroup"); if(cols) c.appendChild(cols.cloneNode(true)); if (th) c.appendChild(th.cloneNode(true));
+        var tb = document.createElement('tbody'); if (hdr) tb.appendChild(hdr.cloneNode(true));
+        rows.slice(a, b).forEach(function (r) { tb.appendChild(r.cloneNode(true)); });
+        c.appendChild(tb); return c;
+      };
+      k = maxK(rows.length, function (m) { return mk(0, m); });
+      if (k < 1 || k >= rows.length) return null;
+      tail = mk(k, rows.length); stripIds(tail); return [mk(0, k), tail];
+    }
+    if (t === 'BLOCKQUOTE' || t === 'DIV') {
+      kids = [].slice.call(el.children);
+      mk = function (a, b) { var c = el.cloneNode(false); kids.slice(a, b).forEach(function (x) { c.appendChild(x.cloneNode(true)); }); return c; };
+      k = maxK(kids.length, function (m) { return mk(0, m); });
+      if (k < 1 || k >= kids.length) return null;
+      tail = mk(k, kids.length); stripIds(tail); return [mk(0, k), tail];
+    }
+    return null;
+  }
+
+  function keepNext(e) {
+    return /^(H[1-6]|HR)$/.test(e.tagName) || (e.tagName === 'UL' && e.children.length === 1 && /:\s*$/.test(e.textContent));
+  }
+
+  // Sang trang mới; heading/hr/nhãn mồ côi cuối trang được đẩy theo sang trang sau
+  function breakPage(q) {
+    var mv = [];
+    while (bd.children.length > 1 && keepNext(bd.lastElementChild)) mv.unshift(bd.removeChild(bd.lastElementChild));
+    newPage(); q.unshift.apply(q, mv);
+  }
+
+  function place(blocks) {
+    var q = blocks.slice();
+    while (q.length) {
+      var el = q.shift();
+      if (el.classList.contains('page-break-before')) {
+        el.classList.remove('page-break-before');
+        if (bd.children.length) { q.unshift(el); breakPage(q); continue; }
+      }
+      if (el.tagName === 'HR' && !bd.children.length) continue;
+      bd.appendChild(el);
+      if (fits()) continue;
+      bd.removeChild(el);
+      var s = split(el);
+      if (s) { bd.appendChild(s[0]); q.unshift(s[1]); breakPage(q); }
+      else if (bd.children.length) { q.unshift(el); breakPage(q); }
+      else { bd.appendChild(el); breakPage(q); }
+    }
+  }
+
+  function toc() {
+    document.querySelectorAll('.toc-link').forEach(function (a) {
+      var id = a.getAttribute('href').slice(1), t = document.getElementById(id), box = t && t.closest('.page'), num = a.querySelector('.toc-page-num');
+      if (box && num) num.textContent = box.querySelector('.pn').textContent;
+    });
+  }
+  function run() {
+    newPage(); place([].slice.call(src.children)); src.remove(); toc(); document.documentElement.dataset.ready="true"; }
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(run); else run();
+})();
+</script>
+</body></html>

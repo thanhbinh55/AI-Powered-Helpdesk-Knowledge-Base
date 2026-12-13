@@ -27,7 +27,9 @@ import vn.edu.hcmus.helpdesk.identity.application.AuthApplicationService;
 import vn.edu.hcmus.helpdesk.identity.port.UserPrincipalPort;
 
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
@@ -512,6 +514,61 @@ class IdentityPostgresTest {
         assertThat(unlockedEntry).isNotNull();
         assertThat(unlockedEntry.path("locked").asBoolean()).isFalse();
         assertThat(unlockedEntry.path("lockedUntil").isNull()).isTrue();
+    }
+
+    @Test
+    void adminAgentListFiltersBySearchQueryAndPaginatesDeterministically() throws Exception {
+        String adminPass = randomPassword();
+        String agentPass = randomPassword();
+        String adminEmail = createDirectUser(uniqueEmail("admin-q"), adminPass, "ADMIN");
+        String adminToken = login(adminEmail, adminPass).accessToken();
+
+        String tag = UUID.randomUUID().toString().substring(0, 8);
+        Set<String> expectedEmails = new HashSet<>();
+        for (int i = 1; i <= 6; i++) {
+            String email = createDirectUser(uniqueEmail("filtergroup-" + tag + "-" + i), agentPass, "AGENT");
+            db.update("update users set full_name = ? where email = ?", "Nhân Viên " + tag + " Số " + i, email);
+            expectedEmails.add(email);
+        }
+        String unrelated = createDirectUser(uniqueEmail("other-" + tag), agentPass, "AGENT");
+        db.update("update users set full_name = ? where email = ?", "Người Ngoài Nhóm " + tag, unrelated);
+
+        MvcResult p0 = mvc.perform(get("/api/v1/admin/agents")
+                        .header("Authorization", "Bearer " + adminToken)
+                        .param("status", "ALL")
+                        .param("q", "filtergroup-" + tag)
+                        .param("page", "0")
+                        .param("size", "4"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.page.totalElements").value(6))
+                .andExpect(jsonPath("$.page.totalPages").value(2))
+                .andExpect(jsonPath("$.data.length()").value(4))
+                .andReturn();
+
+        MvcResult p1 = mvc.perform(get("/api/v1/admin/agents")
+                        .header("Authorization", "Bearer " + adminToken)
+                        .param("status", "ALL")
+                        .param("q", "filtergroup-" + tag)
+                        .param("page", "1")
+                        .param("size", "4"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.length()").value(2))
+                .andReturn();
+
+        Set<String> seenEmails = new HashSet<>();
+        objectMapper.readTree(p0.getResponse().getContentAsString()).path("data")
+                .forEach(item -> seenEmails.add(item.path("email").asText()));
+        objectMapper.readTree(p1.getResponse().getContentAsString()).path("data")
+                .forEach(item -> seenEmails.add(item.path("email").asText()));
+        assertThat(seenEmails).containsExactlyInAnyOrderElementsOf(expectedEmails);
+
+        mvc.perform(get("/api/v1/admin/agents")
+                        .header("Authorization", "Bearer " + adminToken)
+                        .param("status", "ALL")
+                        .param("q", "%")
+                        .param("size", "20"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data[?(@.email=='" + unrelated + "')]").isEmpty());
     }
 
     @Test

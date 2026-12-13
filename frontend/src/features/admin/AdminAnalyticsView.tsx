@@ -106,10 +106,10 @@ export function AdminAnalyticsView() {
       <p>Số phiếu theo trạng thái và theo người phụ trách.</p>
       <div aria-live="polite">{loading && 'Đang tải…'}</div>
       <div className="analytics-stack">
-        <div className="analytics-copy" aria-hidden="true">LIÊN 2 · LƯU NỘI BỘ</div>
+        <div className="analytics-copy" aria-hidden="true" />
         <article aria-busy={loading}>
           <header>
-            <h2 className="font-clarune-condensed">BẢNG THỐNG KÊ PHIẾU · LIÊN 1</h2>
+            <h2 className="font-clarune-condensed">BẢNG THỐNG KÊ PHIẾU</h2>
             {data && <time dateTime={data.generatedAt}>SỐ LIỆU LẤY LÚC {data.timestamp}</time>}
           </header>
           {loading && <div className="analytics-skeleton" aria-hidden="true" />}

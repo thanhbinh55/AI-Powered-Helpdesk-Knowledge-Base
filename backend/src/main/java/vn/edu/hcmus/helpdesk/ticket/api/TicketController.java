@@ -71,6 +71,15 @@ public class TicketController {
         return service.listTickets(actor, filters, page, size);
     }
 
+    @GetMapping("/cursor")
+    CursorPageResponse<TicketDto> listTicketsByCursor(
+            @CurrentActor ActorPrincipal actor,
+            @ModelAttribute TicketListQuery filters,
+            @RequestParam(required = false) String cursor,
+            @RequestParam(defaultValue = "12") int size) {
+        return service.listTicketsByCursor(actor, filters, cursor, size);
+    }
+
     @GetMapping("/{id}")
     ApiResponse<TicketDto> getTicket(@CurrentActor ActorPrincipal actor, @PathVariable UUID id) {
         return ApiResponse.of(service.getTicket(actor, id));

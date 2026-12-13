@@ -1,6 +1,9 @@
 package vn.edu.hcmus.helpdesk.ticket.application;
 
+import jakarta.persistence.criteria.CriteriaBuilder;
+import jakarta.persistence.criteria.CriteriaQuery;
 import jakarta.persistence.criteria.Predicate;
+import jakarta.persistence.criteria.Root;
 import java.time.Instant;
 import java.util.*;
 import lombok.RequiredArgsConstructor;
@@ -9,6 +12,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.*;
 import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.multipart.MultipartFile;
+import vn.edu.hcmus.helpdesk.common.api.CursorCodec;
+import vn.edu.hcmus.helpdesk.common.api.CursorPageResponse;
 import vn.edu.hcmus.helpdesk.common.api.PageResponse;
 import vn.edu.hcmus.helpdesk.common.ai.PromptRedactor;
 import vn.edu.hcmus.helpdesk.common.error.*;
@@ -87,32 +92,98 @@ public class TicketApplicationService implements TicketContextProvider {
     public PageResponse<TicketDto> listTickets(ActorPrincipal actor, TicketListQuery criteria, int page, int size) {
         var paging = criteria.paging(page, size);
         UUID assignee = parseAssignee(actor, criteria.assignedTo());
-        String keyword = criteria.q();
-        Page<Ticket> result = tickets.findAll((root, query, cb) -> {
-            List<Predicate> filters = new ArrayList<>();
-            if (actor.isCustomer()) filters.add(cb.equal(root.get("requesterId"), actor.userId()));
-            if (actor.isAgent()) {
-                filters.add(cb.or(cb.equal(root.get("assignedAgentId"), actor.userId()),
-                        cb.and(cb.equal(root.get("status"), TicketStatus.OPEN), cb.isNull(root.get("assignedAgentId")))));
-            }
-            if (criteria.status() != null) filters.add(cb.equal(root.get("status"), criteria.status()));
-            if (assignee != null) filters.add(cb.equal(root.get("assignedAgentId"), assignee));
-            if (criteria.createdFrom() != null) {
-                filters.add(cb.greaterThanOrEqualTo(root.get("createdAt"), criteria.createdFrom()));
-            }
-            if (criteria.createdBefore() != null) {
-                filters.add(cb.lessThan(root.get("createdAt"), criteria.createdBefore()));
-            }
-            if (keyword != null && !keyword.isBlank()) {
-                String term = keyword.strip().toLowerCase(Locale.ROOT);
-                filters.add(cb.or(cb.gt(cb.locate(cb.lower(root.get("subject")), term), 0),
-                        cb.gt(cb.locate(cb.lower(root.get("ticketNumber")), term), 0)));
-            }
-            return cb.and(filters.toArray(Predicate[]::new));
-        }, paging);
+        Page<Ticket> result = tickets.findAll((root, query, cb) -> buildTicketPredicate(actor, criteria, assignee, root, cb), paging);
         Map<UUID, String> names = userNames(result.getContent());
         var eligible = eligibleRecommendations(result.getContent(), actor);
         return PageResponse.from(result.map(t -> TicketDto.from(t, names, eligible, openClaimReceipt(t, actor), null)));
+    }
+
+    /** Keyset-paginated ticket feed for cursor-based infinite scroll. */
+    @Transactional(readOnly = true)
+    public CursorPageResponse<TicketDto> listTicketsByCursor(
+            ActorPrincipal actor, TicketListQuery criteria, String cursor, int size) {
+        criteria.validateCursorParams(size);
+        UUID assignee = parseAssignee(actor, criteria.assignedTo());
+        TicketListQuery.Order order = criteria.effectiveOrder();
+        Instant cursorTime = null;
+        UUID cursorId = null;
+        if (cursor != null && !cursor.isBlank()) {
+            String[] parts = CursorCodec.decode(cursor, 4);
+            if (!order.name().equals(parts[0])) {
+                throw CursorCodec.invalidCursor();
+            }
+            cursorTime = CursorCodec.parseInstant(parts[1], parts[2]);
+            cursorId = CursorCodec.parseUuid(parts[3]);
+        }
+
+        CriteriaBuilder cb = entityManager.getCriteriaBuilder();
+        CriteriaQuery<Ticket> cq = cb.createQuery(Ticket.class);
+        Root<Ticket> root = cq.from(Ticket.class);
+        Predicate base = buildTicketPredicate(actor, criteria, assignee, root, cb);
+        String field = order.field();
+        if (cursorTime != null && cursorId != null) {
+            var timePath = root.<Instant>get(field);
+            var idPath = root.<UUID>get("id");
+            Predicate keyset = order.descending()
+                    ? cb.or(cb.lessThan(timePath, cursorTime),
+                            cb.and(cb.equal(timePath, cursorTime), cb.lessThan(idPath, cursorId)))
+                    : cb.or(cb.greaterThan(timePath, cursorTime),
+                            cb.and(cb.equal(timePath, cursorTime), cb.greaterThan(idPath, cursorId)));
+            cq.where(base, keyset);
+        } else {
+            cq.where(base);
+        }
+        cq.orderBy(
+                order.descending() ? cb.desc(root.get(field)) : cb.asc(root.get(field)),
+                order.descending() ? cb.desc(root.get("id")) : cb.asc(root.get("id")));
+
+        List<Ticket> rows = entityManager.createQuery(cq).setMaxResults(size + 1).getResultList();
+        boolean hasNext = rows.size() > size;
+        List<Ticket> pageRows = hasNext ? rows.subList(0, size) : rows;
+        String nextCursor = null;
+        if (hasNext && !pageRows.isEmpty()) {
+            Ticket last = pageRows.getLast();
+            Instant sortTime = "createdAt".equals(field) ? last.getCreatedAt() : last.getUpdatedAt();
+            nextCursor = CursorCodec.encode(
+                    order.name(),
+                    Long.toString(sortTime.getEpochSecond()),
+                    Integer.toString(sortTime.getNano()),
+                    last.getId().toString());
+        }
+        Long totalElements = (cursor == null || cursor.isBlank())
+                ? tickets.count((r, q, builder) -> buildTicketPredicate(actor, criteria, assignee, r, builder))
+                : null;
+        Map<UUID, String> names = userNames(pageRows);
+        var eligible = eligibleRecommendations(pageRows, actor);
+        List<TicketDto> dtos = pageRows.stream()
+                .map(t -> TicketDto.from(t, names, eligible, openClaimReceipt(t, actor), null))
+                .toList();
+        return CursorPageResponse.of(dtos, size, hasNext, nextCursor, totalElements);
+    }
+
+    private Predicate buildTicketPredicate(ActorPrincipal actor, TicketListQuery criteria, UUID assignee,
+                                           Root<Ticket> root, CriteriaBuilder cb) {
+        List<Predicate> filters = new ArrayList<>();
+        if (actor.isCustomer()) filters.add(cb.equal(root.get("requesterId"), actor.userId()));
+        if (actor.isAgent()) {
+            filters.add(cb.or(cb.equal(root.get("assignedAgentId"), actor.userId()),
+                    cb.and(cb.equal(root.get("status"), TicketStatus.OPEN), cb.isNull(root.get("assignedAgentId")))));
+        }
+        if (criteria.status() != null) filters.add(cb.equal(root.get("status"), criteria.status()));
+        if (assignee != null) filters.add(cb.equal(root.get("assignedAgentId"), assignee));
+        if (criteria.createdFrom() != null) {
+            filters.add(cb.greaterThanOrEqualTo(root.get("createdAt"), criteria.createdFrom()));
+        }
+        if (criteria.createdBefore() != null) {
+            filters.add(cb.lessThan(root.get("createdAt"), criteria.createdBefore()));
+        }
+        String keyword = criteria.q();
+        if (keyword != null && !keyword.isBlank()) {
+            String term = keyword.strip().toLowerCase(Locale.ROOT);
+            filters.add(cb.or(cb.gt(cb.locate(cb.lower(root.get("subject")), term), 0),
+                    cb.gt(cb.locate(cb.lower(root.get("ticketNumber")), term), 0)));
+        }
+        return cb.and(filters.toArray(Predicate[]::new));
     }
 
     private UUID parseAssignee(ActorPrincipal actor, String value) {

@@ -1,5 +1,6 @@
 import { apiClient, ApiClientError } from '../lib/apiClient';
 import {
+  CursorPageResponse,
   KnowledgeArticleRequest,
   KnowledgeDocumentDto,
   KnowledgeDocumentDetailDto,
@@ -102,5 +103,18 @@ export const knowledgeApi = {
   async searchPublic(query: string, limit = 3, signal?: AbortSignal): Promise<PublicArticleDto[]> {
     const params = new URLSearchParams({ q: query, limit: String(limit) });
     return apiClient.get<PublicArticleDto[]>(`/api/v1/knowledge/public-search?${params.toString()}`, { signal });
+  },
+
+  /** Cursor-paginated public article browsing/search for infinite scroll in Hỏi đáp. */
+  async searchPublicCursor(
+    options: { query?: string; category?: string; cursor?: string; limit?: number },
+    signal?: AbortSignal,
+  ): Promise<CursorPageResponse<PublicArticleDto>> {
+    const params = new URLSearchParams();
+    if (options.query) params.set('q', options.query);
+    if (options.category) params.set('category', options.category);
+    if (options.cursor) params.set('cursor', options.cursor);
+    params.set('limit', String(options.limit ?? 10));
+    return apiClient.getCursorPage<PublicArticleDto>(`/api/v1/knowledge/public-search/cursor?${params.toString()}`, { signal });
   },
 };

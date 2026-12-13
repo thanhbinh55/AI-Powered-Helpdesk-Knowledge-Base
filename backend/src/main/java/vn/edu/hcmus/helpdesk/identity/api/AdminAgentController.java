@@ -42,13 +42,18 @@ public class AdminAgentController {
     public ResponseEntity<PageResponse<AgentSummaryDto>> listAgents(
             @CurrentActor ActorPrincipal actor,
             @RequestParam(defaultValue = "ALL") AgentStatusFilter status,
+            @RequestParam(required = false) String q,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size
     ) {
         requireAdmin(actor);
         int safeSize = Math.min(Math.max(size, 1), 100);
-        PageRequest pageable = PageRequest.of(Math.max(page, 0), safeSize, Sort.by(Sort.Direction.DESC, "createdAt"));
-        return ResponseEntity.ok(userApplicationService.listAgents(status, pageable));
+        PageRequest pageable = PageRequest.of(
+                Math.max(page, 0),
+                safeSize,
+                Sort.by(Sort.Direction.DESC, "createdAt").and(Sort.by(Sort.Direction.ASC, "id"))
+        );
+        return ResponseEntity.ok(userApplicationService.listAgents(status, q, pageable));
     }
 
     @PostMapping
