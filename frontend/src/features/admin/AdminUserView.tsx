@@ -1,11 +1,14 @@
 import { passwordHint, passwordProblem } from '../identity/authForm';
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AlertCircle, Loader2, Search, UserPlus, X } from 'lucide-react';
-import { AgentStatusFilter, AgentSummaryDto } from '../../types/api';
+import { AgentStatusFilter, AgentSummaryDto, PageMetadata } from '../../types/api';
 import { User, UserRole } from '../../types';
 import { ApiClientError, identityApi } from '../../services';
 import { formatClock } from '../../lib/formatTime';
+import { Pagination } from '../../components/common';
 import { PasswordVisibilityButton } from '../../components/common/PasswordVisibilityButton';
+
+const AGENT_PAGE_SIZE = 6;
 
 interface AdminUserViewProps {
   /** Demo-mode fallback list & handlers (used when Backend is not connected) */
@@ -31,13 +34,22 @@ export const AdminUserView: React.FC<AdminUserViewProps> = ({
   isLiveAuth = false,
 }) => {
   const [liveAgents, setLiveAgents] = useState<AgentSummaryDto[]>([]);
+  const [livePageMeta, setLivePageMeta] = useState<PageMetadata>({
+    number: 0,
+    size: AGENT_PAGE_SIZE,
+    totalElements: 0,
+    totalPages: 0,
+  });
   const [liveAgentCount, setLiveAgentCount] = useState<number>();
   const agentListRequest = useRef(0);
+  const listAbortRef = useRef<AbortController | null>(null);
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   const [statusFilter, setStatusFilter] = useState<AgentStatusFilter>('ALL');
   const [searchTerm, setSearchTerm] = useState('');
+  const [debouncedSearch, setDebouncedSearch] = useState('');
+  const [page, setPage] = useState(0);
 
   // Create modal state (D02-Thêm)
   const [showCreateModal, setShowCreateModal] = useState(false);
@@ -63,27 +75,55 @@ export const AdminUserView: React.FC<AdminUserViewProps> = ({
   const closeCreate = () => { createDialog.current?.close(); setShowCreateModal(false); setShowPassword(false); };
   const closeToggle = () => { toggleDialog.current?.close(); setConfirmTarget(null); };
 
-  const fetchLiveAgents = async () => {
+  const fetchLiveAgents = useCallback(async () => {
     if (!isLiveAuth) return;
+    listAbortRef.current?.abort();
+    const controller = new AbortController();
+    listAbortRef.current = controller;
     const request = ++agentListRequest.current;
     setLoading(true);
     setErrorMsg(null);
     try {
-      const listing = identityApi.listAgents(statusFilter, 0, 50);
+      const listing = identityApi.listAgents(
+        statusFilter,
+        page,
+        AGENT_PAGE_SIZE,
+        debouncedSearch || undefined,
+        controller.signal,
+      );
       // The tab count is optional: its failure or delay must not hide the filtered list.
-      void (statusFilter === 'ALL' ? listing : identityApi.listAgents('ALL', 0, 1))
+      void (statusFilter === 'ALL' && !debouncedSearch
+        ? listing
+        : identityApi.listAgents('ALL', 0, 1, undefined, controller.signal))
         .then(all => all.page.totalElements, () => undefined)
         .then(total => { if (request === agentListRequest.current) setLiveAgentCount(total); });
       const res = await listing;
-      if (request !== agentListRequest.current) return;
+      if (controller.signal.aborted || request !== agentListRequest.current) return;
+      if (page > 0 && res.data.length === 0 && res.page.totalElements > 0 && res.page.totalPages > 0) {
+        setPage(res.page.totalPages - 1);
+        return;
+      }
       setLiveAgents(res.data);
+      setLivePageMeta(res.page);
     } catch (err) {
-      if (request !== agentListRequest.current) return;
+      if (controller.signal.aborted || (err instanceof Error && err.name === 'AbortError') || request !== agentListRequest.current) {
+        return;
+      }
       setErrorMsg(err instanceof ApiClientError ? err.message : 'Không thể tải danh sách nhân viên.');
     } finally {
-      if (request === agentListRequest.current) setLoading(false);
+      if (!controller.signal.aborted && request === agentListRequest.current) setLoading(false);
     }
-  };
+  }, [isLiveAuth, statusFilter, page, debouncedSearch]);
+
+  useEffect(() => {
+    const trimmed = searchTerm.trim();
+    if (trimmed === debouncedSearch) return;
+    const timer = setTimeout(() => {
+      setDebouncedSearch(trimmed);
+      setPage(0);
+    }, 250);
+    return () => clearTimeout(timer);
+  }, [searchTerm, debouncedSearch]);
 
   useEffect(() => {
     const dialog = createDialog.current;
@@ -98,51 +138,64 @@ export const AdminUserView: React.FC<AdminUserViewProps> = ({
   }, [confirmTarget]);
 
   useEffect(() => {
-    fetchLiveAgents();
-  }, [isLiveAuth, statusFilter]);
+    void fetchLiveAgents();
+    return () => {
+      listAbortRef.current?.abort();
+    };
+  }, [fetchLiveAgents]);
 
-  const displayedCards = useMemo(() => {
-    const source: Array<{
-      id: string;
-      fullName: string;
-      email: string;
-      enabled: boolean;
-      openTicketCount: number;
-      createdAt: string;
-      lockedUntil?: string | null;
-    }> = isLiveAuth
-      ? liveAgents.map((a) => ({
-          id: a.id,
-          fullName: a.fullName,
-          email: a.email,
-          enabled: a.enabled,
-          openTicketCount: a.openTicketCount ?? 0,
-          createdAt: a.createdAt,
-          lockedUntil: a.enabled && a.locked ? a.lockedUntil : null,
-        }))
-      : users
-          .filter((u) => u.role === 'AGENT')
-          .filter((u) => {
-            if (statusFilter === 'ACTIVE') return u.active;
-            if (statusFilter === 'INACTIVE') return !u.active;
-            return true;
-          })
-          .map((u) => ({
-            id: u.id,
-            fullName: u.name,
-            email: u.email,
-            enabled: u.active,
-            openTicketCount: 0,
-            createdAt: new Date().toISOString(),
-          }));
-
+  const demoFilteredCards = useMemo(() => {
+    if (isLiveAuth) return [];
+    const source = users
+      .filter((u) => u.role === 'AGENT')
+      .filter((u) => {
+        if (statusFilter === 'ACTIVE') return u.active;
+        if (statusFilter === 'INACTIVE') return !u.active;
+        return true;
+      })
+      .map((u) => ({
+        id: u.id,
+        fullName: u.name,
+        email: u.email,
+        enabled: u.active,
+        openTicketCount: 0,
+        createdAt: new Date().toISOString(),
+        lockedUntil: null as string | null,
+      }));
     const q = searchTerm.trim().toLowerCase();
     if (!q) return source;
-    return source.filter(
-      (a) => a.fullName.toLowerCase().includes(q) || a.email.toLowerCase().includes(q)
-    );
-  }, [isLiveAuth, liveAgents, users, statusFilter, searchTerm]);
+    return source.filter((a) => a.fullName.toLowerCase().includes(q) || a.email.toLowerCase().includes(q));
+  }, [isLiveAuth, users, statusFilter, searchTerm]);
 
+  const demoPageMeta = useMemo<PageMetadata>(() => {
+    const totalElements = demoFilteredCards.length;
+    const totalPages = Math.ceil(totalElements / AGENT_PAGE_SIZE);
+    const boundedPage = totalPages > 0 ? Math.min(page, totalPages - 1) : 0;
+    return {
+      number: boundedPage,
+      size: AGENT_PAGE_SIZE,
+      totalElements,
+      totalPages,
+    };
+  }, [demoFilteredCards.length, page]);
+
+  const displayedCards = useMemo(() => {
+    if (isLiveAuth) {
+      return liveAgents.map((a) => ({
+        id: a.id,
+        fullName: a.fullName,
+        email: a.email,
+        enabled: a.enabled,
+        openTicketCount: a.openTicketCount ?? 0,
+        createdAt: a.createdAt,
+        lockedUntil: a.enabled && a.locked ? a.lockedUntil : null,
+      }));
+    }
+    const start = demoPageMeta.number * AGENT_PAGE_SIZE;
+    return demoFilteredCards.slice(start, start + AGENT_PAGE_SIZE);
+  }, [isLiveAuth, liveAgents, demoFilteredCards, demoPageMeta.number]);
+
+  const activePageMeta = isLiveAuth ? livePageMeta : demoPageMeta;
   const agentCount = isLiveAuth ? liveAgentCount : users.filter(u => u.role === 'AGENT').length;
 
   const handleCreateSubmit = async (e: React.FormEvent) => {
@@ -229,14 +282,14 @@ export const AdminUserView: React.FC<AdminUserViewProps> = ({
   };
 
   return (
-    <main className="flex-1 min-w-0 bg-[#f5f7fc] h-[calc(100dvh-var(--shell-top))] overflow-y-auto px-4 sm:px-10 py-4 sm:py-7 space-y-5 text-left">
+    <main className="flex-1 min-w-0 bg-[#f5f7fc] h-[calc(100dvh-var(--shell-top))] overflow-y-auto px-4 sm:px-8 py-4 flex flex-col gap-3 text-left">
       {/* Header (Figma D02) */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-          <h1 className="font-clarune-condensed font-bold text-[28px] sm:text-[36px] leading-tight text-[#161a24]">
+          <h1 className="font-clarune-condensed font-bold text-[26px] sm:text-[32px] leading-tight text-[#161a24]">
             Nhân viên
           </h1>
-          <p className="text-[13px] text-[#4f5a73] mt-1">
+          <p className="text-[13px] text-[#4f5a73] mt-0.5">
             Tạo tài khoản cho nhân viên hỗ trợ, vô hiệu hóa hoặc kích hoạt lại khi cần.
           </p>
         </div>
@@ -255,45 +308,53 @@ export const AdminUserView: React.FC<AdminUserViewProps> = ({
         </button>
       </div>
 
-      {/* Filter Tabs */}
-      <div className="border-b border-[#d5ddf0] flex flex-wrap items-center gap-x-3 sm:gap-x-5">
-        {(
-          [
-            { key: 'ALL', label: `Tất cả${agentCount === undefined ? '' : ` (${agentCount})`}` },
-            { key: 'ACTIVE', label: 'Đang hoạt động' },
-            { key: 'INACTIVE', label: 'Đã vô hiệu hóa' },
-          ] as const
-        ).map((tab) => {
-          const active = statusFilter === tab.key;
-          return (
-            <button
-              key={tab.key}
-              type="button"
-              aria-pressed={active}
-              onClick={() => setStatusFilter(tab.key)}
-              className={`min-h-11 px-1 py-2 text-[13px] sm:text-sm font-medium border-b-2 transition ${
-                active
-                  ? 'border-[#1d3fa8] text-[#1d3fa8] font-semibold'
-                  : 'border-transparent text-[#4f5a73] hover:text-[#161a24]'
-              }`}
-            >
-              {tab.label}
-            </button>
-          );
-        })}
-      </div>
+      {/* Combined Filter Tabs & Search Bar */}
+      <div className="border-b border-[#d5ddf0] flex flex-col md:flex-row md:items-end justify-between gap-2.5 pb-2">
+        <div className="flex flex-wrap items-center gap-x-3 sm:gap-x-5">
+          {(
+            [
+              { key: 'ALL', label: `Tất cả${agentCount === undefined ? '' : ` (${agentCount})`}` },
+              { key: 'ACTIVE', label: 'Đang hoạt động' },
+              { key: 'INACTIVE', label: 'Đã vô hiệu hóa' },
+            ] as const
+          ).map((tab) => {
+            const active = statusFilter === tab.key;
+            return (
+              <button
+                key={tab.key}
+                type="button"
+                aria-pressed={active}
+                onClick={() => {
+                  setStatusFilter(tab.key);
+                  setPage(0);
+                }}
+                className={`min-h-11 xl:min-h-9 px-1 py-1.5 text-[13px] sm:text-sm font-medium border-b-2 transition ${
+                  active
+                    ? 'border-[#1d3fa8] text-[#1d3fa8] font-semibold'
+                    : 'border-transparent text-[#4f5a73] hover:text-[#161a24]'
+                }`}
+              >
+                {tab.label}
+              </button>
+            );
+          })}
+        </div>
 
-      {/* Search Bar */}
-      <div className="relative">
-        <Search className="w-4 h-4 text-[#4f5a73] absolute left-3.5 top-1/2 -translate-y-1/2" />
-        <input
-          type="text"
-          aria-label="Tìm theo tên hoặc email"
-          value={searchTerm}
-          onChange={(e) => setSearchTerm(e.target.value)}
-          placeholder="Tìm theo tên hoặc email"
-          className={`${fieldClass} !pl-10`}
-        />
+        <div className="relative w-full md:w-64 lg:w-72">
+          <Search className="w-4 h-4 text-[#4f5a73] absolute left-3 top-1/2 -translate-y-1/2" />
+          <input
+            type="text"
+            aria-label="Tìm theo tên hoặc email"
+            value={searchTerm}
+            onChange={(e) => {
+              const next = e.target.value;
+              setSearchTerm(next);
+              if (!isLiveAuth) setPage(0);
+            }}
+            placeholder="Tìm theo tên hoặc email"
+            className="w-full h-11 xl:h-9 pl-9 pr-3 bg-white border border-[#7585b2] rounded-md text-base sm:text-sm placeholder:text-[#4f5a73] focus:outline-none focus:border-[#1d3fa8]"
+          />
+        </div>
       </div>
 
       {notice && <p role="status" className="text-sm text-[#1e7a4c]">{notice}</p>}
@@ -302,7 +363,7 @@ export const AdminUserView: React.FC<AdminUserViewProps> = ({
         <div role="alert" className="p-3 rounded-[6px] bg-[#fce9ec] border border-[#f5c2ca] text-[#9e1028] text-[13px] flex flex-wrap items-center gap-2">
           <AlertCircle className="w-4 h-4 shrink-0" />
           <span>{errorMsg}</span>
-          <button onClick={fetchLiveAgents} className={cancelClass}>Tải lại</button>
+          <button onClick={() => void fetchLiveAgents()} className={cancelClass}>Tải lại</button>
         </div>
       )}
 
@@ -316,111 +377,123 @@ export const AdminUserView: React.FC<AdminUserViewProps> = ({
           Không có nhân viên nào phù hợp với bộ lọc hiện tại.
         </div>
       ) : (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6 pt-2">
-          {displayedCards.map((agent, idx) => (
-            <div
-              key={agent.id}
-              className={`bg-white border border-[#d5ddf0] rounded-[10px] shadow-[0_8px_20px_rgba(22,26,36,0.06)] flex flex-col relative ${
-                !agent.enabled ? 'opacity-85 bg-[#f8faff]' : ''
-              } ${idx % 2 === 0 ? 'lg:-rotate-[0.5deg]' : 'lg:rotate-[0.5deg]'}`}
-            >
-              {/* Lanyard slot (Khe đeo thẻ) */}
-              <div className="pt-4 flex justify-center">
-                <span className="w-10 h-2 rounded-[4px] bg-[#f5f7fc] border border-[#d5ddf0] shadow-inner" />
-              </div>
-
-              {/* Card Header */}
-              <div className="px-5 pt-3 pb-4 [overflow-wrap:anywhere]">
-                <p className="font-clarune-condensed font-semibold text-[11px] tracking-[0.72px] text-[#7a5c45]">
-                  THẺ NHÂN VIÊN
-                </p>
-                <p
-                  className={`font-clarune-condensed font-bold text-[22px] leading-[28px] mt-0.5 ${
-                    agent.enabled ? 'text-[#1d3fa8]' : 'text-[#4f5a73]'
-                  }`}
-                >
-                  {agent.fullName}
-                </p>
-                <p className="text-[12px] text-[#4f5a73]">{agent.email}</p>
-              </div>
-
-              {/* Dashed Tear Line with Notches */}
-              <div className="border-t border-dashed border-[#afbde3] relative">
-                <span className="absolute -left-2 -top-2 w-3.5 h-3.5 rounded-full bg-[#f5f7fc] border-r border-[#d5ddf0]" />
-                <span className="absolute -right-2 -top-2 w-3.5 h-3.5 rounded-full bg-[#f5f7fc] border-l border-[#d5ddf0]" />
-              </div>
-
-              {/* Card Body */}
-              <div className="p-5 space-y-4 flex-1 flex flex-col justify-between">
-                <div className="grid grid-cols-2 gap-3">
-                  <div>
-                    <p className="font-clarune-condensed font-semibold text-[11px] tracking-[0.72px] text-[#7a5c45]">
-                      PHIẾU ĐANG MỞ
-                    </p>
-                    <p className="font-clarune-condensed font-bold text-[26px] leading-[32px] text-[#161a24] mt-0.5">
-                      {agent.openTicketCount}
-                    </p>
-                  </div>
-                  <div>
-                    <p className="font-clarune-condensed font-semibold text-[11px] tracking-[0.72px] text-[#7a5c45]">
-                      NGÀY TẠO
-                    </p>
-                    <p className="font-semibold text-[13px] text-[#161a24] mt-1">
-                      <time dateTime={agent.createdAt}>{createdDate.format(new Date(agent.createdAt))}</time>
-                    </p>
-                  </div>
+        <>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 pt-0.5">
+            {displayedCards.map((agent, idx) => (
+              <div
+                key={agent.id}
+                className={`bg-white border border-[#d5ddf0] rounded-[10px] shadow-[0_6px_16px_rgba(22,26,36,0.06)] flex flex-col relative ${
+                  !agent.enabled ? 'opacity-85 bg-[#f8faff]' : ''
+                } ${idx % 2 === 0 ? 'lg:-rotate-[0.4deg]' : 'lg:rotate-[0.4deg]'}`}
+              >
+                {/* Lanyard slot (Khe đeo thẻ) */}
+                <div className="pt-2.5 flex justify-center">
+                  <span className="w-9 h-1.5 rounded-[4px] bg-[#f5f7fc] border border-[#d5ddf0] shadow-inner" />
                 </div>
 
-                {agent.lockedUntil && (
-                  <div className="flex items-center justify-between gap-2 text-[13px] text-[#8a5a00]">
-                    <span>Nhập sai mật khẩu nhiều lần. Tự mở lúc {formatClock(agent.lockedUntil)}.</span>
-                    <button type="button" aria-label={`${unlocking === agent.id ? 'Đang mở…' : 'Mở khóa'} ${agent.fullName} (${agent.email})`} disabled={!!unlocking}
-                      onClick={() => void unlock(agent.id, agent.fullName)}
-                      className="min-h-11 shrink-0 rounded-md border border-[#1d3fa8] bg-white px-3 font-semibold text-[#1d3fa8] hover:bg-[#eef2fb] disabled:opacity-60">
-                      {unlocking === agent.id ? 'Đang mở…' : 'Mở khóa'}
+                {/* Card Header */}
+                <div className="px-4 pt-1.5 pb-2.5 min-w-0">
+                  <p className="font-clarune-condensed font-semibold text-[11px] tracking-[0.72px] text-[#7a5c45]">
+                    THẺ NHÂN VIÊN
+                  </p>
+                  <p
+                    title={agent.fullName}
+                    className={`font-clarune-condensed font-bold text-[20px] leading-[24px] mt-0.5 truncate ${
+                      agent.enabled ? 'text-[#1d3fa8]' : 'text-[#4f5a73]'
+                    }`}
+                  >
+                    {agent.fullName}
+                  </p>
+                  <p title={agent.email} className="text-[12px] text-[#4f5a73] truncate">{agent.email}</p>
+                </div>
+
+                {/* Dashed Tear Line with Notches */}
+                <div className="border-t border-dashed border-[#afbde3] relative">
+                  <span className="absolute -left-2 -top-2 w-3.5 h-3.5 rounded-full bg-[#f5f7fc] border-r border-[#d5ddf0]" />
+                  <span className="absolute -right-2 -top-2 w-3.5 h-3.5 rounded-full bg-[#f5f7fc] border-l border-[#d5ddf0]" />
+                </div>
+
+                {/* Card Body */}
+                <div className="px-4 py-2.5 space-y-2 flex-1 flex flex-col justify-between">
+                  <div className="grid grid-cols-2 gap-3">
+                    <div>
+                      <p className="font-clarune-condensed font-semibold text-[11px] tracking-[0.72px] text-[#7a5c45]">
+                        PHIẾU ĐANG MỞ
+                      </p>
+                      <p className="font-clarune-condensed font-bold text-[22px] leading-[26px] text-[#161a24] mt-0.5">
+                        {agent.openTicketCount}
+                      </p>
+                    </div>
+                    <div>
+                      <p className="font-clarune-condensed font-semibold text-[11px] tracking-[0.72px] text-[#7a5c45]">
+                        NGÀY TẠO
+                      </p>
+                      <p className="font-semibold text-[13px] text-[#161a24] mt-0.5">
+                        <time dateTime={agent.createdAt}>{createdDate.format(new Date(agent.createdAt))}</time>
+                      </p>
+                    </div>
+                  </div>
+
+                  {agent.lockedUntil && (
+                    <div className="flex items-center justify-between gap-2 text-[12px] text-[#8a5a00]">
+                      <span>Nhập sai mật khẩu nhiều lần. Tự mở lúc {formatClock(agent.lockedUntil)}.</span>
+                      <button type="button" aria-label={`${unlocking === agent.id ? 'Đang mở…' : 'Mở khóa'} ${agent.fullName} (${agent.email})`} disabled={!!unlocking}
+                        onClick={() => void unlock(agent.id, agent.fullName)}
+                        className="min-h-11 xl:min-h-8 shrink-0 rounded-md border border-[#1d3fa8] bg-white px-2.5 font-semibold text-[#1d3fa8] hover:bg-[#eef2fb] disabled:opacity-60">
+                        {unlocking === agent.id ? 'Đang mở…' : 'Mở khóa'}
+                      </button>
+                    </div>
+                  )}
+
+                  {/* Status Stamp + Action */}
+                  <div className="flex flex-wrap items-center justify-between gap-x-2">
+                    <span
+                      className={`inline-block border-2 px-2 py-0.5 rounded-[4px] font-clarune-condensed font-bold text-[12px] tracking-[0.8px] uppercase ${
+                        agent.lockedUntil
+                          ? 'border-[#8a5a00] bg-[#fff4db] text-[#8a5a00]'
+                          : agent.enabled
+                          ? 'border-[#1e7a4c] text-[#1e7a4c]'
+                          : 'border-[#4f5a73] text-[#4f5a73]'
+                      }`}
+                    >
+                      {agent.lockedUntil ? 'Tạm khóa' : agent.enabled ? 'Hoạt động' : 'Vô hiệu hóa'}
+                    </span>
+
+                    <button
+                      type="button"
+                      aria-label={`${agent.enabled ? 'Vô hiệu hóa' : 'Kích hoạt lại'} ${agent.fullName} (${agent.email})`}
+                      onClick={() => {
+                        setToggleError(null);
+                        setNotice('');
+                        setConfirmTarget({
+                          id: agent.id,
+                          name: agent.fullName,
+                          currentlyEnabled: agent.enabled,
+                        });
+                      }}
+                      className={`min-h-11 xl:min-h-8 text-[13px] font-semibold transition ${
+                        agent.enabled
+                          ? 'text-[#4f5a73] hover:text-[#c8102e]'
+                          : 'text-[#1d3fa8] hover:text-[#16338a]'
+                      }`}
+                    >
+                      {agent.enabled ? 'Vô hiệu hóa' : 'Kích hoạt lại'}
                     </button>
                   </div>
-                )}
-
-                {/* Status Stamp + Action */}
-                <div className="flex flex-wrap items-center justify-between gap-x-2">
-                  <span
-                    className={`inline-block border-2 px-2.5 py-0.5 rounded-[4px] font-clarune-condensed font-bold text-[13px] tracking-[1px] uppercase ${
-                      agent.lockedUntil
-                        ? 'border-[#8a5a00] bg-[#fff4db] text-[#8a5a00]'
-                        : agent.enabled
-                        ? 'border-[#1e7a4c] text-[#1e7a4c]'
-                        : 'border-[#4f5a73] text-[#4f5a73]'
-                    }`}
-                  >
-                    {agent.lockedUntil ? 'Tạm khóa' : agent.enabled ? 'Hoạt động' : 'Vô hiệu hóa'}
-                  </span>
-
-                  <button
-                    type="button"
-                    aria-label={`${agent.enabled ? 'Vô hiệu hóa' : 'Kích hoạt lại'} ${agent.fullName} (${agent.email})`}
-                    onClick={() => {
-                      setToggleError(null);
-                      setNotice('');
-                      setConfirmTarget({
-                        id: agent.id,
-                        name: agent.fullName,
-                        currentlyEnabled: agent.enabled,
-                      });
-                    }}
-                    className={`min-h-11 text-[13px] font-semibold transition ${
-                      agent.enabled
-                        ? 'text-[#4f5a73] hover:text-[#c8102e]'
-                        : 'text-[#1d3fa8] hover:text-[#16338a]'
-                    }`}
-                  >
-                    {agent.enabled ? 'Vô hiệu hóa' : 'Kích hoạt lại'}
-                  </button>
                 </div>
               </div>
-            </div>
-          ))}
-        </div>
+            ))}
+          </div>
+          {activePageMeta.totalElements > 0 && (
+            <Pagination
+              page={activePageMeta}
+              onChange={setPage}
+              disabled={loading}
+              unit="nhân viên"
+              ariaLabel="Phân trang nhân viên"
+            />
+          )}
+        </>
       )}
 
       {showCreateModal && (

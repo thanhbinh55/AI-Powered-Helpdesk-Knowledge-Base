@@ -28,9 +28,33 @@ export async function ticketRoutes(page: Page, role: UserRole, tickets = [
     calls: [] as { method: string; url: URL; body: string | null }[],
     handle: null as ((route: Route, url: URL) => Promise<boolean>) | null,
   };
-  const pageOf = (route: Route, data: unknown[]) => route.fulfill({
-    json: { data, page: { number: 0, size: 12, totalElements: data.length, totalPages: data.length ? 1 : 0 } },
+  const pageOf = (route: Route, data: unknown[], page = 0, size = 12) => route.fulfill({
+    json: {
+      data: data.slice(page * size, (page + 1) * size),
+      page: {
+        number: page,
+        size,
+        totalElements: data.length,
+        totalPages: data.length ? Math.ceil(data.length / size) : 0,
+      },
+    },
   });
+  const cursorOf = (route: Route, data: unknown[], cursor: string | null, size = 12) => {
+    const offset = cursor ? Math.max(0, Number(cursor) || 0) : 0;
+    const slice = data.slice(offset, offset + size);
+    const hasNext = offset + slice.length < data.length;
+    return route.fulfill({
+      json: {
+        data: slice,
+        page: {
+          size,
+          hasNext,
+          nextCursor: hasNext ? String(offset + slice.length) : null,
+          totalElements: offset === 0 ? data.length : null,
+        },
+      },
+    });
+  };
   await page.route('**/api/v1/**', async route => {
     const request = route.request();
     const url = new URL(request.url());
@@ -46,8 +70,19 @@ export async function ticketRoutes(page: Page, role: UserRole, tickets = [
       state.tickets.push(created);
       return payload(route, created, 201);
     }
-    if (path === '/api/v1/tickets') return pageOf(route, state.tickets.filter(ticket =>
-      !url.searchParams.get('status') || ticket.status === url.searchParams.get('status')));
+    if (path === '/api/v1/tickets/cursor') {
+      const filtered = state.tickets.filter(ticket =>
+        !url.searchParams.get('status') || ticket.status === url.searchParams.get('status'));
+      const size = Number(url.searchParams.get('size')) || 12;
+      return cursorOf(route, filtered, url.searchParams.get('cursor'), size);
+    }
+    if (path === '/api/v1/tickets') {
+      const filtered = state.tickets.filter(ticket =>
+        !url.searchParams.get('status') || ticket.status === url.searchParams.get('status'));
+      const pageNum = Number(url.searchParams.get('page')) || 0;
+      const size = Number(url.searchParams.get('size')) || 12;
+      return pageOf(route, filtered, pageNum, size);
+    }
     const match = path.match(/^\/api\/v1\/tickets\/([^/]+)(?:\/([^/]+))?$/);
     const ticket = state.tickets.find(item => item.id === match?.[1]);
     if (ticket && !match?.[2]) return payload(route, ticket);

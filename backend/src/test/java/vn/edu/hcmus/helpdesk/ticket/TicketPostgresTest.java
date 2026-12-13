@@ -629,4 +629,63 @@ class TicketPostgresTest {
         assertThatThrownBy(() -> service.getTicket(stranger, id)).isInstanceOf(AppException.class);
         assertThat(service.listTickets(stranger, new TicketListQuery(null, null, null, null, null, null), 0, 20).data()).isEmpty();
     }
+
+    @Test
+    void cursorPaginationWalksPagesDeterministicallyAndRejectsInvalidCursors() throws Exception {
+        List<UUID> extraIds = new ArrayList<>();
+        try {
+            extraIds.add(service.createTicket(customer, "Phiếu bổ sung 1", "Chi tiết lỗi thứ nhất.").id());
+            extraIds.add(service.createTicket(customer, "Phiếu bổ sung 2", "Chi tiết lỗi thứ hai.").id());
+            var hiddenForAgent = service.createTicket(customer, "Phiếu gán nhân viên khác", "Chi tiết lỗi thứ ba.").id();
+            extraIds.add(hiddenForAgent);
+            service.assignTicket(admin, hiddenForAgent, otherAgent.userId(), 0);
+
+            String page1Body = mvc.perform(command(customer, get("/api/v1/tickets/cursor?size=2&sort=CREATED_ASC"), ""))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.data.length()").value(2))
+                    .andExpect(jsonPath("$.page.hasNext").value(true))
+                    .andExpect(jsonPath("$.page.totalElements").value(4))
+                    .andReturn().getResponse().getContentAsString();
+            JsonNode p1 = mapper.readTree(page1Body);
+            String cursor = p1.path("page").path("nextCursor").asText();
+            assertThat(cursor).isNotBlank();
+
+            String page2Body = mvc.perform(command(customer,
+                            get("/api/v1/tickets/cursor").param("size", "2").param("sort", "CREATED_ASC").param("cursor", cursor), ""))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.data.length()").value(2))
+                    .andExpect(jsonPath("$.page.hasNext").value(false))
+                    .andExpect(jsonPath("$.page.nextCursor").isEmpty())
+                    .andExpect(jsonPath("$.page.totalElements").isEmpty())
+                    .andReturn().getResponse().getContentAsString();
+            JsonNode p2 = mapper.readTree(page2Body);
+
+            Set<UUID> seen = new HashSet<>();
+            p1.path("data").forEach(row -> seen.add(UUID.fromString(row.path("id").asText())));
+            p2.path("data").forEach(row -> seen.add(UUID.fromString(row.path("id").asText())));
+            assertThat(seen).containsExactlyInAnyOrder(id, extraIds.get(0), extraIds.get(1), extraIds.get(2));
+
+            mvc.perform(command(customer,
+                            get("/api/v1/tickets/cursor").param("sort", "UPDATED_DESC").param("cursor", cursor), ""))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.error.code").value("VALIDATION_FAILED"));
+            mvc.perform(command(customer,
+                            get("/api/v1/tickets/cursor").param("cursor", "tampered!cursor"), ""))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.error.code").value("VALIDATION_FAILED"));
+
+            String agentBody = mvc.perform(command(agent, get("/api/v1/tickets/cursor?size=10"), ""))
+                    .andExpect(status().isOk())
+                    .andReturn().getResponse().getContentAsString();
+            Set<UUID> agentSeen = new HashSet<>();
+            mapper.readTree(agentBody).path("data").forEach(row -> agentSeen.add(UUID.fromString(row.path("id").asText())));
+            assertThat(agentSeen).contains(id, extraIds.get(0), extraIds.get(1)).doesNotContain(hiddenForAgent);
+        } finally {
+            for (UUID ticketId : extraIds) {
+                db.update("delete from ticket_events where ticket_id = ?", ticketId);
+                db.update("delete from ticket_messages where ticket_id = ?", ticketId);
+                db.update("delete from tickets where id = ?", ticketId);
+            }
+        }
+    }
 }

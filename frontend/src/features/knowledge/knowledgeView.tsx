@@ -2,8 +2,9 @@ import { ReactNode, useEffect, useRef, useState } from 'react';
 import Markdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import { KnowledgeDocumentDto, PageMetadata } from '../../types/api';
+import { Pagination as SharedPagination } from '../../components/common';
 
-export const DOCUMENT_PAGE_SIZE = 7;
+export const DOCUMENT_PAGE_SIZE = 5;
 export const CHUNK_PAGE_SIZE = 4;
 export const MAX_TITLE_LENGTH = 200;
 const MAX_POLLS = 60;
@@ -133,12 +134,18 @@ export function PollingNotice({ onRefresh }: { onRefresh: () => void }) {
     <button className="kb-link" onClick={onRefresh}>Kiểm tra lại</button></p>;
 }
 
-export function Pagination({ page, onChange, unit }: { page: PageMetadata; onChange: (page: number) => void; unit: string }) {
-  return <footer className="kb-pagination">
-    <span>{page.totalElements ? `Hiển thị ${page.number * page.size + 1}–${Math.min((page.number + 1) * page.size, page.totalElements)} trên ${page.totalElements} ${unit}` : `Chưa có ${unit}`}</span>
-    <div><button disabled={page.number === 0} onClick={() => onChange(page.number - 1)}>Trang trước</button>
-      <button disabled={page.number + 1 >= page.totalPages} onClick={() => onChange(page.number + 1)}>Trang sau</button></div>
-  </footer>;
+export function Pagination({
+  page,
+  onChange,
+  unit,
+  disabled,
+}: {
+  page: PageMetadata;
+  onChange: (page: number) => void;
+  unit: string;
+  disabled?: boolean;
+}) {
+  return <SharedPagination page={page} onChange={onChange} unit={unit} disabled={disabled} ariaLabel={`Phân trang ${unit}`} />;
 }
 
 /** Native dialog provides focus trapping, Escape handling and focus restoration. */

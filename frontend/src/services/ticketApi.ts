@@ -4,8 +4,10 @@ import {
   ClaimTicketRequest,
   CreateTicketMessageRequest,
   CreateTicketRequest,
+  CursorPageResponse,
   ManualTicketPriority,
   PageResponse,
+  TicketCursorQuery,
   TicketDto,
   TicketEventDto,
   TicketListQuery,
@@ -13,6 +15,17 @@ import {
   TicketStatusChange,
   TransitionTicketRequest,
 } from '../types/api';
+
+function buildTicketQueryParams(query: TicketListQuery | TicketCursorQuery) {
+  const params = new URLSearchParams();
+  if (query.status) params.set('status', query.status);
+  if (query.assignedTo) params.set('assignedTo', query.assignedTo);
+  if (query.q) params.set('q', query.q);
+  if (query.createdFrom) params.set('createdFrom', query.createdFrom);
+  if (query.createdBefore) params.set('createdBefore', query.createdBefore);
+  if (query.sort) params.set('sort', query.sort);
+  return params;
+}
 
 /**
  * Module 2: Ticketing API Service (SCRUM-36 - Nguyễn Đức Lãm)
@@ -37,16 +50,18 @@ export const ticketApi = {
 
   /** UC-06 - Screens C01, A01, D01: Filter and order tickets before pagination. */
   async listTickets(query: TicketListQuery = {}): Promise<PageResponse<TicketDto>> {
-    const params = new URLSearchParams();
-    if (query.status) params.set('status', query.status);
-    if (query.assignedTo) params.set('assignedTo', query.assignedTo);
-    if (query.q) params.set('q', query.q);
-    if (query.createdFrom) params.set('createdFrom', query.createdFrom);
-    if (query.createdBefore) params.set('createdBefore', query.createdBefore);
-    if (query.sort) params.set('sort', query.sort);
+    const params = buildTicketQueryParams(query);
     params.set('page', String(query.page ?? 0));
     params.set('size', String(query.size ?? 20));
     return apiClient.getPage<TicketDto>(`/api/v1/tickets?${params.toString()}`);
+  },
+
+  /** UC-06 - Cursor-based ticket feed for customer portal and agent queues. */
+  async listTicketsCursor(query: TicketCursorQuery = {}, signal?: AbortSignal): Promise<CursorPageResponse<TicketDto>> {
+    const params = buildTicketQueryParams(query);
+    if (query.cursor) params.set('cursor', query.cursor);
+    params.set('size', String(query.size ?? 12));
+    return apiClient.getCursorPage<TicketDto>(`/api/v1/tickets/cursor?${params.toString()}`, { signal });
   },
 
   /** UC-06 - Screens C03..C05, A02, D-Detail: Get ticket detail (includes current optimistic version) */

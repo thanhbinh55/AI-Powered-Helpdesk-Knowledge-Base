@@ -24,6 +24,18 @@ export interface PageResponse<T> {
   page: PageMetadata;
 }
 
+export interface CursorMetadata {
+  size: number;
+  hasNext: boolean;
+  nextCursor?: string | null;
+  totalElements?: number | null;
+}
+
+export interface CursorPageResponse<T> {
+  data: T[];
+  page: CursorMetadata;
+}
+
 export type BackendErrorCode =
   | 'VALIDATION_FAILED'
   | 'MALFORMED_JSON'
@@ -210,6 +222,17 @@ export interface TicketListQuery {
   createdBefore?: string;
   sort?: TicketSort;
   page?: number;
+  size?: number;
+}
+
+export interface TicketCursorQuery {
+  status?: TicketBackendStatus;
+  assignedTo?: 'me' | string;
+  q?: string;
+  createdFrom?: string;
+  createdBefore?: string;
+  sort?: TicketSort;
+  cursor?: string;
   size?: number;
 }
 

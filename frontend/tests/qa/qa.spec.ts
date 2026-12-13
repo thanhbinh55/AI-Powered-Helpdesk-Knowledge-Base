@@ -1,7 +1,15 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page, type Route } from '@playwright/test';
 import type { PublicArticleDto, UserRole } from '../../src/types/api';
 import { documentFixture } from '../knowledge/fixture';
 import { capture, fail, payload, ticketRoutes } from '../ticket/fixture';
+
+const cursorPayload = (
+  route: Route,
+  data: PublicArticleDto[],
+  hasNext = false,
+  nextCursor: string | null = null,
+  totalElements = data.length,
+) => route.fulfill({ json: { data, page: { size: 10, hasNext, nextCursor, totalElements } } });
 
 const article: PublicArticleDto = {
   documentId: 'hdmi', title: 'Khắc phục lỗi âm thanh HDMI',
@@ -56,8 +64,8 @@ test('a selected vote can be removed to return the score to zero', async ({ page
   const fixture = await ticketRoutes(page, 'CUSTOMER', []);
   let myVote: boolean | null = null;
   fixture.handle = async (route, url) => {
-    if (url.pathname.endsWith('/public-search')) {
-      await payload(route, [article]);
+    if (url.pathname.endsWith('/public-search/cursor')) {
+      await cursorPayload(route, [article]);
     } else if (url.pathname.endsWith('/documents/hdmi')) {
       await payload(route, { ...detail, helpfulCount: 0, notHelpfulCount: 0, myVote });
     } else if (url.pathname.endsWith('/feedback')) {
@@ -71,17 +79,17 @@ test('a selected vote can be removed to return the score to zero', async ({ page
   await page.getByRole('button', { name: new RegExp(article.title) }).click();
   const yes = page.getByRole('button', { name: 'Hữu ích', exact: true });
   const no = page.getByRole('button', { name: 'Không hữu ích', exact: true });
-  const score = page.getByLabel('Điểm hữu ích');
-  await expect(score).toHaveText('0');
+  const totals = page.locator('.qa-vote-total');
+  await expect(totals).toHaveText(['0', '0']);
   await yes.click();
-  await expect(score).toHaveText('1');
+  await expect(totals).toHaveText(['1', '0']);
   await yes.click();
-  await expect(score).toHaveText('0');
+  await expect(totals).toHaveText(['0', '0']);
   await expect(yes).toHaveAttribute('aria-pressed', 'false');
   await no.click();
-  await expect(score).toHaveText('-1');
+  await expect(totals).toHaveText(['0', '1']);
   await no.click();
-  await expect(score).toHaveText('0');
+  await expect(totals).toHaveText(['0', '0']);
   await expect(no).toHaveAttribute('aria-pressed', 'false');
   expect(fixture.calls.filter(call => call.url.pathname.endsWith('/feedback')).map(call => call.method))
     .toEqual(['POST', 'DELETE', 'POST', 'DELETE']);
@@ -99,10 +107,10 @@ for (const width of [390, 1366]) {
     let release = () => {};
     const gate = new Promise<void>(resolve => { release = resolve; });
     fixture.handle = async (route, url) => {
-      if (url.pathname.endsWith('/public-search')) {
+      if (url.pathname.endsWith('/public-search/cursor')) {
         const q = url.searchParams.get('q');
         if (!q) await homeGate;
-        await payload(route, !q || q === 'TV' ? [article, warranty, returns] : [article]);
+        await cursorPayload(route, !q || q === 'TV' ? [article, warranty, returns] : [article]);
       } else if (url.pathname.endsWith('/documents/hdmi')) {
         expect([...url.searchParams]).toEqual([['chunkPage', '0'], ['chunkSize', '1']]);
         await articleGate;
@@ -127,8 +135,8 @@ for (const width of [390, 1366]) {
     await expect(start.getByText('38 lượt xem')).toBeVisible();
     await expect(start.getByText(/Kiểm tra dây cáp và chọn đúng/)).toBeVisible();
     await expect(start.getByText('Hóa đơn', { exact: true })).toBeVisible();
-    expect(fixture.calls.some(call => call.url.pathname.endsWith('/public-search') &&
-      call.url.searchParams.get('q') === '' && call.url.searchParams.get('limit') === '20')).toBe(true);
+    expect(fixture.calls.some(call => call.url.pathname.endsWith('/public-search/cursor') &&
+      !call.url.searchParams.get('q') && call.url.searchParams.get('limit') === '10')).toBe(true);
     await assertLayout(page);
     await capture(page, 'qa-home', width);
 
@@ -162,11 +170,12 @@ for (const width of [390, 1366]) {
     const vote = page.getByRole('group', { name: 'Bài viết có hữu ích?' });
     const yes = vote.getByRole('button', { name: 'Hữu ích', exact: true });
     const no = vote.getByRole('button', { name: 'Không hữu ích', exact: true });
-    const score = vote.getByLabel('Điểm hữu ích');
+    const totals = vote.locator('.qa-vote-total');
     const reads = () => fixture.calls.filter(call => call.url.pathname.endsWith('/documents/hdmi')).length;
     expect(reads()).toBe(1);
     await expect(yes).toHaveAttribute('aria-pressed', 'true');
-    await expect(score).toHaveText('10');
+    await expect(totals).toHaveText(['12', '2']);
+    await expect(yes).toHaveAccessibleDescription('12');
     await no.dblclick();
     await expect(yes).toBeDisabled();
     await expect(vote.getByText('Đang gửi đánh giá…')).toHaveAttribute('role', 'status');
@@ -174,15 +183,15 @@ for (const width of [390, 1366]) {
     release();
     await expect(vote.getByRole('alert')).toBeVisible();
     await expect(yes).toHaveAttribute('aria-pressed', 'true');
-    await expect(score).toHaveText('10');
+    await expect(totals).toHaveText(['12', '2']);
     await capture(page, 'qa-vote-error', width);
     await no.click();
     await expect(no).toHaveAttribute('aria-pressed', 'true');
-    await expect(score).toHaveText('8');
+    await expect(totals).toHaveText(['11', '3']);
     await capture(page, 'qa-vote-with-totals', width);
     await yes.click();
     await expect(yes).toHaveAttribute('aria-pressed', 'true');
-    await expect(score).toHaveCount(0);
+    await expect(totals).toHaveCount(0);
     await capture(page, 'qa-vote-without-totals', width);
     expect(reads()).toBe(1);
     expect(fixture.calls.filter(call => call.url.pathname.endsWith('/feedback')).map(call => JSON.parse(call.body!)))
@@ -210,11 +219,11 @@ for (const width of [390, 1366]) {
     let articleFails = true;
     let articleContent = detail.content;
     fixture.handle = async (route, url) => {
-      if (url.pathname.endsWith('/public-search')) {
+      if (url.pathname.endsWith('/public-search/cursor')) {
         const q = url.searchParams.get('q');
         if (!q && homeFails) await fail(route, 503, 'SERVICE_UNAVAILABLE');
         else if (q === 'Tủ lạnh mất nguồn' && searchFails) await fail(route, 500, 'INTERNAL_SERVER_ERROR');
-        else await payload(route, q === 'HDMI' ? [article, returns, warranty] : []);
+        else await cursorPayload(route, q === 'HDMI' ? [article, returns, warranty] : []);
       } else if (url.pathname.endsWith('/documents/hdmi')) {
         if (articleFails) await fail(route, 503, 'SERVICE_UNAVAILABLE');
         else await payload(route, { ...detail, content: articleContent });
@@ -263,7 +272,7 @@ for (const width of [390, 1366]) {
     await expect(fallback).toBeVisible();
     await expect(retry).toHaveCount(0);
     await page.getByRole('button', { name: 'Quay lại Hỏi đáp' }).click();
-    const searches = () => fixture.calls.filter(call => call.url.pathname.endsWith('/public-search')).length;
+    const searches = () => fixture.calls.filter(call => call.url.pathname.endsWith('/public-search/cursor')).length;
     await page.getByRole('button', { name: returns.title }).click();
     const beforeRevocation = searches();
     const unavailable = page.getByRole('alert').filter({ hasText: 'Bài viết không còn khả dụng' });
@@ -282,7 +291,7 @@ for (const width of [390, 1366]) {
 test('first article prefills its title and a vote without totals displays only the pressed state', async ({ page }) => {
   const fixture = await ticketRoutes(page, 'CUSTOMER', []);
   fixture.handle = async (route, url) => {
-    if (url.pathname.endsWith('/public-search')) await payload(route, [warranty]);
+    if (url.pathname.endsWith('/public-search/cursor')) await cursorPayload(route, [warranty]);
     else if (url.pathname.endsWith('/documents/warranty')) await payload(route, documentFixture('warranty', {
       ...warranty, content: 'Dùng số sê-ri ghi trên sản phẩm.', published: true,
     }));
@@ -295,7 +304,7 @@ test('first article prefills its title and a vote without totals displays only t
   const yes = page.getByRole('button', { name: 'Hữu ích', exact: true });
   await yes.click();
   await expect(yes).toHaveAttribute('aria-pressed', 'true');
-  await expect(page.getByLabel('Điểm hữu ích')).toHaveCount(0);
+  await expect(page.locator('.qa-vote-total')).toHaveCount(0);
   await page.getByRole('button', { name: 'Hỏi đáp', exact: true }).click();
   await expect(page.getByRole('searchbox', { name: 'Tìm bài viết' })).toBeVisible();
   await page.goBack();
@@ -311,14 +320,23 @@ test('returning from an article restores its result focus and list scroll', asyn
     ...article, documentId: `hdmi-${index + 1}`, title: `${article.title} · ${index + 1}`,
   }));
   fixture.handle = async (route, url) => {
-    if (url.pathname.endsWith('/public-search')) await payload(route, articles);
-    else if (url.pathname.endsWith('/documents/hdmi-15')) await payload(route, detail);
+    if (url.pathname.endsWith('/public-search/cursor')) {
+      const cursor = url.searchParams.get('cursor');
+      if (cursor === 'p2') {
+        await cursorPayload(route, articles.slice(10, 20), false, null, articles.length);
+      } else {
+        await cursorPayload(route, articles.slice(0, 10), true, 'p2', articles.length);
+      }
+    } else if (url.pathname.endsWith('/documents/hdmi-15')) await payload(route, detail);
     else return false;
     return true;
   };
   await openQa(page);
+  await expect(page.getByRole('heading', { level: 3 })).toHaveCount(10);
+  await page.getByRole('button', { name: 'Tải thêm bài viết' }).click();
   const pane = page.locator('.shell');
   const result = page.getByRole('button', { name: articles[14].title, exact: true });
+  await expect(result).toBeVisible();
   const scroll = () => pane.evaluate(element => element.scrollTop);
   await result.scrollIntoViewIfNeeded();
   const listScroll = await scroll();
@@ -346,7 +364,7 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 1366, height: 768 
     const fixture = await ticketRoutes(page, 'CUSTOMER', []);
     const longContent = '[Tham khảo](https://example.com)\n\n' + 'Hướng dẫn hỗ trợ thiết bị. '.repeat(100);
     fixture.handle = async (route, url) => {
-      if (url.pathname.endsWith('/public-search')) await payload(route, [article]);
+      if (url.pathname.endsWith('/public-search/cursor')) await cursorPayload(route, [article]);
       else if (url.pathname.endsWith('/documents/hdmi')) {
         await payload(route, { ...detail, tags: [], content: longContent });
       } else return false;
@@ -373,7 +391,7 @@ for (const role of ['AGENT', 'ADMIN'] as const satisfies UserRole[]) {
   test(`${role} can read but sees no customer ticket prompt`, async ({ page }) => {
     const fixture = await ticketRoutes(page, role, []);
     fixture.handle = async (route, url) => {
-      if (url.pathname.endsWith('/public-search')) await payload(route, [article]);
+      if (url.pathname.endsWith('/public-search/cursor')) await cursorPayload(route, [article]);
       else if (url.pathname.endsWith('/documents/hdmi')) await payload(route, detail);
       else return false;
       return true;
@@ -390,8 +408,8 @@ for (const role of ['AGENT', 'ADMIN'] as const satisfies UserRole[]) {
 test('Hỏi đáp and the customer bar fit at 360, 390, 820, 1366 and 1920 pixels', async ({ page }) => {
   const fixture = await ticketRoutes(page, 'CUSTOMER', []);
   fixture.handle = async (route, url) => {
-    if (url.pathname.endsWith('/public-search')) {
-      await payload(route, [{ ...article, title: article.title.repeat(6), tags: ['Cổng kết nối âm thanh kỹ thuật số'.repeat(6)] }]);
+    if (url.pathname.endsWith('/public-search/cursor')) {
+      await cursorPayload(route, [{ ...article, title: article.title.repeat(6), tags: ['Cổng kết nối âm thanh kỹ thuật số'.repeat(6)] }]);
     } else if (url.pathname.endsWith('/documents/hdmi')) await payload(route, { ...detail,
       title: detail.title.repeat(6), content: ['```', 'HDMI'.repeat(90), '```'].join('\n') });
     else return false;
@@ -408,4 +426,46 @@ test('Hỏi đáp and the customer bar fit at 360, 390, 820, 1366 and 1920 pixel
     await assertLayout(page);
     await page.goBack();
   }
+});
+
+test('Hỏi đáp cursor infinite scroll lazy-loads on scroll, deduplicates, and retries failed pages', async ({ page }) => {
+  await page.setViewportSize({ width: 1366, height: 768 });
+  const fixture = await ticketRoutes(page, 'CUSTOMER', []);
+  const all = Array.from({ length: 18 }, (_, index) => ({
+    ...article,
+    documentId: `cur-${index + 1}`,
+    title: `Bài viết hướng dẫn số ${index + 1}`,
+  }));
+  let failSecondPage = true;
+  fixture.handle = async (route, url) => {
+    if (!url.pathname.endsWith('/public-search/cursor')) return false;
+    const cursor = url.searchParams.get('cursor');
+    if (!cursor) {
+      await cursorPayload(route, all.slice(0, 10), true, 'c2', all.length);
+      return true;
+    }
+    if (failSecondPage) {
+      await fail(route, 503, 'SERVICE_UNAVAILABLE', 'Không thể tải thêm bài viết');
+      return true;
+    }
+    // Intentionally repeat cur-9 and cur-10 to verify client-side cursor deduplication.
+    await cursorPayload(route, [...all.slice(8, 10), ...all.slice(10, 18)], false, null, all.length);
+    return true;
+  };
+
+  await openQa(page);
+  await expect(page.locator('.qa-list li')).toHaveCount(10);
+  const calls = () => fixture.calls.filter(c => c.url.pathname.endsWith('/public-search/cursor'));
+  expect(calls()).toHaveLength(1);
+
+  // Scroll container to trigger intersection observer lazy load.
+  await page.locator('.shell').evaluate(el => { el.scrollTop = el.scrollHeight; });
+  await expect(page.getByRole('alert')).toContainText('Không thể tải thêm bài viết');
+  await expect(page.locator('.qa-list li')).toHaveCount(10);
+
+  failSecondPage = false;
+  await page.getByRole('button', { name: 'Thử lại', exact: true }).click();
+  await expect(page.locator('.qa-list li')).toHaveCount(18);
+  await expect(page.getByText('Đã hiển thị toàn bộ bài viết phù hợp.')).toBeVisible();
+  expect(calls().map(c => c.url.searchParams.get('cursor'))).toEqual([null, 'c2', 'c2']);
 });

@@ -25,9 +25,14 @@ test('K04 keeps separate status axes and archives only after confirmation', asyn
 test('K04 paginates through the server and displays loading errors with retry', async ({ page }) => {
   const state = await knowledgeFixture(page, 'ADMIN', Array.from({ length: 8 }, (_, index) => documentFixture(`doc-${index}`, { title: `Tài liệu ${index}` })));
   await expect(page.getByRole('button', { name: 'Trang trước', exact: true })).toBeDisabled();
-  await page.getByRole('button', { name: 'Trang sau', exact: true }).click();
-  await expect(page.getByText('Hiển thị 8–8 trên 8 tài liệu')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Trang 1', exact: true })).toHaveAttribute('aria-current', 'page');
+  await page.getByRole('button', { name: 'Trang 2', exact: true }).click();
+  await expect(page.getByText('Hiển thị 6–8 trên 8 tài liệu')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Trang sau', exact: true })).toBeDisabled();
+  await page.getByRole('button', { name: 'Trang 1', exact: true }).click();
+  await expect(page.getByText('Hiển thị 1–5 trên 8 tài liệu')).toBeVisible();
+  await page.getByRole('button', { name: 'Trang sau', exact: true }).click();
+  await expect(page.getByText('Hiển thị 6–8 trên 8 tài liệu')).toBeVisible();
   state.handle = async (route, url) => {
     if (!url.pathname.endsWith('/documents')) return false;
     await route.fulfill({ status: 503, json: { error: { code: 'INTERNAL_SERVER_ERROR', message: 'Không thể tải sổ tài liệu' } } });
@@ -37,7 +42,7 @@ test('K04 paginates through the server and displays loading errors with retry', 
   await expect(page.getByRole('alert')).toContainText('Không thể tải sổ tài liệu');
   state.handle = null;
   await page.getByRole('button', { name: 'Tải lại', exact: true }).click();
-  await expect(page.getByText('Hiển thị 1–7 trên 8 tài liệu')).toBeVisible();
+  await expect(page.getByText('Hiển thị 1–5 trên 8 tài liệu')).toBeVisible();
 });
 
 test('mobile ledger exposes its column names and has touch-sized tag filters', async ({ page }) => {
@@ -619,11 +624,11 @@ test('K04 applies category and tag filters on page zero and distinguishes filter
   const state = await knowledgeFixture(page, 'ADMIN', [document, ...Array.from({ length: 7 }, (_, index) =>
     documentFixture(`doc-${index}`, { title: `Hướng dẫn ${index}` }))]);
   await page.getByRole('button', { name: 'Trang sau' }).click();
-  await expect(page.getByText('Hiển thị 8–8 trên 8 tài liệu')).toBeVisible();
+  await expect(page.getByText('Hiển thị 6–8 trên 8 tài liệu')).toBeVisible();
   await page.getByLabel('Danh mục', { exact: true }).selectOption('Bảo hành');
   await page.getByRole('button', { name: 'TV phòng khách' }).click();
   const params = () => state.calls.at(-1)?.url.searchParams;
-  await expect.poll(() => [...params()!]).toEqual([['page', '0'], ['size', '7'], ['category', 'Bảo hành'], ['tag', 'TV phòng khách']]);
+  await expect.poll(() => [...params()!]).toEqual([['page', '0'], ['size', '5'], ['category', 'Bảo hành'], ['tag', 'TV phòng khách']]);
   const tag = page.getByLabel('Thẻ', { exact: true });
   await expect(tag).toHaveValue('TV phòng khách');
   await tag.fill('  Không khớp  ');
@@ -822,3 +827,25 @@ test('a corrupt stored draft opens an empty editor instead of crashing', async (
   await page.reload();
   await expect(page.getByLabel('Nội dung Markdown', { exact: true })).toHaveValue('');
 });
+
+for (const viewport of [{ width: 1366, height: 768 }, { width: 1440, height: 900 }]) {
+  test(`K04 fits 5 documents and numbered pagination cleanly within 1 viewport at ${viewport.width}x${viewport.height}`, async ({ page }) => {
+    await page.setViewportSize(viewport);
+    const docs = Array.from({ length: 12 }, (_, index) => documentFixture(`ledger-${index}`, {
+      title: `Chính sách bảo hành và đổi trả thiết bị gia dụng số ${index + 1}`,
+      category: index % 2 === 0 ? 'Bảo hành' : 'Đổi trả',
+      tags: ['HDMI', `Tag-${index + 1}`],
+      published: index % 2 === 1,
+      viewCount: 120 + index,
+    }));
+    await knowledgeFixture(page, 'ADMIN', docs);
+    await expect(page.getByText('Hiển thị 1–5 trên 12 tài liệu')).toBeVisible();
+    await expect(page.locator('.kb-ledger tbody tr')).toHaveCount(5);
+    const view = page.locator('.kb-view');
+    await expect.poll(() => view.evaluate(el => el.scrollHeight <= el.clientHeight)).toBe(true);
+    await expect(view.evaluate(el => el.scrollWidth <= el.clientWidth)).resolves.toBe(true);
+    const footerBox = await page.locator('.cl-pagination').boundingBox();
+    expect(footerBox).not.toBeNull();
+    expect(footerBox!.y + footerBox!.height).toBeLessThanOrEqual(viewport.height);
+  });
+}

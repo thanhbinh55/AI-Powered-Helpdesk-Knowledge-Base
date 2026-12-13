@@ -5,7 +5,9 @@ test('a short Q&A title prefill focuses the field that needs correction', async 
   const fixture = await ticketRoutes(page, 'CUSTOMER', []);
   const article = { documentId: 'hdmi', title: 'Hướng dẫn kiểm tra cáp HDMI', excerpt: 'Kiểm tra kết nối.' };
   fixture.handle = async (route, url) => {
-    if (url.pathname.endsWith('/public-search')) await payload(route, [article]);
+    if (url.pathname.endsWith('/public-search/cursor')) {
+      await route.fulfill({ json: { data: [article], page: { size: 10, hasNext: false, nextCursor: null, totalElements: 1 } } });
+    }
     else if (url.pathname.endsWith('/documents/hdmi')) await payload(route, { ...article, content: article.excerpt });
     else return false;
     return true;

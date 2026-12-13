@@ -1,7 +1,8 @@
 import { useCallback, useLayoutEffect, useRef, useState } from 'react';
-import { ArrowDown, ArrowLeft, ArrowUp, Eye, Search, ThumbsUp } from 'lucide-react';
+import { ArrowLeft, Eye, Search, ThumbsDown, ThumbsUp } from 'lucide-react';
 import { formatTime } from '../../lib/formatTime';
 import { plainText } from '../../lib/plainText';
+import { useCursorFeed, useInfiniteScrollSentinel } from '../../lib/useCursorFeed';
 import { useHistoryState } from '../../lib/useHistoryState';
 import { isArticleUnavailable, knowledgeApi } from '../../services/knowledgeApi';
 import { KNOWLEDGE_CATEGORIES, KnowledgeVotesDto, PublicArticleDto } from '../../types/api';
@@ -9,13 +10,13 @@ import { KnowledgeMarkdown, LoadError, useKnowledgeAction, useKnowledgeResource 
 import './qa.css';
 
 type Category = typeof KNOWLEDGE_CATEGORIES[number];
-type View = { query: string; category?: Category; article?: PublicArticleDto; scrollTop?: number; lastOpenedId?: string };
+type View = { query: string; category?: Category; article?: PublicArticleDto; scrollTop?: number; lastOpenedId?: string; pages?: number };
 type CreateTicket = (subject: string) => void;
 
 const count = (value: number) => value.toLocaleString('vi-VN');
 
 export function QaView({ onCreateTicket }: { onCreateTicket?: CreateTicket }) {
-  const [{ query, category, article, scrollTop = 0, lastOpenedId }, navigate] = useHistoryState<View>('qa', { query: '' });
+  const [{ query, category, article, scrollTop = 0, lastOpenedId, pages }, navigate] = useHistoryState<View>('qa', { query: '' });
   const [unavailableIds, setUnavailableIds] = useState(new Set<string>());
   const markUnavailable = useCallback((id: string) => {
     setUnavailableIds(previous => new Set(previous).add(id));
@@ -33,36 +34,52 @@ export function QaView({ onCreateTicket }: { onCreateTicket?: CreateTicket }) {
     }
   }, [lastOpenedId, scrollTop, scroller]);
   const search = (next: string, category?: Category) => navigate({ query: next, category });
-  const open = (article: PublicArticleDto) => {
-    navigate({ query, category, scrollTop: scroller()?.scrollTop, lastOpenedId: article.documentId }, true);
+  const open = (article: PublicArticleDto, pages: number) => {
+    navigate({ query, category, scrollTop: scroller()?.scrollTop, lastOpenedId: article.documentId, pages }, true);
     navigate({ query, category, article });
   };
   return <main ref={pane} className="tk tk-customer qa" aria-label="Hỏi đáp" data-ui>
     <div className="tk-container">
       {article ? <QaArticle key={article.documentId} article={article} query={query} onSearch={search}
         onUnavailable={markUnavailable} onCreateTicket={onCreateTicket} />
-        : <QaHome key={`${category ?? ''}:${query}`} query={query} category={category} onSearch={search} onOpen={open} unavailableIds={unavailableIds}
-          onCreateTicket={onCreateTicket} restoreListPosition={restoreListPosition} />}
+        : <QaHome key={`${category ?? ''}:${query}`} query={query} category={category} pages={pages} onSearch={search} onOpen={open} unavailableIds={unavailableIds}
+          onCreateTicket={onCreateTicket} restoreListPosition={restoreListPosition} getScrollRoot={scroller} />}
     </div>
   </main>;
 }
 
-function QaHome({ query, category, onSearch, onOpen, unavailableIds, onCreateTicket, restoreListPosition }: {
-  query: string; category?: Category; onSearch: (query: string, category?: Category) => void;
-  onOpen: (article: PublicArticleDto) => void; onCreateTicket?: CreateTicket;
+function QaHome({ query, category, pages, onSearch, onOpen, unavailableIds, onCreateTicket, restoreListPosition, getScrollRoot }: {
+  query: string; category?: Category; pages?: number; onSearch: (query: string, category?: Category) => void;
+  onOpen: (article: PublicArticleDto, pages: number) => void; onCreateTicket?: CreateTicket;
   unavailableIds: Set<string>;
   restoreListPosition: (results: HTMLElement | null) => void;
+  getScrollRoot: () => Element | null | undefined;
 }) {
   const [draft, setDraft] = useState(query);
-  const load = useCallback((signal: AbortSignal) => knowledgeApi.searchPublic(query, 20, signal), [query]);
-  const { data, error, loading, reload } = useKnowledgeResource(load);
-  // shortcut: filters only the returned top results; move to a backend category param when /public-search gets one
-  const articles = data?.filter(article => !unavailableIds.has(article.documentId) && (!category || article.category === category));
+  const queryKey = `${category ?? ''}:${query}`;
+  const fetchPage = useCallback(
+    (cursor: string | undefined, signal: AbortSignal) =>
+      knowledgeApi.searchPublicCursor({ query, category, cursor, limit: 10 }, signal),
+    [query, category],
+  );
+  const { items, hasNext, loadedPages, loading, loadingMore, error, loadMoreError, loadMore, retry } =
+    useCursorFeed({
+      queryKey,
+      initialPages: pages,
+      fetchPage,
+      getId: item => item.documentId,
+    });
+  const sentinelRef = useInfiniteScrollSentinel({
+    enabled: hasNext && !loading && !loadingMore && !loadMoreError && !error,
+    onLoadMore: loadMore,
+    getRoot: getScrollRoot,
+  });
+  const articles = items.filter(article => !unavailableIds.has(article.documentId) && (!category || article.category === category));
   const search = (value: string, nextCategory?: Category) => {
     const next = value.trim();
     setDraft(next);
     if (next !== query || nextCategory !== category) onSearch(next, nextCategory);
-    else if (error) reload();
+    else if (error) retry();
   };
   return <>
     <header className="tk-hero qa-hero">
@@ -85,13 +102,13 @@ function QaHome({ query, category, onSearch, onOpen, unavailableIds, onCreateTic
         </div>
         {loading ? <p className="qa-state" role="status">Đang tải bài viết…</p>
           : error ? <LoadError error={query ? 'Không thể tìm bài viết. Vui lòng thử lại.'
-            : 'Không thể tải bài viết. Vui lòng thử lại.'} onRetry={reload} />
-          : !articles?.length ? <p className="qa-state qa-empty" role="status">{query ? 'Không tìm thấy bài viết phù hợp.'
+            : 'Không thể tải bài viết. Vui lòng thử lại.'} onRetry={retry} />
+          : !articles.length ? <p className="qa-state qa-empty" role="status">{query ? 'Không tìm thấy bài viết phù hợp.'
             : 'Hiện chưa có bài viết để bắt đầu. Bạn có thể thử tìm kiếm.'}</p>
           : <section ref={restoreListPosition} aria-labelledby="qa-results-title">
             <h2 id="qa-results-title" className="tk-kicker">{query ? 'Kết quả tìm kiếm' : 'Bài viết để bắt đầu'}</h2>
             <ul className="qa-list">{articles.map(article => <li key={article.documentId}>
-              <h3><button className="qa-title" data-document-id={article.documentId} onClick={() => onOpen(article)}>{article.title}</button></h3>
+              <h3><button className="qa-title" data-document-id={article.documentId} onClick={() => onOpen(article, loadedPages)}>{article.title}</button></h3>
               {article.excerpt && <p>{plainText(article.excerpt)}</p>}
               <div className="qa-row-foot">
                 {article.category && <span className="qa-category">{article.category}</span>}
@@ -102,6 +119,19 @@ function QaHome({ query, category, onSearch, onOpen, unavailableIds, onCreateTic
                 </div>}
               </div>
             </li>)}</ul>
+            <div ref={sentinelRef} className="qa-feed-footer">
+              {loadingMore && <p className="qa-feed-status" aria-live="polite">Đang tải thêm bài viết…</p>}
+              {loadMoreError && <div className="kb-alert qa-feed-error" role="alert">
+                <p>{loadMoreError}</p>
+                <button type="button" onClick={loadMore}>Thử lại</button>
+              </div>}
+              {hasNext && !loadingMore && !loadMoreError && <button type="button" className="qa-load-more" onClick={loadMore}>
+                Tải thêm bài viết
+              </button>}
+              {!hasNext && loadedPages > 1 && articles.length > 0 && <p className="qa-feed-end">
+                Đã hiển thị toàn bộ bài viết phù hợp.
+              </p>}
+            </div>
           </section>}
       </div>
       {onCreateTicket && !loading && <TicketPrompt label="Chưa thấy câu trả lời?" onCreate={() => onCreateTicket(query)} />}
@@ -183,26 +213,36 @@ function QaArticle({ article, query, onSearch, onUnavailable, onCreateTicket }: 
 function ArticleVotes({ id, initial }: { id: string; initial: KnowledgeVotesDto }) {
   const [votes, setVotes] = useState(initial);
   const action = useKnowledgeAction();
+  // Only an answer given now gets stamped, not one that was already there when the article opened.
+  const [stamped, setStamped] = useState<boolean | null>(null);
   const rate = (helpful: boolean) => {
     const choice = votes.myVote === helpful ? null : helpful;
     return action.run(signal => choice === null
       ? knowledgeApi.removeFeedback(id, signal)
       : knowledgeApi.sendFeedback(id, choice, signal),
-    totals => setVotes({ ...totals, myVote: totals?.myVote === undefined ? choice : totals.myVote }));
+    totals => {
+      setStamped(choice);
+      setVotes({ ...totals, myVote: totals?.myVote === undefined ? choice : totals.myVote });
+    });
   };
+  const choices = [
+    { helpful: true, label: 'Hữu ích', Icon: ThumbsUp, total: votes.helpfulCount },
+    { helpful: false, label: 'Không hữu ích', Icon: ThumbsDown, total: votes.notHelpfulCount },
+  ];
   return <div className="qa-votes" role="group" aria-label="Bài viết có hữu ích?">
-    <span aria-hidden="true">Hữu ích?</span>
-    <div className="qa-vote-pill">
-      <button aria-label="Hữu ích" aria-pressed={votes.myVote === true} disabled={action.busy}
-        title={votes.myVote === true ? 'Bỏ phiếu hữu ích' : undefined}
-        onClick={() => rate(true)}><ArrowUp size={19} aria-hidden="true" /></button>
-      {votes.helpfulCount != null && votes.notHelpfulCount != null &&
-        <output aria-label="Điểm hữu ích">{count(votes.helpfulCount - votes.notHelpfulCount)}</output>}
-      <button aria-label="Không hữu ích" aria-pressed={votes.myVote === false} disabled={action.busy}
-        title={votes.myVote === false ? 'Bỏ phiếu không hữu ích' : undefined}
-        onClick={() => rate(false)}><ArrowDown size={19} aria-hidden="true" /></button>
-    </div>
-    {action.busy && <p role="status">Đang gửi đánh giá…</p>}
+    <span className="qa-vote-question" aria-hidden="true">Bài viết có hữu ích?</span>
+    {choices.map(({ helpful, label, Icon, total }) => {
+      const pressed = votes.myVote === helpful;
+      const totalId = `qa-vote-total-${helpful}`;
+      return <button key={label} aria-label={label} aria-describedby={total != null ? totalId : undefined}
+        aria-pressed={pressed} disabled={action.busy}
+        className={pressed && stamped === helpful ? 'tk-stamped' : undefined} title={pressed ? `Bỏ phiếu ${label.toLowerCase()}` : undefined}
+        onClick={() => rate(helpful)}>
+        <Icon size={16} aria-hidden="true" />{label}
+        {total != null && <span id={totalId} className="qa-vote-total">{count(total)}</span>}
+      </button>;
+    })}
+    {action.busy && <p className="sr-only" role="status">Đang gửi đánh giá…</p>}
     {action.error && <p className="qa-vote-error" role="alert">Không thể gửi đánh giá. Vui lòng thử lại.</p>}
   </div>;
 }

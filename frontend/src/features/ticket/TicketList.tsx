@@ -1,10 +1,15 @@
-import { useCallback, useLayoutEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { CalendarDays, Search } from 'lucide-react';
+import { Pagination } from '../../components/common';
 import { ApiClientError } from '../../lib/apiClient';
-import { ticketApi } from '../../services/ticketApi';
-import { TicketBackendStatus, TicketDto, TicketSort, UserRole } from '../../types/api';
 import { formatClock, formatDay, formatTime } from '../../lib/formatTime';
+import { useCursorFeed, useInfiniteScrollSentinel } from '../../lib/useCursorFeed';
+import { ticketApi } from '../../services/ticketApi';
+import { PageResponse, TicketBackendStatus, TicketDto, TicketSort, UserRole } from '../../types/api';
 import { activeAgents, errorText, recommendedAgent, statusLabel, statusName, useLoad } from './ticketView';
+
+const ADMIN_TICKET_PAGE_SIZE = 6;
+const CURSOR_TICKET_PAGE_SIZE = 12;
 
 export function StatusStamp({ status, customer, stamped }: { status: TicketBackendStatus; customer?: boolean; stamped?: boolean }) {
   return <span className={`tk-stamp status-${status}${stamped ? ' tk-stamped' : ''}`}>{statusLabel(status, customer)}</span>;
@@ -64,9 +69,10 @@ export function TicketList({ role, mine, revision, selected, visible = true, onS
   const [assigning, setAssigning] = useState<string>();
   const [assignError, setAssignError] = useState('');
   const assignment = useRef(false);
-  const previousPage = useRef<HTMLButtonElement>(null);
-  const nextPage = useRef<HTMLButtonElement>(null);
+  const sectionRef = useRef<HTMLElement>(null);
+
   const customer = role === 'CUSTOMER';
+  const cursorMode = role !== 'ADMIN';
   const adminLedger = role === 'ADMIN' && !selected;
   const agentList = role === 'AGENT' && !selected;
   const openQueue = role === 'AGENT' && !mine;
@@ -75,30 +81,106 @@ export function TicketList({ role, mine, revision, selected, visible = true, onS
     : from && to && from > to ? 'Ngày bắt đầu phải trước hoặc trùng ngày kết thúc.' : '';
   const byCreation = sort === 'CREATED_DESC' || sort === 'CREATED_ASC';
   const timeLabel = byCreation ? 'Ngày tạo' : 'Cập nhật';
-  const loadPage = useCallback(() => ticketApi.listTickets({
-    q, page, size: 12, status: openQueue ? 'OPEN' : status || undefined,
-    assignedTo: mine ? 'me' : agent || undefined,
-    createdFrom: localMidnight(from), createdBefore: localMidnight(to, true), sort,
-  }), [q, page, status, openQueue, mine, agent, from, to, sort]);
-  const load = useCallback(async () => {
-    if (visible && !dateError) return loadPage();
-  }, [loadPage, revision, visible, dateError]);
-  const { data: loaded, error, retry } = useLoad(load, visible);
-  // Keep the same customer results keyboard-accessible while their status is revalidated.
-  const last = useRef<{ data: NonNullable<typeof loaded>; query: typeof loadPage }>();
-  if (loaded) last.current = { data: loaded, query: loadPage };
-  const data = last.current?.data;
-  const canOpenRow = !!loaded || (customer && last.current?.query === loadPage);
-  const refreshing = canOpenRow && !loaded;
-  const showingPage = data?.page.number ?? 0;
-  const totalPages = data?.page.totalPages ?? 0;
-  const hasPrevious = showingPage > 0;
-  const hasNext = showingPage + 1 < totalPages;
-  useLayoutEffect(() => {
-    if (!loaded || totalPages < 2) return;
-    if (!hasNext && document.activeElement === nextPage.current) previousPage.current?.focus();
-    if (!hasPrevious && document.activeElement === previousPage.current) nextPage.current?.focus();
-  }, [loaded, hasNext, hasPrevious, totalPages]);
+  const effectiveStatus = openQueue ? 'OPEN' : status || undefined;
+  const assignedTo = mine ? 'me' : agent || undefined;
+  const createdFrom = localMidnight(from);
+  const createdBefore = localMidnight(to, true);
+
+  // Admin mode: numbered offset pagination (`size=6`) fitting 1 view on desktop.
+  const loadAdminPage = useCallback(async () => {
+    if (!cursorMode && visible && !dateError) {
+      return ticketApi.listTickets({
+        q,
+        page,
+        size: ADMIN_TICKET_PAGE_SIZE,
+        status: effectiveStatus,
+        assignedTo,
+        createdFrom,
+        createdBefore,
+        sort,
+      });
+    }
+  }, [cursorMode, visible, dateError, q, page, effectiveStatus, assignedTo, createdFrom, createdBefore, sort, revision]);
+  const { data: loadedAdmin, error: adminError, retry: retryAdmin } = useLoad(loadAdminPage, !cursorMode && visible);
+  useEffect(() => {
+    if (!cursorMode && loadedAdmin && page > 0 && loadedAdmin.page.totalPages > 0 && page >= loadedAdmin.page.totalPages) {
+      setPage(loadedAdmin.page.totalPages - 1);
+    }
+  }, [cursorMode, loadedAdmin, page]);
+  const lastAdmin = useRef<PageResponse<TicketDto>>();
+  if (loadedAdmin) lastAdmin.current = loadedAdmin;
+  const adminData = lastAdmin.current;
+
+  // Customer & Agent queues: keyset cursor-based pagination + infinite-scroll lazy load.
+  const cursorQueryKey = useMemo(
+    () => JSON.stringify({ role, mine: !!mine, q, status: effectiveStatus, assignedTo, createdFrom, createdBefore, sort }),
+    [role, mine, q, effectiveStatus, assignedTo, createdFrom, createdBefore, sort],
+  );
+  const fetchCursorPage = useCallback(
+    (cursor: string | undefined, signal: AbortSignal) =>
+      ticketApi.listTicketsCursor(
+        {
+          q,
+          status: effectiveStatus,
+          assignedTo,
+          createdFrom,
+          createdBefore,
+          sort,
+          cursor,
+          size: CURSOR_TICKET_PAGE_SIZE,
+        },
+        signal,
+      ),
+    [q, effectiveStatus, assignedTo, createdFrom, createdBefore, sort],
+  );
+  const cursorFeed = useCursorFeed({
+    queryKey: cursorQueryKey,
+    enabled: cursorMode && visible && !dateError,
+    revision,
+    live: true,
+    fetchPage: fetchCursorPage,
+    getId: item => item.id,
+  });
+
+  // Keep existing customer results accessible while revalidating status on detail -> list return.
+  const lastCursor = useRef<{ items: TicketDto[]; totalCount: number; queryKey: string }>();
+  if (cursorFeed.isCurrent) {
+    lastCursor.current = {
+      items: cursorFeed.items,
+      totalCount: cursorFeed.totalElements,
+      queryKey: cursorQueryKey,
+    };
+  }
+  const cursorDisplay = cursorFeed.isCurrent
+    ? { items: cursorFeed.items, totalCount: cursorFeed.totalElements, queryKey: cursorQueryKey }
+    : lastCursor.current;
+
+  const getScrollRoot = useCallback(
+    () => (customer ? sectionRef.current?.closest('.shell:not(.shell-staff)') : sectionRef.current?.closest('.tk-queue')),
+    [customer],
+  );
+  const sentinelRef = useInfiniteScrollSentinel({
+    enabled: cursorMode
+      && visible
+      && !dateError
+      && cursorFeed.isCurrent
+      && cursorFeed.hasNext
+      && !cursorFeed.loadingMore
+      && !cursorFeed.loadMoreError,
+    onLoadMore: cursorFeed.loadMore,
+    getRoot: getScrollRoot,
+  });
+
+  const isLoaded = cursorMode ? cursorFeed.isCurrent : !!loadedAdmin;
+  const hasDisplayData = cursorMode ? !!cursorDisplay : !!adminData;
+  const canOpenRow = cursorMode
+    ? cursorFeed.isCurrent || (customer && cursorDisplay?.queryKey === cursorQueryKey && !cursorFeed.error)
+    : !!loadedAdmin;
+  const refreshing = canOpenRow && !isLoaded;
+  const activeError = cursorMode ? cursorFeed.error : adminError;
+  const activeRetry = cursorMode ? cursorFeed.retry : retryAdmin;
+  const rows = cursorMode ? (cursorDisplay?.items ?? []) : (adminData?.data ?? []);
+  const totalCount = cursorMode ? (cursorDisplay?.totalCount ?? rows.length) : (adminData?.page.totalElements ?? 0);
 
   async function assignRecommended(ticket: TicketDto) {
     if (assignment.current || !ticket.recommendedAgentId) return;
@@ -107,11 +189,11 @@ export function TicketList({ role, mine, revision, selected, visible = true, onS
     setAssignError('');
     try {
       await ticketApi.assignTicket(ticket.id, { assignedAgentId: ticket.recommendedAgentId, version: ticket.version });
-      retry();
+      retryAdmin();
     } catch (error) {
       if (error instanceof ApiClientError && error.status === 409) {
         setAssignError('Phiếu vừa được cập nhật. Danh sách đang được tải lại.');
-        retry();
+        retryAdmin();
       } else {
         setAssignError(errorText(error));
       }
@@ -125,7 +207,7 @@ export function TicketList({ role, mine, revision, selected, visible = true, onS
   const filters = mine ? statuses.filter(s => s !== 'OPEN') : statuses;
   const filterStatus = (value: typeof status) => { setStatus(value); setPage(0); };
 
-  return <section className="tk-list">
+  return <section ref={sectionRef} className="tk-list">
     {!openQueue && !selected && <nav className="tk-tabs tk-status-tabs" aria-label="Lọc theo trạng thái">
       {(['', ...filters] as const).map(s => <button key={s} aria-pressed={status === s} onClick={() => filterStatus(s)}>
         {s ? statusLabel(s, customer) : 'Tất cả'}</button>)}
@@ -166,18 +248,18 @@ export function TicketList({ role, mine, revision, selected, visible = true, onS
     </div>
     {assignError && <p role="alert">{assignError}</p>}
     {assigning && <p className="sr-only" role="status">Đang phân công…</p>}
-    {data && !loaded && !refreshing && !error && !dateError && <p role="status">Đang tải danh sách…</p>}
+    {hasDisplayData && !isLoaded && !refreshing && !activeError && !dateError && <p role="status">Đang tải danh sách…</p>}
     {dateError ? <p role="alert">{dateError}</p>
-      : error ? <p role="alert">{error} <button onClick={retry}>Thử lại</button></p>
-      : !data ? <p role="status">Đang tải danh sách…</p>
+      : activeError ? <p role="alert">{activeError} <button onClick={activeRetry}>Thử lại</button></p>
+      : !hasDisplayData ? <p role="status">Đang tải danh sách…</p>
       : <>
         <div className={'tk-register ' + (adminLedger ? 'tk-ledger' : '')} aria-busy={!canOpenRow}>
           <header className="tk-kicker">Danh sách yêu cầu
             {refreshing ? <span role="status">Đang tải danh sách…</span>
-              : <span>{data.page.totalElements} phiếu</span>}</header>
-          {adminLedger && data.data.length > 0 && <div className="tk-ledger-columns tk-kicker" aria-hidden="true">
+              : <span>{totalCount} phiếu</span>}</header>
+          {adminLedger && rows.length > 0 && <div className="tk-ledger-columns tk-kicker" aria-hidden="true">
             <span>Số phiếu</span><span>Yêu cầu · Khách hàng</span><span>{timeLabel}</span><span>Người phụ trách</span><span>Trạng thái</span></div>}
-          {data.data.map(t => {
+          {rows.map(t => {
             const timestamp = byCreation ? t.createdAt : t.updatedAt;
             const recommendation = adminLedger && recommendedAgent(t, role);
             const quickAssign = !!(recommendation && t.recommendedAgentId);
@@ -186,7 +268,7 @@ export function TicketList({ role, mine, revision, selected, visible = true, onS
               <button className="tk-row" disabled={!canOpenRow} aria-current={selected === t.id}
               onClick={event => onSelect(t, false, event.currentTarget)}>
               <span className="tk-number">{t.ticketNumber}</span>
-              <strong>{t.subject}</strong>
+              <strong title={adminLedger ? t.subject : undefined}>{t.subject}</strong>
               <span className={'tk-row-fields' + (agentList ? ' tk-agent-fields' : '')}>
                 {!customer && <span className="tk-row-person"><span className="tk-kicker">Khách hàng</span>{t.requesterName || '—'}
                   {!agentList && <ClassificationBadges ticket={t} />}</span>}
@@ -203,23 +285,43 @@ export function TicketList({ role, mine, revision, selected, visible = true, onS
                 <span className="tk-row-alert">Nhân viên cần bạn bổ sung thông tin để tiếp tục xử lý.<b>Trả lời</b></span>}
               </button>
               {(quickAssign || manualAssign) && <div className="tk-assign-actions">
-                {quickAssign && <button type="button" className="tk-assign" disabled={!!assigning || !loaded}
+                {quickAssign && <button type="button" className="tk-assign" disabled={!!assigning || !isLoaded}
                   aria-label={`Gán ngay cho ${recommendation}`}
                   onClick={() => void assignRecommended(t)}>{assigning === t.id ? 'Đang gán…' : 'Gán ngay'}</button>}
                 {manualAssign && <button type="button" className="tk-assign" aria-label={'Phân công ' + t.ticketNumber}
-                  disabled={!loaded || assigning === t.id} onClick={event => onSelect(t, true, event.currentTarget)}>{t.assignedAgentId ? 'Chuyển giao' : 'Phân công'}</button>}
+                  disabled={!isLoaded || assigning === t.id} onClick={event => onSelect(t, true, event.currentTarget)}>{t.assignedAgentId ? 'Chuyển giao' : 'Phân công'}</button>}
               </div>}
             </div>;
           })}
-          {loaded && !data.data.length && <p className="tk-empty">{q || status || agent || from || to ? 'Không có phiếu phù hợp với bộ lọc.' : customer ? 'Bạn chưa gửi yêu cầu nào. Bấm “Tạo yêu cầu mới” để bắt đầu.' : 'Chưa có phiếu nào.'}</p>}
+          {isLoaded && !rows.length && <p className="tk-empty">{q || status || agent || from || to ? 'Không có phiếu phù hợp với bộ lọc.' : customer ? 'Bạn chưa gửi yêu cầu nào. Bấm “Tạo yêu cầu mới” để bắt đầu.' : 'Chưa có phiếu nào.'}</p>}
         </div>
-        {totalPages > 1 && <nav className="tk-paging" aria-label="Phân trang yêu cầu">
-          <button ref={previousPage} aria-disabled={!loaded || !hasPrevious} tabIndex={hasPrevious ? undefined : -1}
-            onClick={() => { if (loaded && hasPrevious) setPage(showingPage - 1); }}>Trước</button>
-          <span>Trang {showingPage + 1} / {totalPages}</span>
-          <button ref={nextPage} aria-disabled={!loaded || !hasNext} tabIndex={hasNext ? undefined : -1}
-            onClick={() => { if (loaded && hasNext) setPage(showingPage + 1); }}>Sau</button>
-        </nav>}
+        {cursorMode ? (
+          <div ref={sentinelRef} className="tk-feed-footer">
+            {cursorFeed.loadingMore && <p className="tk-feed-status" aria-live="polite">Đang tải thêm phiếu…</p>}
+            {cursorFeed.loadMoreError && <p role="alert">
+              {cursorFeed.loadMoreError}{' '}
+              <button type="button" onClick={cursorFeed.loadMore}>Thử lại</button>
+            </p>}
+            {cursorFeed.hasNext && !cursorFeed.loadingMore && !cursorFeed.loadMoreError && (
+              <button type="button" className="tk-load-more" disabled={!canOpenRow} onClick={cursorFeed.loadMore}>
+                Tải thêm phiếu
+              </button>
+            )}
+            {!cursorFeed.hasNext && cursorFeed.loadedPages > 1 && rows.length > 0 && (
+              <p className="tk-feed-end">Đã hiển thị tất cả {rows.length} phiếu.</p>
+            )}
+          </div>
+        ) : (
+          adminData && adminData.page.totalElements > 0 && (
+            <Pagination
+              page={adminData.page}
+              onChange={setPage}
+              disabled={!isLoaded}
+              unit="phiếu"
+              ariaLabel="Phân trang phiếu tiếp nhận"
+            />
+          )
+        )}
       </>}
   </section>;
 }

@@ -363,4 +363,77 @@ class KnowledgePublicSearchPostgresTest {
                 .andExpect(status().isTooManyRequests())
                 .andExpect(jsonPath("$.error.code").value("AI_RATE_LIMITED"));
     }
+
+    @Test
+    void cursorSearchPagesNewestAndHybridQueriesDeterministicallyAndRejectsInvalidCursors() throws Exception {
+        UUID tv1 = article("Hướng dẫn HDMI căn bản", "Kiểm tra dây cáp HDMI trên TV.", 0.95f);
+        UUID tv2 = article("Hướng dẫn HDMI nâng cao", "Cấu hình âm thanh HDMI ARC trên TV.", 0.60f);
+        UUID fridge = service.createArticle(admin,
+                new KnowledgeArticleRequest("Bảo hành tủ lạnh Inverter", "Thông tin tủ lạnh.", "Tủ lạnh", List.of("Tủ lạnh")))
+                .id();
+        worker.pollAndProcessNextJob();
+        service.publish(admin, fridge);
+        setVector(fridge, 1, 0.10f);
+
+        String p1Json = mvc.perform(get(URL + "/cursor")
+                        .header("Authorization", token(customer))
+                        .param("category", "tv")
+                        .param("limit", "1"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.page.hasNext").value(true))
+                .andReturn().getResponse().getContentAsString();
+        JsonNode p1 = json.readTree(p1Json);
+        assertThat(p1.path("data")).hasSize(1);
+        String newestCursor = p1.path("page").path("nextCursor").asText();
+        assertThat(newestCursor).isNotBlank();
+
+        String p2Json = mvc.perform(get(URL + "/cursor")
+                        .header("Authorization", token(customer))
+                        .param("category", "tv")
+                        .param("limit", "1")
+                        .param("cursor", newestCursor))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.page.hasNext").value(false))
+                .andReturn().getResponse().getContentAsString();
+        JsonNode p2 = json.readTree(p2Json);
+        assertThat(p2.path("data")).hasSize(1);
+        Set<UUID> newestIds = Set.of(
+                UUID.fromString(p1.path("data").get(0).path("documentId").asText()),
+                UUID.fromString(p2.path("data").get(0).path("documentId").asText()));
+        assertThat(newestIds).containsExactlyInAnyOrder(tv1, tv2);
+
+        String h1Json = mvc.perform(get(URL + "/cursor")
+                        .header("Authorization", token(customer))
+                        .param("q", "HDMI")
+                        .param("limit", "1"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.page.hasNext").value(true))
+                .andReturn().getResponse().getContentAsString();
+        JsonNode h1 = json.readTree(h1Json);
+        String hybridCursor = h1.path("page").path("nextCursor").asText();
+
+        String h2Json = mvc.perform(get(URL + "/cursor")
+                        .header("Authorization", token(customer))
+                        .param("q", "HDMI")
+                        .param("limit", "1")
+                        .param("cursor", hybridCursor))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.page.hasNext").value(false))
+                .andReturn().getResponse().getContentAsString();
+        JsonNode h2 = json.readTree(h2Json);
+        assertThat(h1.path("data").get(0).path("documentId").asText()).isEqualTo(tv1.toString());
+        assertThat(h2.path("data").get(0).path("documentId").asText()).isEqualTo(tv2.toString());
+
+        mvc.perform(get(URL + "/cursor")
+                        .header("Authorization", token(customer))
+                        .param("q", "HDMI")
+                        .param("cursor", newestCursor))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error.code").value("VALIDATION_FAILED"));
+        mvc.perform(get(URL + "/cursor")
+                        .header("Authorization", token(customer))
+                        .param("cursor", "broken!cursor"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error.code").value("VALIDATION_FAILED"));
+    }
 }

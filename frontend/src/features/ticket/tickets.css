@@ -278,6 +278,9 @@
 .tk .status-CLOSED { color: var(--status-neutral-fg); background: #e9ebef; }
 .tk .status-IN_PROGRESS { color: var(--stamp-default); }
 .tk-paging { justify-content: flex-end; margin-top: 14px; color: var(--muted); }
+.tk-feed-footer { display: grid; justify-items: center; gap: 8px; margin-top: 14px; min-height: 8px; }
+.tk-feed-status, .tk-feed-end { color: var(--muted); font-size: 13px; text-align: center; }
+.tk button.tk-load-more { min-height: 44px; padding: 8px 18px; background: white; }
 .tk-workspace { padding: 16px 24px 20px; }
 .tk-detail { max-width: 1000px; margin: 0 auto; }
 .tk-customer .tk-detail { flex: 1; min-width: 0; max-width: none; }
@@ -498,4 +501,20 @@
 @media (max-width: 767px) {
   .tk-customer .tk-slip-stub { min-height: 44px; }
   .tk-customer .tk-slip .tk-stamp { top: 8px; }
+}
+@media (min-width: 1024px) {
+  .tk.tk-queue-admin:not(.with-detail) { padding: 16px clamp(16px, 2.4vw, 32px) 14px; }
+  .tk.tk-queue-admin:not(.with-detail) .tk-heading { margin-bottom: 6px; }
+  .tk.tk-queue-admin:not(.with-detail) .tk-heading h1 { font-size: 28px; }
+  .tk.tk-queue-admin:not(.with-detail) .tk-heading p { margin-top: 2px; }
+  .tk.tk-queue-admin:not(.with-detail) .tk-tabs { margin-bottom: 2px; }
+  .tk.tk-queue-admin:not(.with-detail) .tk-filters { margin: 8px 0; }
+  .tk.tk-queue-admin:not(.with-detail) .tk-ledger .tk-row { min-height: 56px; }
+  .tk.tk-queue-admin:not(.with-detail) .tk-ledger .tk-row > strong {
+    margin-top: 7px; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .tk.tk-queue-admin:not(.with-detail) .tk-ledger .tk-row-person { margin: 1px 0 7px; }
+  .tk.tk-queue-admin:not(.with-detail) .tk-assign-actions { padding: 4px 10px; }
+  .tk.tk-queue-admin:not(.with-detail) .tk-assign-actions .tk-assign { min-height: 32px; padding: 4px 10px; font-size: 13px; }
+  .tk.tk-queue-admin:not(.with-detail) .cl-pagination { padding-top: 8px; }
 }

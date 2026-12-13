@@ -23,6 +23,11 @@ export function KnowledgeLedger({ onOpen, onUpload, onCompose }: {
   const { data, error, loading, pollingStopped, reload } = useKnowledgeResource(load, hasPendingDocuments);
   const action = useKnowledgeAction();
   const publishing = action.busy && !archiveTarget;
+  useEffect(() => {
+    if (data && page > 0 && data.page.totalPages > 0 && page >= data.page.totalPages) {
+      setFilter({ ...filter, page: data.page.totalPages - 1 }, true);
+    }
+  }, [data, page, filter, setFilter]);
   const completed = (message: string) => { setNotice(message); setArchiveTarget(null); reload(); };
   const applyTag = (value: string) => {
     const next = value.trim();
@@ -61,15 +66,17 @@ export function KnowledgeLedger({ onOpen, onUpload, onCompose }: {
           <th scope="col">Xử lý</th><th scope="col">Công bố</th><th scope="col"><span className="sr-only">Thao tác</span></th></tr></thead>
         <tbody>{data.data.map(document => <tr key={document.id}>
           <td><span className="kb-file-label">{document.originalFilename.split('.').pop()?.toUpperCase()}</span></td>
-          <td><button className="kb-document-title" onClick={() => onOpen(document.id)}>{document.title}</button>
-            <p className="kb-caption">{formatSize(document.sizeBytes)}{document.chunkCount != null && ` · ${document.chunkCount} đoạn`}
-              {document.viewCount != null && ` · ${document.viewCount.toLocaleString('vi-VN')} lượt xem`}</p>
-            {(document.category || !!document.tags?.length) && <div className="kb-taxonomy">
-              {document.category && <span className="kb-category">{document.category}</span>}
-              {document.tags?.map(value => <button type="button" className="kb-tag" key={value}
-                aria-pressed={value === tag} onClick={() => applyTag(value)}>{value}</button>)}
-            </div>}
-            {document.status === 'READY' && !document.published && <span className="kb-awaiting">CHỜ CÔNG BỐ</span>}</td>
+          <td><button className="kb-document-title" title={document.title} onClick={() => onOpen(document.id)}>{document.title}</button>
+            <div className="kb-ledger-meta">
+              <p className="kb-caption">{formatSize(document.sizeBytes)}{document.chunkCount != null && ` · ${document.chunkCount} đoạn`}
+                {document.viewCount != null && ` · ${document.viewCount.toLocaleString('vi-VN')} lượt xem`}</p>
+              {(document.category || !!document.tags?.length) && <div className="kb-taxonomy">
+                {document.category && <span className="kb-category">{document.category}</span>}
+                {document.tags?.map(value => <button type="button" className="kb-tag" key={value}
+                  aria-pressed={value === tag} onClick={() => applyTag(value)}>{value}</button>)}
+              </div>}
+              {document.status === 'READY' && !document.published && <span className="kb-awaiting">CHỜ CÔNG BỐ</span>}
+            </div></td>
           <td className="kb-caption">{formatTime(document.createdAt)}</td>
           <td><ProcessingStatus document={document} /></td>
           <td><PublicationStatus document={document} /></td>

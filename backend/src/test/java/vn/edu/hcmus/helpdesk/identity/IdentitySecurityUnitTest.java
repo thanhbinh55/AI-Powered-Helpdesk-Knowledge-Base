@@ -166,11 +166,11 @@ class IdentitySecurityUnitTest {
         ActorPrincipal customer = new ActorPrincipal(UUID.randomUUID(), "c@example.com", UserRole.CUSTOMER, true);
         ActorPrincipal agent = new ActorPrincipal(UUID.randomUUID(), "a@example.com", UserRole.AGENT, true);
 
-        assertThatThrownBy(() -> controller.listAgents(customer, AgentStatusFilter.ALL, 0, 20))
+        assertThatThrownBy(() -> controller.listAgents(customer, AgentStatusFilter.ALL, null, 0, 20))
                 .isInstanceOf(AppException.class)
                 .satisfies(ex -> assertThat(((AppException) ex).getHttpStatus().value()).isEqualTo(403));
 
-        assertThatThrownBy(() -> controller.listAgents(agent, AgentStatusFilter.ALL, 0, 20))
+        assertThatThrownBy(() -> controller.listAgents(agent, AgentStatusFilter.ALL, null, 0, 20))
                 .isInstanceOf(AppException.class)
                 .satisfies(ex -> assertThat(((AppException) ex).getHttpStatus().value()).isEqualTo(403));
     }
