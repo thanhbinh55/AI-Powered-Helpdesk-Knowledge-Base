@@ -45,6 +45,10 @@ test('Admin xem hai bảng cùng thang đo và tải lại số liệu', async (
   let result = summary;
   await openAnalytics(page, route => payload(route, result));
   await expect(page.getByRole('button', { name: 'Thống kê' })).toHaveAttribute('aria-current', 'page');
+  await expect(page.getByRole('heading', { level: 2 })).toHaveText('BẢNG THỐNG KÊ PHIẾU');
+  await expect(page.locator('.analytics-copy')).toBeVisible();
+  await expect(page.locator('.analytics-copy')).toHaveText('');
+  await expect(page.getByText(/LIÊN\s*\d|LƯU NỘI BỘ/i)).toHaveCount(0);
   await expect(page.locator('time')).toHaveText('SỐ LIỆU LẤY LÚC 11:10 · 16/11/2026');
   const statuses = page.getByRole('region', { name: 'Theo trạng thái' });
   const agents = page.getByRole('region', { name: 'Theo người phụ trách' });
