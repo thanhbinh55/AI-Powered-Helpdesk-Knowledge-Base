@@ -1,0 +1,14 @@
+{
+  "quản trị viên": {
+    "vai_tro_he_thong_xac_nhan": "ADMIN",
+    "http": 200
+  },
+  "nhân viên": {
+    "vai_tro_he_thong_xac_nhan": "AGENT",
+    "http": 403
+  },
+  "khách hàng": {
+    "vai_tro_he_thong_xac_nhan": "CUSTOMER",
+    "http": 403
+  }
+}

@@ -1,0 +1,9 @@
+GitHub Actions — Application CI, PR #57
+Commit CI: c440fad547b0b65024f87f3661746cc168a977ac
+Job: https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/actions/runs/48926991089/job/150479782621
+Mã kiểm thử: https://github.com/thanhbinh55/AI-Powered-Helpdesk-Knowledge-Base/blob/c440fad547b0b65024f87f3661746cc168a977ac/backend/src/test/java/vn/edu/hcmus/helpdesk/ticket/TicketPostgresTest.java#L262-L299
+Trích log GitHub Actions (UTC):
+2026-12-12T03:48:03.6907574Z [INFO] Running vn.edu.hcmus.helpdesk.ticket.TicketPostgresTest
+2026-12-12T03:48:04.9197069Z [INFO] Tests run: 12, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 1.230 s -- in vn.edu.hcmus.helpdesk.ticket.TicketPostgresTest
+2026-12-12T03:48:05.8802870Z [INFO] Tests run: 290, Failures: 0, Errors: 0, Skipped: 0
+2026-12-12T03:48:07.3107697Z [INFO] BUILD SUCCESS
