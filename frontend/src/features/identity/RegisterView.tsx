@@ -83,7 +83,7 @@ export const RegisterView: React.FC<RegisterViewProps> = ({
           </span>
         </div>
 
-        <div className="relative z-10 bg-[#fff9ec] rounded-[8px] shadow-[0_2px_4px_rgba(22,26,36,0.08),0_24px_56px_rgba(22,26,36,0.48)] flex flex-col md:flex-row overflow-hidden min-h-[600px]">
+        <div className="relative z-10 bg-[#fff9ec] rounded-[8px] shadow-[0_2px_4px_rgba(22,26,36,0.08),0_24px_56px_rgba(22,26,36,0.48)] flex flex-col md:flex-row overflow-hidden min-h-[560px]">
           {/* Left Stub — compact strip on mobile (#27) */}
           <div className="bg-[#3557c4] md:w-[390px] shrink-0 px-6 py-4 md:p-10 flex flex-col justify-between gap-3 md:gap-8 border-b-2 md:border-b-0 md:border-r-2 border-dashed border-[#afbde3] text-white relative">
             <span className="hidden md:block absolute -right-[10px] -top-[10px] w-5 h-5 rounded-full bg-[#1d3fa8]" />
@@ -136,8 +136,8 @@ export const RegisterView: React.FC<RegisterViewProps> = ({
           </div>
 
           {/* Right Form */}
-          <div className="flex-1 px-6 sm:px-14 py-9 flex flex-col justify-center">
-            <div className="border-b border-[#d5ddf0] pb-3 mb-5">
+          <div className="flex-1 px-6 sm:px-14 py-10 flex flex-col">
+            <div className="border-b border-[#d5ddf0] pb-3 mb-6">
               <p className="font-clarune-condensed font-semibold text-[12px] tracking-[0.72px] text-[#7a5c45]">
                 PHIẾU ĐĂNG KÝ
               </p>
@@ -146,19 +146,19 @@ export const RegisterView: React.FC<RegisterViewProps> = ({
             <h1 className="font-clarune-condensed font-bold text-[36px] leading-[44px] text-[#161a24]">
               Tạo tài khoản
             </h1>
-            <p className="text-[14px] text-[#4f5a73] mt-1 mb-4">
+            <p className="text-[14px] text-[#4f5a73] mt-1 mb-5">
               Dành cho khách hàng. Tài khoản nhân viên do quản trị viên cấp.
             </p>
 
             {errorMsg && (
-              <div role="alert" className="mb-3 p-3 rounded-[6px] bg-[#fce9ec] border border-[#f5c2ca] text-[#9e1028] text-[13px] flex items-start gap-2">
+              <div role="alert" className="mb-4 p-3 rounded-[6px] bg-[#fce9ec] border border-[#f5c2ca] text-[#9e1028] text-[13px] flex items-start gap-2">
                 <AlertCircle aria-hidden="true" className="w-4 h-4 shrink-0 mt-0.5" />
                 <span>{errorMsg}</span>
               </div>
             )}
 
-            <form {...vietnameseValidation} onSubmit={handleSubmit} className="space-y-3">
-              <div className="space-y-1">
+            <form {...vietnameseValidation} onSubmit={handleSubmit} className="space-y-4">
+              <div className="space-y-1.5">
                 <label className="block font-semibold text-[14px] text-[#161a24]" htmlFor="reg-name">
                   Họ và tên
                 </label>
@@ -176,7 +176,7 @@ export const RegisterView: React.FC<RegisterViewProps> = ({
                 {errors.fullName && <p role="alert" id="reg-name-error" className="text-sm text-[#9e1028]">{errors.fullName}</p>}
               </div>
 
-              <div className="space-y-1">
+              <div className="space-y-1.5">
                 <label className="block font-semibold text-[14px] text-[#161a24]" htmlFor="reg-email">
                   Email
                 </label>
@@ -200,14 +200,14 @@ export const RegisterView: React.FC<RegisterViewProps> = ({
                 type="submit"
                 disabled={loading}
                 aria-label={loading ? 'Đang kiểm tra email…' : undefined}
-                className="w-full h-11 bg-[#1d3fa8] hover:bg-[#16338a] disabled:opacity-60 text-white font-semibold text-[14px] rounded-[6px] transition flex items-center justify-center gap-2 mt-1"
+                className="w-full h-11 bg-[#1d3fa8] hover:bg-[#16338a] disabled:opacity-60 text-white font-semibold text-[14px] rounded-[6px] transition flex items-center justify-center gap-2"
               >
                 {loading && <Loader2 aria-hidden="true" className="w-4 h-4 animate-spin" />}
                 <span role={loading ? 'status' : undefined}>{loading ? 'Đang kiểm tra email…' : 'Gửi email xác minh'}</span>
               </button>
             </form>
 
-            <div className="mt-4 flex items-center gap-1.5 text-[14px]">
+            <div className="mt-5 flex items-center gap-1.5 text-[14px]">
               <span className="text-[#4f5a73]">Đã có tài khoản?</span>
               <button
                 type="button"
