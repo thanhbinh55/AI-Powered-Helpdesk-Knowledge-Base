@@ -43,7 +43,8 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
             "/api/v1/auth/reset-password",
             "/api/v1/auth/refresh",
             "/api/v1/auth/logout",
-            "/api/v1/health"
+            "/api/v1/health",
+            "/api/v1/health/db"
     );
 
     private final JwtTokenProvider jwtTokenProvider;
